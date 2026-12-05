@@ -18,6 +18,37 @@ It keeps local customizations on top of the upstream code, mainly:
 
 Changes are pushed to trunk `main` on remote `custom`, not to the official remote.
 
+## Install
+
+Requires `bun`, at least the version in the root `package.json` `packageManager` field.
+
+```bash
+bun install
+```
+
+Day-to-day development:
+
+```bash
+bun run dev
+bun run dev:desktop
+bun run dev:web
+```
+
+`bun run dev:live` tests the TUI against the currently elected background service and live sessions.
+
+## Package
+
+Desktop changes ship only through the local update feed. On Windows x64:
+
+```bash
+cd packages/desktop
+bun run publish:local
+```
+
+The installed desktop app picks the build up through that feed. Do not install this repository with the official install script or the official download page.
+
+Root `bun run pack` is for upstream npm packages, not how this repository ships the desktop app.
+
 ## Branches
 
 | Branch | Role |

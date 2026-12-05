@@ -18,6 +18,37 @@
 
 改动推到远程 `custom` 的主干 `main`，不推到官方远程。
 
+## 安装
+
+需要 `bun`，版本不低于根目录 `package.json` 里 `packageManager` 写的版本。
+
+```bash
+bun install
+```
+
+日常开发：
+
+```bash
+bun run dev
+bun run dev:desktop
+bun run dev:web
+```
+
+`bun run dev:live` 用当前选出的后台服务和现有会话测终端界面。
+
+## 打包
+
+电脑端改动只通过本机更新通道发出。在 Windows x64 上：
+
+```bash
+cd packages/desktop
+bun run publish:local
+```
+
+安装好的电脑端会从本机更新通道自行取到这次构建。不要用官方安装脚本或官方下载页来装这个仓库。
+
+根目录的 `bun run pack` 是给上游 npm 包用的，不是本仓库电脑端的发布方式。
+
 ## 分支
 
 | 分支 | 用途 |
