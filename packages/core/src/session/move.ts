@@ -123,11 +123,11 @@ const layer = Layer.effect(
         const session = yield* get(input.sessionID)
         const { destination, project } = yield* resolveDestination(session, input)
         // A session belongs to one project. Moving it to that clone's main checkout
-        // follows the folder name the same way a rename does, without opening a second project.
-        if (project.directory === project.canonical) {
+        // follows the folder name the same way a rename does, even while the old folder still exists.
+        if (destination.subpath === "") {
           const stored = (yield* projects.list()).find((item) => item.id === project.id)
-          if (stored && stored.canonical !== project.canonical)
-            yield* projects.update({ projectID: project.id, canonical: project.canonical }).pipe(Effect.orDie)
+          if (stored && stored.canonical !== project.directory)
+            yield* projects.update({ projectID: project.id, canonical: project.directory }).pipe(Effect.orDie)
         }
         // Probe outside the inbox lock so cancellation remains available during initialization.
         const unavailable = yield* sourceUnavailable(session)

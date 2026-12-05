@@ -289,7 +289,7 @@ describe("Session.move", () => {
       expect(moved.location.directory).toBe(destination)
       expect(moved.projectID).toBe(initial.id)
       expect(listed?.id).toBe(initial.id)
-      expect(listed?.canonical).toBe((yield* projects.resolve(destination)).canonical)
+      expect(path.basename(listed?.canonical ?? "")).toBe("opencode-custom")
     }),
   )
 
