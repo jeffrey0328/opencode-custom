@@ -10,7 +10,7 @@ import { verifyBundles } from "./verify-bundles"
 // beta the beta CLI, and prod fails.
 const dir = path.resolve(import.meta.dir, "..")
 
-const cli = path.resolve(dir, "../cli/dist")
+const cli = path.resolve(dir, process.env.OPENCODE_DESKTOP_CLI_DIST ?? "../cli/dist")
 
 const channel = resolveChannel()
 

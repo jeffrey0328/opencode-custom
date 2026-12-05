@@ -8,6 +8,7 @@
 ## Local desktop updates
 
 - Ship desktop changes to the running app only through the local update feed: from `packages/desktop`, run `bun run publish:local` (Windows x64). The installed app picks the build up through its existing updater.
+- That script builds a same-version `latest`-channel CLI, packs the desktop, then launches the unpacked app in an isolated home until its own background service answers. Do not skip those steps or set `OPENCODE_CHANNEL=prod` for this feed.
 - Do not ask the user to restart the live desktop app or background service in order to pick up workspace code.
 - Do not install the built package or restart those processes unless the user asks in that conversation.
 
