@@ -1,7 +1,9 @@
+- When a conversation starts in this repository, sync this checkout per jeffrey-agent-workflow-skill § Start of conversation before using these rules.
+- This fork's trunk is `main` on remote `custom`. Push this fork to `custom`. Do not push to `origin`. Agent base branch is `opencode/main`. Git, pull requests and merges for work that stays in this fork follow jeffrey-agent-workflow-skill § Git workflow.
 - After changing the public Protocol or Server `HttpApi`, run `bun run generate` from `packages/client`. Do not edit generated client files directly.
 - Keep runtime dependencies directed from Schema to Core and Protocol, then from Core and Protocol to Server. Client runtime code may depend on Schema and Protocol but never Core or Server; `sdk` composes Client, Core, and Server.
 - This repository does not use Changesets. Do not add `.changeset` files; follow the existing release workflow instead.
-- The default branch is `dev`. Base branches and worktrees on `origin/dev`, target PRs at `dev`, and diff against `origin/dev` unless told otherwise.
+- Upstream's default branch is `dev` on remote `origin`. Diff against `origin/dev` only when comparing with upstream.
 
 ## Local desktop updates
 
@@ -37,6 +39,8 @@
 - When changing the public theme token surface, verify the built-in light and dark defaults and the custom-theme fallback path in addition to the affected TUI component.
 
 ## Branch Names
+
+Work that stays in this fork follows jeffrey-agent-workflow-skill § Git workflow. The rule below applies when preparing a patch intended for upstream.
 
 Use a short branch name of at most three words, separated by hyphens. Do not use slashes or type prefixes such as `feat/` or `fix/`.
 
