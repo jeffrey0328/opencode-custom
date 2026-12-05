@@ -127,7 +127,7 @@ const layer = Layer.effect(
         if (project.directory === project.canonical) {
           const stored = (yield* projects.list()).find((item) => item.id === project.id)
           if (stored && stored.canonical !== project.canonical)
-            yield* projects.update({ projectID: project.id, canonical: project.canonical })
+            yield* projects.update({ projectID: project.id, canonical: project.canonical }).pipe(Effect.orDie)
         }
         // Probe outside the inbox lock so cancellation remains available during initialization.
         const unavailable = yield* sourceUnavailable(session)
