@@ -1,5 +1,5 @@
 import { $ } from "bun"
-import { mkdir, mkdtemp, open, rename, rm } from "node:fs/promises"
+import { copyFile, mkdir, mkdtemp, open, rename, rm } from "node:fs/promises"
 import { join, resolve } from "node:path"
 import desktop from "../package.json"
 
@@ -20,7 +20,8 @@ try {
 
   if (!base) throw new Error(`Cannot version a local release from ${desktop.version}`)
 
-  const output = await mkdtemp(join(directory, ".build-"))
+  const cwd = resolve(import.meta.dir, "..")
+  const output = await mkdtemp(join(cwd, ".publish-tmp-"))
   const name = "latest.yml"
   const manifest = join(directory, name)
 
@@ -33,10 +34,11 @@ try {
 
     const version = `${base[1]}.${Number(base[2]) + 1}-local.${Math.max(Date.now(), previousBuild + 1)}`
     const installer = `opencode-local-${version}.exe`
-    const cwd = resolve(import.meta.dir, "..")
 
     const env = {
       ...process.env,
+      TEMP: output,
+      TMP: output,
       OPENCODE_CHANNEL: "prod",
       OPENCODE_TARGET: "windows-x64",
       OPENCODE_VERSION: version,
@@ -55,8 +57,10 @@ try {
     }
 
     // Publish the immutable installer first. The updater only sees the new version after the manifest moves.
-    await rename(join(output, installer), join(directory, installer))
-    await rename(join(output, name), manifest)
+    // The build lives on the project drive; copy onto the feed drive, then move the manifest into place.
+    await copyFile(join(output, installer), join(directory, installer))
+    await copyFile(join(output, name), join(directory, `${name}.tmp`))
+    await rename(join(directory, `${name}.tmp`), manifest)
     console.log(`Published ${version}: ${join(directory, installer)}`)
   } finally {
     await rm(output, { recursive: true, force: true })
