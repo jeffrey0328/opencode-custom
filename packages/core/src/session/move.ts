@@ -101,7 +101,7 @@ const layer = Layer.effect(
           )
         }),
       )
-      return destination
+      return { destination, project }
     })
 
     const sourceUnavailable = Effect.fn("SessionMove.sourceUnavailable")(function* (session: Session.Info) {
@@ -121,7 +121,14 @@ const layer = Layer.effect(
     const service: Interface = Service.of({
       move: Effect.fn("SessionMove.move")(function* (input) {
         const session = yield* get(input.sessionID)
-        const destination = yield* resolveDestination(session, input)
+        const { destination, project } = yield* resolveDestination(session, input)
+        // A session belongs to one project. Moving it to that clone's main checkout
+        // follows the folder name the same way a rename does, without opening a second project.
+        if (project.directory === project.canonical) {
+          const stored = (yield* projects.list()).find((item) => item.id === project.id)
+          if (stored && stored.canonical !== project.canonical)
+            yield* projects.update({ projectID: project.id, canonical: project.canonical })
+        }
         // Probe outside the inbox lock so cancellation remains available during initialization.
         const unavailable = yield* sourceUnavailable(session)
         // An idle Session applies the move directly; only an active execution needs the inbox handoff.

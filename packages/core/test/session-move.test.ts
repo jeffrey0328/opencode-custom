@@ -1,5 +1,6 @@
 import type { FileSystem } from "@opencode/core/filesystem"
 import { describe, expect } from "bun:test"
+import { $ } from "bun"
 import path from "path"
 import { chmod, mkdir, readdir, rm } from "fs/promises"
 import { Cause, Context, Deferred, Duration, Effect, Exit, Fiber, Layer, LayerMap, Queue } from "effect"
@@ -31,6 +32,7 @@ import { Global } from "@opencode/util/global"
 import { tempGlobalLayer } from "./fixture/global"
 import { offlineModels } from "./fixture/models"
 import { tmpdirScoped } from "./fixture/tmpdir"
+import { initGit } from "./fixture/git"
 import { testEffect } from "./lib/effect"
 import { globalProjectNode } from "./lib/project"
 
@@ -251,6 +253,45 @@ describe("Session.move", () => {
       { timeout: 15_000 },
     )
   }
+
+  itWithInstance.live("follows the destination folder when a session moves to another clone", () =>
+    Effect.gen(function* () {
+      const tmp = yield* tmpdirScoped()
+      const main = path.join(tmp.path, "opencode")
+      const clone = path.join(tmp.path, "opencode-custom")
+      yield* Effect.promise(async () => {
+        await mkdir(main)
+        await initGit(main)
+        await $`git commit --allow-empty -m root`.cwd(main).quiet()
+        await $`git remote add origin git@github.com:owner/repo.git`.cwd(main).quiet()
+        await $`git clone --no-hardlinks ${main} ${clone}`.quiet()
+        await $`git remote set-url origin git@github.com:owner/repo.git`.cwd(clone).quiet()
+      })
+      const context = yield* Layer.build(
+        AppNodeBuilder.build(LayerNode.group([Session.node, SessionExecution.node, Project.node]), [
+          Global.node.replace(tempGlobalLayer),
+          offlineModels,
+        ]),
+      )
+      const session = Context.get(context, Session.Service)
+      const projects = Context.get(context, Project.Service)
+      const execution = Context.get(context, SessionExecution.Service)
+      const source = AbsolutePath.make(main)
+      const destination = AbsolutePath.make(clone)
+      const initial = yield* projects.resolve(source)
+      const created = yield* session.create({ location: Location.Ref.make({ directory: source }) })
+
+      yield* session.move({ sessionID: created.id, directory: destination })
+      yield* execution.awaitIdle(created.id)
+
+      const moved = yield* session.get(created.id)
+      const listed = (yield* projects.list()).find((item) => item.id === initial.id)
+      expect(moved.location.directory).toBe(destination)
+      expect(moved.projectID).toBe(initial.id)
+      expect(listed?.id).toBe(initial.id)
+      expect(listed?.canonical).toBe((yield* projects.resolve(destination)).canonical)
+    }),
+  )
 
   itWithModelTransport.live(
     "closes the model transport when applying an idle move",
