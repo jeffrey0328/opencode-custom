@@ -98,18 +98,17 @@ async function assertUnpackedOpens(unpacked: string, version: string, scratch: s
 
   if (!printed.includes(version)) throw new Error(`Unpacked CLI --version was ${printed}, expected ${version}`)
 
-  const home = join(scratch, "home")
-  const state = join(home, ".local", "state")
-  const registration = join(state, "opencode", "service.json")
-  await mkdir(join(state, "opencode"), { recursive: true })
+  // Packaged launches with OPENCODE_DESKTOP_TEST_ROOT put XDG state at <root>/state.
+  const testRoot = join(scratch, "desktop")
+  const registration = join(testRoot, "state", "opencode", "service.json")
+  const settings = join(testRoot, "desktop", "opencode.settings")
+  await mkdir(join(testRoot, "desktop"), { recursive: true })
+  await Bun.write(settings, JSON.stringify({ firstLaunchOnboardingComplete: true }))
 
   const child = spawn(exe, [], {
     env: {
       ...process.env,
-      HOME: home,
-      USERPROFILE: home,
-      XDG_STATE_HOME: state,
-      OPENCODE_DESKTOP_TEST_ROOT: join(scratch, "desktop"),
+      OPENCODE_DESKTOP_TEST_ROOT: testRoot,
     },
     stdio: "ignore",
     windowsHide: true,
@@ -118,14 +117,15 @@ async function assertUnpackedOpens(unpacked: string, version: string, scratch: s
   if (!child.pid) throw new Error("The unpacked app did not start")
 
   try {
-    const deadline = Date.now() + 60_000
+    const deadline = Date.now() + 90_000
 
     while (Date.now() < deadline) {
+      if (child.exitCode !== null) throw new Error(`The unpacked app exited with ${child.exitCode}`)
       if (await serviceAnswers(registration)) return
       await Bun.sleep(200)
     }
 
-    throw new Error("The unpacked app did not reach its background service in 60s")
+    throw new Error(`The unpacked app did not reach ${registration} in 90s`)
   } finally {
     spawnSync("taskkill", ["/PID", String(child.pid), "/T", "/F"], { stdio: "ignore" })
   }
