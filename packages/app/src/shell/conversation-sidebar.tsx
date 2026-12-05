@@ -5,12 +5,16 @@ import { Schema } from "effect"
 import { useDialog } from "@opencode/ui/context/dialog"
 import { Icon } from "@opencode/ui/icon"
 import { IconButton } from "@opencode/ui/icon-button"
+import { Loader } from "@opencode/ui/loader"
 import { Menu } from "@opencode/ui/menu"
 import { MenuScroll } from "@opencode/ui/menu-scroll"
 import { displayName } from "@opencode/ui/project-avatar"
+import { Updater } from "@opencode/plugin/gui/updater"
 import { useLanguage } from "@/runtime/i18n/language"
 import { Persistence } from "@/runtime/persistence/schema"
 import { Persist, persisted } from "@/runtime/persistence/storage"
+import { createIpcClients } from "@/runtime/plugin/ipc"
+import { usePlatform } from "@/runtime/platform/platform"
 import { ServerConnection, useServers } from "@/runtime/server/registry"
 import { useGlobal } from "@/runtime/server/runtime"
 import { useSettingsCommand } from "@/settings/command"
@@ -99,6 +103,49 @@ async function searchTranscript(entry: InboxEntry, term: string, signal: AbortSi
   } while (cursor && !signal.aborted)
 
   return false
+}
+
+function ConversationUpdateButton() {
+  const language = useLanguage()
+  const command = useCommand()
+  const platform = usePlatform()
+  const ipcs = createIpcClients(platform.plugins)
+
+  onCleanup(() => ipcs.dispose())
+
+  const status = () => ipcs.typed(Updater)?.state()?.status
+  const available = () => status() === "ready" || status() === "download-required"
+  const busy = () => status() === "checking" || status() === "downloading" || status() === "installing"
+
+  const label = () =>
+    language.t(available() ? "sidebar.conversations.update.ready" : "sidebar.conversations.update.check")
+
+  return (
+    <IconButton
+      type="button"
+      variant={available() ? "ghost" : "ghost-muted"}
+      size="large"
+      class="relative"
+      icon={
+        <>
+          <Show when={!busy()} fallback={<Loader />}>
+            <Icon name="download" />
+          </Show>
+          <Show when={available()}>
+            <span
+              class="pointer-events-none absolute -top-0.5 -end-0.5 size-[7px] rounded-full bg-v2-background-bg-accent"
+              aria-hidden="true"
+            />
+          </Show>
+        </>
+      }
+      aria-label={label()}
+      title={label()}
+      aria-busy={busy() || undefined}
+      disabled={busy()}
+      onClick={() => command.trigger(available() ? "updater.install" : "updater.check")}
+    />
+  )
 }
 
 export function ConversationSidebar(props: { mount?: HTMLElement }) {
@@ -610,6 +657,7 @@ export function ConversationSidebar(props: { mount?: HTMLElement }) {
           title={language.t("automations.title")}
           onClick={() => command.trigger("automations.open")}
         />
+        <ConversationUpdateButton />
         <IconButton
           type="button"
           variant="ghost-muted"

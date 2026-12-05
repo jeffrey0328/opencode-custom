@@ -119,6 +119,12 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
   })
 
   ctx.add(Command, (): Command => ({ id: "check", title: ctx.t("menu.check"), hidden: true, run: () => act("check") }))
+  ctx.add(Command, (): Command => ({
+    id: "install",
+    title: ctx.t("action.installRestart"),
+    hidden: true,
+    run: () => act("install"),
+  }))
 
   // Beta builds answer the app menu's Check for Updates in the focused window instead of a native dialog. The
   // listener follows main's updater across restarts.

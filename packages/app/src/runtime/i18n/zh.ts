@@ -1227,6 +1227,8 @@ export const dict = {
   "sidebar.conversations.search.empty": "没有匹配的对话",
   "sidebar.conversations.search.partial": "部分对话无法搜索",
   "sidebar.conversations.notifications.empty": "暂无通知",
+  "sidebar.conversations.update.check": "检查更新",
+  "sidebar.conversations.update.ready": "安装更新",
   "sidebar.conversations.projects.manage": "管理项目",
   "sidebar.conversations.projects.select": "多选项目",
   "sidebar.conversations.projects.selectOne": "选择{{project}}",

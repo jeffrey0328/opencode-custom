@@ -1041,6 +1041,8 @@ export const dict = {
   "sidebar.conversations.search.empty": "No matching sessions",
   "sidebar.conversations.search.partial": "Some conversations could not be searched",
   "sidebar.conversations.notifications.empty": "No notifications",
+  "sidebar.conversations.update.check": "Check for updates",
+  "sidebar.conversations.update.ready": "Install update",
   "sidebar.conversations.projects.manage": "Manage projects",
   "sidebar.conversations.projects.select": "Select projects",
   "sidebar.conversations.projects.selectOne": "Select {{project}}",
