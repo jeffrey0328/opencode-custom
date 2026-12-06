@@ -120,6 +120,11 @@ export class Info extends Schema.Class<Info>("Config.Info")({
   experimental: ConfigExperimental.Info.pipe(optional),
 }) {}
 
+export const PatchProviders = Schema.Record(Schema.String, Schema.NullOr(ConfigProvider.Info)).annotate({
+  identifier: "Config.PatchProviders",
+})
+export type PatchProviders = typeof PatchProviders.Type
+
 export const Patch = Schema.Struct({
   shell: Schema.NullOr(Schema.String).pipe(optional),
   agents: Schema.Struct({
@@ -127,6 +132,10 @@ export const Patch = Schema.Struct({
       model: Schema.NullOr(ConfigModel.Short).pipe(optional),
     }).pipe(optional),
   }).pipe(optional),
+  providers: PatchProviders.pipe(optional).annotate({
+    description:
+      "Custom provider entries to write. Each id is replaced whole; null removes the entry. Secrets such as API keys do not belong in these values.",
+  }),
 }).annotate({ identifier: "Config.Patch" })
 export interface Patch extends Schema.Schema.Type<typeof Patch> {}
 

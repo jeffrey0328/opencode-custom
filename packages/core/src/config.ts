@@ -7,6 +7,7 @@ import { isRecord } from "@opencode/util/record"
 import { applyEdits, modify, type ParseError, parse } from "jsonc-parser"
 import { Context, Effect, FiberHandle, FiberMap, Layer, Option, PubSub, Ref, Schema, Semaphore, Stream } from "effect"
 import { Directory, Document, Info, type Patch, type Entry, Event } from "@opencode/schema/config"
+import { ConfigProvider } from "@opencode/schema/config/provider"
 import { App } from "./app.js"
 import { Credential } from "./credential.js"
 import { FlagResolve } from "./flag/resolve.js"
@@ -538,8 +539,12 @@ export const layer = (options?: Options) =>
           const filepath =
             (yield* Effect.filter(candidates, fs.isFile)).at(-1) ?? path.join(directory, "opencode.jsonc")
           const text = (yield* fs.readFileStringSafe(filepath)) ?? "{}\n"
+          const customProviders = FlagResolve.resolve({ entries: configs, channel: app.channel, overrides })
+            .custom_providers.enabled
+          if (patch.providers !== undefined && !customProviders)
+            yield* Effect.logWarning("ignored config patch providers: the custom_providers flag is off")
           const updated = yield* Effect.try({
-            try: () => applyPatch(text, patch),
+            try: () => applyPatch(text, patch, customProviders),
             catch: (cause) => new FSUtil.FileSystemError({ method: "config.update", cause }),
           })
           yield* fs.writeWithDirs(filepath, updated.endsWith("\n") ? updated : `${updated}\n`)
@@ -612,10 +617,25 @@ export function configured(options?: Options) {
 
 export const node = configured()
 
-function applyPatch(text: string, patch: Patch) {
+function applyPatch(text: string, patch: Patch, customProviders: boolean) {
   const withShell = patch.shell !== undefined ? editConfigJson(text, ["shell"], patch.shell ?? undefined) : text
-  if (patch.agents?.title?.model === undefined) return withShell
-  return applyTitleModelPatch(withShell, patch.agents.title.model)
+  const withTitle =
+    patch.agents?.title?.model === undefined ? withShell : applyTitleModelPatch(withShell, patch.agents.title.model)
+  if (patch.providers === undefined || !customProviders) return withTitle
+  return applyProvidersPatch(withTitle, patch.providers)
+}
+
+function applyProvidersPatch(text: string, providers: NonNullable<Patch["providers"]>) {
+  const written = Object.entries(providers).reduce((current, [id, info]) => {
+    if (info !== null) return editConfigJson(current, ["providers", id], Schema.encodeSync(ConfigProvider.Info)(info))
+    // jsonc-parser throws when asked to delete from a parent that does not exist, so absent entries stay untouched.
+    const parsed: unknown = parse(current, [], { allowTrailingComma: true })
+    if (!isRecord(parsed) || !isRecord(parsed.providers) || !(id in parsed.providers)) return current
+    return editConfigJson(current, ["providers", id], undefined)
+  }, text)
+  const parsed: unknown = parse(written, [], { allowTrailingComma: true })
+  if (!isRecord(parsed) || !isRecord(parsed.providers) || Object.keys(parsed.providers).length > 0) return written
+  return editConfigJson(written, ["providers"], undefined)
 }
 
 function applyTitleModelPatch(text: string, model: string | null) {

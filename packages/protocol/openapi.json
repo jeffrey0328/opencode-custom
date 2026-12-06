@@ -18374,7 +18374,7 @@
             }
           }
         },
-        "description": "Patch supported fields in the highest-precedence global configuration document.",
+        "description": "Patch supported fields in the highest-precedence global configuration document. The `providers` field writes custom provider entries: each id is replaced whole, and `null` removes it. It edits the global file only, never a project or other configuration document.",
         "summary": "Update global configuration",
         "requestBody": {
           "content": {
@@ -20113,6 +20113,9 @@
               "browser_stream_tunnel": {
                 "type": "boolean"
               },
+              "custom_providers": {
+                "type": "boolean"
+              },
               "video_generate": {
                 "anyOf": [
                   {
@@ -20599,9 +20602,25 @@
               }
             },
             "additionalProperties": false
+          },
+          "providers": {
+            "$ref": "#/components/schemas/Config.PatchProviders"
           }
         },
         "additionalProperties": false
+      },
+      "Config.PatchProviders": {
+        "type": "object",
+        "additionalProperties": {
+          "anyOf": [
+            {
+              "$ref": "#/components/schemas/Config.ProviderEncoded"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
       },
       "Config.Plugin.EntryEncoded": {
         "type": "object",

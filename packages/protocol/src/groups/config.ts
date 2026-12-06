@@ -39,7 +39,8 @@ export const ConfigGroup = HttpApiGroup.make("server.config")
       OpenApi.annotations({
         identifier: "experimental.config.update",
         summary: "Update global configuration",
-        description: "Patch supported fields in the highest-precedence global configuration document.",
+        description:
+          "Patch supported fields in the highest-precedence global configuration document. The `providers` field writes custom provider entries: each id is replaced whole, and `null` removes it. It edits the global file only, never a project or other configuration document.",
       }),
     ),
   )
