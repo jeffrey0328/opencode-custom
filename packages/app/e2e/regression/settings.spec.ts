@@ -2622,6 +2622,125 @@ test("providers: switching Console accounts keeps the list until the new workspa
   expect(catalogReads).toHaveLength(1)
 })
 
+// A custom provider the global configuration declares, above the directory entry that marks the global file's end.
+const customProviderEntries = [
+  {
+    type: "document",
+    path: "/home/test/.config/opencode/opencode.jsonc",
+    info: {
+      shell: "/bin/zsh",
+      providers: {
+        acme: {
+          name: "Acme",
+          package: "@ai-sdk/openai-compatible",
+          settings: { baseURL: "https://acme.test/v1" },
+          models: { "acme-large": { name: "Acme Large" } },
+        },
+      },
+    },
+  },
+  { type: "directory", path: "/home/test/.config/opencode" },
+]
+
+const configPatch = (page: Page) =>
+  page.waitForRequest(
+    (request) => request.method() === "PATCH" && new URL(request.url()).pathname === "/api/experimental/config",
+  )
+
+test("providers: adding a custom provider lists it with its models", async ({ page }) => {
+  const { settings } = await open(page, { flags: { custom_providers: true } })
+
+  await settings.getByRole("tab", { name: "Providers", exact: true }).click()
+  const connected = settings.locator('[data-component="connected-providers-section"]')
+  await connected.getByRole("button", { name: "Add custom provider", exact: true }).click()
+
+  const dialog = page.getByRole("dialog", { name: "Add custom provider", exact: true })
+  await dialog.getByLabel("Display name", { exact: true }).fill("Acme")
+  await expect(dialog.getByLabel("Provider ID", { exact: true })).toHaveValue("acme")
+  await dialog.getByLabel("Request URL", { exact: true }).fill("https://acme.test/v1")
+  await dialog.getByRole("button", { name: "Add model", exact: true }).click()
+  await dialog.getByLabel("Model ID", { exact: true }).fill("acme-large")
+  await dialog.getByLabel("Display name (optional)", { exact: true }).fill("Acme Large")
+
+  const patched = configPatch(page)
+  await dialog.getByRole("button", { name: "Save", exact: true }).click()
+  expect((await patched).postDataJSON()).toEqual({
+    providers: {
+      acme: {
+        name: "Acme",
+        package: "@ai-sdk/openai-compatible",
+        settings: { baseURL: "https://acme.test/v1" },
+        models: { "acme-large": { name: "Acme Large" } },
+      },
+    },
+  })
+  await expect(dialog).toHaveCount(0)
+
+  const row = connected.locator(".settings-provider-row", { hasText: "Acme" })
+  await expect(row.getByText("Custom", { exact: true })).toBeVisible()
+  await expect(row.getByText("acme-large", { exact: true })).toBeVisible()
+})
+
+test("providers: editing a custom provider starts from its saved entry and updates its row", async ({ page }) => {
+  const { settings } = await open(page, { flags: { custom_providers: true }, configEntries: customProviderEntries })
+
+  await settings.getByRole("tab", { name: "Providers", exact: true }).click()
+  const row = settings.locator(".settings-provider-row", { hasText: "Acme" })
+  await row.getByRole("button", { name: "Custom provider options for Acme", exact: true }).click()
+  await page.getByRole("menuitem", { name: "Edit", exact: true }).click()
+
+  const dialog = page.getByRole("dialog", { name: "Edit custom provider", exact: true })
+  await expect(dialog.getByLabel("Display name", { exact: true })).toHaveValue("Acme")
+  await expect(dialog.getByLabel("Provider ID", { exact: true })).toHaveValue("acme")
+  await expect(dialog.getByLabel("Request URL", { exact: true })).toHaveValue("https://acme.test/v1")
+  await expect(dialog.getByLabel("Model ID", { exact: true })).toHaveValue("acme-large")
+  await expect(dialog.getByLabel("Display name (optional)", { exact: true })).toHaveValue("Acme Large")
+
+  await dialog.getByLabel("Display name", { exact: true }).fill("Acme Cloud")
+  const patched = configPatch(page)
+  await dialog.getByRole("button", { name: "Save", exact: true }).click()
+  await patched
+  await expect(dialog).toHaveCount(0)
+  await expect(settings.locator(".settings-provider-row", { hasText: "Acme Cloud" })).toBeVisible()
+})
+
+test("providers: deleting a custom provider removes its row and its saved key", async ({ page }) => {
+  const removed: string[] = []
+
+  page.on("request", (request) => {
+    const path = new URL(request.url()).pathname
+
+    if (request.method() === "DELETE" && path.startsWith("/api/credential/")) removed.push(path.split("/").at(-1)!)
+  })
+
+  const { settings } = await open(page, {
+    flags: { custom_providers: true },
+    configEntries: customProviderEntries,
+    integrations: [
+      {
+        id: "acme",
+        name: "Acme",
+        methods: [{ type: "key", label: "Manually enter API Key" }],
+        connections: [{ type: "credential", id: "cred_acme", label: "API key", method: "key" }],
+      },
+    ],
+  })
+
+  await settings.getByRole("tab", { name: "Providers", exact: true }).click()
+  const row = settings.locator(".settings-provider-row", { hasText: "Acme" })
+  await row.getByRole("button", { name: "Custom provider options for Acme", exact: true }).click()
+  await page.getByRole("menuitem", { name: "Delete", exact: true }).click()
+
+  const patched = configPatch(page)
+  await page
+    .getByRole("dialog", { name: "Delete Acme?", exact: true })
+    .getByRole("button", { name: "Delete", exact: true })
+    .click()
+  expect((await patched).postDataJSON()).toEqual({ providers: { acme: null } })
+  await expect(row).toHaveCount(0)
+  await expect.poll(() => removed).toEqual(["cred_acme"])
+})
+
 test("models: a Console provider picked on Providers opens its collapsed group, then the search types normally", async ({
   page,
 }) => {

@@ -1374,6 +1374,66 @@
   color: var(--v2-text-text-accent-hover);
 }
 
+.settings-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.settings-provider-actions {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 4px;
+}
+
+.settings-custom-provider-form {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  align-self: stretch;
+  width: 100%;
+}
+
+.settings-custom-provider-body {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 16px;
+  padding: 4px 16px 8px;
+  overflow-y: auto;
+}
+
+.settings-custom-provider-field {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.settings-custom-provider-label {
+  font-size: 13px;
+  font-weight: 530;
+  line-height: var(--line-height-compact);
+  color: var(--v2-text-text-base);
+}
+
+.settings-custom-provider-model {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 8px;
+}
+
+.settings-custom-provider-error {
+  font-size: 12px;
+  line-height: var(--line-height-compact);
+  color: var(--v2-state-fg-danger);
+}
+
 .settings-tab-header.settings-tab-header--stacked {
   display: flex;
   flex-direction: column;

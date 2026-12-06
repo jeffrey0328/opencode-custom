@@ -70,6 +70,8 @@ export interface MockServerConfig {
   // Without it, writes answer 501 MockUnsupported.
   onFileWrite?: (input: { path: string; directory: string; body: string }) => void
   configEntries?: unknown[]
+  // Feature flags `/api/experimental/flag` reports; none by default, as on a server that resolves none.
+  flags?: Resolvable<Record<string, boolean>>
   directory: string
   project: unknown
   // Replaces the `/api/project` inventory, which defaults to `[project]`. A location inside a listed project
@@ -626,6 +628,32 @@ function mockHandlers(
 ) {
   const noContent = Effect.succeed(HttpApiSchema.NoContent.make())
   const configEntries = config.configEntries ?? []
+  // The providers a config patch wrote, by id; `null` removes the entry the fixture declares.
+  const patched = new Map<string, unknown>()
+  const documents = () => withPatchedProviders(configEntries, patched)
+
+  // Every provider the configuration declares, as the server lists it in the catalog and gives it a key method.
+  const custom = () =>
+    Object.entries(Object.fromEntries(configuredProviders(documents()).map((item) => [item.id, item.info]))).map(
+      ([id, info]) => ({ id, info }),
+    )
+
+  const integrations = () => {
+    const declared = resolve(config.integrations ?? [])
+    const known = new Set(declared.filter(Predicate.isObject).map((item) => item.id))
+
+    return [
+      ...declared,
+      ...custom()
+        .filter((item) => !known.has(item.id))
+        .map((item) => ({
+          id: item.id,
+          name: Predicate.isString(item.info.name) ? item.info.name : item.id,
+          methods: [{ type: "key", label: "Manually enter API Key" }],
+          connections: [],
+        })),
+    ]
+  }
 
   // Without a persistent PTY config the mock is a server with a working daemon and no terminals, since the desktop
   // lists a session's terminals whenever its side panel renders.
@@ -823,7 +851,7 @@ function mockHandlers(
                 ? undefined
                 : { persistentPty: state.persistentPty.capability },
           }),
-        config: () => Effect.succeed(configEntries),
+        config: () => Effect.succeed(documents()),
         reference: () => Effect.succeed({ location: location(config), data: [] }),
         // `beforeAgentsResponse` holds the Location's agent list, as a cold Location does while its plugins activate.
         agent: (ctx) =>
@@ -843,18 +871,54 @@ function mockHandlers(
             }),
           ),
         provider: () =>
-          Effect.succeed({ location: location(config), data: currentProviders(resolve(config.provider)) }),
-        model: () => Effect.succeed({ location: location(config), data: currentModels(resolve(config.provider)) }),
+          Effect.sync(() => ({
+            location: location(config),
+            data: [
+              ...currentProviders(resolve(config.provider)),
+              ...custom().map((item) => ({
+                id: item.id,
+                name: Predicate.isString(item.info.name) ? item.info.name : item.id,
+                canonical: undefined,
+                integrationID: undefined,
+                package: Predicate.isString(item.info.package) ? item.info.package : item.id,
+                activation: "enabled",
+              })),
+            ],
+          })),
+        model: () =>
+          Effect.sync(() => ({
+            location: location(config),
+            data: [
+              ...currentModels(resolve(config.provider)),
+              ...custom().flatMap((item) => {
+                const models = Predicate.isObject(item.info.models) ? item.info.models : {}
+
+                return Object.entries(models).map(([id, model]) => ({
+                  id,
+                  modelID: id,
+                  providerID: item.id,
+                  name: Predicate.isObject(model) && Predicate.isString(model.name) ? model.name : id,
+                  capabilities: { tools: true, input: ["text"], output: ["text"] },
+                  variants: [],
+                  time: { released: Date.now() },
+                  cost: [{ input: 0, output: 0, cache: { read: 0, write: 0 } }],
+                  status: "active",
+                  enabled: true,
+                  limit: { context: 200_000, output: 32_000 },
+                }))
+              }),
+            ],
+          })),
         modelDefault: () =>
           Effect.succeed({ location: location(config), data: currentDefaultModel(resolve(config.provider)) }),
-        integrationList: () =>
-          Effect.sync(() => ({ location: location(config), data: resolve(config.integrations ?? []) })),
+        integrationList: () => Effect.sync(() => ({ location: location(config), data: integrations() })),
         integrationGet: (ctx) =>
           Effect.sync(() => ({
             location: location(config),
-            data: resolve(config.integrations ?? [])
-              .filter(Predicate.isObject)
-              .find((integration) => integration.id === ctx.params.integrationID) ?? {
+            data:
+              integrations()
+                .filter(Predicate.isObject)
+                .find((integration) => integration.id === ctx.params.integrationID) ?? {
               id: ctx.params.integrationID,
               name: ctx.params.integrationID,
               methods: [{ type: "key", label: "API key" }],
@@ -968,14 +1032,29 @@ function mockHandlers(
             canonical: projectSeed(config)?.canonical ?? config.directory,
           }),
         configShells: () => Effect.succeed(config.shells ?? []),
-        configUpdate: () => noContent,
+        // Like the server, a `providers` patch writes the global file and reloads the configuration it answers with.
+        configUpdate: (ctx) =>
+          Effect.sync(() => {
+            for (const [id, info] of Object.entries(ctx.payload.providers ?? {})) patched.set(id, info)
+            state.emit([
+              {
+                id: `evt_config_updated_${patched.size}_${Date.now()}`,
+                type: "config.updated",
+                created: Date.now(),
+                location: { directory: requestDirectory(config, ctx.request) },
+                data: {},
+              },
+            ])
+          }).pipe(Effect.andThen(noContent)),
         websearchProviders: () =>
           Effect.sync(() => ({ location: location(config), data: resolve(config.websearchProviders ?? []) })),
-        // No scenario signs in to an OpenCode Console workspace, so none has usage limits.
+        // No scenario turns on a usage limit, so none has one.
         usageLimits: () => Effect.succeed({ location: location(config), data: null }),
-        // No scenario turns on a feature flag, so every flag is off.
         flagList: (ctx) =>
-          Effect.sync(() => ({ location: location(config, requestDirectory(config, ctx.request)), data: {} })),
+          Effect.sync(() => ({
+            location: location(config, requestDirectory(config, ctx.request)),
+            data: resolve(config.flags ?? {}),
+          })),
         // No scenario runs background jobs (Code Mode scripts or subagent work), so none is running.
         jobList: () => Effect.succeed({ data: [] }),
         automationList: (ctx) =>
@@ -1613,6 +1692,37 @@ function projectSeed(config: MockServerConfig) {
 // Every field of the configured project, for answers that echo it.
 function projectFields(config: MockServerConfig) {
   return Predicate.isObject(config.project) ? config.project : undefined
+}
+
+// The configuration documents with the providers a config patch wrote. A patch reaches the global file only, so the
+// documents above the first directory entry carry it, as they do on the server.
+function withPatchedProviders(entries: readonly unknown[], patched: ReadonlyMap<string, unknown>) {
+  const boundary = entries.findIndex((entry) => Predicate.isObject(entry) && entry.type === "directory")
+  const global = boundary === -1 ? entries : entries.slice(0, boundary)
+
+  return entries.map((entry) => {
+    if (!global.includes(entry) || !Predicate.isObject(entry) || !Predicate.isObject(entry.info)) return entry
+    const declared = Predicate.isObject(entry.info.providers) ? entry.info.providers : {}
+
+    const providers = Object.fromEntries(
+      [...new Map([...Object.entries(declared), ...patched])].filter(([, value]) => value !== null),
+    )
+
+    // A document that declares nothing and that no patch touched answers as the fixture wrote it.
+    if (!Predicate.hasProperty(entry.info, "providers") && Object.keys(providers).length === 0) return entry
+
+    return { ...entry, info: { ...entry.info, providers } }
+  })
+}
+
+// Every provider the documents declare, highest-precedence document last.
+function configuredProviders(entries: readonly unknown[]) {
+  return entries.flatMap((entry) => {
+    if (!Predicate.isObject(entry) || entry.type !== "document" || !Predicate.isObject(entry.info)) return []
+    const declared = Predicate.isObject(entry.info.providers) ? entry.info.providers : {}
+
+    return Object.entries(declared).flatMap(([id, info]) => (Predicate.isObject(info) ? [{ id, info }] : []))
+  })
 }
 
 function currentProviders(catalog: MockProviderCatalog) {

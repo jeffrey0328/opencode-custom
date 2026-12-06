@@ -241,6 +241,8 @@ const Group = HttpApiGroup.make("mock")
             title: Schema.optional(Schema.Struct({ model: Schema.optional(Schema.NullOr(Schema.String)) })),
           }),
         ),
+        // Each id is replaced whole; `null` removes the entry. The handler applies it to the config fixture.
+        providers: Schema.optional(Schema.Record(Schema.String, Schema.NullOr(Schema.Unknown))),
       }),
       success: HttpApiSchema.NoContent,
     }),

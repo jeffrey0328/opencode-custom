@@ -4,6 +4,9 @@ export type DisconnectFailure =
   | { readonly kind: "no-credentials" }
   | { readonly kind: "request"; readonly error: unknown }
 
+/** A custom provider removal the server refused; the provider is still in the configuration. */
+export type CustomDeleteFailure = { readonly kind: "request"; readonly error: unknown }
+
 export type ProviderRowState =
   | { readonly status: "connected" }
   | {
@@ -12,6 +15,14 @@ export type ProviderRowState =
       readonly integrationID: string
       readonly providerName: string
       /** Whether the server catalog still lists the provider, so a confirmed removal knows whether to keep hiding it. */
+      readonly inCatalog: boolean
+    }
+  // The configuration patch and the credential cleanup are on their way; a reconnect does not bring the row back.
+  | {
+      readonly status: "deleting"
+      readonly attempt: number
+      readonly integrationID: string
+      readonly providerName: string
       readonly inCatalog: boolean
     }
   // The server confirmed the removal but its catalog still lists the provider.
@@ -95,6 +106,14 @@ export type SettingsProvidersEvent<T = unknown> =
     }
   | { readonly type: "disconnect.succeeded"; readonly attempt: number }
   | { readonly type: "disconnect.failed"; readonly attempt: number; readonly reason: DisconnectFailure }
+  | {
+      readonly type: "custom.delete.requested"
+      readonly providerID: string
+      readonly integrationID: string
+      readonly providerName: string
+    }
+  | { readonly type: "custom.delete.succeeded"; readonly attempt: number }
+  | { readonly type: "custom.delete.failed"; readonly attempt: number; readonly reason: CustomDeleteFailure }
   | { readonly type: "provider.reconnected"; readonly providerID: string }
   | { readonly type: "catalog.synced"; readonly providerIDs: readonly string[] }
 
@@ -117,8 +136,18 @@ export type SettingsProvidersEffect =
       readonly final: boolean
     }
   | { readonly type: "disconnect.run"; readonly attempt: number; readonly integrationID: string }
+  | {
+      readonly type: "custom.delete.run"
+      readonly attempt: number
+      readonly providerID: string
+      readonly integrationID: string
+    }
+  /** The catalogs a confirmed custom provider removal changed. */
+  | { readonly type: "catalog.reload" }
   | { readonly type: "toast.disconnected"; readonly providerName: string }
+  | { readonly type: "toast.deleted"; readonly providerName: string }
   | { readonly type: "toast.failed"; readonly providerName: string; readonly reason: DisconnectFailure }
+  | { readonly type: "toast.delete-failed"; readonly providerName: string; readonly reason: CustomDeleteFailure }
 
 export type SettingsProvidersTransition<T = unknown> = {
   readonly state: SettingsProvidersState<T>
@@ -228,11 +257,20 @@ export function transitionSettingsProviders<T>(
 
   if (event.type === "disconnect.failed") return settled(state, event.attempt, event.reason)
 
+  if (event.type === "custom.delete.requested") return deleteRequested(state, event)
+
+  if (event.type === "custom.delete.succeeded") return deleteSettled(state, event.attempt, undefined)
+
+  if (event.type === "custom.delete.failed") return deleteSettled(state, event.attempt, event.reason)
+
   if (event.type === "provider.reconnected")
     return {
-      state: update(state, (id, row) =>
-        id === event.providerID || row.integrationID === event.providerID ? CONNECTED : row,
-      ),
+      state: update(state, (id, row) => {
+        // A provider the configuration patch is removing stays hidden; the patch outlives the reconnect.
+        if (row.status === "deleting") return row
+
+        return id === event.providerID || row.integrationID === event.providerID ? CONNECTED : row
+      }),
       effects: [],
     }
 
@@ -353,5 +391,66 @@ function update<T>(
     rows: Object.fromEntries(
       entries.flatMap(([id, , row]) => (row.status === "connected" ? [] : [[id, row] as const])),
     ),
+  }
+}
+
+function deleteRequested<T>(
+  state: SettingsProvidersState<T>,
+  event: Extract<SettingsProvidersEvent<T>, { type: "custom.delete.requested" }>,
+): SettingsProvidersTransition<T> {
+  if (providerRow(state, event.providerID).status !== "connected") return { state, effects: [] }
+  const attempt = state.nextAttempt
+
+  return {
+    state: {
+      ...state,
+      rows: {
+        ...state.rows,
+        [event.providerID]: {
+          status: "deleting",
+          attempt,
+          integrationID: event.integrationID,
+          providerName: event.providerName,
+          inCatalog: true,
+        },
+      },
+      nextAttempt: attempt + 1,
+    },
+    effects: [
+      {
+        type: "custom.delete.run",
+        attempt,
+        providerID: event.providerID,
+        integrationID: event.integrationID,
+      },
+    ],
+  }
+}
+
+function deleteSettled<T>(
+  state: SettingsProvidersState<T>,
+  attempt: number,
+  failure: CustomDeleteFailure | undefined,
+): SettingsProvidersTransition<T> {
+  const current = Object.values(state.rows).find((row) => row.status === "deleting" && row.attempt === attempt)
+
+  if (current?.status !== "deleting") return { state, effects: [] }
+
+  return {
+    state: update(state, (_, row) => {
+      if (row.status !== "deleting" || row.attempt !== attempt) return row
+
+      if (failure || !row.inCatalog) return CONNECTED
+
+      return { status: "removed", integrationID: row.integrationID }
+    }),
+    effects: [
+      ...(failure
+        ? [{ type: "toast.delete-failed" as const, providerName: current.providerName, reason: failure }]
+        : [
+            { type: "toast.deleted" as const, providerName: current.providerName },
+            { type: "catalog.reload" as const },
+          ]),
+    ],
   }
 }

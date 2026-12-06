@@ -20,6 +20,15 @@ const opencode = { id: "opencode" }
 
 const consoleGoogle = { id: "console-google" }
 
+const acme = { id: "acme" }
+
+const deleteAcme: SettingsProvidersEvent<Item> = {
+  type: "custom.delete.requested",
+  providerID: "acme",
+  integrationID: "acme",
+  providerName: "Acme",
+}
+
 const disconnectOpenAI: SettingsProvidersEvent<Item> = {
   type: "disconnect.requested",
   providerIDs: ["openai"],
@@ -267,4 +276,57 @@ test("a disconnect toast still reports while the list is held", () => {
 
   expect(result.state.status).toBe("holding")
   expect(result.effects.at(-1)).toEqual({ type: "toast.disconnected", providerName: "OpenAI" })
+})
+
+test("a custom provider hides while its removal runs and stays hidden once the server confirms it", () => {
+  const deleting = replay([deleteAcme])
+
+  expect(connectedProviders(deleting.state, [acme])).toEqual([])
+  expect(deleting.effects).toEqual([
+    { type: "custom.delete.run", attempt: 1, providerID: "acme", integrationID: "acme" },
+  ])
+
+  const removed = replay([deleteAcme, { type: "custom.delete.succeeded", attempt: 1 }])
+
+  expect(providerRow(removed.state, "acme").status).toBe("removed")
+  expect(connectedProviders(removed.state, [acme])).toEqual([])
+  expect(removed.effects.slice(1)).toEqual([
+    { type: "toast.deleted", providerName: "Acme" },
+    { type: "catalog.reload" },
+  ])
+})
+
+test("a reconnect does not bring back a custom provider the configuration patch is removing", () => {
+  const deleting = replay([deleteAcme]).state
+  const reconnected = transitionSettingsProviders(deleting, { type: "provider.reconnected", providerID: "acme" })
+
+  expect(reconnected).toEqual({ state: deleting, effects: [] })
+
+  const settled = transitionSettingsProviders(reconnected.state, { type: "custom.delete.succeeded", attempt: 1 })
+
+  expect(providerRow(settled.state, "acme").status).toBe("removed")
+  expect(settled.effects).toEqual([
+    { type: "toast.deleted", providerName: "Acme" },
+    { type: "catalog.reload" },
+  ])
+})
+
+test("a refused custom removal returns the row, and a second one while the first runs starts nothing", () => {
+  const error = new Error("offline")
+
+  const failed = replay([
+    deleteAcme,
+    { type: "custom.delete.failed", attempt: 1, reason: { kind: "request", error } },
+  ])
+
+  expect(providerRow(failed.state, "acme")).toEqual({ status: "connected" })
+  expect(failed.effects.at(-1)).toEqual({
+    type: "toast.delete-failed",
+    providerName: "Acme",
+    reason: { kind: "request", error },
+  })
+
+  const deleting = replay([deleteAcme]).state
+
+  expect(transitionSettingsProviders(deleting, deleteAcme)).toEqual({ state: deleting, effects: [] })
 })

@@ -10,7 +10,7 @@ import { showToast } from "@/shell/notifications/toast"
 import { popularProviders, useProviders } from "@/providers/catalog/providers"
 import { consoleProviderGroup } from "@/providers/catalog/console"
 import { useIntegrations } from "@/providers/catalog/integrations"
-import { createEffect, createMemo, createSignal, on, untrack, type Component, For, type JSX, Show } from "solid-js"
+import { createEffect, createMemo, createSignal, on, onCleanup, untrack, type Component, For, type JSX, Show } from "solid-js"
 import { useLanguage } from "@/runtime/i18n/language"
 import { useServerSDK } from "@/runtime/server/client"
 import { formatServerError } from "@/runtime/server/errors"
@@ -18,9 +18,13 @@ import { CONSOLE_INTEGRATION } from "@/providers/connect/dialog-machine"
 import { DialogConnectProvider, useProviderConnectController } from "@/providers/connect/dialog"
 import { ProviderModelIcon } from "@/providers/models/provider-group"
 import { SettingsList } from "@/settings/list"
+import { useData } from "@/runtime/server/current"
+import { createExtensionLoad } from "@/settings/extension-load"
 import { activeProviderAccount, providerAccounts, type ProviderAccount } from "./accounts"
 import { AccountNameInput } from "./account-name"
 import { useProviderAccountActions } from "./account-actions"
+import { customProviderDefinition, customProviderIDs, projectProviderIDs } from "./custom"
+import { DialogCustomProvider } from "./custom-form"
 import {
   availableProviders,
   connectedProviders,
@@ -55,6 +59,7 @@ export const SettingsProviders: Component<{
   const dialog = useDialog()
   const language = useLanguage()
   const serverSdk = useServerSDK()
+  const data = useData()
   const providers = useProviders(() => props.directory)
   const integrations = useIntegrations(() => props.directory)
   const providerConnect = useProviderConnectController()
@@ -63,6 +68,34 @@ export const SettingsProviders: Component<{
   const [consoleExpanded, setConsoleExpanded] = createSignal(false)
   const [pageState, setPageState] = createSignal(createSettingsProvidersState<ProviderItem>())
   const accountView = createMemo(() => providerAccountView(pageState()))
+
+  // The server reports which flags it resolved; Settings opens without a workspace Location, so nothing synced them.
+  createEffect(() => {
+    if (serverSdk.connection.status() !== "connected") return
+    void data.location.flags.sync().catch(() => undefined)
+  })
+
+  const customEnabled = createMemo(() => data.location.flag("custom_providers"))
+
+  // The configuration documents decide which providers this page may edit, so a patch the server applied is read again.
+  const configEntries = createExtensionLoad({
+    key: () => `${serverSdk.scope}\0${props.directory ?? ""}`,
+    task: (_, signal) =>
+      serverSdk.api.config.get(props.directory ? { location: { directory: props.directory } } : undefined, { signal }),
+  })
+
+  onCleanup(serverSdk.event.on("config.updated", () => configEntries.invalidate()))
+
+  const entries = createMemo(() => {
+    const current = configEntries.view()
+
+    return current.status === "ready" ? current.value : []
+  })
+
+  const customIDs = createMemo(() => customProviderIDs(entries()))
+  const projectIDs = createMemo(() => projectProviderIDs(entries()))
+  const isCustom = (item: ProviderItem) => customEnabled() && customIDs().includes(item.id)
+  const isProject = (item: ProviderItem) => customEnabled() && projectIDs().includes(item.id)
 
   const dispatch = (event: SettingsProvidersEvent<ProviderItem>) => {
     const result = transitionSettingsProviders(untrack(pageState), event)
@@ -139,6 +172,54 @@ export const SettingsProviders: Component<{
         .catch((error) =>
           dispatch({ type: "disconnect.failed", attempt: effect.attempt, reason: { kind: "request", error } }),
         )
+
+      return
+    }
+
+    if (effect.type === "custom.delete.run") {
+      const location = props.directory ? { directory: props.directory } : undefined
+
+      // The configuration drops the provider first; only then do the credentials it left behind go.
+      void serverSdk.api.experimental.config
+        .update({ providers: { [effect.providerID]: null } })
+        .then(async () => {
+          const integration = await serverSdk.api.integration.get({ integrationID: effect.integrationID, location })
+          const credentials = integration.data?.connections.filter((item) => item.type === "credential") ?? []
+
+          await Promise.all(
+            credentials.map((credential) => serverSdk.api.credential.remove({ credentialID: credential.id })),
+          )
+          dispatch({ type: "custom.delete.succeeded", attempt: effect.attempt })
+        })
+        .catch((error) =>
+          dispatch({ type: "custom.delete.failed", attempt: effect.attempt, reason: { kind: "request", error } }),
+        )
+
+      return
+    }
+
+    if (effect.type === "catalog.reload") {
+      void accountActions.refresh().catch(() => undefined)
+
+      return
+    }
+
+    if (effect.type === "toast.deleted") {
+      showToast({
+        variant: "success",
+        icon: "circle-check",
+        title: language.t("settings.providers.custom.toast.deleted.title", { provider: effect.providerName }),
+        description: language.t("settings.providers.custom.toast.deleted.description"),
+      })
+
+      return
+    }
+
+    if (effect.type === "toast.delete-failed") {
+      showToast({
+        title: language.t("common.requestFailed"),
+        description: formatServerError(effect.reason.error, language.t),
+      })
 
       return
     }
@@ -272,6 +353,8 @@ export const SettingsProviders: Component<{
   }
 
   const type = (item: ProviderItem) => {
+    if (isCustom(item)) return language.t("settings.providers.tag.custom")
+
     const current = source(item)
 
     if (current === "env") return language.t("settings.providers.tag.environment")
@@ -299,6 +382,13 @@ export const SettingsProviders: Component<{
   const canManageAccounts = (item: ProviderItem) => providerAccounts(integration(item)).length > 0
 
   const note = (id: string) => PROVIDER_NOTES.find((item) => item.match(id))?.key
+
+  // The models a custom provider declares, listed under its name.
+  const customModels = (item: ProviderItem) =>
+    Object.keys(customProviderDefinition(entries(), item.id)?.models ?? {}).join(", ")
+
+  const projectHint = (item: ProviderItem) =>
+    isProject(item) ? language.t("settings.providers.custom.project.tooltip") : undefined
 
   const disconnect = (item: ProviderItem, name: string) => {
     const group = consoleGroup()?.root.id === item.id ? consoleGroup() : undefined
@@ -361,6 +451,106 @@ export const SettingsProviders: Component<{
         }
       />
     ))
+
+  const addCustom = () =>
+    void dialog.push(() => <DialogCustomProvider directory={props.directory} mode="add" />)
+
+  const editCustom = (provider: ProviderItem) =>
+    void dialog.push(() => (
+      <DialogCustomProvider
+        directory={props.directory}
+        mode="edit"
+        providerID={provider.id}
+        definition={customProviderDefinition(entries(), provider.id)}
+      />
+    ))
+
+  const deleteCustom = (provider: ProviderItem, name: string) =>
+    void dialog.push(() => (
+      <DialogConfirmProviderRemoval
+        title={language.t("settings.providers.custom.delete.title", { provider: name })}
+        description={language.t("settings.providers.custom.delete.description")}
+        action={language.t("settings.providers.custom.delete")}
+        onConfirm={() =>
+          dispatch({
+            type: "custom.delete.requested",
+            providerID: provider.id,
+            integrationID: provider.integrationID ?? provider.id,
+            providerName: name,
+          })
+        }
+      />
+    ))
+
+  function CustomProviderMenu(menuProps: { provider: ProviderItem; name: string }) {
+    return (
+      <Menu placement="bottom-end" gutter={6}>
+        <Menu.Trigger
+          as={IconButton}
+          variant="ghost-muted"
+          size="large"
+          icon={<Icon name="settings-gear" />}
+          aria-label={language.t("settings.providers.custom.actions", { provider: menuProps.name })}
+        />
+        <Menu.Portal>
+          <Menu.Content>
+            <Menu.Item onSelect={() => editCustom(menuProps.provider)}>
+              <Icon name="edit" class="shrink-0" />
+              {language.t("settings.providers.custom.edit")}
+            </Menu.Item>
+            <Menu.Item onSelect={() => deleteCustom(menuProps.provider, menuProps.name)}>
+              <Icon name="trash" class="shrink-0" />
+              {language.t("settings.providers.custom.delete")}
+            </Menu.Item>
+          </Menu.Content>
+        </Menu.Portal>
+      </Menu>
+    )
+  }
+
+  function RowControls(rowProps: { provider: ProviderItem }) {
+    return (
+      <Show
+        when={canManageAccounts(rowProps.provider)}
+        fallback={
+          <Show
+            when={canDisconnect(rowProps.provider)}
+            fallback={
+              // A custom provider without a key is connected by its configuration entry, not by the environment.
+              <Show when={!isCustom(rowProps.provider)}>
+                <span class="settings-provider-env-hint">
+                  {language.t("settings.providers.connected.environmentDescription")}
+                </span>
+              </Show>
+            }
+          >
+            <Button
+              size="normal"
+              variant="ghost-muted"
+              onClick={() => disconnect(rowProps.provider, rowProps.provider.name)}
+            >
+              {language.t("common.disconnect")}
+            </Button>
+          </Show>
+        }
+      >
+        <Show when={activeProviderAccount(integration(rowProps.provider))?.status}>
+          {(status) => (
+            <Button
+              size="normal"
+              variant="ghost-muted"
+              class="text-[var(--v2-state-fg-warning)]"
+              title={status().message}
+              onClick={() => connect(rowProps.provider.id)}
+            >
+              {language.t("dialog.provider.needsSignIn")}
+            </Button>
+          )}
+        </Show>
+        <AccountMenu provider={rowProps.provider} />
+      </Show>
+    )
+  }
 
   function AccountMenu(menuProps: { provider: ProviderItem; name?: string }) {
     const accounts = () => providerAccounts(integration(menuProps.provider))
@@ -490,7 +680,19 @@ export const SettingsProviders: Component<{
 
       <div class="settings-tab-body settings-tab-body--sectioned settings-providers">
         <div class="settings-section" data-component="connected-providers-section">
-          <h3 class="settings-section-title">{language.t("settings.providers.section.connected")}</h3>
+          <Show
+            when={customEnabled()}
+            fallback={
+              <h3 class="settings-section-title">{language.t("settings.providers.section.connected")}</h3>
+            }
+          >
+            <div class="settings-section-header">
+              <h3 class="settings-section-title">{language.t("settings.providers.section.connected")}</h3>
+              <Button size="normal" variant="neutral" icon="plus" onClick={addCustom}>
+                {language.t("settings.providers.custom.add")}
+              </Button>
+            </div>
+          </Show>
           <SettingsList variant="catalog">
             <Show
               when={displayed().length > 0}
@@ -508,42 +710,34 @@ export const SettingsProviders: Component<{
                           <div class="settings-provider-lead">
                             <ProviderModelIcon provider={item} class="settings-provider-icon shrink-0" />
 
-                            <div class="settings-provider-main">
-                              <span class="settings-provider-name truncate">{item.name}</span>
-                              <Badge>{type(item)}</Badge>
-                            </div>
+                            <Show
+                              when={isCustom(item)}
+                              fallback={
+                                <div class="settings-provider-main">
+                                  <span class="settings-provider-name truncate">{item.name}</span>
+                                  <Badge title={projectHint(item)}>{type(item)}</Badge>
+                                </div>
+                              }
+                            >
+                              <div class="settings-provider-copy">
+                                <div class="settings-provider-main">
+                                  <span class="settings-provider-name truncate">{item.name}</span>
+                                  <Badge>{type(item)}</Badge>
+                                </div>
+                                <Show when={customModels(item)}>
+                                  {(models) => <p class="settings-provider-description">{models()}</p>}
+                                </Show>
+                              </div>
+                            </Show>
                           </div>
                           <Show
-                            when={canManageAccounts(item)}
-                            fallback={
-                              <Show
-                                when={canDisconnect(item)}
-                                fallback={
-                                  <span class="settings-provider-env-hint">
-                                    {language.t("settings.providers.connected.environmentDescription")}
-                                  </span>
-                                }
-                              >
-                                <Button size="normal" variant="ghost-muted" onClick={() => disconnect(item, item.name)}>
-                                  {language.t("common.disconnect")}
-                                </Button>
-                              </Show>
-                            }
+                            when={isCustom(item)}
+                            fallback={<RowControls provider={item} />}
                           >
-                            <Show when={activeProviderAccount(integration(item))?.status}>
-                              {(status) => (
-                                <Button
-                                  size="normal"
-                                  variant="ghost-muted"
-                                  class="text-[var(--v2-state-fg-warning)]"
-                                  title={status().message}
-                                  onClick={() => connect(item.id)}
-                                >
-                                  {language.t("dialog.provider.needsSignIn")}
-                                </Button>
-                              )}
-                            </Show>
-                            <AccountMenu provider={item} />
+                            <div class="settings-provider-actions">
+                              <RowControls provider={item} />
+                              <CustomProviderMenu provider={item} name={item.name} />
+                            </div>
                           </Show>
                         </div>
                       }
