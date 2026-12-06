@@ -2,7 +2,7 @@ import type { ProviderAccount } from "@/settings/providers/accounts"
 import { consoleProviderGroup } from "@/providers/catalog/console"
 import { isFreeModel } from "./models"
 
-type Model = { id: string; provider: { id: string; name: string; integrationID?: string }; cost?: { input: number } }
+type Model = Parameters<typeof isFreeModel>[0]
 
 type Group<M> = { category: string; items: M[] }
 
@@ -32,17 +32,15 @@ export function splitFreeModels<M extends Parameters<typeof isFreeModel>[0]>(gro
 }
 
 /**
- * `list`: the section is Favorites, Recent or Free instead of a provider. `workspace`: the section is one provider of
+ * `list`: the section is Free instead of a provider. `workspace`: the section is one provider of
  * the Console workspace's OpenCode group, which its `lead` section heads.
  */
 export type PickerSection<M> = {
   key: string
-  list?: "favorite" | "recent" | "free"
+  list?: "free"
   workspace?: "lead" | "sub"
   items: readonly M[]
 }
-
-const modelKey = (model: Model) => `${model.provider.id}:${model.id}`
 
 // Within the workspace's group, OpenCode's own models come first and Go's next; the rest keep their order.
 function rank(providerID: string) {
@@ -54,46 +52,21 @@ function rank(providerID: string) {
 }
 
 /**
- * The model picker's sections in display order. Favorites and Recent lead until a search narrows the list, and their
- * models leave their provider. The Console workspace's providers list together as one OpenCode group at the first
+ * The model picker's sections in display order. The Console workspace's providers list together at the first
  * one's position: OpenCode's own paid models, then Go's, then the workspace's other providers. Free models leave their
  * provider for a group of their own, always last.
  */
 export function pickerSections<M extends Model>(input: {
   /** Provider groups in the order the picker lists providers. */
   groups: readonly Group<M>[]
-  /** Every listed model, so a search that hides the workspace root keeps its providers together. */
-  all: readonly M[]
-  favorites: readonly M[]
-  recent: readonly M[]
-  searching: boolean
+  /** The full Console group, even when its root has no visible models. */
+  managed: ReturnType<typeof consoleProviderGroup>
 }): PickerSection<M>[] {
-  const available = input.searching ? undefined : new Set(input.groups.flatMap((group) => group.items.map(modelKey)))
-
-  const favorites = available ? input.favorites.filter((item) => available.has(modelKey(item))) : []
-  const favored = new Set(favorites.map(modelKey))
-
-  const recent = available
-    ? input.recent.filter((item) => available.has(modelKey(item)) && !favored.has(modelKey(item)))
-    : []
-
-  const listed = new Set([...favored, ...recent.map(modelKey)])
-
-  const split = splitFreeModels(
-    input.groups.map((group) => ({ ...group, items: group.items.filter((item) => !listed.has(modelKey(item))) })),
-  )
-
-  const managed = new Set(
-    consoleProviderGroup([
-      ...new Map(input.all.map((item) => [item.provider.id, item.provider])).values(),
-    ])?.providers.map((provider) => provider.id),
-  )
-
+  const split = splitFreeModels(input.groups)
+  const managed = new Set(input.managed?.providers.map((provider) => provider.id))
   const first = split.groups.findIndex((group) => managed.has(group.category))
 
   return [
-    ...(favorites.length > 0 ? [{ key: "favorite", list: "favorite" as const, items: favorites }] : []),
-    ...(recent.length > 0 ? [{ key: "recent", list: "recent" as const, items: recent }] : []),
     ...split.groups.flatMap((group, index) => {
       if (!managed.has(group.category)) return [{ key: group.category, items: group.items }]
 

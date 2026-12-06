@@ -1,45 +1,43 @@
-import type { Locator } from "@playwright/test"
 import { expect, test } from "../../lab/playwright/test"
 
-// The list's scroll position, read from its scrolling viewport.
-const scrollTop = (list: Locator) =>
-  list.evaluate((element) => element.closest<HTMLElement>('[data-slot="search-list-scroll"]')?.scrollTop ?? NaN)
-
-const frames = (list: Locator) =>
-  list.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
-
-test("unfavoriting a model from its flyout keeps the list where it is", async ({ mount, page }) => {
+test("a provider's long model list starts at the top when reopened", async ({ mount, page }) => {
   await mount("app-dialog-model-selector--long-list")
-  const list = page.getByRole("dialog").getByRole("listbox")
-  // The second favorite, so the pointer has to take the highlight. Its own group is far below the fold.
-  const favorite = list.getByRole("group", { name: "Favorites" }).getByRole("option", { name: /Zeta Model 24/ })
+  const picker = page.getByRole("dialog")
+  const search = picker.getByRole("combobox", { name: "Search models", exact: true })
+  const zeta = picker.getByRole("option", { name: "Zeta 24 models", exact: true })
 
-  await expect(favorite).toBeVisible()
-  expect(await scrollTop(list)).toBe(0)
+  await zeta.click()
+  const first = picker.getByRole("option", { name: /^Zeta Model 1(?: |$)/ })
+  const last = picker.getByRole("option", { name: /^Zeta Model 9(?: |$)/ })
+  await expect(first).toBeInViewport()
+  await expect(last).not.toBeInViewport()
+  await search.press("End")
+  await expect(last).toBeInViewport()
+  await expect(last).toHaveAttribute("aria-selected", "true")
 
-  await favorite.hover({ position: { x: 24, y: 6 } })
-  await favorite.hover({ position: { x: 40, y: 10 } })
-  await page.getByRole("menuitem", { name: /Unfavorite/ }).click()
-
-  await expect(list.getByRole("group", { name: "Favorites" }).getByRole("option")).toHaveCount(1)
-  // A reveal would run on the next frame.
-  await frames(list)
-  expect(await scrollTop(list)).toBe(0)
+  await picker.getByRole("button", { name: "Back to providers", exact: true }).click()
+  await zeta.click()
+  await expect(first).toBeInViewport()
+  await expect(first).toHaveAttribute("aria-selected", "true")
+  await expect(last).not.toBeInViewport()
 })
 
-test("unfavoriting from the keyboard follows the model to its group", async ({ mount, page }) => {
-  await mount("app-dialog-model-selector--long-list")
-  const list = page.getByRole("dialog").getByRole("listbox")
-  const search = page.getByRole("combobox", { name: "Search models" })
+test("saved favorites and recent models stay in their providers and the flyout offers variants only", async ({
+  mount,
+  page,
+}) => {
+  await mount("app-dialog-model-selector--favorites")
+  const picker = page.getByRole("dialog")
+  const sonnet = picker.getByRole("option", { name: /^Claude Sonnet 5/ })
+  const opus = picker.getByRole("option", { name: /^Claude Opus 5\.5/ })
 
-  await expect(list.getByRole("group", { name: "Favorites" }).getByRole("option")).toHaveCount(2)
-  await search.press("ArrowDown")
-  await expect(list.getByRole("option", { name: /Zeta Model 24/, selected: true })).toBeVisible()
-  await search.press("ControlOrMeta+f")
-
-  await expect(list.getByRole("group", { name: "Favorites" }).getByRole("option")).toHaveCount(1)
-  await expect(
-    list.getByRole("group", { name: "Zeta" }).getByRole("option", { name: /Zeta Model 24/ }),
-  ).toBeInViewport()
-  expect(await scrollTop(list)).toBeGreaterThan(0)
+  await expect(picker.getByRole("listbox", { name: "Model providers", exact: true })).toBeVisible()
+  await expect(sonnet).toHaveCount(0)
+  await expect(opus).toHaveCount(0)
+  await picker.getByRole("option", { name: "Anthropic 1 model", exact: true }).click()
+  await expect(sonnet).toHaveCount(1)
+  await expect(opus).toHaveCount(0)
+  await sonnet.hover()
+  await expect(picker.getByRole("menuitemradio")).toHaveText(["Default", "thinking"])
+  await expect(picker.getByRole("menuitem", { name: /Favorite/i })).toHaveCount(0)
 })

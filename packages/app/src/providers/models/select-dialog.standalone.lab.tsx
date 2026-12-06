@@ -102,7 +102,7 @@ const models: LabModel[] = [
   }),
 ]
 
-// Enough rows under one provider that the list scrolls, below the favorite's own group.
+// Enough rows under Zeta to scroll through a provider's model list.
 const manyModels: LabModel[] = [
   ...models,
   ...Array.from({ length: 24 }, (_, index) =>

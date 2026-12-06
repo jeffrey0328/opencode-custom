@@ -1,3 +1,60 @@
+type BrowseView = { readonly type: "providers" } | { readonly type: "models"; readonly providerID: string }
+
+export type ModelPickerState =
+  | { readonly type: "browsing"; readonly view: BrowseView }
+  | {
+      readonly type: "searching"
+      readonly view: BrowseView
+      readonly query: string
+      readonly input: "query" | "results"
+    }
+
+export type ModelPickerEvent =
+  | { readonly type: "dialog.opened" }
+  | { readonly type: "provider.opened"; readonly providerID: string }
+  | { readonly type: "list.back" }
+  | { readonly type: "search.changed"; readonly query: string }
+  | { readonly type: "search.navigated" }
+
+export function createModelPickerState(): ModelPickerState {
+  return { type: "browsing", view: { type: "providers" } }
+}
+
+export function transitionModelPicker(state: ModelPickerState, event: ModelPickerEvent): ModelPickerState {
+  switch (event.type) {
+    case "dialog.opened":
+      return state.type === "browsing" && state.view.type === "providers" ? state : createModelPickerState()
+    case "provider.opened":
+      if (state.type !== "browsing" || state.view.type !== "providers") return state
+
+      return { type: "browsing", view: { type: "models", providerID: event.providerID } }
+    case "list.back":
+      return state.type === "browsing" && state.view.type === "models" ? createModelPickerState() : state
+    case "search.changed":
+      if (event.query === selectPickerQuery(state)) return state
+
+      if (!event.query) return { type: "browsing", view: state.view }
+
+      return { type: "searching", view: state.view, query: event.query, input: "query" }
+    case "search.navigated":
+      return state.type === "searching" && state.input !== "results" ? { ...state, input: "results" } : state
+  }
+}
+
+export function selectPickerView(state: ModelPickerState) {
+  return state.type === "searching" ? SEARCH_RESULTS : state.view
+}
+
+const SEARCH_RESULTS = { type: "search" } as const
+
+export function selectPickerQuery(state: ModelPickerState) {
+  return state.type === "searching" ? state.query : ""
+}
+
+export function selectPickerCanEnterFlyout(state: ModelPickerState) {
+  return state.type === "browsing" || state.input === "results"
+}
+
 // ── Desktop model dialog: the variant flyout beside the highlighted row ────────
 
 /** How long the pointer rests on a row before its flyout opens, unless a flyout was just open. */
@@ -79,8 +136,7 @@ export type DialogFlyoutState =
 
 export type DialogFlyoutEvent =
   /**
-   * Arrow keys, typing or a favorite toggled; `id` is the highlighted row as the key is pressed, and `repeat` that the
-   * key is held down.
+   * Arrow keys or typing; `id` is the highlighted row as the key is pressed, and `repeat` that the key is held down.
    */
   | { readonly type: "keyboard"; readonly id: string | undefined; readonly repeat: boolean }
   /** The highlight moved to row `id`. It is the keyboard's when the keyboard drives the flyout. */
@@ -106,7 +162,7 @@ export type DialogFlyoutEvent =
   /** The pointer moved somewhere other than a row or the flyout while a flyout is open. */
   | { readonly type: "pointer.outside"; readonly point: FlyoutPoint; readonly flyout: FlyoutRect | undefined }
   | { readonly type: "flyout.entered" }
-  /** The flyout's row moved or vanished without the pointer: a resize, a favorite toggled from the flyout. */
+  /** The flyout's row moved or vanished without the pointer. */
   | { readonly type: "dismissed" }
   /** Rows scrolled under the pointer; `target` is the row now under it, if the pointer drives the highlight. */
   | { readonly type: "scrolled"; readonly target: { readonly id: string; readonly point: FlyoutPoint } | undefined }
@@ -335,7 +391,6 @@ function claim(state: LiveFlyout, id: string | undefined): DialogFlyoutTransitio
             menu: undefined,
           }
 
-    // Re-measured, as a favorite toggled from the keyboard moves the row.
     return {
       state: open,
       effects: [...(state.status === "aiming" ? CANCEL : NO_EFFECTS), { type: "place", attempt: next, id }],

@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test"
 import {
   createDialogFlyoutState,
   createModelDrawerState,
+  createModelPickerState,
   FLYOUT_KEYBOARD_DELAY_MS,
   FLYOUT_OPEN_DELAY_MS,
   inside,
@@ -10,8 +11,12 @@ import {
   selectFlyoutMenu,
   selectFlyoutMenuKeys,
   selectFlyoutOpenId,
+  selectPickerCanEnterFlyout,
+  selectPickerQuery,
+  selectPickerView,
   transitionDialogFlyout,
   transitionModelDrawer,
+  transitionModelPicker,
   type DialogFlyoutEvent,
   type DialogFlyoutState,
   type DialogFlyoutTransition,
@@ -19,6 +24,50 @@ import {
   type ModelDrawerState,
   type ModelDrawerTransition,
 } from "./select-dialog-machine"
+
+describe("model dialog navigation", () => {
+  test("a provider opens a model list and back restores provider browsing", () => {
+    const providers = createModelPickerState()
+    expect(selectPickerView(providers)).toEqual({ type: "providers" })
+    expect(transitionModelPicker(providers, { type: "list.back" })).toBe(providers)
+
+    const models = transitionModelPicker(providers, { type: "provider.opened", providerID: "openai" })
+    expect(selectPickerView(models)).toEqual({ type: "models", providerID: "openai" })
+    expect(transitionModelPicker(models, { type: "provider.opened", providerID: "anthropic" })).toBe(models)
+
+    // Back only transitions the list; selection is owned by the caller.
+    expect(transitionModelPicker(models, { type: "list.back" })).toEqual(providers)
+  })
+
+  test("search overrides either browse view and clearing it restores that view", () => {
+    const providers = createModelPickerState()
+    const models = transitionModelPicker(providers, { type: "provider.opened", providerID: "openai" })
+
+    for (const browse of [providers, models]) {
+      const searching = transitionModelPicker(browse, { type: "search.changed", query: "sonnet" })
+      expect(selectPickerView(searching)).toEqual({ type: "search" })
+      expect(selectPickerQuery(searching)).toBe("sonnet")
+      expect(transitionModelPicker(searching, { type: "list.back" })).toBe(searching)
+      expect(transitionModelPicker(searching, { type: "search.changed", query: "" })).toEqual(browse)
+
+      expect(selectPickerCanEnterFlyout(searching)).toBe(false)
+      const navigated = transitionModelPicker(searching, { type: "search.navigated" })
+      expect(selectPickerCanEnterFlyout(navigated)).toBe(true)
+      expect(selectPickerCanEnterFlyout(transitionModelPicker(navigated, { type: "search.changed", query: "s" }))).toBe(
+        false,
+      )
+    }
+  })
+
+  test("opening the dialog resets the query and provider", () => {
+    const providers = createModelPickerState()
+    const models = transitionModelPicker(providers, { type: "provider.opened", providerID: "google" })
+    const searching = transitionModelPicker(models, { type: "search.changed", query: "gemini" })
+
+    expect(transitionModelPicker(models, { type: "dialog.opened" })).toEqual(providers)
+    expect(transitionModelPicker(searching, { type: "dialog.opened" })).toEqual(providers)
+  })
+})
 
 // The flyout sits to the right of the rows: x 300 to 460, y 100 to 300.
 const flyoutRect = { left: 300, right: 460, top: 100, bottom: 300 }

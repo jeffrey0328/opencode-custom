@@ -106,13 +106,17 @@ test("creates a session in a new project and selects its model", async ({ page }
   await modelControl.click()
   const modelSearch = page.getByPlaceholder("Search models", { exact: true })
   await expect(modelSearch).toBeFocused()
+  // Go sorts ahead of OpenCode in the provider view.
   await modelSearch.press("ArrowDown")
+  await modelSearch.press("Enter")
+  await expect(page.getByRole("option", { name: /^Free Model/ })).toBeVisible()
   await modelSearch.press("Enter")
   await expect(modelControl).toContainText("Free Model")
 
   await modelControl.click()
   await expect(modelSearch).toBeFocused()
-  await modelSearch.press("ArrowUp")
+  await modelSearch.fill("go-model-1")
+  await expect(page.getByRole("option", { name: /^Go Model 1 OpenCode Go/ })).toBeVisible()
   await modelSearch.press("Enter")
 
   await expect(modelControl).toContainText("Go Model 1")

@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test"
+import { consoleProviderGroup } from "@/providers/catalog/console"
 import { FREE_GROUP_KEY, pickerSections, signInAccounts, splitFreeModels } from "./picker-sections"
 
 const provider = (id: string, name: string, integrationID = id) => ({ id, name, integrationID })
@@ -34,26 +35,10 @@ const groups = [
   { category: "console-google", items: [gemini] },
 ]
 
-const all = [kimi, pickle, opus, sonnet, gemini]
-
-const sections = (
-  input: {
-    groups?: typeof groups
-    favorites?: (typeof all)[number][]
-    recent?: (typeof all)[number][]
-    searching?: boolean
-  } = {},
-) =>
-  pickerSections({
-    groups: input.groups ?? groups,
-    all,
-    favorites: input.favorites ?? [],
-    recent: input.recent ?? [],
-    searching: input.searching ?? false,
-  })
+const managed = consoleProviderGroup([root, go, google, anthropic])
 
 test("lists the workspace's providers together, OpenCode's own then Go's first, and the free models last", () => {
-  const list = sections()
+  const list = pickerSections({ groups, managed })
   expect(list.map((section) => section.key)).toEqual(["opencode", "opencode-go", "console-google", "anthropic", "free"])
   expect(list.map((section) => section.workspace)).toEqual(["lead", "sub", "sub", undefined, undefined])
   expect(list[0].items).toEqual([opus])
@@ -61,30 +46,16 @@ test("lists the workspace's providers together, OpenCode's own then Go's first, 
 })
 
 test("the workspace's first listed provider heads its group when OpenCode has no paid models left", () => {
-  const list = pickerSections({ groups, all, favorites: [opus], recent: [], searching: false })
+  const list = pickerSections({
+    groups: groups.map((group) => (group.category === "opencode" ? { ...group, items: [pickle] } : group)),
+    managed,
+  })
+
   expect(list.map((section) => [section.key, section.workspace])).toEqual([
-    ["favorite", undefined],
     ["opencode-go", "lead"],
     ["console-google", "sub"],
     ["anthropic", undefined],
     ["free", undefined],
-  ])
-})
-
-test("a favorite free model leaves the Free group, which stays last while searching", () => {
-  expect(sections({ favorites: [pickle] }).map((section) => section.key)).toEqual([
-    "favorite",
-    "opencode",
-    "opencode-go",
-    "console-google",
-    "anthropic",
-  ])
-  expect(sections({ favorites: [pickle], searching: true }).map((section) => section.key)).toEqual([
-    "opencode",
-    "opencode-go",
-    "console-google",
-    "anthropic",
-    "free",
   ])
 })
 
@@ -98,32 +69,6 @@ test("the free group keeps OpenCode's key only when OpenCode has no paid models 
     groups: [{ category: "anthropic", items: [sonnet] }],
     free: undefined,
   })
-})
-
-test("omits hidden models from Favorites and Recent when they are absent from visible groups", () => {
-  const visibleGroups = [
-    { category: "opencode-go", items: [kimi] },
-    { category: "anthropic", items: [sonnet] },
-  ]
-
-  const partial = sections({
-    groups: visibleGroups,
-    favorites: [opus, sonnet],
-    recent: [pickle, kimi],
-  })
-
-  expect(partial.map((section) => [section.key, section.items.map((item) => item.id)])).toEqual([
-    ["favorite", ["sonnet"]],
-    ["recent", ["kimi"]],
-  ])
-
-  const allHidden = sections({
-    groups: visibleGroups,
-    favorites: [opus],
-    recent: [pickle],
-  })
-
-  expect(allHidden.map((section) => section.key)).toEqual(["opencode-go", "anthropic"])
 })
 
 test("the account menu lists only sign-in accounts, and none while an API key is active", () => {

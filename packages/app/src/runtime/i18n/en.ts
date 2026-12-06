@@ -233,6 +233,10 @@ export const dict = {
 
   "dialog.model.select.title": "Select model",
   "dialog.model.search.placeholder": "Search models",
+  "dialog.model.providers": "Model providers",
+  "dialog.model.provider.count.one": "{{count}} model",
+  "dialog.model.provider.count.other": "{{count}} models",
+  "dialog.model.backToProviders": "Back to providers",
   "dialog.model.empty": "No model results",
   "dialog.model.unavailable": "{{model}} (unavailable)",
   "dialog.model.manage": "Manage models",

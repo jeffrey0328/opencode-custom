@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 import type { ConfigEntry, OpenCodeEvent, SessionMessageInfo, WorktreeDirectory } from "@opencode/client/promise"
-import { NO_PROVIDER, REMOTE_SERVER, SERVER, holdRoute, project, seed, session } from "../utils/app"
+import { NO_PROVIDER, REMOTE_SERVER, SERVER, holdRoute, project, provider, seed, session } from "../utils/app"
 import { mockMissingLocation, mockOpenCodeServer } from "../utils/mock-server"
 import { mockRemoteServer, mockWorkspace, openSession, openSettings, type WorkspaceInput } from "../utils/workspace"
 import { CONSOLE_URL, consoleGateway, consoleSignIn } from "../utils/console"
@@ -2798,6 +2798,24 @@ test("models: a Console provider picked on Providers opens its collapsed group, 
   await search.pressSequentially("gemini")
   await expect(search).toHaveValue("gemini")
   await expect(settings.getByRole("switch", { name: "Managed Gemini", exact: true })).toBeVisible()
+})
+
+test("models: choosing a title generation model saves the model from the provider's list", async ({ page }) => {
+  const { settings } = await open(page, {
+    provider: provider({ id: "title-model", name: "Title Model", cost: { input: 1, output: 1 } }),
+  })
+
+  await settings.getByRole("tab", { name: "Models", exact: true }).click()
+  const choose = settings.getByRole("button", { name: "Title generation model", exact: true })
+  await choose.click()
+
+  const picker = page.getByRole("dialog", { name: "Select model", exact: true })
+  await picker.getByRole("option", { name: "OpenCode 1 model", exact: true }).click()
+  const patched = configPatch(page)
+  await picker.getByRole("option", { name: /^Title Model/ }).click()
+  expect((await patched).postDataJSON()).toMatchObject({ agents: { title: { model: "opencode/title-model" } } })
+  await expect(picker).toBeHidden()
+  await expect(choose).toContainText("Title Model")
 })
 
 test("the add server dialog keeps focus above fullscreen settings", async ({ page }) => {

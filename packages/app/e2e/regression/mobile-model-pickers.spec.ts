@@ -131,6 +131,7 @@ for (const direction of ["ltr", "rtl"] as const) {
     await model.click()
     await expect(dialog.getByRole("combobox", { name: "Search models", exact: true })).toBeFocused()
     await expect(page.getByRole("menu")).toHaveCount(0)
+    await dialog.getByRole("option", { name: "OpenCode 3 models", exact: true }).click()
     await dialog.locator('[data-option-key="opencode:mobile-b"]').click()
     await expect(dialog).toBeHidden()
     await expect(model).toHaveText("Mobile Model B")
@@ -142,6 +143,7 @@ for (const direction of ["ltr", "rtl"] as const) {
     const { model, variant, dialog } = await openDesktopPicker(page, direction)
     const flyout = dialog.locator('[data-slot="model-dialog-flyout"]')
     await model.click()
+    await dialog.getByRole("option", { name: "OpenCode 3 models", exact: true }).click()
     await dialog.locator('[data-option-key="opencode:mobile-a"]').hover()
     await expect(flyout.getByRole("menuitemradio", { name: "balanced", exact: true })).toHaveAttribute(
       "aria-checked",
@@ -165,16 +167,19 @@ for (const direction of ["ltr", "rtl"] as const) {
     const next = direction === "rtl" ? "ArrowLeft" : "ArrowRight"
     await model.click()
     await expect(search).toBeFocused()
-    // The highlighted row's flyout opens with the dialog, and the forward arrow enters it on the current variant.
+    await search.press(next)
+    // The forward arrow first opens the provider, then enters the highlighted model's flyout.
     await expect(balanced).toBeVisible()
     await search.press(next)
     await expect(balanced).toHaveAttribute("data-highlighted", "")
     await search.press("ArrowDown")
     await expect(high).toHaveAttribute("data-highlighted", "")
-    // Escape leaves the menu first, then closes the dialog.
+    // Escape leaves the menu first, then returns to the providers.
     await search.press("Escape")
     await expect(high).not.toHaveAttribute("data-highlighted")
     await expect(dialog).toBeVisible()
+    await search.press("Escape")
+    await expect(dialog.getByRole("listbox", { name: "Model providers", exact: true })).toBeVisible()
     await search.press("Escape")
     await expect(dialog).toBeHidden()
     await expect(variant).toHaveText("balanced")
@@ -205,6 +210,8 @@ for (const direction of ["ltr", "rtl"] as const) {
     const search = dialog.getByRole("combobox", { name: "Search models", exact: true })
     const flyout = dialog.locator('[data-slot="model-dialog-flyout"]')
     await expect(search).toBeFocused()
+    await search.press("Enter")
+    await expect(dialog.getByRole("button", { name: "Back to providers", exact: true })).toBeVisible()
     await search.press(direction === "rtl" ? "ArrowLeft" : "ArrowRight")
     await expect(flyout.getByRole("menuitemradio", { name: "balanced", exact: true })).toHaveAttribute(
       "data-highlighted",
@@ -240,6 +247,7 @@ test("model dialog flyout follows the arrow keys, waits while one is held, and c
   const rowC = dialog.locator('[data-option-key="opencode:mobile-c"]')
   await model.click()
   await expect(search).toBeFocused()
+  await search.press("Enter")
   await expect(flyout.getByRole("menuitemradio", { name: "balanced", exact: true })).toBeVisible()
   // See "tab preview opens cold" in tabs.spec.ts: pause at a fixed offset from an explicit install time.
   const start = Date.now()
@@ -278,43 +286,67 @@ test("model dialog shows a summary and only the default variant for models witho
   const { model, dialog } = await openDesktopPicker(page, "ltr")
   const flyout = dialog.locator('[data-slot="model-dialog-flyout"]')
   await model.click()
+  await dialog.getByRole("option", { name: "OpenCode 3 models", exact: true }).click()
   await dialog.locator('[data-option-key="opencode:mobile-c"]').hover()
   await expect(flyout.getByText("OpenCode · 262K context", { exact: true })).toBeVisible()
   await expect(flyout.getByRole("menuitemradio")).toHaveText(["Default"])
 })
 
-test("model dialog toggles a favorite from the keyboard and leads with favorite and recent models", async ({
-  page,
-}) => {
+test("model dialog browsing needs two steps and search selects in one", async ({ page }) => {
   const { model, dialog } = await openDesktopPicker(page, "ltr")
-  const sections = dialog.locator('[data-slot="search-list-header"]')
   const search = dialog.getByRole("combobox", { name: "Search models", exact: true })
+  const provider = dialog.getByRole("option", { name: "OpenCode 3 models", exact: true })
+  const modelB = dialog.getByRole("option", { name: /^Mobile Model B/ })
   await model.click()
-  await expect(sections).toHaveText(["OpenCode"])
-  await search.press("ArrowDown")
-  await search.press("ArrowDown")
-  await search.press("ControlOrMeta+f")
-  await expect(sections).toHaveText(["Favorites", "OpenCode"])
-  // A favorite leaves its provider group, so the model is listed once.
-  await expect(dialog.locator('[data-option-key="opencode:mobile-c"]')).toHaveCount(1)
-  await dialog.locator('[data-option-key="opencode:mobile-b"]').click()
-  await expect(model).toHaveText("Mobile Model B")
+  await expect(provider).toHaveAttribute("aria-current", "true")
+  await expect(modelB).toHaveCount(0)
+  await search.press("Enter")
+  await expect(modelB).toBeVisible()
+  await expect(model).toHaveText("Mobile Model A")
 
-  await model.click()
-  await expect(sections).toHaveText(["Favorites", "Recent", "OpenCode"])
-  await expect(dialog.locator('[data-option-key="opencode:mobile-b"]')).toHaveAttribute("aria-current", "true")
-  await search.fill("Mobile")
-  await expect(sections).toHaveText(["OpenCode"])
-  await search.press("Escape")
+  await search.fill("mobile-c")
+  await expect(dialog.getByRole("option", { name: /^Mobile Model C OpenCode/ })).toBeVisible()
+  await search.clear()
+  await expect(modelB).toBeVisible()
+  await modelB.click()
   await expect(dialog).toBeHidden()
-  // The dialog opens on its first row with the search focused, not on the selected model further down.
+  await expect(model).toHaveText("Mobile Model B")
+  await model.click()
+  await expect(provider).toBeVisible()
+  await search.fill("mobile-c")
+  await expect(dialog.getByRole("option")).toHaveCount(1)
+  await search.press("Enter")
+  await expect(dialog).toBeHidden()
+  await expect(model).toHaveText("Mobile Model C")
+})
+
+test("model dialog Escape returns to providers before closing", async ({ page }) => {
+  const { model, dialog } = await openDesktopPicker(page, "ltr")
+  const search = dialog.getByRole("combobox", { name: "Search models", exact: true })
+  const providers = dialog.getByRole("listbox", { name: "Model providers", exact: true })
+  const back = dialog.getByRole("button", { name: "Back to providers", exact: true })
   await model.click()
   await expect(search).toBeFocused()
-  await expect(dialog.locator('[data-option-key="opencode:mobile-c"]')).toHaveAttribute("data-active", "")
-  await expect(dialog.locator('[data-option-key="opencode:mobile-b"]')).not.toHaveAttribute("data-active")
-  await search.press("ControlOrMeta+f")
-  await expect(sections).toHaveText(["Recent", "OpenCode"])
-  await expect(dialog.locator('[data-option-key="opencode:mobile-c"]')).toHaveAttribute("data-active", "")
+  await search.press("Enter")
+  await expect(back).toBeVisible()
+  await search.press("Backspace")
+  await expect(providers).toBeVisible()
+  await search.press("Enter")
+  await search.press("Alt+ArrowUp")
+  await expect(providers).toBeVisible()
+  await search.press("Enter")
+  await back.click()
+  await expect(providers).toBeVisible()
+  await expect(search).toBeFocused()
+  await search.press("Enter")
+  await search.press("Escape")
+  await expect(providers.getByRole("option", { name: "OpenCode 3 models", exact: true })).toHaveAttribute(
+    "aria-current",
+    "true",
+  )
+  await search.press("Escape")
+  await expect(dialog).toBeHidden()
+  await expect(model).toHaveText("Mobile Model A")
 })
 
 test("model dialog opens Manage models from its search row with Enter", async ({ page }) => {

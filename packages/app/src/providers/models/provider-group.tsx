@@ -9,7 +9,7 @@ import { createMemo, For, Match, Show, Switch } from "solid-js"
 import { consoleProviderGroup, consoleProviderName } from "@/providers/catalog/console"
 import { OpenCodeLogo } from "@/providers/opencode-logo"
 import { useLanguage } from "@/runtime/i18n/language"
-import { splitFreeModels } from "@/providers/models/picker-sections"
+import { pickerSections, splitFreeModels, type PickerSection } from "@/providers/models/picker-sections"
 import customManagedProvider from "@/providers/custom-managed-provider.svg"
 import "@/settings/settings.css"
 
@@ -58,9 +58,12 @@ export function consoleModelGroup<T extends ModelItem>(items: readonly T[]) {
  * Provider sections for a model list, with Console workspace providers nested under one OpenCode Console section and
  * free models in a section of their own, last.
  */
-export function ProviderModelSections<T extends ModelItem>(props: {
+type ProviderModelSectionSource<T extends ModelItem> = {
   groups: ModelGroup<T>[]
   managed: ReturnType<typeof consoleModelGroup<T>>
+}
+
+type CatalogSections<T extends ModelItem> = {
   expanded: (key: string) => boolean
   disabled: boolean
   onExpandedChange: (key: string, expanded: boolean) => void
@@ -72,7 +75,15 @@ export function ProviderModelSections<T extends ModelItem>(props: {
   /** `free`: the free models' section, which holds the provider's free models and only them. */
   onSetVisibility?: (providerID: string, visible: boolean, free: boolean) => void
   ref?: (providerID: string, element: HTMLElement) => void
-}) {
+}
+
+export function ProviderModelSections<T extends ModelItem>(
+  props: ProviderModelSectionSource<T> &
+    (CatalogSections<T> | { picker: (sections: () => PickerSection<T>[]) => JSX.Element }),
+) {
+  // The desktop picker owns focus and scrolling across every section in one SearchList.
+  if ("picker" in props) return props.picker(createMemo(() => pickerSections(props)))
+
   type Section = {
     group?: ModelGroup<T>
     free?: boolean
@@ -106,7 +117,7 @@ export function ProviderModelSections<T extends ModelItem>(props: {
   const name = (section: Section, group: ModelGroup<T>) =>
     section.free ? language.t("provider.connect.opencode.freeName") : group.items[0].provider.name
 
-  function Header(input: { id: string; icon: JSX.Element; title: JSX.Element; badge?: string; action?: JSX.Element }) {
+  const Header = (input: { id: string; icon: JSX.Element; title: JSX.Element; badge?: string; action?: JSX.Element }) => {
     return (
       <h3 class="settings-models-group-header justify-between">
         <button

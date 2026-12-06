@@ -103,6 +103,16 @@
     padding: 0 6px 6px;
   }
 
+  [data-model-picker-view]:not([data-model-picker-view="models"]) {
+    [data-component="search-list"] [data-slot="search-list-scroll"] {
+      scroll-padding-top: 0;
+    }
+
+    [data-component="search-list"] [data-slot="search-list-results"] {
+      padding-block-start: 6px;
+    }
+  }
+
   /*
    * Without a box, a section no longer bounds its header, so every header sticks for the whole list and the next one
    * slides over it, as on the home page, instead of pushing it away.
