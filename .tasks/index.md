@@ -4,7 +4,7 @@ Split of the agreed plan (2026-12-06, conversation): add a custom-provider entry
 
 | id | title | tier | status | branch | check |
 | --- | --- | --- | --- | --- | --- |
-| T1 | Write custom providers through the config API | 执行档位：高级 | todo | - | `.tasks/T1.md` Verify |
+| T1 | Write custom providers through the config API | 执行档位：高级 | in progress | opencode/task-1-config-providers-a53c | `.tasks/T1.md` Verify |
 | T2 | Settings: add / edit / delete custom providers | 执行档位：高级 | todo | - | `.tasks/T2.md` Verify |
 | T3 | Model picker: provider-first two-step | 执行档位：高级 | todo | - | `.tasks/T3.md` Verify |
 | T4 | Thinking effort: switch instead of Default | 执行档位：高级 | todo | - | `.tasks/T4.md` Verify |
