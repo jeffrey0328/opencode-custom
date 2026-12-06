@@ -9,8 +9,9 @@
 
 - Ship desktop changes to the running app only through the local update feed: from `packages/desktop`, run `bun run publish:local` (Windows x64). The installed app picks the build up through its existing updater.
 - That script builds a same-version `latest`-channel CLI, packs the desktop, then launches the unpacked app in an isolated home until its own background service answers. Do not skip those steps or set `OPENCODE_CHANNEL=prod` for this feed.
+- Keep packaging and unpacked-app testing isolated from the user's installed app, running background service, sign-in state, and conversation data. If an operation may affect any of them and cannot be isolated, explain the expected impact and wait for the user's explicit approval before proceeding.
 - Do not ask the user to restart the live desktop app or background service in order to pick up workspace code.
-- Do not install the built package or restart those processes unless the user asks in that conversation.
+- Publishing to the local update feed only makes the update available. The user initiates installation by clicking the update action in the installed app.
 
 ## Live TUI Testing
 

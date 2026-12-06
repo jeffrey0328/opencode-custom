@@ -111,7 +111,7 @@ const runtime = Layer.effect(
     const deepLinks = DeepLinks.make(focusWindow)
 
     // A development build's jump list would start Electron without the app, so only installed builds set one.
-    if (process.platform === "win32" && app.isPackaged) {
+    if (process.platform === "win32" && app.isPackaged && !process.env.OPENCODE_DESKTOP_TEST_ROOT) {
       const setJumpList = () => {
         const result = app.setJumpList(jumpList(process.execPath))
 

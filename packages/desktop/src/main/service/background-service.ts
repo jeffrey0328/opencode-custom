@@ -87,7 +87,7 @@ const ensure = Effect.fn("BackgroundService.ensure")(function* (mode: Background
         ...setup.cli.command,
         "serve",
         "--service",
-        ...(setup.isolated ? ["--hostname", "0.0.0.0", "--port", String(0x0c0c)] : []),
+        ...serviceListenArgs(setup.isolated),
       ],
       onStart: (reason, previousVersion) =>
         runFork(Effect.logInfo("v2 CLI background service starting", { reason, previousVersion })),
@@ -145,6 +145,14 @@ const prepare = Effect.fn("BackgroundService.prepare")(function* (mode: Backgrou
 
   return { cli, client, file, isolated, version }
 })
+
+function serviceListenArgs(isolated: boolean) {
+  if (process.env.OPENCODE_DESKTOP_TEST_ROOT) return ["--hostname", "127.0.0.1", "--port", "0"]
+
+  if (isolated) return ["--hostname", "0.0.0.0", "--port", String(0x0c0c)]
+
+  return []
+}
 
 function serviceFile(path: Path.Path, reuse: boolean) {
   if (reuse) return process.env.OPENCODE_DESKTOP_REUSE_SERVICE_FILE || undefined

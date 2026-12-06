@@ -25,7 +25,9 @@ const setup: Plugin.MainSetup = async (ctx) => {
 
   // electron-updater reads its feed from app-update.yml. Distro packages that update the app themselves (such as the
   // AUR's opencode-desktop-bin) delete it, and every check would then fail.
-  const enabled = build.packaged && existsSync(join(process.resourcesPath, "app-update.yml"))
+  const enabled =
+    !process.env.OPENCODE_DESKTOP_TEST_ROOT && build.packaged && existsSync(join(process.resourcesPath, "app-update.yml"))
+
   // Holds no resources, so it needs no cleanup.
   const context = logContext(ctx.log.write)
   const runPromise = Effect.runPromiseWith(context)
@@ -53,7 +55,7 @@ const setup: Plugin.MainSetup = async (ctx) => {
     ? await import("./platform").then((module) =>
         runPromise(
           module.make(build.channel, {
-            installOnQuit: installOnQuit.value,
+            installOnQuit: !local && installOnQuit.value,
             onQuitPendingChanged: () => publishPreferences.changed(),
             localFeed,
           }),
@@ -68,10 +70,12 @@ const setup: Plugin.MainSetup = async (ctx) => {
 
   const preferences = ctx.provide(UpdaterPreferences, {
     state: () => ({
-      installOnQuit: installOnQuit.value,
+      installOnQuit: !local && installOnQuit.value,
       pendingQuitInstall: platform?.isPendingQuitInstall() ?? false,
     }),
     setInstallOnQuit: (value) => {
+      if (local) return
+
       installOnQuit.set(value)
       platform?.setInstallOnQuit(value)
       preferences.changed()

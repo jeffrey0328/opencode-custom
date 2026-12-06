@@ -2,6 +2,8 @@ import { $ } from "bun"
 import { spawn, spawnSync } from "node:child_process"
 import { copyFile, mkdir, mkdtemp, open, rename, rm } from "node:fs/promises"
 import { join, resolve } from "node:path"
+import { Service } from "@opencode/client/service"
+import { parseCliVersion } from "../src/main/service/cli-version"
 import desktop from "../package.json"
 
 if (process.platform !== "win32" || process.arch !== "x64" || !process.env.LOCALAPPDATA) {
@@ -94,23 +96,35 @@ async function assertUnpackedOpens(unpacked: string, version: string, scratch: s
 
   if (stamped !== version) throw new Error(`Unpacked CLI stamp ${stamped} does not match ${version}`)
 
-  const printed = (await $`${cli} --version`.text()).trim()
-
-  if (!printed.includes(version)) throw new Error(`Unpacked CLI --version was ${printed}, expected ${version}`)
-
   // Packaged launches with OPENCODE_DESKTOP_TEST_ROOT put XDG state at <root>/state.
-  const testRoot = join(scratch, "desktop")
-  const registration = join(testRoot, "state", "opencode", "service.json")
-  const settings = join(testRoot, "desktop", "opencode.settings")
-  await mkdir(join(testRoot, "desktop"), { recursive: true })
+  const registration = join(scratch, "state", "opencode", "service.json")
+  const settings = join(scratch, "desktop", "opencode.settings")
+
+  const env = {
+    ...Object.fromEntries(
+      Object.entries(process.env).filter(([key]) => !/^(OPENCODE_|ELECTRON_|XDG_)/i.test(key)),
+    ),
+    HOME: scratch,
+    USERPROFILE: scratch,
+    APPDATA: join(scratch, "roaming"),
+    LOCALAPPDATA: join(scratch, "local"),
+    XDG_STATE_HOME: join(scratch, "state"),
+    XDG_DATA_HOME: join(scratch, "data"),
+    XDG_CONFIG_HOME: join(scratch, "config"),
+    XDG_CACHE_HOME: join(scratch, "cache"),
+    OPENCODE_DESKTOP_TEST_ROOT: scratch,
+  }
+
+  await mkdir(join(scratch, "desktop"), { recursive: true })
   await Bun.write(settings, JSON.stringify({ firstLaunchOnboardingComplete: true }))
 
+  const printed = parseCliVersion((await $`${cli} --version`.env(env).text()).trim())
+
+  if (printed !== version) throw new Error(`Unpacked CLI --version was ${printed}, expected ${version}`)
+
   const child = spawn(exe, [], {
-    env: {
-      ...process.env,
-      OPENCODE_DESKTOP_TEST_ROOT: testRoot,
-    },
-    stdio: "ignore",
+    env,
+    stdio: ["ignore", "inherit", "inherit"],
     windowsHide: true,
   })
 
@@ -121,24 +135,18 @@ async function assertUnpackedOpens(unpacked: string, version: string, scratch: s
 
     while (Date.now() < deadline) {
       if (child.exitCode !== null) throw new Error(`The unpacked app exited with ${child.exitCode}`)
-      if (await serviceAnswers(registration)) return
+
+      if (await Service.discover({ file: registration, version })) {
+        console.log(`Unpacked app started its isolated background service (${version})`)
+
+        return
+      }
+
       await Bun.sleep(200)
     }
 
     throw new Error(`The unpacked app did not reach ${registration} in 90s`)
   } finally {
-    spawnSync("taskkill", ["/PID", String(child.pid), "/T", "/F"], { stdio: "ignore" })
+    if (child.exitCode === null) spawnSync("taskkill", ["/PID", String(child.pid), "/T", "/F"], { stdio: "ignore" })
   }
-}
-
-async function serviceAnswers(registration: string) {
-  if (!(await Bun.file(registration).exists())) return false
-
-  const service: { url?: string } = await Bun.file(registration).json()
-
-  if (!service.url) return false
-
-  return fetch(`${service.url}/api/info`)
-    .then((response) => response.status < 500)
-    .catch(() => false)
 }
