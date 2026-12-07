@@ -179,21 +179,20 @@ export const SettingsProviders: Component<{
     if (effect.type === "custom.delete.run") {
       const location = props.directory ? { directory: props.directory } : undefined
 
-      // The configuration drops the provider first; only then do the credentials it left behind go.
-      void serverSdk.api.experimental.config
-        .update({ providers: { [effect.providerID]: null } })
-        .then(async () => {
-          const integration = await serverSdk.api.integration.get({ integrationID: effect.integrationID, location })
-          const credentials = integration.data?.connections.filter((item) => item.type === "credential") ?? []
+      // A provider declared only in configuration loses its integration together with its entry, so its credentials
+      // are read while it still exists. The configuration then drops the provider, and the credentials go last.
+      void Promise.try(async () => {
+        const integration = await serverSdk.api.integration.get({ integrationID: effect.integrationID, location })
+        const credentials = integration.data?.connections.filter((item) => item.type === "credential") ?? []
 
-          await Promise.all(
-            credentials.map((credential) => serverSdk.api.credential.remove({ credentialID: credential.id })),
-          )
-          dispatch({ type: "custom.delete.succeeded", attempt: effect.attempt })
-        })
-        .catch((error) =>
-          dispatch({ type: "custom.delete.failed", attempt: effect.attempt, reason: { kind: "request", error } }),
+        await serverSdk.api.experimental.config.update({ providers: { [effect.providerID]: null } })
+        await Promise.all(
+          credentials.map((credential) => serverSdk.api.credential.remove({ credentialID: credential.id })),
         )
+        dispatch({ type: "custom.delete.succeeded", attempt: effect.attempt })
+      }).catch((error) =>
+        dispatch({ type: "custom.delete.failed", attempt: effect.attempt, reason: { kind: "request", error } }),
+      )
 
       return
     }

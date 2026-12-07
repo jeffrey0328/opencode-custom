@@ -2741,6 +2741,51 @@ test("providers: deleting a custom provider removes its row and its saved key", 
   await expect.poll(() => removed).toEqual(["cred_acme"])
 })
 
+test("providers: deleting a custom provider without a key removes its row without a failed request", async ({
+  page,
+}) => {
+  // The server drops a provider's integration together with its configuration entry, so reading it afterwards fails.
+  let patched = false
+
+  page.on("request", (request) => {
+    if (request.method() === "PATCH" && new URL(request.url()).pathname === "/api/experimental/config") patched = true
+  })
+
+  const { settings } = await open(page, { flags: { custom_providers: true }, configEntries: customProviderEntries })
+
+  // Registered after the harness, whose own catch-all route would otherwise take every request.
+  await page.route(
+    (url) => url.pathname === "/api/integration/acme",
+    (route) =>
+      patched && route.request().method() === "GET"
+        ? route.fulfill({
+            status: 404,
+            contentType: "application/json",
+            body: JSON.stringify({
+              _tag: "IntegrationNotFoundError",
+              integrationID: "acme",
+              message: "Integration not found: acme",
+            }),
+          })
+        : route.fallback(),
+  )
+
+  await settings.getByRole("tab", { name: "Providers", exact: true }).click()
+  const row = settings.locator(".settings-provider-row", { hasText: "Acme" })
+  await row.getByRole("button", { name: "Custom provider options for Acme", exact: true }).click()
+  await page.getByRole("menuitem", { name: "Delete", exact: true }).click()
+
+  const patchedRequest = configPatch(page)
+  await page
+    .getByRole("dialog", { name: "Delete Acme?", exact: true })
+    .getByRole("button", { name: "Delete", exact: true })
+    .click()
+  expect((await patchedRequest).postDataJSON()).toEqual({ providers: { acme: null } })
+  await expect(row).toHaveCount(0)
+  await expect(page.getByText("Acme deleted", { exact: true })).toBeVisible()
+  await expect(page.getByText("Request failed", { exact: true })).toHaveCount(0)
+})
+
 test("models: a Console provider picked on Providers opens its collapsed group, then the search types normally", async ({
   page,
 }) => {

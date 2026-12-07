@@ -9,8 +9,9 @@ Split of the agreed plan (2026-12-06, conversation): add a custom-provider entry
 | T3 | Model picker: provider-first two-step | 执行档位：高级 | accepted | opencode/task-3-model-picker-44a6 | `.tasks/T3.md` Verify |
 | T4 | Thinking effort: switch instead of Default | 执行档位：高级 | accepted | opencode/task-4-thinking-switch-ca2f | `.tasks/T4.md` Verify |
 | T5 | Unpacked desktop run-through with video evidence | 执行档位：高级 | accepted | opencode/task-5-unpacked-runthrough-c089 | `.tasks/T5.md` Verify |
+| T6 | Delete of a keyless custom provider must not report a failed request | 执行档位：高级 | accepted | opencode/task-6-keyless-delete-9e21 | `packages/app` e2e `settings.spec.ts` custom provider cases |
 
-Dependencies: T2 needs T1. T3 is independent; T4 rides on T3's branch area (same files), so it runs after T3 is merged. T5 runs last, after T2–T4 are merged.
+Dependencies: T2 needs T1. T3 is independent; T4 rides on T3's branch area (same files), so it runs after T3 is merged. T5 runs last, after T2–T4 are merged. T6 was split from T5's finding (the unpacked run showed a failure toast when deleting a custom provider that has no key) and fixes T2's delete order.
 
 ## Agreed decisions (input to all tasks)
 
