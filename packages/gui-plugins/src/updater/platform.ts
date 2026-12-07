@@ -29,6 +29,7 @@ export const make = Effect.fn("Updater.platform")(function* (
     readonly installOnQuit: boolean
     readonly onQuitPendingChanged?: () => void
     readonly localFeed?: { readonly directory: string; readonly signal: AbortSignal }
+    readonly githubToken?: string
   },
 ) {
   const userAgent = `opencode/${channel === "prod" ? "latest" : channel}/${app.getVersion()}/desktop`
@@ -58,10 +59,20 @@ export const make = Effect.fn("Updater.platform")(function* (
     updateClient.setFeedURL({ provider: "generic", url, channel: "latest", useMultipleRangeRequest: false })
   }
 
+  if (options.githubToken) {
+    updateClient.setFeedURL({
+      provider: "github",
+      owner: "jeffrey0328",
+      repo: "opencode-custom",
+      private: true,
+      token: options.githubToken,
+    })
+  }
+
   updateClient.channel = "latest"
   updateClient.requestHeaders = { "User-Agent": userAgent }
   updateClient.allowPrerelease = !!options.localFeed
-  updateClient.allowDowngrade = !options.localFeed
+  updateClient.allowDowngrade = !options.localFeed && !options.githubToken
   updateClient.autoDownload = false
   updateClient.autoInstallOnAppQuit = options.installOnQuit
   yield* Effect.logInfo("auto updater configured", {
@@ -134,7 +145,7 @@ export const make = Effect.fn("Updater.platform")(function* (
           // be patched from the cached x64 one.
           updateClient.disableDifferentialDownload =
             process.platform === "win32" &&
-            (!!options.localFeed || !stageOptions.differential || app.runningUnderARM64Translation)
+            (!!options.localFeed || !!options.githubToken || !stageOptions.differential || app.runningUnderARM64Translation)
           // BaseUpdater registers its one-time app quit listener inside downloadUpdate() only when
           // autoInstallOnAppQuit is true, and re-checks autoInstallOnAppQuit inside that listener at quit time.
           // Keeping it true across the download lets toggling the setting on later install an already-staged update.

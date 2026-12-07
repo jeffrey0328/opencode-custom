@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs"
+import { readFile } from "node:fs/promises"
 import { join } from "node:path"
 import { app, dialog } from "electron"
 import { Effect, Exit, Schema, Scope } from "effect"
@@ -16,17 +17,24 @@ const setup: Plugin.MainSetup = async (ctx) => {
   const lifecycle = builtin.lifecycle
   const local = process.platform === "win32" && localUpdateVersion.test(build.version)
 
-  const localFeed = local
+  // Unpacked smoke tests and packages without an update manifest never check for updates.
+  const enabled =
+    !process.env.OPENCODE_DESKTOP_TEST_ROOT && build.packaged && existsSync(join(process.resourcesPath, "app-update.yml"))
+
+  const updateDirectory = join(process.env.LOCALAPPDATA ?? app.getPath("appData"), "ai.opencode.desktop")
+  const tokenFile = join(updateDirectory, "update-github-token")
+
+  const githubToken =
+    local && enabled && existsSync(tokenFile) ? (await readFile(tokenFile, "utf8")).trim() : undefined
+
+  if (ctx.signal.aborted) return
+
+  const localFeed = local && !githubToken
     ? {
-        directory: join(process.env.LOCALAPPDATA ?? app.getPath("appData"), "ai.opencode.desktop", "local-updates"),
+        directory: join(updateDirectory, "local-updates"),
         signal: ctx.signal,
       }
     : undefined
-
-  // electron-updater reads its feed from app-update.yml. Distro packages that update the app themselves (such as the
-  // AUR's opencode-desktop-bin) delete it, and every check would then fail.
-  const enabled =
-    !process.env.OPENCODE_DESKTOP_TEST_ROOT && build.packaged && existsSync(join(process.resourcesPath, "app-update.yml"))
 
   // Holds no resources, so it needs no cleanup.
   const context = logContext(ctx.log.write)
@@ -58,6 +66,7 @@ const setup: Plugin.MainSetup = async (ctx) => {
             installOnQuit: !local && installOnQuit.value,
             onQuitPendingChanged: () => publishPreferences.changed(),
             localFeed,
+            githubToken,
           }),
         ),
       )
@@ -88,7 +97,7 @@ const setup: Plugin.MainSetup = async (ctx) => {
     make({
       currentVersion: build.version,
       platform,
-      checkIntervalMs: local ? 15_000 : undefined,
+      checkIntervalMs: localFeed ? 15_000 : undefined,
       // The updater stays active through the handoff, so a failed install returns to a state the user can retry.
       restart: (handoff) =>
         Effect.tryPromise({

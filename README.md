@@ -14,7 +14,7 @@
 
 - 会话侧栏与对话布局
 - 可折叠的模型分组
-- 电脑端只走本机更新通道，不走官方更新
+- 电脑端使用本仓库的私有发布页，可通过本机更新目录迁移，不走官方更新
 
 改动推到远程 `custom` 的主干 `main`，不推到官方远程。
 
@@ -38,14 +38,16 @@ bun run dev:web
 
 ## 打包
 
-电脑端改动只通过本机更新通道发出。在 Windows x64 上：
+在 Windows x64 上构建安装包并通过隔离启动检查：
 
 ```bash
 cd packages/desktop
 bun run publish:local
 ```
 
-安装好的电脑端会从本机更新通道自行取到这次构建。不要用官方安装脚本或官方下载页来装这个仓库。
+该命令把安装包和 `latest.yml` 写入 `%LOCALAPPDATA%\ai.opencode.desktop\local-updates`。旧版可从这里安装过渡版。远程发布时，把这两个文件一起上传到 [本仓库的发布页](https://github.com/jeffrey0328/opencode-custom/releases)，并将该发布标为最新正式发布。
+
+装上支持远程更新的本地通道版（版本号带 `-local.`）后，在每台电脑的 `%LOCALAPPDATA%\ai.opencode.desktop\update-github-token` 放入一个仅授权读取本仓库内容的细粒度访问令牌。更新器在应用启动时读取该文件；没有令牌时继续检查本机更新目录。令牌单独保存，不随安装包分发。
 
 根目录的 `bun run pack` 是给上游 npm 包用的，不是本仓库电脑端的发布方式。
 

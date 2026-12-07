@@ -38,14 +38,16 @@ bun run dev:web
 
 ## Package
 
-Desktop changes ship only through the local update feed. On Windows x64:
+Build and verify the Windows x64 installer with an isolated startup check:
 
 ```bash
 cd packages/desktop
 bun run publish:local
 ```
 
-The installed desktop app picks the build up through that feed. Do not install this repository with the official install script or the official download page.
+This writes the installer and `latest.yml` to `%LOCALAPPDATA%\ai.opencode.desktop\local-updates`, where older builds can pick up the migration build. For remote distribution, upload both files to the [private repository releases](https://github.com/jeffrey0328/opencode-custom/releases) and mark the release as the latest regular release.
+
+After installing a remote-capable local-channel build (its version contains `-local.`), place a fine-grained access token with read access to this repository's contents in `%LOCALAPPDATA%\ai.opencode.desktop\update-github-token` on each computer. The updater reads it at startup and uses the local directory when no token is present. The token is kept separate from the installer.
 
 Root `bun run pack` is for upstream npm packages, not how this repository ships the desktop app.
 
