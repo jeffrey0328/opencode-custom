@@ -387,6 +387,9 @@ export const dict = {
   "provider.disconnect.toast.failed.description": "Failed to disconnect {{provider}}.",
 
   "model.tag.free": "Free",
+  "model.thinking.label": "Thinking",
+  "model.thinking.on": "On",
+  "model.thinking.off": "Off",
   "model.tag.latest": "Latest",
   "model.provider.anthropic": "Anthropic",
   "model.provider.openai": "OpenAI",

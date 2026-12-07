@@ -22,7 +22,7 @@ test("a provider's long model list starts at the top when reopened", async ({ mo
   await expect(last).not.toBeInViewport()
 })
 
-test("saved favorites and recent models stay in their providers and the flyout offers variants only", async ({
+test("saved favorites and recent models stay in their providers and the flyout offers available levels", async ({
   mount,
   page,
 }) => {
@@ -38,6 +38,6 @@ test("saved favorites and recent models stay in their providers and the flyout o
   await expect(sonnet).toHaveCount(1)
   await expect(opus).toHaveCount(0)
   await sonnet.hover()
-  await expect(picker.getByRole("menuitemradio")).toHaveText(["Default", "thinking"])
+  await expect(picker.getByRole("menuitemradio")).toHaveText(["thinking"])
   await expect(picker.getByRole("menuitem", { name: /Favorite/i })).toHaveCount(0)
 })

@@ -259,16 +259,17 @@ test("model dialog flyout follows the arrow keys, waits while one is held, and c
   await expect(rowB).toHaveAttribute("data-active", "")
   await expect(flyout.getByRole("menuitemradio", { name: "max", exact: true })).toBeVisible()
 
-  // A held key repeats: the flyout hides until the highlight rests.
+  // A held key repeats: a model without variants has no flyout.
   await page.keyboard.down("ArrowDown")
   await page.keyboard.up("ArrowDown")
   await expect(rowC).toHaveAttribute("data-active", "")
   await expect(flyout).toHaveCount(0)
   await page.clock.runFor(200)
-  await expect(flyout.getByText("OpenCode · 262K context", { exact: true })).toBeVisible()
+  await expect(flyout).toHaveCount(0)
 
-  // The pointer takes the flyout over at once.
+  // A model without a flyout starts the normal opening delay for the next row.
   await rowB.hover()
+  await page.clock.runFor(200)
   await expect(flyout.getByRole("menuitemradio", { name: "max", exact: true })).toBeVisible()
 
   // Once the flyout has been closed for a moment, the next row waits for the open delay again.
@@ -282,14 +283,46 @@ test("model dialog flyout follows the arrow keys, waits while one is held, and c
   await expect(flyout.getByRole("menuitemradio", { name: "balanced", exact: true })).toBeVisible()
 })
 
-test("model dialog shows a summary and only the default variant for models without variants", async ({ page }) => {
+test("model dialog has no flyout for models without variants", async ({ page }) => {
   const { model, dialog } = await openDesktopPicker(page, "ltr")
   const flyout = dialog.locator('[data-slot="model-dialog-flyout"]')
   await model.click()
   await dialog.getByRole("option", { name: "OpenCode 3 models", exact: true }).click()
   await dialog.locator('[data-option-key="opencode:mobile-c"]').hover()
-  await expect(flyout.getByText("OpenCode · 262K context", { exact: true })).toBeVisible()
-  await expect(flyout.getByRole("menuitemradio")).toHaveText(["Default"])
+  await expect(dialog.locator('[data-option-key="opencode:mobile-c"]')).toHaveAttribute("data-active", "")
+  await expect(flyout).toHaveCount(0)
+})
+
+test("thinking switch restores the level and sends off for an untouched model", async ({ page }) => {
+  const { composer, model, dialog } = await openDesktopPicker(page, "ltr")
+  const flyout = dialog.locator('[data-slot="model-dialog-flyout"]')
+  const row = dialog.locator('[data-option-key="opencode:mobile-b"]')
+  await model.click()
+  await dialog.getByRole("option", { name: "OpenCode 3 models", exact: true }).click()
+  await row.hover()
+  const thinking = flyout.getByRole("menuitemcheckbox", { name: "Thinking", exact: true })
+  await expect(thinking).toHaveAttribute("aria-checked", "true")
+  await thinking.click()
+  await expect(row).toContainText("Off")
+  await expect(flyout.getByRole("menuitemradio")).toHaveCount(0)
+  await thinking.click()
+  await expect(row).toContainText("high")
+  await expect(flyout.getByRole("menuitemradio", { name: "high", exact: true })).toHaveAttribute("aria-checked", "true")
+  await thinking.click()
+  await expect(row).toContainText("Off")
+  await page.keyboard.press("Escape")
+  await page.keyboard.press("Escape")
+  await expect(dialog).toBeHidden()
+  const prompt = composer.getByRole("textbox", { name: "Prompt", exact: true })
+  await prompt.fill("Check thinking")
+
+  const request = page.waitForRequest(
+    (item) => item.method() === "POST" && new URL(item.url()).pathname === `/api/session/${fixture.targetID}/prompt`,
+  )
+
+  await prompt.press("Enter")
+
+  expect((await request).postDataJSON()).toMatchObject({ metadata: { model: { modelID: "mobile-b", variant: "none" } } })
 })
 
 test("model dialog browsing needs two steps and search selects in one", async ({ page }) => {
@@ -412,6 +445,12 @@ async function openDesktopPicker(page: Page, direction: "ltr" | "rtl") {
 }
 
 async function openPickerSession(page: Page, direction: "ltr" | "rtl", paid: boolean) {
+  const variants = {
+    a: { balanced: {}, high: {}, max: {} },
+    b: { none: {}, balanced: {}, high: {}, max: {} },
+    c: {},
+  }
+
   await mockOpenCodeServer(page, {
     ...fixture,
     sessions: fixture.sessions.map((session) => ({
@@ -424,7 +463,7 @@ async function openPickerSession(page: Page, direction: "ltr" | "rtl", paid: boo
           id: "opencode",
           name: "OpenCode",
           models: Object.fromEntries(
-            ["a", "b", "c"].map((id) => [
+            (["a", "b", "c"] as const).map((id) => [
               `mobile-${id}`,
               {
                 id: `mobile-${id}`,
@@ -436,7 +475,7 @@ async function openPickerSession(page: Page, direction: "ltr" | "rtl", paid: boo
                   input: id === "c" ? ["text"] : ["text", "image", "pdf"],
                   output: ["text"],
                 },
-                variants: id === "c" ? {} : { balanced: {}, high: {}, max: {} },
+                variants: variants[id],
               },
             ]),
           ),

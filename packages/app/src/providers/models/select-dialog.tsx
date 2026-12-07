@@ -86,6 +86,7 @@ import { providerAccounts } from "@/settings/providers/accounts"
 import { useProviderAccountActions } from "@/settings/providers/account-actions"
 import { signInAccounts, splitFreeModels, type PickerSection } from "./picker-sections"
 import { WorkspaceHeader } from "./picker-header"
+import { defaultThinkingVariant, thinkingMenu } from "./thinking-menu"
 import "@/settings/settings.css"
 import "@/shell/commands/dialog.css"
 import "./select-dialog.css"
@@ -545,6 +546,12 @@ function createModelSelectorController(input: {
         if (variant !== undefined) model.variant.set(variant ?? undefined)
       })
     },
+    setVariant: (item: ModelItem, variant: string) => {
+      batch(() => {
+        if (current() !== item) model.set({ modelID: item.id, providerID: item.provider.id }, { recent: true })
+        model.variant.set(variant)
+      })
+    },
     variant: (item: ModelItem) => model.variant.current({ providerID: item.provider.id, modelID: item.id }),
   }
 }
@@ -773,6 +780,7 @@ function ModelPickerDialog(props: {
   const expanded = (section: string) => !section || !collapsed[section]
   const [flyout, setFlyout] = createSignal(createDialogFlyoutState())
   const [flyoutEl, setFlyoutEl] = createSignal<HTMLDivElement>()
+  const remembered = new Map<string, string>()
 
   let list: SearchListHandle<PickerRow> | undefined
   let flyoutRef: HTMLDivElement | undefined
@@ -812,13 +820,18 @@ function ModelPickerDialog(props: {
   const flyoutItem = () => {
     const id = flyoutId()
 
-    return id ? rowItem(id) : undefined
+    const item = id ? rowItem(id) : undefined
+
+    return item && Object.keys(item.variants ?? {}).length > 0 ? item : undefined
   }
 
   const menu = createMemo(() => selectFlyoutMenu(flyout()))
   const menuKeys = createMemo(() => selectFlyoutMenuKeys(flyout()))
 
-  const menuOptions = (item: ModelItem) => [undefined, ...Object.keys(item.variants ?? {})]
+  const menuOptions = (item: ModelItem) => thinkingMenu(Object.keys(item.variants ?? {}), controller.variant(item))
+
+  const effectiveVariant = (item: ModelItem) =>
+    controller.variant(item) ?? defaultThinkingVariant(Object.keys(item.variants ?? {}))
 
   const setSearch = (value: string) => {
     props.send({ type: "search.changed", query: value })
@@ -829,13 +842,44 @@ function ModelPickerDialog(props: {
   const select = (item: ModelItem, variant?: string | null) => {
     pendingPlace = undefined
     dispatch({ type: "dismissed" })
-    controller.select(item, variant)
+    controller.select(
+      item,
+      variant === undefined ? (controller.variant(item) ?? defaultThinkingVariant(Object.keys(item.variants ?? {}))) : variant,
+    )
   }
 
   const activateMenu = (item: ModelItem, index: number) => {
     const options = menuOptions(item)
 
-    if (index < options.length) select(item, options[index] ?? null)
+    const option = options[index]
+
+    if (!option) return
+
+    if (option.type === "level") return select(item, option.value)
+    const current = controller.variant(item)
+
+    if (current !== "none") {
+      const previous = current ?? defaultThinkingVariant(Object.keys(item.variants ?? {}))
+
+      if (previous) remembered.set(modelKey(item), previous)
+      controller.setVariant(item, "none")
+
+      return
+    }
+
+    const next = remembered.get(modelKey(item)) ?? defaultThinkingVariant(Object.keys(item.variants ?? {}))
+
+    if (next) controller.setVariant(item, next)
+  }
+
+  const variantLabel = (item: ModelItem) => {
+    const variant = controller.variant(item)
+
+    if (variant === "none") return language.t("model.thinking.off")
+
+    if (variant === "thinking") return language.t("model.thinking.on")
+
+    return variant ?? defaultThinkingVariant(Object.keys(item.variants ?? {}))
   }
 
   const navigate = (event: { type: "provider.opened"; providerID: string } | { type: "list.back" }) => {
@@ -1256,13 +1300,13 @@ function ModelPickerDialog(props: {
       return
     }
 
-    if (!selectPickerCanEnterFlyout(props.picker())) return
+    if (!selectPickerCanEnterFlyout(props.picker()) || menuOptions(active.item).length === 0) return
     event.preventDefault()
     const options = menuOptions(active.item)
     dispatch({
       type: "menu.entered",
       id: active.id,
-      index: Math.max(0, options.indexOf(controller.variant(active.item))),
+      index: Math.max(0, options.findIndex((option) => option.type === "level" && option.value === effectiveVariant(active.item))),
     })
   }
 
@@ -1364,9 +1408,11 @@ function ModelPickerDialog(props: {
             </span>
           )}
         </Show>
-        <Show when={active()}>
+        <Show when={active() && Object.keys(item().variants ?? {}).length > 0}>
           <span data-slot="model-dialog-variant">
-            <span class="truncate capitalize">{controller.variant(item()) ?? language.t("common.default")}</span>
+            <span class="truncate capitalize">
+              {variantLabel(item())}
+            </span>
             <Icon name="chevron-right" />
           </span>
         </Show>
@@ -1637,25 +1683,24 @@ function ModelPickerDialog(props: {
                     </>
                   )}
                 </Show>
-                {/* A model without variants still lists Default, its only option. */}
                 <For each={menuOptions(item())}>
                   {(value, index) => (
                     <div
                       data-component="menu-v2-item"
-                      role="menuitemradio"
-                      aria-checked={controller.variant(item()) === value}
-                      data-checked={controller.variant(item()) === value ? "" : undefined}
+                      role={value.type === "switch" ? "menuitemcheckbox" : "menuitemradio"}
+                      aria-checked={value.type === "switch" ? controller.variant(item()) !== "none" : effectiveVariant(item()) === value.value}
+                      data-checked={(value.type === "switch" ? controller.variant(item()) !== "none" : effectiveVariant(item()) === value.value) ? "" : undefined}
                       data-highlighted={menu() === index() ? "" : undefined}
                       onMouseEnter={() => dispatch({ type: "menu.highlighted", index: index(), input: "pointer" })}
                       onMouseLeave={() => dispatch({ type: "menu.highlighted", index: undefined, input: "pointer" })}
                       onClick={() => activateMenu(item(), index())}
                     >
                       <span data-slot="menu-v2-item-content" class="capitalize">
-                        {value ?? language.t("common.default")}
+                        {value.type === "switch" ? language.t("model.thinking.label") : value.value}
                       </span>
                       <span
                         data-slot="menu-v2-item-indicator"
-                        data-checked={controller.variant(item()) === value ? "" : undefined}
+                        data-checked={(value.type === "switch" ? controller.variant(item()) !== "none" : effectiveVariant(item()) === value.value) ? "" : undefined}
                       >
                         <Icon name="check" />
                       </span>
