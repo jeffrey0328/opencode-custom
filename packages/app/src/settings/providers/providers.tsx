@@ -18,7 +18,6 @@ import { CONSOLE_INTEGRATION } from "@/providers/connect/dialog-machine"
 import { DialogConnectProvider, useProviderConnectController } from "@/providers/connect/dialog"
 import { ProviderModelIcon } from "@/providers/models/provider-group"
 import { SettingsList } from "@/settings/list"
-import { useData } from "@/runtime/server/current"
 import { createExtensionLoad } from "@/settings/extension-load"
 import { activeProviderAccount, providerAccounts, type ProviderAccount } from "./accounts"
 import { AccountNameInput } from "./account-name"
@@ -59,7 +58,6 @@ export const SettingsProviders: Component<{
   const dialog = useDialog()
   const language = useLanguage()
   const serverSdk = useServerSDK()
-  const data = useData()
   const providers = useProviders(() => props.directory)
   const integrations = useIntegrations(() => props.directory)
   const providerConnect = useProviderConnectController()
@@ -68,14 +66,6 @@ export const SettingsProviders: Component<{
   const [consoleExpanded, setConsoleExpanded] = createSignal(false)
   const [pageState, setPageState] = createSignal(createSettingsProvidersState<ProviderItem>())
   const accountView = createMemo(() => providerAccountView(pageState()))
-
-  // The server reports which flags it resolved; Settings opens without a workspace Location, so nothing synced them.
-  createEffect(() => {
-    if (serverSdk.connection.status() !== "connected") return
-    void data.location.flags.sync().catch(() => undefined)
-  })
-
-  const customEnabled = createMemo(() => data.location.flag("custom_providers"))
 
   // The configuration documents decide which providers this page may edit, so a patch the server applied is read again.
   const configEntries = createExtensionLoad({
@@ -94,8 +84,8 @@ export const SettingsProviders: Component<{
 
   const customIDs = createMemo(() => customProviderIDs(entries()))
   const projectIDs = createMemo(() => projectProviderIDs(entries()))
-  const isCustom = (item: ProviderItem) => customEnabled() && customIDs().includes(item.id)
-  const isProject = (item: ProviderItem) => customEnabled() && projectIDs().includes(item.id)
+  const isCustom = (item: ProviderItem) => customIDs().includes(item.id)
+  const isProject = (item: ProviderItem) => projectIDs().includes(item.id)
 
   const dispatch = (event: SettingsProvidersEvent<ProviderItem>) => {
     const result = transitionSettingsProviders(untrack(pageState), event)
@@ -679,19 +669,12 @@ export const SettingsProviders: Component<{
 
       <div class="settings-tab-body settings-tab-body--sectioned settings-providers">
         <div class="settings-section" data-component="connected-providers-section">
-          <Show
-            when={customEnabled()}
-            fallback={
-              <h3 class="settings-section-title">{language.t("settings.providers.section.connected")}</h3>
-            }
-          >
-            <div class="settings-section-header">
-              <h3 class="settings-section-title">{language.t("settings.providers.section.connected")}</h3>
-              <Button size="normal" variant="neutral" icon="plus" onClick={addCustom}>
-                {language.t("settings.providers.custom.add")}
-              </Button>
-            </div>
-          </Show>
+          <div class="settings-section-header">
+            <h3 class="settings-section-title">{language.t("settings.providers.section.connected")}</h3>
+            <Button size="normal" variant="neutral" icon="plus" onClick={addCustom}>
+              {language.t("settings.providers.custom.add")}
+            </Button>
+          </div>
           <SettingsList variant="catalog">
             <Show
               when={displayed().length > 0}

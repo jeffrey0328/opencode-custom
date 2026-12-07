@@ -9,13 +9,12 @@ import { Field } from "@opencode/ui/field"
 import { DialogBody, DialogHeader, DialogTitle, DialogTitleGroup, Dialog } from "@opencode/ui/dialog"
 import { RedirectPasteForm } from "@opencode/ui/redirect-paste"
 import { TextInput } from "@opencode/ui/text-input"
-import { type Component, createEffect, createMemo, createUniqueId, For, type JSX, Match, onMount, Show, Switch } from "solid-js"
+import { type Component, createMemo, createUniqueId, For, type JSX, Match, onMount, Show, Switch } from "solid-js"
 import { createStore } from "solid-js/store"
 import { useParams } from "@solidjs/router"
 import { useLanguage } from "@/runtime/i18n/language"
 import { usePlatform } from "@/runtime/platform/platform"
 import { useServerSDK } from "@/runtime/server/client"
-import { useData } from "@/runtime/server/current"
 import { useIntegrations } from "@/providers/catalog/integrations"
 import { popularProviders } from "@/providers/catalog/order"
 import { ProviderModelIcon } from "@/providers/models/provider-group"
@@ -293,8 +292,6 @@ function ProviderPicker(props: { directory?: string; onSelect: (provider: string
   const integrations = useIntegrations(() => props.directory)
   const language = useLanguage()
   const dialog = useDialog()
-  const serverSdk = useServerSDK()
-  const data = useData()
 
   const [store, setStore] = createStore<{
     filter: string
@@ -302,16 +299,6 @@ function ProviderPicker(props: { directory?: string; onSelect: (provider: string
   }>({
     filter: "",
   })
-
-  // The connect dialog opens without a workspace Location, so nothing else syncs the server's flags.
-  createEffect(() => {
-    if (serverSdk.connection.status() !== "connected") return
-    void data.location.flags.sync(props.directory ? { directory: props.directory } : undefined).catch(() => undefined)
-  })
-
-  const customEnabled = createMemo(() =>
-    data.location.flag("custom_providers", props.directory ? { directory: props.directory } : undefined),
-  )
 
   // The new provider continues into its key step, as picking it from the list would.
   const addCustom = () =>
@@ -414,19 +401,17 @@ function ProviderPicker(props: { directory?: string; onSelect: (provider: string
       </div>
       <div class="relative flex min-h-0 flex-1 flex-col">
         <div class="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto pb-8 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          <Show when={customEnabled()}>
-            <button
-              type="button"
-              data-action="add-custom-provider"
-              class="flex min-h-8 w-full items-center gap-2 rounded-md py-1.5 ps-2 pe-2 text-left text-[13px] leading-5 tracking-[-0.04px] hover:bg-v2-overlay-simple-overlay-hover focus-visible:-outline-offset-2"
-              onClick={addCustom}
-            >
-              <Icon name="plus" class="shrink-0 text-v2-icon-icon-base" />
-              <span class="min-w-0 truncate font-[440] text-v2-text-text-base">
-                {language.t("settings.providers.custom.add")}
-              </span>
-            </button>
-          </Show>
+          <button
+            type="button"
+            data-action="add-custom-provider"
+            class="flex min-h-8 w-full items-center gap-2 rounded-md py-1.5 ps-2 pe-2 text-left text-[13px] leading-5 tracking-[-0.04px] hover:bg-v2-overlay-simple-overlay-hover focus-visible:-outline-offset-2"
+            onClick={addCustom}
+          >
+            <Icon name="plus" class="shrink-0 text-v2-icon-icon-base" />
+            <span class="min-w-0 truncate font-[440] text-v2-text-text-base">
+              {language.t("settings.providers.custom.add")}
+            </span>
+          </button>
           <For each={groups()}>
             {(group) => (
               <Show when={group.items().length > 0}>

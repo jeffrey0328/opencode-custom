@@ -539,12 +539,8 @@ export const layer = (options?: Options) =>
           const filepath =
             (yield* Effect.filter(candidates, fs.isFile)).at(-1) ?? path.join(directory, "opencode.jsonc")
           const text = (yield* fs.readFileStringSafe(filepath)) ?? "{}\n"
-          const customProviders = FlagResolve.resolve({ entries: configs, channel: app.channel, overrides })
-            .custom_providers.enabled
-          if (patch.providers !== undefined && !customProviders)
-            yield* Effect.logWarning("ignored config patch providers: the custom_providers flag is off")
           const updated = yield* Effect.try({
-            try: () => applyPatch(text, patch, customProviders),
+            try: () => applyPatch(text, patch),
             catch: (cause) => new FSUtil.FileSystemError({ method: "config.update", cause }),
           })
           yield* fs.writeWithDirs(filepath, updated.endsWith("\n") ? updated : `${updated}\n`)
@@ -617,11 +613,11 @@ export function configured(options?: Options) {
 
 export const node = configured()
 
-function applyPatch(text: string, patch: Patch, customProviders: boolean) {
+function applyPatch(text: string, patch: Patch) {
   const withShell = patch.shell !== undefined ? editConfigJson(text, ["shell"], patch.shell ?? undefined) : text
   const withTitle =
     patch.agents?.title?.model === undefined ? withShell : applyTitleModelPatch(withShell, patch.agents.title.model)
-  if (patch.providers === undefined || !customProviders) return withTitle
+  if (patch.providers === undefined) return withTitle
   return applyProvidersPatch(withTitle, patch.providers)
 }
 

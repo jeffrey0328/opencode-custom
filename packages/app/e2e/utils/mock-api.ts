@@ -72,6 +72,12 @@ export class MockPtyNotFound extends Schema.TaggedError<MockPtyNotFound>()("PtyN
   message: Schema.String,
 }) {}
 
+// The server's error for an integration that does not exist, such as one a deleted custom provider left behind.
+export class MockIntegrationNotFound extends Schema.TaggedError<MockIntegrationNotFound>()("IntegrationNotFoundError", {
+  integrationID: Schema.String,
+  message: Schema.String,
+}) {}
+
 // The server's error when a service it needs, such as the opencode-pty daemon, cannot run.
 export class MockServiceUnavailable extends Schema.TaggedError<MockServiceUnavailable>()("ServiceUnavailableError", {
   message: Schema.String,

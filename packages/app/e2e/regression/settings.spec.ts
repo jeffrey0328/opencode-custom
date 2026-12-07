@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test"
 import type { ConfigEntry, OpenCodeEvent, SessionMessageInfo, WorktreeDirectory } from "@opencode/client/promise"
 import { NO_PROVIDER, REMOTE_SERVER, SERVER, holdRoute, project, provider, seed, session } from "../utils/app"
 import { mockMissingLocation, mockOpenCodeServer } from "../utils/mock-server"
+import { MockIntegrationNotFound } from "../utils/mock-api"
 import { mockRemoteServer, mockWorkspace, openSession, openSettings, type WorkspaceInput } from "../utils/workspace"
 import { CONSOLE_URL, consoleGateway, consoleSignIn } from "../utils/console"
 import { recordNotifications } from "../utils/notifications"
@@ -2648,7 +2649,7 @@ const configPatch = (page: Page) =>
   )
 
 test("providers: adding a custom provider lists it with its models", async ({ page }) => {
-  const { settings } = await open(page, { flags: { custom_providers: true } })
+  const { settings } = await open(page)
 
   await settings.getByRole("tab", { name: "Providers", exact: true }).click()
   const connected = settings.locator('[data-component="connected-providers-section"]')
@@ -2682,7 +2683,7 @@ test("providers: adding a custom provider lists it with its models", async ({ pa
 })
 
 test("providers: editing a custom provider starts from its saved entry and updates its row", async ({ page }) => {
-  const { settings } = await open(page, { flags: { custom_providers: true }, configEntries: customProviderEntries })
+  const { settings } = await open(page, { configEntries: customProviderEntries })
 
   await settings.getByRole("tab", { name: "Providers", exact: true }).click()
   const row = settings.locator(".settings-provider-row", { hasText: "Acme" })
@@ -2714,7 +2715,6 @@ test("providers: deleting a custom provider removes its row and its saved key", 
   })
 
   const { settings } = await open(page, {
-    flags: { custom_providers: true },
     configEntries: customProviderEntries,
     integrations: [
       {
@@ -2751,7 +2751,7 @@ test("providers: deleting a custom provider without a key removes its row withou
     if (request.method() === "PATCH" && new URL(request.url()).pathname === "/api/experimental/config") patched = true
   })
 
-  const { settings } = await open(page, { flags: { custom_providers: true }, configEntries: customProviderEntries })
+  const { settings } = await open(page, { configEntries: customProviderEntries })
 
   // Registered after the harness, whose own catch-all route would otherwise take every request.
   await page.route(
@@ -2762,9 +2762,7 @@ test("providers: deleting a custom provider without a key removes its row withou
             status: 404,
             contentType: "application/json",
             body: JSON.stringify({
-              _tag: "IntegrationNotFoundError",
-              integrationID: "acme",
-              message: "Integration not found: acme",
+              ...new MockIntegrationNotFound({ integrationID: "acme", message: "Integration not found: acme" }),
             }),
           })
         : route.fallback(),

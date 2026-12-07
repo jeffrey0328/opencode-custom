@@ -20113,9 +20113,6 @@
               "browser_stream_tunnel": {
                 "type": "boolean"
               },
-              "custom_providers": {
-                "type": "boolean"
-              },
               "video_generate": {
                 "anyOf": [
                   {

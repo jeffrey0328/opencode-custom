@@ -6,7 +6,6 @@ import { parse } from "jsonc-parser"
 import { App } from "@opencode/core/app"
 import { Bus } from "@opencode/core/bus"
 import { Config } from "@opencode/core/config"
-import { Flag } from "@opencode/core/flag"
 import { Watcher } from "@opencode/core/filesystem/watcher"
 import { Location } from "@opencode/core/location"
 import { AbsolutePath } from "@opencode/core/schema"
@@ -24,9 +23,7 @@ import { testEffect } from "./lib/effect"
 const it = testEffect(Layer.empty)
 const decodePatch = Schema.decodeUnknownSync(Patch)
 
-// `overrides` is the `OPENCODE_FLAGS` value: the reference caches the environment's value once per process, so tests
-// hand it in instead of mutating the environment.
-function testLayer(directory: string, global: string, overrides?: string) {
+function testLayer(directory: string, global: string) {
   return AppNodeBuilder.build(LayerNode.group([Config.node, Bus.node]), [
     Config.node.replace(Config.configured({ system: false, project: false, claude: false })),
     App.node.replace(App.configured({ channel: "dev" })),
@@ -40,7 +37,7 @@ function testLayer(directory: string, global: string, overrides?: string) {
     Credential.node.replace(emptyCredentialNode),
     WellKnown.node.replace(emptyWellknownNode),
     Watcher.node.replace(Watcher.testLayer),
-  ]).pipe(Layer.provide(Layer.succeed(Flag.Overrides, overrides)))
+  ])
 }
 
 const read = (file: string) => Effect.promise(() => Bun.file(file).text())
@@ -102,22 +99,6 @@ describe("Config.update providers", () => {
           expect(Object.keys(providers ?? {}).toSorted()).toEqual(["custom-one", "custom.two", "foo"])
           expect(providers?.foo?.name).toBe("New Foo")
         }).pipe(Effect.provide(testLayer(tmp.path, global)))
-      }),
-    ),
-  )
-
-  it.live("ignores providers while the custom_providers flag is off and still applies shell", () =>
-    withTempDir((tmp) =>
-      Effect.gen(function* () {
-        const global = path.join(tmp.path, "global")
-        const file = path.join(global, "opencode.jsonc")
-        yield* Effect.promise(() => fs.mkdir(global, { recursive: true }))
-        yield* Effect.gen(function* () {
-          const config = yield* Config.Service
-          yield* config.update!(decodePatch({ shell: "pwsh", providers: { foo: { name: "Foo" } } }))
-          expect(json(yield* read(file))).toEqual({ shell: "pwsh" })
-          expect(Config.latest(yield* config.entries(), "providers")).toBeUndefined()
-        }).pipe(Effect.provide(testLayer(tmp.path, global, "-custom_providers")))
       }),
     ),
   )
