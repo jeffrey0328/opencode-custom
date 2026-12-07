@@ -8,7 +8,7 @@ Split of the agreed plan (2026-12-06, conversation): add a custom-provider entry
 | T2 | Settings: add / edit / delete custom providers | 执行档位：高级 | accepted | opencode/task-2-custom-provider-ui-adc1 | `.tasks/T2.md` Verify |
 | T3 | Model picker: provider-first two-step | 执行档位：高级 | accepted | opencode/task-3-model-picker-44a6 | `.tasks/T3.md` Verify |
 | T4 | Thinking effort: switch instead of Default | 执行档位：高级 | accepted | opencode/task-4-thinking-switch-ca2f | `.tasks/T4.md` Verify |
-| T5 | Unpacked desktop run-through with video evidence | 执行档位：高级 | in progress | opencode/task-5-unpacked-runthrough-c089 | `.tasks/T5.md` Verify |
+| T5 | Unpacked desktop run-through with video evidence | 执行档位：高级 | accepted | opencode/task-5-unpacked-runthrough-c089 | `.tasks/T5.md` Verify |
 
 Dependencies: T2 needs T1. T3 is independent; T4 rides on T3's branch area (same files), so it runs after T3 is merged. T5 runs last, after T2–T4 are merged.
 
