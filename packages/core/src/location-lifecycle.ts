@@ -14,8 +14,11 @@ import { SessionEvent } from "./session/event.js"
 import { InteractionSettlement } from "./session/interaction-settlement.js"
 
 const isSessionEvent = Schema.is(SessionEvent.Durable)
-const durableSessionEventTypes: ReadonlySet<string> = new Set(
-  SessionEvent.DurableDefinitions.map((definition) => definition.type),
+// A reader's watermark is not work: it leaves session recency alone, so it leaves Project activity alone too.
+const activityTypes: ReadonlySet<string> = new Set(
+  SessionEvent.DurableDefinitions.filter((definition) => definition.type !== SessionEvent.Viewed.type).map(
+    (definition) => definition.type,
+  ),
 )
 
 export class Service extends Context.Service<
@@ -44,9 +47,10 @@ const layer = Layer.effect(
     const self = LocationServiceMap.canonical(
       Location.Ref.make({ directory: location.directory, workspaceID: location.workspaceID }),
     )
-    yield* project.activate(location.project.id)
+    // Starting the Location resolves its Project but is not activity, so opening or reading a conversation does
+    // not move that Project. Only session work recorded in it does.
     const unsubscribe = yield* bus.listen((event) => {
-      if (!event.location || !durableSessionEventTypes.has(event.type)) return Effect.void
+      if (!event.location || !activityTypes.has(event.type)) return Effect.void
       const ref = LocationServiceMap.canonical(event.location)
       if (ref.directory !== self.directory || ref.workspaceID !== self.workspaceID) return Effect.void
       if (!isSessionEvent(event)) return Effect.void

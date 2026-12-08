@@ -77,6 +77,11 @@ export interface MockServerConfig {
   // Replaces the `/api/project` inventory, which defaults to `[project]`. A location inside a listed project
   // resolves to that project; any other location resolves to `project`.
   projects?: Resolvable<unknown[]>
+  // Like the server, project order follows conversation activity: a prompt admitted to a session makes that
+  // session's project the most recently active, moves it to the front of the inventory `projects` returns and
+  // publishes its `project.updated`. Reading a session or its directory never changes the order. Off by default,
+  // so other scenarios keep the inventory exactly as they seeded it.
+  projectActivity?: boolean
   // Runs on GET /api/location for a named directory before it answers, as the server registers the project of a
   // directory it resolves.
   onLocationGet?: (directory: string) => void
@@ -704,6 +709,44 @@ function mockHandlers(
     Effect.fail(
       new MockUnsupported({ message: `The mock server does not ${operation}; configure ${handler} for this scenario` }),
     )
+
+  // Like the server, a prompt makes its session's project the most recently active and publishes that project.
+  const recordActivity = (sessionID: string) => {
+    if (!config.projectActivity) return
+
+    const session = config.sessions.find((item) => item.id === sessionID)
+    const directory = session && currentSession(session, config.directory).location.directory
+
+    if (!directory) return
+
+    // SAFETY: a scenario that tracks activity lists complete projects, as `project.updated` carries.
+    const project = listedProject(config, location(config, directory).project.id) as
+      | Extract<OpenCodeEvent, { type: "project.updated" }>["data"]
+      | undefined
+
+    if (!project) return
+
+    const active = Date.now()
+    project.time = { ...project.time, active }
+
+    // The inventory keeps the server's order, most recently active first.
+    if (config.projects) {
+      const inventory = resolve(config.projects)
+
+      inventory.splice(inventory.indexOf(project), 1)
+      inventory.unshift(project)
+    }
+
+    state.emit([
+      {
+        id: `evt_project_active_${sessionID}_${active}`,
+        created: active,
+        type: "project.updated",
+        location: { directory },
+        data: project,
+      },
+    ])
+  }
 
   return HttpApiBuilder.group(MockApi, "mock", (handlers) =>
     handlers
@@ -1475,6 +1518,7 @@ function mockHandlers(
           Effect.sync(() => {
             const body = Option.getOrElse(decodeJsonObject(ctx.payload), () => ({}))
             config.onPrompt?.({ sessionID: ctx.params.sessionID, body })
+            recordActivity(ctx.params.sessionID)
             const prompt = Option.getOrUndefined(decodePromptRequest(body))
 
             return {
@@ -1682,6 +1726,14 @@ function location(config: MockServerConfig, directory = config.directory) {
     directory,
     project: { id: projectSeed(config)?.id, directory: config.directory, canonical: config.directory },
   }
+}
+
+// The inventory entry of the project with `id`: a listed one, or the configured project.
+function listedProject(config: MockServerConfig, id: string | undefined) {
+  if (config.projects)
+    return resolve(config.projects).find((item) => Option.getOrUndefined(decodeProject(item))?.id === id)
+
+  return id === projectSeed(config)?.id ? projectFields(config) : undefined
 }
 
 // The project fields the mock reads.

@@ -94,7 +94,10 @@ export interface ActivateOptions {
 export interface Interface {
   readonly list: (input?: ListInput) => Effect.Effect<ReadonlyArray<Info>>
   readonly update: (input: UpdateInput) => Effect.Effect<Info, NotFoundError>
-  /** Records Project activity for recency ordering, at most once per minute per Project. */
+  /**
+   * Records Project activity for recency ordering, at most once per minute per Project. Resolving a directory is
+   * not activity; LocationLifecycle records it for session work only.
+   */
   readonly activate: (projectID: ID, options?: ActivateOptions) => Effect.Effect<void>
   /** Resolves the owning Project, persisting it unless `persist` is false. */
   readonly resolve: (input: AbsolutePath, options?: ResolveOptions) => Effect.Effect<Resolved>
