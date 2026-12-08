@@ -210,7 +210,7 @@ export function ConversationSidebar(props: { mount?: HTMLElement }) {
       setPrefs("seenRequests", entry.key, requests)
     }
 
-    if (entry.status !== "done" || completionSeen(entry)) return
+    if ((entry.status !== "done" && entry.status !== "failed") || completionSeen(entry)) return
 
     if (entry.session.time.idle !== undefined) setPrefs("seenCompletions", entry.key, entry.session.time.idle)
     inbox.markViewed(entry)
@@ -523,9 +523,8 @@ export function ConversationSidebar(props: { mount?: HTMLElement }) {
   const status = (entry: InboxEntry) => {
     if (inboxArchived(entry)) return "ready"
 
-    if (entry.status === "done" && (inbox.selected(entry) || completionSeen(entry))) return "ready"
-
-    if (entry.status === "ready" && entry.session.outcome === "failed") return "failed"
+    if ((entry.status === "done" || entry.status === "failed") && (inbox.selected(entry) || completionSeen(entry)))
+      return "ready"
 
     return entry.status
   }
