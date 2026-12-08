@@ -16,7 +16,7 @@ It keeps local customizations on top of the upstream code, mainly:
 - Collapsible model groups
 - Desktop updates only through the local update feed, not the official updater
 
-Changes are pushed to trunk `main` on remote `custom`, not to the official remote.
+Changes are pushed to trunk `main` on remote `origin` (this repository), not to the official remote.
 
 ## Install
 
