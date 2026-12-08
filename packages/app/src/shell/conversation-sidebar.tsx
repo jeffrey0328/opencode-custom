@@ -634,7 +634,7 @@ export function ConversationSidebar(props: { mount?: HTMLElement }) {
                       const entry = () => inbox.byKey().get(key)!
 
                       return (
-                        <Menu.Item onSelect={() => open(entry())}>
+                        <Menu.Item onSelect={() => open(entry())} class="!h-auto !py-1.5">
                           <span class="flex min-w-0 flex-col">
                             <span class="truncate">{title(entry())}</span>
                             <span class="text-v2-text-text-muted">{language.t(noticeLabels[entry().status])}</span>
