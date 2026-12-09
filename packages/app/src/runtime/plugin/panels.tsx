@@ -115,10 +115,13 @@ export function createPanelSidebar(): PanelSidebar {
 
 /**
  * Every panel plugins offer in one region of the routed session, merged with the stored strip. `view` returns the
- * routed session's object, a new one per routed session.
+ * routed session's object, a new one per routed session; for a draft it is the draft context. `only` narrows the
+ * panels to the ones a region lists, as a draft's lists those that opt into it.
  */
 export function createRegion(input: {
   region: BuiltinPanel["region"]
+  /** Lists only the panels this accepts; by default every panel of the region. */
+  only?: (panel: BuiltinPanel) => boolean
   view: Accessor<MountedSession>
   screen: SessionScreen
   tabs: Tabs
@@ -137,7 +140,10 @@ export function createRegion(input: {
   let returnFocus: HTMLElement | undefined
   const host = usePluginHost()
   const stored = () => input.tabs().all()
-  const providers = createMemo(() => host.items(BuiltinPanel).filter((item) => item.value.region === input.region))
+
+  const providers = createMemo(() =>
+    host.items(BuiltinPanel).filter((item) => item.value.region === input.region && (input.only?.(item.value) ?? true)),
+  )
 
   const entries = createMemo<RegionEntry[]>(
     (previous) => {

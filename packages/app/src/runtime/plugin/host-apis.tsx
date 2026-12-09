@@ -27,6 +27,7 @@ import {
   type NotifyResult,
   type PanelSidebar,
   type PanelState,
+  type Persisted,
   type ServerRef,
   type SessionRef,
   type SessionScreen,
@@ -98,6 +99,7 @@ import {
   storeName,
 } from "./stores"
 import { ui } from "./ui"
+import type { DraftLayout } from "./draft-strip"
 
 type Attached = {
   sessions: Accessor<readonly SessionRef[]>
@@ -148,6 +150,10 @@ export function createHostApis() {
   const removed = new Set<(value: { server: string; directory: string }) => void>()
   const memory = new Map<string, ReturnType<Storage["memory"]>>()
   const current = () => attached()
+  // The strip of the draft screen that is routed. A `Layout` call that names a draft context, whose `id` is empty,
+  // acts on it: it lives in memory and never reaches the stored layout.
+  const [draft, setDraft] = createSignal<DraftLayout>()
+  const draftFor = (session: SessionRef) => (session.id === "" && draft()?.key === session.key ? draft() : undefined)
   // Removals of a session's store wait for its location, as layout writes do.
   const located = createLocatedWrites()
 
@@ -256,10 +262,26 @@ export function createHostApis() {
           if (!("session" in scope)) return deferredHandle(createMemo(on(attached, scoped)))
 
           const directory = createMemo(() => scope.session.location?.directory)
+          // A draft context has no session to keep a value for: its session stores live in memory and store nothing.
+          let memory: Persisted<S["Type"]> | undefined
+
+          const inMemory = () => {
+            memory ??= (() => {
+              const [store, set] = createStore(options.initial)
+
+              return persistedHandle({ store, set, init: undefined })
+            })()
+
+            return memory
+          }
 
           return deferredHandle(
             createMemo(
-              on([attached, directory], ([connected, value]) => (value === undefined ? undefined : scoped(connected))),
+              on([attached, directory], ([connected, value]) => {
+                if (value === undefined) return undefined
+
+                return scope.session.id === "" ? inMemory() : scoped(connected)
+              }),
             ),
           )
         })!
@@ -285,6 +307,9 @@ export function createHostApis() {
 
         if (!scope || scope === "global")
           return removePersisted(globalStoreTarget(plugin, key, options?.from, builtin), platform)
+
+        // Nothing of a draft's session stores is stored, so there is nothing to remove.
+        if ("session" in scope && scope.session.id === "") return
 
         const run = (connected: Attached) =>
           removePersisted(target(plugin, key, scope, options?.from, builtin, connected), platform)
@@ -461,39 +486,121 @@ export function createHostApis() {
       },
     }),
     // Before the interface mounts, reads return what an empty layout holds and writes wait for it.
-    layout: (plugin) => ({
-      narrow,
-      fitsSide: () => fitsSidePane(document.querySelector("[data-pane-row]")?.getBoundingClientRect().width ?? 0),
-      ready: () => current()?.layout.ready() ?? false,
-      open: (key, session, options) => write((value) => value.layout.open(key, session, options)),
-      close: (key, session) => write((value) => value.layout.close(key, session)),
-      toggle: (key, session) => write((value) => value.layout.toggle(key, session)),
-      hide: (key, session) => write((value) => value.layout.hide(key, session)),
-      state: (key, session) => current()?.layout.state(key, session) ?? "closed",
-      stored: (session) => current()?.layout.stored(plugin, session) ?? [],
-      side: {
-        opened: (session) => current()?.layout.side.opened(session) ?? false,
-        toggle: (session) => write((value) => value.layout.side.toggle(session)),
-        menu: () => current()?.layout.side.menu() ?? [],
-        width: (panel) => current()?.layout.side.width(`${plugin}:${panel}`),
-        resize: (panel, width) => write((value) => value.layout.side.resize(`${plugin}:${panel}`, width)),
-      },
-      sidebar: { opened: () => current()?.layout.sidebar.opened() ?? true },
-      scroll: {
-        get: (session, key) => current()?.layout.scroll.get(session, key),
-        set: (session, key, value) => write((connected) => connected.layout.scroll.set(session, key, value)),
-      },
-      settings: (page) => write((value) => value.settings(page)),
-      project: (server, title) => write((value) => value.project(server, title)),
-      draft: (input) => write((value) => value.draft(input)),
-      command: (id) => write((value) => value.command(id)),
-    }),
+    layout: (plugin) => {
+      // A draft context changes its own strip at once. Any other session changes the stored layout, once it can; a
+      // draft whose screen is gone has no strip left to change.
+      const either = (session: SessionRef, onDraft: (strip: DraftLayout) => void, onSession: () => void) => {
+        const strip = draftFor(session)
+
+        if (strip) return void onDraft(strip)
+
+        if (session.id === "") return
+
+        onSession()
+      }
+
+      const read = <T,>(session: SessionRef, onDraft: (strip: DraftLayout) => T, onSession: () => T, none: T): T => {
+        const strip = draftFor(session)
+
+        return strip ? onDraft(strip) : session.id === "" ? none : onSession()
+      }
+
+      return {
+        narrow,
+        fitsSide: () => fitsSidePane(document.querySelector("[data-pane-row]")?.getBoundingClientRect().width ?? 0),
+        ready: () => current()?.layout.ready() ?? false,
+        open: (key, session, options) =>
+          either(
+            session,
+            (strip) => strip.open(key, options),
+            () => write((value) => value.layout.open(key, session, options)),
+          ),
+        close: (key, session) =>
+          either(
+            session,
+            (strip) => strip.close(key),
+            () => write((value) => value.layout.close(key, session)),
+          ),
+        toggle: (key, session) =>
+          either(
+            session,
+            (strip) => (strip.state(key) === "visible" ? strip.close(key) : strip.open(key)),
+            () => write((value) => value.layout.toggle(key, session)),
+          ),
+        hide: (key, session) =>
+          either(
+            session,
+            (strip) => strip.state(key) === "visible" && strip.hide(),
+            () => write((value) => value.layout.hide(key, session)),
+          ),
+        state: (key, session) =>
+          read(
+            session,
+            (strip) => strip.state(key),
+            () => current()?.layout.state(key, session) ?? "closed",
+            "closed",
+          ),
+        stored: (session) =>
+          read(
+            session,
+            (strip) => strip.stored(plugin),
+            () => current()?.layout.stored(plugin, session) ?? [],
+            [],
+          ),
+        side: {
+          opened: (session) =>
+            read(
+              session,
+              (strip) => strip.opened(),
+              () => current()?.layout.side.opened(session) ?? false,
+              false,
+            ),
+          toggle: (session) =>
+            either(
+              session,
+              (strip) => strip.toggle(),
+              () => write((value) => value.layout.side.toggle(session)),
+            ),
+          menu: () => current()?.layout.side.menu() ?? [],
+          width: (panel) => current()?.layout.side.width(`${plugin}:${panel}`),
+          resize: (panel, width) => write((value) => value.layout.side.resize(`${plugin}:${panel}`, width)),
+        },
+        sidebar: { opened: () => current()?.layout.sidebar.opened() ?? true },
+        scroll: {
+          get: (session, key) =>
+            read(
+              session,
+              (strip) => strip.scroll.get(key),
+              () => current()?.layout.scroll.get(session, key),
+              undefined,
+            ),
+          set: (session, key, value) =>
+            either(
+              session,
+              (strip) => strip.scroll.set(key, value),
+              () => write((connected) => connected.layout.scroll.set(session, key, value)),
+            ),
+        },
+        settings: (page) => write((value) => value.settings(page)),
+        project: (server, title) => write((value) => value.project(server, title)),
+        draft: (input) => write((value) => value.draft(input)),
+        command: (id) => write((value) => value.command(id)),
+      }
+    },
     embeds: () => embeds,
     ui: () => ui,
   }
 
   return {
     apis,
+    /** The strip of the draft screen that is routed; `Layout` calls naming its draft context act on it. */
+    draft(value: DraftLayout) {
+      setDraft(() => value)
+
+      return () => {
+        if (draft() === value) setDraft(undefined)
+      }
+    },
     /**
      * Runs `run` now while the app interface is mounted and no write waits; otherwise after the interface's first
      * render, behind the writes made before it. The returned function cancels a run that still waits.
@@ -1278,6 +1385,8 @@ export function createPluginAttachment(apis: HostApis) {
         if (sidebar() === value) setSidebar(undefined)
       }
     },
+    /** The strip of the draft screen that is routed, which `Layout` calls naming its draft context act on. */
+    draft: (value: DraftLayout) => apis.draft(value),
     /** Workspace files the routed session's side tabs show, in strip order, and the selected one. */
     files: {
       opened,
