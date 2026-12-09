@@ -2,6 +2,10 @@
 
 ## 2026-12-09
 
+- 改了什么：站点发布脚本加固为双表面保证：GitHub 发布建完立即回读资产列表（安装包＋清单齐全才通过），与站点清单回读一起构成脚本内双验收；任一面缺失即报错并保留构建产物供续传；开跑时若发现站点领先而 GitHub 缺版本，直接从站点自有安装包补建发布，不重新构建。仓库说明同步「功能发版一律走站点脚本、本地脚本仅开发迭代」。
+- 为何：用户要求以后发版保证同时到私人服务器与 GitHub；原脚本只断言站点，GitHub 回读与续传靠人。
+- 涉及：`packages/desktop/script/publish-site.ts`、`packages/desktop/README.md`、`DEVLOG.md`。
+
 - 改了什么：新建对话页有了右侧面板区开关与面板条：只列工作区类面板（文件浏览、审查的 git/分支范围），面板经新增的 `newSession` 声明 opting in；草稿上下文用新建对话页真实状态构造，空 id 与草稿键形两条约定写进接口文档，仅 opting in 的面板可见，第三方拓展零破坏；面板条开合与选中仅存内存。文件与审查改按渲染时拿到的上下文行动；草稿上下文在 setup 时读一次标签键，避免提升为对话时标签被替换导致抛错。
 - 为何：用户要求新建对话页就能开侧边面板区，且拓展包能声明面板的显示范围；实测除终端外多数面板是「对话的函数」，经用户拍板收窄为工作区类面板。
 - 涉及：`packages/plugin/src/gui/registries.ts`、`host-apis.ts`、`packages/app/src/new-session/*`、`packages/app/src/runtime/plugin/*`、`packages/gui-plugins/src/file/*`、`review/*`、组件测试与夹具、`DEVLOG.md`。

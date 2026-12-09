@@ -1,11 +1,15 @@
 import { $ } from "bun"
-import { mkdir, open, rm } from "node:fs/promises"
+import { mkdir, mkdtemp, open, rm } from "node:fs/promises"
 import { join } from "node:path"
 import { buildRelease } from "./release-build"
 
 // Publishes one release to the self-hosted update site (latest package only) and to GitHub releases
-// (every version kept). Machine-local endpoints live in script/local.md; see local.example.md.
+// (every version kept), and proves both sides before cleaning the staging directory. A run that finds
+// the site ahead of GitHub repairs the missing release from the site instead of building a new version.
+// Machine-local endpoints live in script/local.md; see local.example.md.
 const config = await readConfig()
+
+const repo = "jeffrey0328/opencode-custom"
 
 if (!process.env.LOCALAPPDATA) throw new Error("Local desktop updates require a Windows x64 user profile.")
 
@@ -18,7 +22,18 @@ const lockPath = join(lockDirectory, ".publish.lock")
 const lock = await open(lockPath, "wx")
 
 try {
-  const release = await buildRelease(await sitePreviousBuild(config.feed))
+  const siteManifest = await fetchManifest(config.feed)
+  const siteVersion = versionOf(siteManifest)
+
+  if (siteVersion && !(await githubHas(siteVersion))) {
+    await repairFromSite(config, siteVersion, siteManifest!)
+    console.log(`Repaired GitHub release v${siteVersion} from ${config.feed}`)
+
+    return
+  }
+
+  const release = await buildRelease(stampOf(siteManifest))
+  let verified = false
 
   try {
     const ssh = ["-i", config.key, "-o", "BatchMode=yes"]
@@ -31,17 +46,24 @@ try {
     // The site keeps only the newest package; GitHub releases below keep the history.
     await $`ssh ${ssh} ${config.host} ${`find ${config.dir} -maxdepth 1 -name 'opencode-local-*.exe' ! -name ${release.installerName} -delete`}`
 
-    await $`gh release create ${`v${release.version}`} ${release.installer} ${release.manifest} --repo jeffrey0328/opencode-custom --title ${`v${release.version}`} --notes ${`Local release ${release.version}`}`
+    await $`gh release create ${`v${release.version}`} ${release.installer} ${release.manifest} --repo ${repo} --title ${`v${release.version}`} --notes ${`Local release ${release.version}`}`
 
-    const published = await (await fetch(`${config.feed}latest.yml`)).text()
+    const published = await fetchManifest(config.feed)
 
-    if (!published.includes(`version: ${release.version}\n`)) {
+    if (!published?.includes(`version: ${release.version}\n`)) {
       throw new Error("The site manifest does not match the published release.")
     }
 
-    console.log(`Published ${release.version} to ${config.feed} and GitHub releases`)
+    const assets = await githubAssets(release.version)
+    const missing = [release.installerName, "latest.yml"].filter((name) => !assets.includes(name))
+
+    if (missing.length > 0) throw new Error(`GitHub release v${release.version} lacks assets: ${missing.join(", ")}`)
+
+    verified = true
+    console.log(`Published ${release.version} to ${config.feed} and GitHub releases; both read back`)
   } finally {
-    await rm(release.output, { recursive: true, force: true })
+    if (verified) await rm(release.output, { recursive: true, force: true })
+    else console.log(`Publish incomplete; staging kept for repair: ${release.output}`)
   }
 } finally {
   await lock.close()
@@ -60,7 +82,6 @@ async function readConfig() {
       .split(/\r?\n/)
       .filter((line) => line.includes("=") && !line.trimStart().startsWith("#"))
       .map((line) => {
-
         const at = line.indexOf("=")
 
         return [line.slice(0, at).trim(), line.slice(at + 1).trim()]
@@ -79,10 +100,54 @@ async function readConfig() {
   return { host, key, dir, feed: feed.endsWith("/") ? feed : `${feed}/` }
 }
 
-async function sitePreviousBuild(feed: string) {
-  const manifest = await fetch(`${feed}latest.yml`).catch(() => undefined)
+async function fetchManifest(feed: string) {
+  const response = await fetch(`${feed}latest.yml`).catch(() => undefined)
 
-  if (!manifest?.ok) return 0
+  return response?.ok ? await response.text() : undefined
+}
 
-  return Number(/^version: \d+\.\d+\.\d+-local\.(\d+)\s*$/m.exec(await manifest.text())?.[1] ?? 0)
+function versionOf(manifest: string | undefined) {
+  return /^version: (\d+\.\d+\.\d+-local\.\d+)\s*$/m.exec(manifest ?? "")?.[1]
+}
+
+function stampOf(manifest: string | undefined) {
+  return Number(versionOf(manifest)?.split("-local.")[1] ?? 0)
+}
+
+async function githubHas(version: string) {
+  return (await $`gh release view ${`v${version}`} --repo ${repo}`.nothrow().quiet()).exitCode === 0
+}
+
+async function githubAssets(version: string) {
+  const names = await $`gh release view ${`v${version}`} --repo ${repo} --json assets --jq ${".assets[].name"}`.text()
+
+  return names.split(/\r?\n/).map((line) => line.trim()).filter(Boolean)
+}
+
+// The site already holds a version GitHub never received: rebuild nothing, upload what the site serves.
+async function repairFromSite(config: { feed: string }, version: string, manifest: string) {
+  const installerName = /^path: (.+)$/m.exec(manifest)?.[1]
+
+  if (!installerName) throw new Error("The site manifest names no installer to repair from.")
+
+  const scratch = await mkdtemp(join(import.meta.dir, ".repair-tmp-"))
+
+  try {
+    const installer = join(scratch, installerName)
+    const response = await fetch(`${config.feed}${installerName}`)
+
+    if (!response.ok) throw new Error(`The site does not serve ${installerName} for the repair.`)
+
+    await Bun.write(installer, await response.arrayBuffer())
+    await Bun.write(join(scratch, "latest.yml"), manifest)
+
+    await $`gh release create ${`v${version}`} ${installer} ${join(scratch, "latest.yml")} --repo ${repo} --title ${`v${version}`} --notes ${`Local release ${version}`}`
+
+    const assets = await githubAssets(version)
+    const missing = [installerName, "latest.yml"].filter((name) => !assets.includes(name))
+
+    if (missing.length > 0) throw new Error(`Repaired GitHub release v${version} still lacks assets: ${missing.join(", ")}`)
+  } finally {
+    await rm(scratch, { recursive: true, force: true })
+  }
 }
