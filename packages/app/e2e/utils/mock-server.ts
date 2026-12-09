@@ -77,10 +77,13 @@ export interface MockServerConfig {
   // Replaces the `/api/project` inventory, which defaults to `[project]`. A location inside a listed project
   // resolves to that project; any other location resolves to `project`.
   projects?: Resolvable<unknown[]>
-  // Like the server, project order follows conversation activity: a prompt admitted to a session makes that
-  // session's project the most recently active, moves it to the front of the inventory `projects` returns and
-  // publishes its `project.updated`. Reading a session or its directory never changes the order. Off by default,
-  // so other scenarios keep the inventory exactly as they seeded it.
+  // Mirrors what the server counts as conversation activity (`packages/core/src/location-lifecycle.ts`, which
+  // records it for a session's durable events other than the viewed watermark and permission changes): a
+  // conversation created in a project, or a prompt admitted in one of its sessions, updates that conversation,
+  // makes its project the most recently active, moves it to the front of the inventory `projects` returns and
+  // publishes its `project.updated`. Reading a session, reporting it viewed and resolving its directory are not
+  // activity, so they never change an order. Off by default, so other scenarios keep the inventory and the times
+  // they seeded.
   projectActivity?: boolean
   // Runs on GET /api/location for a named directory before it answers, as the server registers the project of a
   // directory it resolves.
@@ -710,14 +713,19 @@ function mockHandlers(
       new MockUnsupported({ message: `The mock server does not ${operation}; configure ${handler} for this scenario` }),
     )
 
-  // Like the server, a prompt makes its session's project the most recently active and publishes that project.
+  // Like the server, conversation activity makes its session's project the most recently active and publishes that
+  // project. Change this together with the server's rule in `packages/core/src/location-lifecycle.ts`: the reads
+  // a conversation open makes (`sessionGet`, `sessionView`, `location` and the inventories) must stay left out.
   const recordActivity = (sessionID: string) => {
     if (!config.projectActivity) return
 
     const session = config.sessions.find((item) => item.id === sessionID)
     const directory = session && currentSession(session, config.directory).location.directory
 
-    if (!directory) return
+    if (!session || !directory) return
+
+    // The durable event behind it is also the server's record of the conversation's last update.
+    session.time = { ...currentSession(session, config.directory).time, updated: Date.now() }
 
     // SAFETY: a scenario that tracks activity lists complete projects, as `project.updated` carries.
     const project = listedProject(config, location(config, directory).project.id) as
@@ -856,6 +864,7 @@ function mockHandlers(
           )
 
           config.sessions.push(created)
+          recordActivity(created.id)
 
           return HttpServerResponse.jsonUnsafe({ data: created })
         }),
@@ -1484,13 +1493,13 @@ function mockHandlers(
             const time = currentSession(session, config.directory).time
 
             session.time = { ...time, viewed: Math.max(time.viewed ?? 0, ctx.payload.idle) }
+            // The server publishes the watermark without a Location: it is not project activity.
             state.emit([
               {
                 id: `evt_viewed_${session.id}_${ctx.payload.idle}`,
                 created: Date.now(),
                 type: "session.viewed",
                 durable: { aggregateID: session.id, seq: 1, version: 1 },
-                location: { directory: requestDirectory(config, ctx.request) },
                 data: { sessionID: session.id, idle: ctx.payload.idle },
               },
             ])

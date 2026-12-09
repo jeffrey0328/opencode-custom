@@ -14,9 +14,13 @@ import { SessionEvent } from "./session/event.js"
 import { InteractionSettlement } from "./session/interaction-settlement.js"
 
 const isSessionEvent = Schema.is(SessionEvent.Durable)
-// A reader's watermark is not work: it leaves session recency alone, so it leaves Project activity alone too.
+// A reader's watermark and a session's permission rules are not work: both leave session recency alone, so both
+// leave Project activity alone too. A client attached to a session rewrites its rules, as the desktop's browser
+// plugin does for the conversation it shows. `packages/app/e2e/utils/mock-server.ts` mirrors this set under
+// `projectActivity`.
+const quietTypes: ReadonlySet<string> = new Set([SessionEvent.Viewed.type, SessionEvent.Permissions.type])
 const activityTypes: ReadonlySet<string> = new Set(
-  SessionEvent.DurableDefinitions.filter((definition) => definition.type !== SessionEvent.Viewed.type).map(
+  SessionEvent.DurableDefinitions.filter((definition) => !quietTypes.has(definition.type)).map(
     (definition) => definition.type,
   ),
 )

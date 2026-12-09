@@ -441,7 +441,9 @@ const entry = (name: string, active: number, id = `proj_${name}`) =>
 async function homeProjects(
   page: Page,
   projects: unknown[],
-  config: Partial<Pick<MockServerConfig, "sessions" | "projectActivity" | "provider">> = {},
+  config: Partial<
+    Pick<MockServerConfig, "sessions" | "projectActivity" | "provider" | "pageMessages" | "onLocationGet">
+  > = {},
 ) {
   const directory = "C:/OpenCode/home"
 
@@ -510,19 +512,36 @@ test("Home lists the used server projects by recent activity, hides them, and li
 })
 
 test("opening a session keeps the project order until a prompt in it makes its project active", async ({ page }) => {
-  // An unread completion, so opening the conversation also reports it viewed.
+  // A conversation that ran to completion, with its answer unread so that opening it also reports it viewed.
   const beta = {
     id: "ses_home_beta",
     title: "Beta session",
     directory: "C:/OpenCode/beta",
     projectID: "proj_beta",
-    time: { created: T0, updated: T0, idle: T0 + 1 },
+    time: { created: T0, updated: T0 + 20, idle: T0 + 20 },
   }
+
+  const resolved: string[] = []
 
   const view = await homeProjects(page, [entry("alpha", 3), entry("beta", 2)], {
     sessions: [beta],
     projectActivity: true,
     provider: provider(),
+    pageMessages: () => ({
+      items: [
+        { id: "msg_home_beta_request", type: "user", text: "Finish the report", time: { created: T0 + 10 } },
+        {
+          id: "msg_home_beta_answer",
+          type: "assistant",
+          agent: "build",
+          model: { providerID: "opencode", id: "test" },
+          content: [{ type: "text", text: "The report is finished." }],
+          finish: "stop",
+          time: { created: T0 + 11, completed: T0 + 20 },
+        },
+      ],
+    }),
+    onLocationGet: (directory) => resolved.push(directory),
   })
 
   const home = page.getByRole("button", { name: "Home", exact: true })
@@ -530,16 +549,23 @@ test("opening a session keeps the project order until a prompt in it makes its p
   await page.goto("/")
   await expect(view.rows).toHaveText(["alpha", "beta"])
 
-  // Opening the conversation reads it, reports it viewed and reads its directory. None of that is activity.
+  // Opening the conversation reads it, reports it viewed and resolves its directory for the location-scoped reads.
+  // The server records activity for none of that, and neither does the mock.
   const viewed = page.waitForRequest(
     (request) => request.method() === "POST" && new URL(request.url()).pathname === `/api/session/${beta.id}/view`,
   )
+
+  // The last request the app makes for a conversation it opens.
+  const refreshed = page.waitForRequest((request) => new URL(request.url()).pathname === "/api/worktree/refresh")
 
   const editor = page.locator('[data-component="composer-editor"]')
 
   await row(page, beta.title).click()
   await viewed
+  await refreshed
+  await expect(page.locator('[data-timeline-row="UserMessage"]')).toBeVisible({ timeout: APP_READY_TIMEOUT })
   await expect(editor).toBeEditable({ timeout: APP_READY_TIMEOUT })
+  expect(resolved).toContain("C:/OpenCode/beta")
   await home.click()
   await expect(page).toHaveURL("/")
   await expect(view.rows).toHaveText(["alpha", "beta"])
