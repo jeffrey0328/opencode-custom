@@ -2730,6 +2730,90 @@ test("the conversation sidebar bell gives each notification room for its two lin
   expect(overflow.filter((value) => value > 0)).toEqual([])
 })
 
+test("a collapsed project keeps showing conversations that need you", async ({ page }) => {
+  await mockWorkspace(page, {
+    name: "CollapsedNeedsYou",
+    sessions: [
+      { id: "ses_wait", title: "Waiting conversation", time: { created: T0, updated: T0 + 4, idle: T0 + 4 } },
+      {
+        id: "ses_failed",
+        title: "Failed conversation",
+        outcome: "failed",
+        time: { created: T0, updated: T0 + 3, idle: T0 + 3 },
+      },
+      { id: "ses_done", title: "Done conversation", time: { created: T0, updated: T0 + 2, idle: T0 + 2 } },
+      { id: "ses_read", title: "Read conversation", time: { created: T0, updated: T0, idle: T0, viewed: T0 } },
+    ],
+    sessionPermissions: {
+      ses_wait: [
+        {
+          id: "permission-collapsed",
+          sessionID: "ses_wait",
+          action: "shell",
+          resources: ["git status"],
+          metadata: {},
+          save: [],
+        },
+      ],
+    },
+    seed: { tabs: [], settings: { appearance: { sidebarOpen: true } } },
+  })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+
+  const sidebar = page.locator("#vertical-tabs-sidebar")
+  const waiting = sidebar.getByRole("button", { name: /Waiting conversation/ })
+  const failed = sidebar.getByRole("button", { name: /Failed conversation/ })
+  const done = sidebar.getByRole("button", { name: /Done conversation/ })
+  const read = sidebar.getByRole("button", { name: /Read conversation/ })
+  const needsYou = waiting.or(failed).or(done)
+  const header = sidebar.getByRole("button", { name: /CollapsedNeedsYou/ })
+
+  await expect(waiting).toBeVisible()
+  await expect(failed).toBeVisible()
+  await expect(done).toBeVisible()
+  await expect(read).toBeVisible()
+
+  await header.click()
+  await expect(header).toHaveAttribute("aria-expanded", "false")
+  await expect(needsYou).toHaveText(["Waiting conversation", "Failed conversation", "Done conversation"])
+  await expect(read).toHaveCount(0)
+
+  await header.click()
+  await expect(header).toHaveAttribute("aria-expanded", "true")
+  await expect(needsYou).toHaveText(["Waiting conversation", "Failed conversation", "Done conversation"])
+  await expect(read).toBeVisible()
+})
+
+test("opening a failed conversation clears its red dot and keeps it cleared", async ({ page }) => {
+  await mockWorkspace(page, {
+    name: "FailedDot",
+    sessions: [
+      {
+        id: "ses_failed_dot",
+        title: "Failed conversation",
+        outcome: "failed",
+        time: { created: T0, updated: T0 + 1, idle: T0 + 1 },
+      },
+      { id: "ses_read_dot", title: "Read conversation", time: { created: T0, updated: T0, idle: T0, viewed: T0 } },
+    ],
+    seed: { tabs: [], settings: { appearance: { sidebarOpen: true } } },
+  })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+  const sidebar = page.locator("#vertical-tabs-sidebar")
+  const failed = sidebar.getByRole("button", { name: /Failed conversation/ })
+  const read = sidebar.getByRole("button", { name: "Read conversation", exact: true })
+  const dot = failed.getByRole("img", { name: "Failed", exact: true })
+
+  await expect(dot).toBeVisible()
+  await failed.click()
+  await expect(failed).toHaveAttribute("aria-current", "page")
+  await expect(dot).toHaveCount(0)
+
+  await read.click()
+  await expect(read).toHaveAttribute("aria-current", "page")
+  await expect(dot).toHaveCount(0)
+})
+
 test("opening an archived session peeks it under collapsed Archived instead of lifting it to the top", async ({
   page,
 }) => {
