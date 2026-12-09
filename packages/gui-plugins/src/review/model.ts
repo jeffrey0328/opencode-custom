@@ -676,13 +676,16 @@ export function createReviewModel(input: {
       const data = session.server.data
 
       data.project.invalidate()
-      data.session.invalidate(session.id)
+
+      // A draft has no session whose record could change.
+      if (session.id) data.session.invalidate(session.id)
       data.location.invalidate(location)
       data.location.vcs.invalidate(location)
       await data.project.sync().catch(() => undefined)
 
       if (signal.aborted) return
-      await data.session.sync(session.id).catch(() => undefined)
+
+      if (session.id) await data.session.sync(session.id).catch(() => undefined)
 
       if (signal.aborted) return
       await Promise.allSettled([data.location.syncInfo(location), data.location.vcs.sync(location)])

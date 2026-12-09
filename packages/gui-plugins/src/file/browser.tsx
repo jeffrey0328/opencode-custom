@@ -487,8 +487,8 @@ export default function FileBrowser(props: {
       active={placeholder() ? undefined : fileTabPath(props.screen.file, id())}
       kinds={changes()?.kinds(props.session) ?? empty}
       state={panel.sidebar}
-      onSelect={(path) => shared.open(props.session, path, { tab: "preview" })}
-      onSelectPermanent={(path) => shared.open(props.session, path)}
+      onSelect={(path) => shared.open(props.session, props.screen, path, { tab: "preview" })}
+      onSelectPermanent={(path) => shared.open(props.session, props.screen, path)}
       focusRequest={() =>
         shared.filter.focusRequest({
           placement: "side",
