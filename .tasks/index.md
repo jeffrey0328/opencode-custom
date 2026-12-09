@@ -10,7 +10,10 @@ Split of the agreed plan (2026-12-06, conversation): add a custom-provider entry
 | T4 | Thinking effort: switch instead of Default | 执行档位：高级 | accepted | opencode/task-4-thinking-switch-ca2f | `.tasks/T4.md` Verify |
 | T5 | Unpacked desktop run-through with video evidence | 执行档位：高级 | accepted | opencode/task-5-unpacked-runthrough-c089 | `.tasks/T5.md` Verify |
 | T6 | Delete of a keyless custom provider must not report a failed request | 执行档位：高级 | accepted | opencode/task-6-keyless-delete-9e21 | `packages/app` e2e `settings.spec.ts` custom provider cases |
-| T9 | Opening a conversation must not reorder projects | 执行档位：高级 | in review | opencode/task-9-view-activity-982f | `.tasks/T9.md` Checks |
+| T7 | Clear a failed conversation's red dot when it is opened | 执行档位：纯执行 | accepted | opencode/task-7-failed-dot-982f | `.tasks/T7.md` Verify |
+| T8 | Collapsed projects keep showing conversations that need you | 执行档位：纯执行 | accepted | opencode/task-8-collapsed-needs-you-982f | `.tasks/T8.md` Verify |
+| T9 | Opening a conversation must not reorder projects | 执行档位：高级 | in progress | opencode/task-9-view-activity-982f | `.tasks/T9.md` Checks |
+| T10 | Notification menu items get room between entries | 执行档位：纯执行 | accepted | opencode/task-10-notification-room-982f | `.tasks/T10.md` Verify |
 
 Dependencies: T2 needs T1. T3 is independent; T4 rides on T3's branch area (same files), so it runs after T3 is merged. T5 runs last, after T2–T4 are merged. T6 was split from T5's finding (the unpacked run showed a failure toast when deleting a custom provider that has no key) and fixes T2's delete order.
 
