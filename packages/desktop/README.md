@@ -43,11 +43,15 @@ Windows local-channel builds (`2.4.5-local.<stamp>` versions) pick their update 
 2. `update-github-token` — a read-only token for this fork's private GitHub releases.
 3. Neither file — the `local-updates` directory beside them, served over loopback.
 
-`bun run publish:local` builds a release and publishes it to that directory. `bun run publish:site` builds the same
-release, uploads it to the self-hosted site (keeping only the newest installer there) and creates a GitHub release
-for the same version, so the site stays small while GitHub keeps every history package. The site's ssh endpoints
-live in `script/local.md` (git-ignored); copy `script/local.example.md` to fill them in. Both scripts share
-`script/release-build.ts`, which smoke-tests the unpacked app in an isolated home before anything is published.
+`bun run publish:local` builds a release and publishes it to that directory; it is for dev iteration only.
+Feature releases go through `bun run publish:site`, which builds the same release, uploads it to the self-hosted
+site (keeping only the newest installer there) and creates a GitHub release for the same version, so the site stays
+small while GitHub keeps every history package. It reads both sides back before cleaning staging: the site manifest
+must name the version and the GitHub release must carry the installer and manifest assets. A run that finds the site
+ahead of GitHub repairs the missing release from the site's own installer instead of building a new version; an
+incomplete run keeps its staging directory and says where. The site's ssh endpoints live in `script/local.md`
+(git-ignored); copy `script/local.example.md` to fill them in. Both scripts share `script/release-build.ts`, which
+smoke-tests the unpacked app in an isolated home before anything is published.
 
 ## Beta channel
 
