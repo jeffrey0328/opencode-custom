@@ -81,6 +81,10 @@ const noticeLabels = {
   ready: "sidebar.inbox.status.done",
 } as const
 
+// A collapsed project still shows the conversations that need the user: waiting on a decision or an answer, or an
+// unread failure or completion.
+const collapsedVisible = new Set(["approval", "input", "failed", "done"])
+
 async function searchTranscript(entry: InboxEntry, term: string, signal: AbortSignal) {
   let cursor: string | undefined
 
@@ -818,6 +822,16 @@ export function ConversationSidebar(props: { mount?: HTMLElement }) {
                   const key = () => `${state.archived}:${groupKey}`
                   const closed = () => (term() ? state.searchCollapsed[groupKey] : prefs.collapsed[key()])
 
+                  const shownKeys = createMemo(() => {
+                    if (!closed()) return group().keys
+
+                    return group().keys.filter((entryKey) => {
+                      const entry = inbox.byKey().get(entryKey)
+
+                      return !!entry && collapsedVisible.has(status(entry))
+                    })
+                  })
+
                   return (
                     <section class="mb-2">
                       <div class="flex items-center gap-1" role="group" aria-label={group().name}>
@@ -889,9 +903,7 @@ export function ConversationSidebar(props: { mount?: HTMLElement }) {
                           />
                         </Show>
                       </div>
-                      <Show when={!closed()}>
-                        <For each={group().keys}>{(entryKey) => <ConversationRow entryKey={entryKey} />}</For>
-                      </Show>
+                      <For each={shownKeys()}>{(entryKey) => <ConversationRow entryKey={entryKey} />}</For>
                     </section>
                   )
                 }}
