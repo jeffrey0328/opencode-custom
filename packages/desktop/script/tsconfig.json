@@ -1,0 +1,22 @@
+{
+  "compilerOptions": {
+    "types": ["bun", "node"],
+    "composite": true,
+    "target": "ESNext",
+    "module": "ESNext",
+    "skipLibCheck": true,
+    "moduleResolution": "bundler",
+    "allowSyntheticDefaultImports": true,
+    "esModuleInterop": true,
+    "allowJs": true,
+    "resolveJsonModule": true,
+    "strict": true,
+    "noUnusedLocals": true,
+    "noEmit": false,
+    "emitDeclarationOnly": true,
+    "rootDir": "..",
+    "outDir": "../node_modules/.ts-dist",
+    "isolatedModules": true
+  },
+  "include": ["./publish-local.ts", "./publish-site.ts", "./release-build.ts", "../src/main/service/cli-version.ts", "../package.json"]
+}

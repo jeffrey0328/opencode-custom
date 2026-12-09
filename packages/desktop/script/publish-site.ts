@@ -24,46 +24,42 @@ const lock = await open(lockPath, "wx")
 try {
   const siteManifest = await fetchManifest(config.feed)
   const siteVersion = versionOf(siteManifest)
+  const repaired = await repairIfNeeded(config, siteVersion, siteManifest)
 
-  if (siteVersion && !(await githubHas(siteVersion))) {
-    await repairFromSite(config, siteVersion, siteManifest!)
-    console.log(`Repaired GitHub release v${siteVersion} from ${config.feed}`)
+  if (!repaired) {
+    const release = await buildRelease(stampOf(siteManifest))
+    let verified = false
 
-    return
-  }
+    try {
+      const ssh = ["-i", config.key, "-o", "BatchMode=yes"]
 
-  const release = await buildRelease(stampOf(siteManifest))
-  let verified = false
+      // The immutable installer lands first; the manifest moves into place only after it is complete.
+      await $`scp ${ssh} ${release.installer} ${`${config.host}:${config.dir}/${release.installerName}`}`
+      await $`scp ${ssh} ${release.manifest} ${`${config.host}:${config.dir}/latest.yml.tmp`}`
+      await $`ssh ${ssh} ${config.host} ${`mv -f ${config.dir}/latest.yml.tmp ${config.dir}/latest.yml`}`
 
-  try {
-    const ssh = ["-i", config.key, "-o", "BatchMode=yes"]
+      // The site keeps only the newest package; GitHub releases below keep the history.
+      await $`ssh ${ssh} ${config.host} ${`find ${config.dir} -maxdepth 1 -name 'opencode-local-*.exe' ! -name ${release.installerName} -delete`}`
 
-    // The immutable installer lands first; the manifest moves into place only after it is complete.
-    await $`scp ${ssh} ${release.installer} ${`${config.host}:${config.dir}/${release.installerName}`}`
-    await $`scp ${ssh} ${release.manifest} ${`${config.host}:${config.dir}/latest.yml.tmp`}`
-    await $`ssh ${ssh} ${config.host} ${`mv -f ${config.dir}/latest.yml.tmp ${config.dir}/latest.yml`}`
+      await $`gh release create ${`v${release.version}`} ${release.installer} ${release.manifest} --repo ${repo} --title ${`v${release.version}`} --notes ${`Local release ${release.version}`}`
 
-    // The site keeps only the newest package; GitHub releases below keep the history.
-    await $`ssh ${ssh} ${config.host} ${`find ${config.dir} -maxdepth 1 -name 'opencode-local-*.exe' ! -name ${release.installerName} -delete`}`
+      const published = await fetchManifest(config.feed)
 
-    await $`gh release create ${`v${release.version}`} ${release.installer} ${release.manifest} --repo ${repo} --title ${`v${release.version}`} --notes ${`Local release ${release.version}`}`
+      if (!published?.includes(`version: ${release.version}\n`)) {
+        throw new Error("The site manifest does not match the published release.")
+      }
 
-    const published = await fetchManifest(config.feed)
+      const assets = await githubAssets(release.version)
+      const missing = [release.installerName, "latest.yml"].filter((name) => !assets.includes(name))
 
-    if (!published?.includes(`version: ${release.version}\n`)) {
-      throw new Error("The site manifest does not match the published release.")
+      if (missing.length > 0) throw new Error(`GitHub release v${release.version} lacks assets: ${missing.join(", ")}`)
+
+      verified = true
+      console.log(`Published ${release.version} to ${config.feed} and GitHub releases; both read back`)
+    } finally {
+      if (verified) await rm(release.output, { recursive: true, force: true })
+      else console.log(`Publish incomplete; staging kept for repair: ${release.output}`)
     }
-
-    const assets = await githubAssets(release.version)
-    const missing = [release.installerName, "latest.yml"].filter((name) => !assets.includes(name))
-
-    if (missing.length > 0) throw new Error(`GitHub release v${release.version} lacks assets: ${missing.join(", ")}`)
-
-    verified = true
-    console.log(`Published ${release.version} to ${config.feed} and GitHub releases; both read back`)
-  } finally {
-    if (verified) await rm(release.output, { recursive: true, force: true })
-    else console.log(`Publish incomplete; staging kept for repair: ${release.output}`)
   }
 } finally {
   await lock.close()
@@ -122,6 +118,15 @@ async function githubAssets(version: string) {
   const names = await $`gh release view ${`v${version}`} --repo ${repo} --json assets --jq ${".assets[].name"}`.text()
 
   return names.split(/\r?\n/).map((line) => line.trim()).filter(Boolean)
+}
+
+async function repairIfNeeded(config: { feed: string }, version: string | undefined, manifest: string | undefined) {
+  if (!version || !manifest || (await githubHas(version))) return false
+
+  await repairFromSite(config, version, manifest)
+  console.log(`Repaired GitHub release v${version} from ${config.feed}`)
+
+  return true
 }
 
 // The site already holds a version GitHub never received: rebuild nothing, upload what the site serves.
