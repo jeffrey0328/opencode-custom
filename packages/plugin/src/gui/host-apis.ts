@@ -35,9 +35,15 @@ export interface ServerRef {
 
 /** A session owned by an open shell tab, mounted or not. */
 export interface SessionRef {
-  /** `${server id}\n${session id}`: unique across servers. Key per-session state by it. */
+  /**
+   * `${server id}\n${session id}`: unique across servers. Key per-session state by it. On a draft, the
+   * new-conversation screen, where `id` is empty: `${server id}\ndraft:${draft id}`, which no session's key matches.
+   */
   readonly key: string
-  /** The session's id on its server. */
+  /**
+   * The session's id on its server. Empty on a draft, which has no session yet. Only a panel that sets
+   * `Panel.newSession` receives such an object, as its `session`.
+   */
   readonly id: string
   /** The key of the shell tab that owns the session. */
   readonly tab: string
@@ -850,6 +856,10 @@ export interface OpenOptions {
  * `${plugin}:${tab id}`. Nothing throws before the app interface mounts: `ready()` is false, reads return what an
  * empty layout holds (each says its default), and writes (`open`, `close`, `toggle`, `hide`, `side.toggle`, `scroll.set`,
  * `settings`, `project`) wait and apply in call order once it mounts.
+ *
+ * A draft context, a session whose `id` is empty, has a strip of its own that lives in memory: `open`, `close`,
+ * `toggle`, `hide`, `state`, `stored`, `scroll` and `side.opened`/`side.toggle` act on it, and nothing of it is
+ * stored. It is gone once the app reloads.
  */
 export interface Layout {
   /** Viewport under 768px. Reactive. */
@@ -1074,7 +1084,8 @@ export interface Storage {
   /**
    * Opens a durable, schema-decoded store. For keys only known at runtime, such as one per server and directory;
    * declare `stores` in the definition for keys known up front. Derive nothing from it, such as a request, before
-   * `value` is defined.
+   * `value` is defined. A session store opened for a draft context, a session whose `id` is empty, lives in memory
+   * instead: nothing is stored, and it starts over once the app reloads.
    *
    * @param key - The store's key in your namespace.
    * @param options - Its schema, initial value, scope and older homes.
@@ -1098,7 +1109,8 @@ export interface Storage {
   /**
    * Deletes the value, so opening the key again reads its `initial`. Pass the store's `scope` and `from`: an older key
    * `from` names is deleted too, so it is never imported again. A server or session store's removal waits, in call
-   * order, until the app interface mounts and the session's location is known.
+   * order, until the app interface mounts and the session's location is known. A draft context's session store
+   * keeps nothing stored, so there is nothing to remove.
    *
    * @param key - The store's key in your namespace.
    * @param options - The store's scope and older homes.

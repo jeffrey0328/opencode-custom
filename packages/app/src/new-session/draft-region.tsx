@@ -1,0 +1,262 @@
+import { Show, createMemo, createRenderEffect, createSignal, onCleanup, type Accessor } from "solid-js"
+import { createMediaQuery } from "@solid-primitives/media"
+import type { MountedSession, SessionScreen } from "@opencode/plugin/gui"
+import { BuiltinPanel } from "@opencode/plugin/gui/builtin"
+import { SessionHeaderActions } from "@/session/header/session-header-actions"
+import { useCommand } from "@/shell/commands/command"
+import { createPanelMotion, guardClosingFocus, holdLandingWidth, panelOpacity } from "@/shell/panel-motion"
+import { useLanguage } from "@/runtime/i18n/language"
+import { useTabs } from "@/shell/tabs/tabs"
+import { createClosedTabs } from "@/runtime/plugin/closed-tabs"
+import { createDraftLayout, createDraftStripState, type DraftStripState } from "@/runtime/plugin/draft-strip"
+import { usePluginHost } from "@/runtime/plugin/host"
+import { usePluginAttachment } from "@/runtime/plugin/host-apis"
+import { panelKey } from "@/runtime/plugin/panel-keys"
+import { createPanelSidebar, createRegion } from "@/runtime/plugin/panels"
+import { DraftPaneTabs } from "@/runtime/plugin/side-region"
+
+/** The share of the row the region takes when it is open; the prompt keeps the rest. */
+const REGION_SHARE = "44%"
+
+/** Rewrites the strip's keys, the selected tab included, as a panel's `normalize` canonicalizes them. */
+function remapStrip(state: DraftStripState, rewrite: (tab: string) => string) {
+  const tabs = state.tabs.tabs
+  const all = Array.from(new Set(tabs.all.map(rewrite)))
+  const active = tabs.active === undefined ? undefined : rewrite(tabs.active)
+
+  const changed =
+    active !== tabs.active || all.length !== tabs.all.length || all.some((tab, index) => tab !== tabs.all[index])
+
+  return changed ? { ...state, tabs: { ...state.tabs, tabs: { ...tabs, all, active } } } : state
+}
+
+/**
+ * The side region of a draft: the panels that opt into drafts, in a strip that lives in the draft tab's memory. Its
+ * open state, tabs and selection are never stored.
+ */
+export function createDraftRegion(input: { draftID: string; view: Accessor<MountedSession>; screen: SessionScreen }) {
+  const tabs = useTabs()
+  const host = usePluginHost()
+  const attachment = usePluginAttachment()
+  const language = useLanguage()
+  const command = useCommand()
+
+  const [strip, setStrip] = tabs.state(tabs.draft(input.draftID), "draft-side-region", () =>
+    createSignal(createDraftStripState()),
+  )
+
+  // What each panel lists while the strip stores nothing of its own. An emptied region opens with these again.
+  const defaults = createMemo(() =>
+    host
+      .items(BuiltinPanel)
+      .filter((item) => item.value.region === "side" && item.value.newSession === true)
+      .flatMap((item) =>
+        item.value
+          .list({
+            get session() {
+              return input.view()
+            },
+            screen: input.screen,
+            open: [],
+          })
+          .map((tab) => panelKey(item.plugin, tab.id)),
+      ),
+  )
+
+  const region = createRegion({
+    region: "side",
+    // Only a panel that opts into drafts lists and renders on one.
+    only: (panel) => panel.newSession === true,
+    view: input.view,
+    screen: input.screen,
+    tabs: () => ({
+      tabs: () => strip().tabs.tabs,
+      all: () => strip().tabs.tabs.all,
+      active: () => strip().tabs.tabs.active,
+      setAll: (all) =>
+        setStrip((state) => {
+          const preview = state.tabs.preview
+
+          return {
+            ...state,
+            tabs: {
+              tabs: { ...state.tabs.tabs, all },
+              preview: preview && all.includes(preview) ? preview : undefined,
+            },
+          }
+        }),
+      setActive: (tab) =>
+        tab && setStrip((state) => ({ ...state, tabs: { ...state.tabs, tabs: { ...state.tabs.tabs, active: tab } } })),
+      close: (key) => layout.close(key),
+      remap: (rewrite) => setStrip((state) => remapStrip(state, rewrite)),
+      target: () => undefined,
+    }),
+    closed: createClosedTabs(),
+    open: (key) => layout.open(key, { tab: "select" }),
+    side: () => ({ opened: () => strip().opened, toggle: () => layout.toggle() }),
+    // Closing the last tab closes the region, which opens with every panel's tab again.
+    onEmptied: () => setStrip((state) => (state.opened ? { ...state, opened: false } : state)),
+  })
+
+  // A plugin's `Layout` call that names the draft context changes this strip, in place of the stored layout.
+  const layout = createDraftLayout({
+    key: input.view().key,
+    state: strip,
+    set: setStrip,
+    panels: {
+      transient: () =>
+        new Set(
+          region
+            .entries()
+            .filter((entry) => entry.tab.transient)
+            .map((entry) => entry.key),
+        ),
+      defaults,
+    },
+  })
+
+  onCleanup(attachment.draft(layout))
+
+  // The session's shortcut opens the draft's region too, so its toggle shows the same keybind.
+  command.register("new-session-review", () => [
+    {
+      id: "review.toggle",
+      title: language.t("command.review.toggle"),
+      category: language.t("command.category.view"),
+      keybind: "mod+shift+r",
+      onSelect: region.toggle,
+    },
+  ])
+
+  return {
+    region,
+    view: input.view,
+    screen: input.screen,
+    key: input.view().key,
+    opened: () => strip().opened,
+    preview: () => strip().tabs.preview,
+  }
+}
+
+export type DraftRegion = ReturnType<typeof createDraftRegion>
+
+/** The draft's review toggle, with the session toggle's icon, label and keybind. */
+export function DraftReviewToggle(props: { opened: Accessor<boolean>; onToggle: () => void }) {
+  const language = useLanguage()
+  const command = useCommand()
+  // The region shows on wide screens only, as the session's does.
+  const isDesktop = createMediaQuery("(min-width: 768px)")
+
+  return (
+    <SessionHeaderActions
+      state={{
+        reviewLabel: language.t("command.review.toggle"),
+        reviewKeybind: command.keybindParts("review.toggle"),
+        reviewVisible: isDesktop(),
+        get reviewOpened() {
+          return props.opened()
+        },
+        onReviewToggle: props.onToggle,
+      }}
+    />
+  )
+}
+
+/** The draft's side region beside its prompt, on the shared panel spring. */
+export function DraftSideRegion(props: { region: DraftRegion }) {
+  const language = useLanguage()
+  const isDesktop = createMediaQuery("(min-width: 768px)")
+  const sidebar = createPanelSidebar()
+  const [root, setRoot] = createSignal<HTMLElement>()
+  const shown = () => isDesktop() && props.region.opened()
+
+  let presence: HTMLDivElement | undefined
+  let content: HTMLDivElement | undefined
+
+  // The region's contents keep the width they land at, so a centred file tree does not jump half the change.
+  holdLandingWidth(
+    () => content,
+    "blocks",
+    () => content?.querySelector<HTMLElement>('[data-slot="session-review-content"]'),
+  )
+
+  const motion = createPanelMotion({
+    open: shown,
+    identity: () => props.region.key,
+    paint: (closed) => {
+      if (content) content.style.opacity = panelOpacity(closed)
+
+      if (presence) presence.style.width = closed === 1 ? "0px" : `calc(${REGION_SHARE} * ${1 - closed})`
+    },
+    element: () => presence,
+    distance: () => presence?.getBoundingClientRect().width,
+  })
+
+  // Focus leaves a region that is closing, back to the draft's review toggle.
+  guardClosingFocus({
+    root,
+    closing: () => !shown() && motion.present(),
+    target: () => document.querySelector<HTMLElement>('[data-slot="session-review-toggle"] button') ?? undefined,
+  })
+
+  createRenderEffect(() => props.region.region.syncSideOpen(shown() && motion.present()))
+
+  return (
+    <Show when={motion.mounted()}>
+      <div
+        ref={presence}
+        data-slot="session-side-panel-presence"
+        class={`z-0 min-w-0 h-full overflow-visible ${
+          motion.present() ? "relative shrink-0" : "absolute inset-y-0 end-0 w-0 [content-visibility:hidden]"
+        }`}
+        style={{ width: "0px" }}
+      >
+        <div
+          ref={content}
+          data-slot="session-side-panel-content"
+          class="absolute inset-y-0 start-0 size-full [contain:layout_style] will-change-[opacity]"
+        >
+          <div data-slot="session-side-region" class="absolute inset-0 min-h-0 overflow-visible">
+            <div data-slot="session-side-region-presence" class="absolute inset-0">
+              <aside
+                ref={setRoot}
+                id="review-panel"
+                data-focus-scope
+                tabIndex={-1}
+                aria-label={language.t("session.panel.reviewAndFiles")}
+                aria-hidden={!shown()}
+                data-focused={props.region.region.focus.focused() || undefined}
+                class="relative h-full w-full min-w-0 flex overflow-hidden bg-v2-background-bg-base rounded-[10px] shadow-[var(--v2-elevation-raised)] outline-none"
+              >
+                <div
+                  data-slot="session-review-content"
+                  class="h-full flex shrink-0 contain-strict"
+                  style={{ width: "var(--panel-hold-width, 100%)" }}
+                >
+                  <div
+                    data-slot="session-side-pane"
+                    data-pane="side"
+                    class="relative min-h-0 min-w-0 bg-v2-background-bg-base flex-1"
+                  >
+                    <DraftPaneTabs
+                      pane={props.region.region.pane("side")}
+                      region={props.region.region}
+                      view={props.region.view()}
+                      screen={props.region.screen}
+                      preview={props.region.preview}
+                      sidebar={sidebar}
+                      shown={() => shown() && motion.present()}
+                      present={motion.present}
+                      animate={() => false}
+                      placeholder
+                    />
+                  </div>
+                </div>
+              </aside>
+            </div>
+          </div>
+        </div>
+      </div>
+    </Show>
+  )
+}

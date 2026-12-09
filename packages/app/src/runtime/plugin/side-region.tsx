@@ -22,6 +22,7 @@ import { guardClosingFocus, setPanelResizing } from "@/shell/panel-motion"
 import { useLanguage } from "@/runtime/i18n/language"
 import { same } from "@/runtime/persistence/equality"
 import { useLayout } from "@/shell/state/layout"
+import type { SessionPane } from "@/shell/state/session-tabs"
 import { useSessionLayout } from "@/session/session-layout"
 import type { Sizing } from "@/session/helpers"
 import { PanelTrigger } from "./panel-trigger"
@@ -181,8 +182,15 @@ export function SideRegion(props: {
   )
 }
 
-/** One pane: its tab strip with the "+" menu, the new tab view, and the tab it shows. */
-export function PaneTabs(props: {
+/** The strip's way into the layout behind it: which tab is the preview, where a launcher's tab lands, and keeping a promoted preview. */
+type StripActions = {
+  /** The tab the next preview replaces, when the strip holds one. */
+  preview(): string | undefined
+  target(pane: SessionPane, plugin?: string, index?: number): void
+  promote(key: string): void
+}
+
+type PaneTabsProps = {
   pane: RegionPane
   region: Region
   view: MountedSession
@@ -201,15 +209,50 @@ export function PaneTabs(props: {
   /** Controls after the strip, e.g. the bottom pane's hide button. */
   end?: JSX.Element
   toggle?: JSX.Element
-}) {
-  const language = useLanguage()
+}
+
+/** One pane of a session's region: its tab strip with the "+" menu, the New tab view, and the tab it shows. */
+export function PaneTabs(props: PaneTabsProps) {
   const { tabs } = useSessionLayout()
+
+  return (
+    <PaneStrip
+      {...props}
+      strip={{
+        preview: () => tabs().preview(),
+        target: (pane, plugin, index) => tabs().target(pane, plugin, index),
+        promote: (key) => void tabs().open(key),
+      }}
+    />
+  )
+}
+
+const NO_DRAG: PaneDrag = { dragging: () => undefined, start: () => undefined, Layer: () => null }
+
+const NO_TARGET: Pick<StripActions, "target" | "promote"> = { target: () => undefined, promote: () => undefined }
+
+/**
+ * One pane of a draft's region: the same strip, with only the tabs it stores. It lists no launchers, opens no New tab
+ * view, renders no plugin strip actions and reads no session layout.
+ */
+export function DraftPaneTabs(
+  props: Omit<PaneTabsProps, "drag" | "actions" | "end" | "toggle"> & { preview: Accessor<string | undefined> },
+) {
+  return <PaneStrip {...props} drag={NO_DRAG} strip={{ ...NO_TARGET, preview: props.preview }} fixed />
+}
+
+function PaneStrip(props: PaneTabsProps & { strip: StripActions; fixed?: boolean }) {
+  const language = useLanguage()
   const menu = createSessionPanelMenuEntries()
-  const primary = createMemo(() => menu().find((entry) => entry.item.primary))
-  const launchers = createMemo(() => menu().filter((entry) => !entry.item.primary && !entry.item.opened))
+  // A fixed strip offers no launcher.
+  const primary = createMemo(() => (props.fixed ? undefined : menu().find((entry) => entry.item.primary)))
+
+  const launchers = createMemo(() =>
+    props.fixed ? [] : menu().filter((entry) => !entry.item.primary && !entry.item.opened),
+  )
 
   // The next tab of the chosen entry's plugin lands in this pane. Menu entries and tabs are both keyed `${plugin}:…`.
-  const target = (key: string) => tabs().target(props.pane.id, key.slice(0, key.indexOf(":")))
+  const target = (key: string) => props.strip.target(props.pane.id, key.slice(0, key.indexOf(":")))
 
   const closed = {
     get entries() {
@@ -242,7 +285,9 @@ export function PaneTabs(props: {
   })
 
   // Without a new tab item, "+" opens a host-owned new tab view listing the launchers, as ⌘T does inside the region.
-  const current = createMemo(() => props.region.shownNewTab(props.pane.id))
+  // A fixed strip never shows one.
+  const current = createMemo(() => (props.fixed ? undefined : props.region.shownNewTab(props.pane.id)))
+  const newTabs = createMemo(() => (props.fixed ? [] : props.region.newTabs(props.pane.id)))
 
   // The control a plugin draws in the New tab view to take the keyboard, such as the browser's address field.
   const [newTabField, setNewTabField] = createSignal<{ focus(): void }>()
@@ -268,7 +313,7 @@ export function PaneTabs(props: {
     get screen() {
       return props.screen
     },
-    target: (plugin: string) => tabs().target(props.pane.id, plugin),
+    target: (plugin: string) => props.strip.target(props.pane.id, plugin),
     autofocus(control: { focus(): void }) {
       setNewTabField(() => control)
 
@@ -335,17 +380,17 @@ export function PaneTabs(props: {
                     tab={entry().tab}
                     session={props.view}
                     active={props.pane.active() === key}
-                    preview={tabs().preview() === key}
+                    preview={props.strip.preview() === key}
                     dragging={props.drag.dragging() === key}
                     onDragStart={(event) => props.drag.start(event, key, entry().tab.title)}
                     onClose={props.region.close}
-                    onPromote={(value) => void tabs().open(value)}
+                    onPromote={props.strip.promote}
                   />
                 )}
               </Show>
             )}
           </For>
-          <For each={props.region.newTabs(props.pane.id)}>
+          <For each={newTabs()}>
             {(id) => (
               <Tabs.Trigger
                 value={id}
@@ -451,7 +496,7 @@ export function PaneTabs(props: {
           onPointerDown={(event) => event.stopPropagation()}
           onClick={(event) => event.stopPropagation()}
         >
-          <Show when={props.actions}>
+          <Show when={props.actions && !props.fixed}>
             <PluginSlot
               at="session.panel.end"
               input={{

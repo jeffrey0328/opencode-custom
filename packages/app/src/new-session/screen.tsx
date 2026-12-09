@@ -7,6 +7,8 @@ import { createEffect, createMemo, createResource, on, untrack } from "solid-js"
 import { createComposerModel } from "@/composer/model"
 import { useComposerCommands } from "@/composer/commands"
 import { createNewSessionComposerAdapter, createNewSessionStartStore } from "./composer-adapter"
+import { createDraftSession } from "./draft-session"
+import { DraftReviewToggle, DraftSideRegion, createDraftRegion } from "./draft-region"
 import { NewSessionView } from "./view"
 import { createNewSessionWorkspaceController } from "./workspace/controller"
 import { useNewSessionCommands } from "./commands"
@@ -53,6 +55,17 @@ export default function NewSessionPage(props: { draftId: string }) {
 
   const model = createComposerModel(composer.adapter)
   useComposerCommands({ model: composer.model })
+
+  // The side region shows this draft to the panels that opt into drafts, as a session with no session yet.
+  const draft = createDraftSession({
+    draftID: props.draftId,
+    prompt: {
+      focus: () => model.restoreFocus(),
+      focused: () => !!document.activeElement?.closest('[data-slot="new-session-composer"]'),
+    },
+  })
+
+  const side = createDraftRegion({ draftID: props.draftId, view: draft.view, screen: draft.screen })
 
   const project = createPromptProjectController({ controls: composer.project })
   const location = useNewSessionLocationDialog({ project, workspace, onDone: model.restoreFocus })
@@ -113,7 +126,18 @@ export default function NewSessionPage(props: { draftId: string }) {
     <div class="relative size-full overflow-hidden flex flex-col">
       {suspendUntilPromptReady()}
       <div class="flex-1 min-h-0 flex flex-col gap-2 px-[var(--shell-inline-inset,8px)] pb-[var(--shell-bottom-inset,8px)] pt-[var(--shell-top-inset,8px)]">
-        <NewSessionView composer={model} project={project} workspace={workspace} location={location} />
+        <div class="relative flex-1 min-h-0 flex flex-col md:flex-row gap-2">
+          <div class="relative z-10 min-w-0 flex-1 flex flex-col min-h-0 h-full">
+            <NewSessionView
+              composer={model}
+              project={project}
+              workspace={workspace}
+              location={location}
+              reviewToggle={<DraftReviewToggle opened={side.opened} onToggle={side.region.toggle} />}
+            />
+          </div>
+          <DraftSideRegion region={side} />
+        </div>
       </div>
     </div>
   )

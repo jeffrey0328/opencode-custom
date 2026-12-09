@@ -1,0 +1,158 @@
+import { $ } from "bun"
+import { mkdir, mkdtemp, open, rm } from "node:fs/promises"
+import { join } from "node:path"
+import { buildRelease } from "./release-build"
+
+// Publishes one release to the self-hosted update site (latest package only) and to GitHub releases
+// (every version kept), and proves both sides before cleaning the staging directory. A run that finds
+// the site ahead of GitHub repairs the missing release from the site instead of building a new version.
+// Machine-local endpoints live in script/local.md; see local.example.md.
+const config = await readConfig()
+
+const repo = "jeffrey0328/opencode-custom"
+
+if (!process.env.LOCALAPPDATA) throw new Error("Local desktop updates require a Windows x64 user profile.")
+
+const lockDirectory = join(process.env.LOCALAPPDATA, "ai.opencode.desktop", "local-updates")
+
+await mkdir(lockDirectory, { recursive: true })
+
+const lockPath = join(lockDirectory, ".publish.lock")
+
+const lock = await open(lockPath, "wx")
+
+try {
+  const siteManifest = await fetchManifest(config.feed)
+  const siteVersion = versionOf(siteManifest)
+  const repaired = await repairIfNeeded(config, siteVersion, siteManifest)
+
+  if (!repaired) {
+    const release = await buildRelease(stampOf(siteManifest))
+    let verified = false
+
+    try {
+      const ssh = ["-i", config.key, "-o", "BatchMode=yes"]
+
+      // The immutable installer lands first; the manifest moves into place only after it is complete.
+      await $`scp ${ssh} ${release.installer} ${`${config.host}:${config.dir}/${release.installerName}`}`
+      await $`scp ${ssh} ${release.manifest} ${`${config.host}:${config.dir}/latest.yml.tmp`}`
+      await $`ssh ${ssh} ${config.host} ${`mv -f ${config.dir}/latest.yml.tmp ${config.dir}/latest.yml`}`
+
+      // The site keeps only the newest package; GitHub releases below keep the history.
+      await $`ssh ${ssh} ${config.host} ${`find ${config.dir} -maxdepth 1 -name 'opencode-local-*.exe' ! -name ${release.installerName} -delete`}`
+
+      await $`gh release create ${`v${release.version}`} ${release.installer} ${release.manifest} --repo ${repo} --title ${`v${release.version}`} --notes ${`Local release ${release.version}`}`
+
+      const published = await fetchManifest(config.feed)
+
+      if (!published?.includes(`version: ${release.version}\n`)) {
+        throw new Error("The site manifest does not match the published release.")
+      }
+
+      const assets = await githubAssets(release.version)
+      const missing = [release.installerName, "latest.yml"].filter((name) => !assets.includes(name))
+
+      if (missing.length > 0) throw new Error(`GitHub release v${release.version} lacks assets: ${missing.join(", ")}`)
+
+      verified = true
+      console.log(`Published ${release.version} to ${config.feed} and GitHub releases; both read back`)
+    } finally {
+      if (verified) await rm(release.output, { recursive: true, force: true })
+      else console.log(`Publish incomplete; staging kept for repair: ${release.output}`)
+    }
+  }
+} finally {
+  await lock.close()
+  await rm(lockPath)
+}
+
+async function readConfig() {
+  const file = Bun.file(join(import.meta.dir, "local.md"))
+
+  if (!(await file.exists())) {
+    throw new Error("Missing script/local.md; copy script/local.example.md and fill in this machine's endpoints.")
+  }
+
+  const entries = Object.fromEntries(
+    (await file.text())
+      .split(/\r?\n/)
+      .filter((line) => line.includes("=") && !line.trimStart().startsWith("#"))
+      .map((line) => {
+        const at = line.indexOf("=")
+
+        return [line.slice(0, at).trim(), line.slice(at + 1).trim()]
+      }),
+  )
+
+  const host = entries.UPDATE_SITE_HOST
+  const key = entries.UPDATE_SITE_KEY
+  const dir = entries.UPDATE_SITE_DIR
+  const feed = entries.UPDATE_SITE_FEED
+
+  if (!host || !key || !dir || !feed) {
+    throw new Error("script/local.md must define UPDATE_SITE_HOST, UPDATE_SITE_KEY, UPDATE_SITE_DIR and UPDATE_SITE_FEED.")
+  }
+
+  return { host, key, dir, feed: feed.endsWith("/") ? feed : `${feed}/` }
+}
+
+async function fetchManifest(feed: string) {
+  const response = await fetch(`${feed}latest.yml`).catch(() => undefined)
+
+  return response?.ok ? await response.text() : undefined
+}
+
+function versionOf(manifest: string | undefined) {
+  return /^version: (\d+\.\d+\.\d+-local\.\d+)\s*$/m.exec(manifest ?? "")?.[1]
+}
+
+function stampOf(manifest: string | undefined) {
+  return Number(versionOf(manifest)?.split("-local.")[1] ?? 0)
+}
+
+async function githubHas(version: string) {
+  return (await $`gh release view ${`v${version}`} --repo ${repo}`.nothrow().quiet()).exitCode === 0
+}
+
+async function githubAssets(version: string) {
+  const names = await $`gh release view ${`v${version}`} --repo ${repo} --json assets --jq ${".assets[].name"}`.text()
+
+  return names.split(/\r?\n/).map((line) => line.trim()).filter(Boolean)
+}
+
+async function repairIfNeeded(config: { feed: string }, version: string | undefined, manifest: string | undefined) {
+  if (!version || !manifest || (await githubHas(version))) return false
+
+  await repairFromSite(config, version, manifest)
+  console.log(`Repaired GitHub release v${version} from ${config.feed}`)
+
+  return true
+}
+
+// The site already holds a version GitHub never received: rebuild nothing, upload what the site serves.
+async function repairFromSite(config: { feed: string }, version: string, manifest: string) {
+  const installerName = /^path: (.+)$/m.exec(manifest)?.[1]
+
+  if (!installerName) throw new Error("The site manifest names no installer to repair from.")
+
+  const scratch = await mkdtemp(join(import.meta.dir, ".repair-tmp-"))
+
+  try {
+    const installer = join(scratch, installerName)
+    const response = await fetch(`${config.feed}${installerName}`)
+
+    if (!response.ok) throw new Error(`The site does not serve ${installerName} for the repair.`)
+
+    await Bun.write(installer, await response.arrayBuffer())
+    await Bun.write(join(scratch, "latest.yml"), manifest)
+
+    await $`gh release create ${`v${version}`} ${installer} ${join(scratch, "latest.yml")} --repo ${repo} --title ${`v${version}`} --notes ${`Local release ${version}`}`
+
+    const assets = await githubAssets(version)
+    const missing = [installerName, "latest.yml"].filter((name) => !assets.includes(name))
+
+    if (missing.length > 0) throw new Error(`Repaired GitHub release v${version} still lacks assets: ${missing.join(", ")}`)
+  } finally {
+    await rm(scratch, { recursive: true, force: true })
+  }
+}

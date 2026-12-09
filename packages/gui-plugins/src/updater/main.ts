@@ -7,7 +7,7 @@ import { builtinMainContext } from "@opencode/plugin/gui/builtin"
 import { MenubarItem, type Plugin } from "@opencode/plugin/gui/main"
 import { Updater } from "@opencode/plugin/gui/updater"
 import { UpdaterPreferences } from "./contract"
-import { localUpdateVersion } from "./local-feed"
+import { localUpdateVersion, parseRemoteFeed } from "./local-feed"
 import { logContext } from "./log"
 import { make } from "./machine"
 
@@ -22,14 +22,19 @@ const setup: Plugin.MainSetup = async (ctx) => {
     !process.env.OPENCODE_DESKTOP_TEST_ROOT && build.packaged && existsSync(join(process.resourcesPath, "app-update.yml"))
 
   const updateDirectory = join(process.env.LOCALAPPDATA ?? app.getPath("appData"), "ai.opencode.desktop")
+  const feedFile = join(updateDirectory, "update-feed-url")
   const tokenFile = join(updateDirectory, "update-github-token")
 
+  // A self-hosted static feed wins over the GitHub releases and the local directory.
+  const remoteFeed =
+    local && enabled && existsSync(feedFile) ? parseRemoteFeed(await readFile(feedFile, "utf8")) : undefined
+
   const githubToken =
-    local && enabled && existsSync(tokenFile) ? (await readFile(tokenFile, "utf8")).trim() : undefined
+    local && enabled && !remoteFeed && existsSync(tokenFile) ? (await readFile(tokenFile, "utf8")).trim() : undefined
 
   if (ctx.signal.aborted) return
 
-  const localFeed = local && !githubToken
+  const localFeed = local && !remoteFeed && !githubToken
     ? {
         directory: join(updateDirectory, "local-updates"),
         signal: ctx.signal,
@@ -66,6 +71,7 @@ const setup: Plugin.MainSetup = async (ctx) => {
             installOnQuit: !local && installOnQuit.value,
             onQuitPendingChanged: () => publishPreferences.changed(),
             localFeed,
+            remoteFeed,
             githubToken,
           }),
         ),
@@ -97,7 +103,7 @@ const setup: Plugin.MainSetup = async (ctx) => {
     make({
       currentVersion: build.version,
       platform,
-      checkIntervalMs: localFeed ? 15_000 : undefined,
+      checkIntervalMs: localFeed || remoteFeed ? 15_000 : undefined,
       // The updater stays active through the handoff, so a failed install returns to a state the user can retry.
       restart: (handoff) =>
         Effect.tryPromise({

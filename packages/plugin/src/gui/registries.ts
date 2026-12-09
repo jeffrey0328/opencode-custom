@@ -253,7 +253,10 @@ export interface MobileView {
 export interface PanelProps {
   /** The tab, as `list` currently returns it. */
   readonly tab: PanelTab
-  /** The routed session. */
+  /**
+   * The routed session. For a panel that sets `Panel.newSession`, also the draft context while it renders on a
+   * draft: the draft's server, workspace and project, with an empty `id`.
+   */
   readonly session: MountedSession
   /** The session screen that owns this panel's files, comments and composer; always present. */
   readonly screen: SessionScreen
@@ -295,6 +298,14 @@ export interface Panel {
   /** Tabs are not restored: stored keys this panel stops listing leave the strip. See also `PanelTab.transient`. */
   readonly transient?: boolean
   /**
+   * Also lists and renders the panel on a draft, the new-conversation screen, beside every session. There the host
+   * passes a draft context in place of the routed session: the same shape, with an empty `id` and a draft `key` (see
+   * `MountedSession`), and the draft's workspace through `screen`. While the draft's strip stores no tab of this
+   * panel, the host lists what `list` returns for it, so return the tab a draft starts with. Defaults to false: the
+   * panel lists and renders in sessions only, and never receives a draft context.
+   */
+  readonly newSession?: boolean
+  /**
    * The canonical form of one of this panel's stored tab ids, when one tab can be stored more than one way (e.g.
    * the same file as an absolute and a relative path). The host rewrites stored ids and drops duplicates. Reactive.
    *
@@ -318,7 +329,8 @@ export interface Panel {
    * strip. List those that still apply, plus any `pinned` tab. The host renders triggers, restore, and selection from
    * this data. Cache tab objects by something that outlives one session object (the tab id, `session.key`, or the
    * screen passed as `input.screen`), so a session switch does not render their labels again. Read the getters;
-   * do not destructure.
+   * do not destructure. It also runs for a draft of a panel that sets `newSession`: there `session` is the draft
+   * context, whose `id` is empty.
    *
    * @param input - A session getter, the constant owning screen and this call's stored tab ids.
    */
@@ -610,6 +622,11 @@ export interface TitlebarItem {
   readonly busy?: boolean
   /** Shows the pill pressed (`aria-pressed`). */
   readonly pressed?: boolean
+  /**
+   * Shows the pill only while a conversation is routed. It is hidden on Home, on a draft (the new-conversation screen)
+   * and on every other route. Defaults to false: the pill shows on every route.
+   */
+  readonly sessionOnly?: boolean
   /** Runs when the user clicks the pill. Omit it for an item that only shows. */
   run?(): void
 }

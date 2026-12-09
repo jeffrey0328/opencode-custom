@@ -7,11 +7,16 @@ import {
   Panel,
   type Appearance,
   type App,
+  type Comments,
+  type Composer,
+  type Files,
+  type FileNode,
   type Keybinds,
   type MountedSession,
   type PanelSidebar,
   type Router,
   type Servers,
+  type ServerRef,
   type SessionScreen,
   type Ipc,
   type IpcClient,
@@ -30,6 +35,7 @@ import {
   ErrorBoundary,
   getOwner,
   onCleanup,
+  onMount,
   runWithOwner,
   Show,
   type ParentProps,
@@ -39,7 +45,9 @@ import { Schema } from "effect"
 import { render } from "solid-js/web"
 import { PlatformProvider, type Platform } from "@/runtime/platform/platform"
 import { Persist, persisted } from "@/runtime/persistence/storage"
+import { ServerConnection } from "@/runtime/server/registry"
 import { ServerScope } from "@/runtime/server/scope"
+import { sessionHref } from "@/shell/routes/session"
 import { PluginHostProvider, usePluginHost, type HostApiFactories, type PluginInput } from "../src/runtime/plugin/host"
 import { createHostApis } from "../src/runtime/plugin/host-apis"
 import type { Bridge, Entry } from "@opencode/plugin/gui/host"
@@ -48,6 +56,7 @@ import { createSessionScreenLayout } from "../src/session/screen-layout"
 import type { SessionModel } from "../src/session/model"
 import { createClosedTabs } from "../src/runtime/plugin/closed-tabs"
 import { PluginLinks, PluginSlot, PluginThemes } from "../src/runtime/plugin/render"
+import { TitlebarItems, useTitlebarItems } from "../src/runtime/plugin/titlebar-items"
 import { Markdown } from "@opencode/session-ui/markdown"
 import { ThemeProvider, useTheme, type ColorScheme } from "@opencode/ui/theme/context"
 import { persistedHandle } from "../src/runtime/plugin/stores"
@@ -55,6 +64,12 @@ import { LanguageProvider } from "../src/runtime/i18n/language"
 import { ExtensionPlugins } from "../src/runtime/plugin/extension-plugins"
 import { SessionPluginPills } from "../src/session/composer/plugin-pills"
 import { ui } from "../src/runtime/plugin/ui"
+import { createMemoryHistory, MemoryRouter, Route, useLocation } from "@solidjs/router"
+import { DialogLabRuntime, LAB_SERVER } from "../src/lab/dialog-runtime"
+import { useTabs } from "../src/shell/tabs/tabs"
+import { PluginAttachmentProvider, usePluginAttachment } from "../src/runtime/plugin/host-apis"
+import type { DraftLayout } from "../src/runtime/plugin/draft-strip"
+import { createDraftRegion, DraftReviewToggle, DraftSideRegion } from "../src/new-session/draft-region"
 
 export {
   bindPlugin,
@@ -69,6 +84,7 @@ export {
   Slot,
   Store,
   Theme,
+  TitlebarItem,
 } from "@opencode/plugin/gui"
 
 export { Schema }
@@ -991,5 +1007,425 @@ export function mountHostApis(input: { definitions: readonly Entry[] }) {
       dispose()
       container.remove()
     },
+  }
+}
+
+/**
+ * Mounts the real host and HostApis under a memory router, and the titlebar's pills for the plugins' `TitlebarItem`s,
+ * as the titlebar renders them. `go(path)` routes as the shell does and resolves once that route has landed, so
+ * `pills()` reads the labels on screen there.
+ */
+export function mountTitlebarItems(input: { definitions: readonly Entry[] }) {
+  const container = document.createElement("div")
+  container.dataset.testid = "titlebar-items"
+  document.body.appendChild(container)
+  const captured: Captured = {}
+  const history = createMemoryHistory()
+  let current: ReturnType<typeof useLocation> | undefined
+
+  history.set({ value: "/", replace: true, scroll: false })
+
+  function Pills() {
+    const host = usePluginHost()
+    const items = useTitlebarItems()
+    current = useLocation()
+
+    return (
+      <Show when={host.ready()}>
+        <TitlebarItems items={items} />
+      </Show>
+    )
+  }
+
+  const dispose = render(
+    () => (
+      <MemoryRouter history={history}>
+        <Route
+          path="*all"
+          component={() => (
+            <LanguageProvider locale="en">
+              <PlatformProvider value={web}>
+                <DialogProvider>
+                  <RealHost definitions={input.definitions} captured={captured}>
+                    <Pills />
+                  </RealHost>
+                </DialogProvider>
+              </PlatformProvider>
+            </LanguageProvider>
+          )}
+        />
+      </MemoryRouter>
+    ),
+    container,
+  )
+
+  return {
+    container,
+    /** A conversation's route, as the shell links to one. */
+    conversation: sessionHref(ServerConnection.Key.make("sidecar"), "s_1"),
+    /** Routes to `path`, once the router shows it. */
+    async go(path: string) {
+      history.set({ value: path, scroll: false })
+      await until(() => !!current && `${current.pathname}${current.search}` === path)
+    },
+    /** The accessible labels of the pills on screen, in order. */
+    pills: () =>
+      Array.from(container.querySelectorAll('[data-slot="titlebar-update"] button'), (button) =>
+        button.getAttribute("aria-label"),
+      ),
+    unmount: () => {
+      dispose()
+      container.remove()
+    },
+  }
+}
+
+const DRAFT_DIRECTORY = "/draft"
+
+/** A workspace with a README and a `src` folder, as a screen's file model lists it. */
+const DRAFT_NODES: readonly FileNode[] = [
+  { name: "README.md", path: "README.md", absolute: `${DRAFT_DIRECTORY}/README.md`, type: "file", ignored: false },
+  { name: "src", path: "src", absolute: `${DRAFT_DIRECTORY}/src`, type: "directory", ignored: false },
+]
+
+/**
+ * A session-shaped object for a Git project on a branch that is not the default one, so Review offers its Branch
+ * scope. Without an `id` it is what a draft's panels receive, with `key` in the draft form; with one, a session there.
+ * The server answers every diff and search with nothing.
+ */
+export function draftContext(input: { id?: string }) {
+  const clientCalls = {
+    vcs: { diff: async () => ({ data: [] }), init: async () => ({}) },
+    session: { diff: async () => ({ data: [] }) },
+    file: { find: async () => ({ data: [] }) },
+  }
+
+  // SAFETY: Review asks the client for diffs and Files for a search; each answers with nothing.
+  // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- see SAFETY above
+  const client = clientCalls as unknown as ServerRef["client"]
+
+  const dataCalls = {
+    listen: () => () => undefined,
+    location: {
+      vcs: {
+        info: () => ({ branch: { current: "feature", default: "main" } }),
+        invalidate() {},
+        sync: async () => ({}),
+      },
+      invalidate() {},
+      syncInfo: async () => ({}),
+    },
+    session: {
+      status: () => "idle",
+      get: () => undefined,
+      message: { list: () => [] },
+      invalidate() {},
+      sync: async () => ({}),
+    },
+    project: { invalidate() {}, sync: async () => ({}) },
+  }
+
+  // SAFETY: Review listens for the server's events, reads a directory's branch and a session's status, and refreshes
+  // the server's records after initializing Git; each answers with nothing.
+  // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- see SAFETY above
+  const data = dataCalls as unknown as ServerRef["data"]
+
+  const server: ServerRef = {
+    id: "http://draft.test",
+    name: "Draft",
+    url: "http://draft.test",
+    client,
+    data,
+    local: true,
+    builtin: true,
+    compatible: true,
+    connected: true,
+  }
+
+  const session = {
+    key: `http://draft.test\n${input.id ? "ses_1" : "draft:d_1"}`,
+    id: input.id ?? "",
+    tab: "draft-tab",
+    visit: {},
+    server,
+    pending: false,
+    location: { directory: DRAFT_DIRECTORY },
+    project: {
+      id: "draft-project",
+      worktree: DRAFT_DIRECTORY,
+      canonical: DRAFT_DIRECTORY,
+      vcs: "git",
+      worktrees: [],
+      sandboxes: [],
+    },
+    listedProject: { worktree: DRAFT_DIRECTORY, name: "Draft project" },
+    directory: DRAFT_DIRECTORY,
+    local: true,
+    background: [],
+  }
+
+  // SAFETY: every field a panel reads holds a real value for the draft's directory; the project lists only what a
+  // panel reads of it.
+  // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- see SAFETY above
+  return session as unknown as MountedSession
+}
+
+/** A screen over the draft's workspace: its file model lists `DRAFT_NODES`, and every call is recorded in `calls`. */
+export function draftScreen(input: { calls: string[] }): SessionScreen {
+  const file: Files = {
+    root: DRAFT_DIRECTORY,
+    ready: () => true,
+    resolve: (path) => path,
+    absolute: () => false,
+    get: () => undefined,
+    missing: () => false,
+    sync: async (path) => void input.calls.push(`sync ${path}`),
+    unwatch: () => undefined,
+    exists: async () => false,
+    search: async () => [],
+    selection: { get: () => null, set: () => undefined },
+    scroll: { get: () => ({}), set: () => undefined },
+    tree: {
+      list: (path) => (path === "" ? DRAFT_NODES : []),
+      state: () => ({ expanded: true, loaded: true }),
+      sync: async (path) => void input.calls.push(`tree ${path}`),
+      expand: () => undefined,
+      collapse: () => undefined,
+    },
+  }
+
+  const comment: Comments = {
+    list: () => [],
+    add: (value) => ({ id: "c_1", time: 0, file: value.file, selection: value.selection, comment: value.comment }),
+    update() {},
+    remove() {},
+    focus: { current: () => null, set() {} },
+    active: { current: () => null, set() {} },
+  }
+
+  const composer: Composer = {
+    text: () => "",
+    insert: (text) => void input.calls.push(`insert ${text}`),
+    setText: (text) => void input.calls.push(`setText ${text}`),
+    model: () => undefined,
+    setModel: () => false,
+    setVariant: () => false,
+    attach: (part) => void input.calls.push(`attach ${part.type}`),
+    quotable: () => false,
+    focus: () => void input.calls.push("focus"),
+    update: (id) => void input.calls.push(`update ${id}`),
+    detach: (id) => void input.calls.push(`detach ${id}`),
+    delivery: () => undefined,
+    send: () => undefined,
+    focused: () => false,
+  }
+
+  return { file, comment, composer }
+}
+
+/** Fixtures this page mounted and have not unmounted yet, oldest first. */
+const mountedFixtures: (() => void)[] = []
+
+/** A view that shows a label, for a test plugin's panel. */
+export const text = (value: string) => <div>{value}</div>
+
+/** Unmounts every fixture this page still shows, as a route change unmounts the draft screen. */
+export function unmountMounted() {
+  mountedFixtures.splice(0).forEach((dispose) => dispose())
+}
+
+/**
+ * Mounts the real host and HostApis, and the draft screen's side region over a real draft tab: its toggle, the
+ * panels that opt into drafts, and the strip the layout API acts on. It mounts inside the Lab runtime, which provides
+ * the shell's tabs and also the app's own plugin root; the host under test is the inner one. The draft is
+ * `draftContext()` in a workspace `draftScreen()` serves. `tabs()` lists the strip's tab keys, whether or not the
+ * region is open, and `calls` records what the panels ask of the screen.
+ */
+export function mountDraftRegion(input: { definitions: readonly Entry[]; session?: MountedSession }) {
+  const container = document.createElement("div")
+  container.dataset.testid = "draft-region"
+  container.style.cssText = "display:flex;flex-direction:row;gap:8px;width:960px;height:520px"
+  document.body.appendChild(container)
+  const captured: Captured = {}
+  const calls: string[] = []
+  const session = input.session ?? draftContext({})
+  const screen = draftScreen({ calls })
+  const regions: ReturnType<typeof createDraftRegion>[] = []
+  const hosts: PluginHost[] = []
+
+  function Capture() {
+    hosts.push(usePluginHost())
+
+    return null
+  }
+
+  function Stage(props: { draftID: string }) {
+    const side = createDraftRegion({ draftID: props.draftID, view: () => session, screen })
+    regions.push(side)
+
+    return (
+      <>
+        <div data-testid="draft-prompt" style={{ flex: "1 1 0px", "min-width": "0", position: "relative" }}>
+          <div data-slot="session-review-toggle">
+            <DraftReviewToggle opened={side.opened} onToggle={side.region.toggle} />
+          </div>
+        </div>
+        <DraftSideRegion region={side} />
+      </>
+    )
+  }
+
+  function Region(props: { draftID: string }) {
+    const apis = captured.apis
+
+    if (!apis) throw new Error("The real host did not mount")
+
+    // SAFETY: the draft region reads `sidebar` and `draft` alone, and `draft` reaches the real HostApis.
+    // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- see SAFETY above
+    const attachment = {
+      sidebar: () => () => undefined,
+      draft: (value: DraftLayout) => apis.draft(value),
+    } as unknown as ReturnType<typeof usePluginAttachment>
+
+    return (
+      <PluginAttachmentProvider value={attachment}>
+        <Stage draftID={props.draftID} />
+      </PluginAttachmentProvider>
+    )
+  }
+
+  function Screen() {
+    const tabs = useTabs()
+    const [draftID, setDraftID] = createSignal<string>()
+
+    // The region's state belongs to a draft tab, as it does in the app.
+    onMount(
+      () =>
+        void tabs
+          .newDraft({ server: ServerConnection.key(LAB_SERVER), directory: session.directory })
+          .then((tab) => setDraftID(tab.draftID)),
+    )
+
+    return (
+      <Show when={draftID()} keyed>
+        {(id) => <Region draftID={id} />}
+      </Show>
+    )
+  }
+
+  const dispose = render(
+    () => (
+      <ThemeProvider onThemeApplied={() => undefined}>
+        <LanguageProvider locale="en">
+          <PlatformProvider value={web}>
+            <DialogProvider>
+              {/* The Lab runtime renders the app's plugin root too, so the host under test sits inside it. */}
+              <DialogLabRuntime>
+                <RealHost definitions={input.definitions} captured={captured} mounted={standIn({})}>
+                  <Capture />
+                  <Screen />
+                </RealHost>
+              </DialogLabRuntime>
+            </DialogProvider>
+          </PlatformProvider>
+        </LanguageProvider>
+      </ThemeProvider>
+    ),
+    container,
+  )
+
+  const unmount = () => {
+    dispose()
+    container.remove()
+    mountedFixtures.splice(mountedFixtures.indexOf(unmount), 1)
+  }
+
+  mountedFixtures.push(unmount)
+
+  return {
+    container,
+    /** What the panels asked of the draft's screen. */
+    calls,
+    /** The tab keys of the strip, in order. */
+    tabs: () => regions[0]?.region.pane("side").keys() ?? [],
+    opened: () => regions[0]?.opened() ?? false,
+    status: (id: string) => hosts[0]?.status(id),
+    /** The error that failed a plugin, if one did. */
+    failure: (id: string) => hosts[0]?.failure(id)?.error,
+    toggle: () => regions[0]?.region.toggle(),
+    select: (key: string) => regions[0]?.region.select(key),
+    unmount,
+  }
+}
+
+/** Lists what the side region's panels return for a session whose strip stores nothing. */
+export function mountRegionEntries(input: {
+  definitions: readonly Entry[]
+  session: MountedSession
+  screen: SessionScreen
+}) {
+  const container = document.createElement("div")
+  document.body.appendChild(container)
+  const captured: Captured = {}
+  const regions: ReturnType<typeof createRegion>[] = []
+  const hosts: PluginHost[] = []
+
+  function Region() {
+    const host = usePluginHost()
+    hosts.push(host)
+
+    const region = createRegion({
+      region: "side",
+      view: () => input.session,
+      screen: input.screen,
+      tabs: () => ({
+        tabs: () => ({ all: [] }),
+        all: () => [],
+        active: () => undefined,
+        setAll() {},
+        setActive() {},
+        close() {},
+        remap() {},
+        target() {},
+      }),
+      closed: createClosedTabs(),
+      open() {},
+      side: () => ({ opened: () => false, toggle() {} }),
+    })
+
+    regions.push(region)
+
+    return null
+  }
+
+  const dispose = render(
+    () => (
+      <ThemeProvider onThemeApplied={() => undefined}>
+        <LanguageProvider locale="en">
+          <PlatformProvider value={web}>
+            <DialogProvider>
+              <RealHost definitions={input.definitions} captured={captured} mounted={standIn({})}>
+                <Region />
+              </RealHost>
+            </DialogProvider>
+          </PlatformProvider>
+        </LanguageProvider>
+      </ThemeProvider>
+    ),
+    container,
+  )
+
+  const unmount = () => {
+    dispose()
+    container.remove()
+    mountedFixtures.splice(mountedFixtures.indexOf(unmount), 1)
+  }
+
+  mountedFixtures.push(unmount)
+
+  return {
+    entries: () => regions[0]?.entries().map((entry) => entry.key) ?? [],
+    status: (id: string) => hosts[0]?.status(id),
+    unmount,
   }
 }

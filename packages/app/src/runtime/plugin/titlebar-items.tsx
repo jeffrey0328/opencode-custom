@@ -2,14 +2,20 @@ import { createMemo, For, Show } from "solid-js"
 import { syncSpinPhase } from "@opencode/ui/hooks"
 import { Icon } from "@opencode/ui/icon"
 import { TitlebarItem } from "@opencode/plugin/gui"
+import { useCurrentRoute } from "@/shell/state/layout"
 import { usePluginHost } from "./host"
 import "./titlebar-items.css"
 
-/** TitlebarItem contributions shown in the titlebar. */
+/** TitlebarItem contributions shown in the titlebar; one with `sessionOnly` shows only while a conversation is routed. */
 export function useTitlebarItems() {
   const host = usePluginHost()
+  const route = useCurrentRoute()
 
-  const items = createMemo(() => host.list(TitlebarItem))
+  const items = createMemo(() => {
+    const conversation = route().type === "session"
+
+    return host.list(TitlebarItem).filter((item) => conversation || !item.sessionOnly)
+  })
 
   // Keyed by id so a pill keeps its element (and hover state) while its item changes.
   const ids = createMemo(() => items().map((item) => item.id), undefined, {

@@ -204,6 +204,8 @@ const setup: Plugin.Setup<typeof Review> = (ctx) => {
   ctx.add(BuiltinPanel, {
     id: "main",
     region: "side",
+    // A draft shows its directory's changes, in the Git and branch scopes.
+    newSession: true,
     // The split diff needs the wider session minimum while the side region is open.
     get wide() {
       return diff.value.diffStyle === "split"

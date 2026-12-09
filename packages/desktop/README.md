@@ -34,6 +34,25 @@ downloads the published dev CLI, `beta` downloads the beta CLI, and `prod`/`late
 `bun dev` is separate from packaging: it uses local renderer/server mode, the dev app identity, and the CLI source by
 default. `bun dev --download-server <version>` instead downloads that CLI version for local development.
 
+## Local update feeds
+
+Windows local-channel builds (`2.4.5-local.<stamp>` versions) pick their update feed at startup from
+`%LOCALAPPDATA%\ai.opencode.desktop`, in this order:
+
+1. `update-feed-url` — an https base URL of a self-hosted static feed (manifest plus installer), checked like the local feed.
+2. `update-github-token` — a read-only token for this fork's private GitHub releases.
+3. Neither file — the `local-updates` directory beside them, served over loopback.
+
+`bun run publish:local` builds a release and publishes it to that directory; it is for dev iteration only.
+Feature releases go through `bun run publish:site`, which builds the same release, uploads it to the self-hosted
+site (keeping only the newest installer there) and creates a GitHub release for the same version, so the site stays
+small while GitHub keeps every history package. It reads both sides back before cleaning staging: the site manifest
+must name the version and the GitHub release must carry the installer and manifest assets. A run that finds the site
+ahead of GitHub repairs the missing release from the site's own installer instead of building a new version; an
+incomplete run keeps its staging directory and says where. The site's ssh endpoints live in `script/local.md`
+(git-ignored); copy `script/local.example.md` to fill them in. Both scripts share `script/release-build.ts`, which
+smoke-tests the unpacked app in an isolated home before anything is published.
+
 ## Beta channel
 
 Every push to the `beta` branch publishes OpenCode Beta (`ai.opencode.desktop.beta`) as version `0.0.0-beta-<run>` to

@@ -7,6 +7,15 @@ import { pipeline } from "node:stream/promises"
 
 export const localUpdateVersion = /^\d+\.\d+\.\d+-local\.\d+$/
 
+/** A self-hosted feed must be https; anything else falls through to the next channel. The trailing slash keeps manifest resolution inside the app's path. */
+export const parseRemoteFeed = (value: string) => {
+  const url = URL.parse(value.trim())
+
+  if (url?.protocol !== "https:") return undefined
+
+  return url.href.endsWith("/") ? url.href : `${url.href}/`
+}
+
 /** Adapts the local release files to the updater's HTTP provider without an external service. */
 export async function serveLocalUpdates(directory: string, signal: AbortSignal) {
   const host = "127.0.0.1"

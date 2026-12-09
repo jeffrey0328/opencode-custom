@@ -2,6 +2,22 @@
 
 ## 2026-12-09
 
+- 改了什么：站点发布脚本加固为双表面保证：GitHub 发布建完立即回读资产列表（安装包＋清单齐全才通过），与站点清单回读一起构成脚本内双验收；任一面缺失即报错并保留构建产物供续传；开跑时若发现站点领先而 GitHub 缺版本，直接从站点自有安装包补建发布，不重新构建。仓库说明同步「功能发版一律走站点脚本、本地脚本仅开发迭代」。
+- 为何：用户要求以后发版保证同时到私人服务器与 GitHub；原脚本只断言站点，GitHub 回读与续传靠人。
+- 涉及：`packages/desktop/script/publish-site.ts`、`packages/desktop/README.md`、`DEVLOG.md`。
+
+- 改了什么：新建对话页有了右侧面板区开关与面板条：只列工作区类面板（文件浏览、审查的 git/分支范围），面板经新增的 `newSession` 声明 opting in；草稿上下文用新建对话页真实状态构造，空 id 与草稿键形两条约定写进接口文档，仅 opting in 的面板可见，第三方拓展零破坏；面板条开合与选中仅存内存。文件与审查改按渲染时拿到的上下文行动；草稿上下文在 setup 时读一次标签键，避免提升为对话时标签被替换导致抛错。
+- 为何：用户要求新建对话页就能开侧边面板区，且拓展包能声明面板的显示范围；实测除终端外多数面板是「对话的函数」，经用户拍板收窄为工作区类面板。
+- 涉及：`packages/plugin/src/gui/registries.ts`、`host-apis.ts`、`packages/app/src/new-session/*`、`packages/app/src/runtime/plugin/*`、`packages/gui-plugins/src/file/*`、`review/*`、组件测试与夹具、`DEVLOG.md`。
+
+- 改了什么：标题栏拓展按钮新增 `sessionOnly` 声明：写了就只在路由到对话时显示（首页、新建对话页及其余路由隐藏），不写维持各页都显示；水平排与竖排页脚都跟路由。
+- 为何：用户要求拓展包能在代码里声明按钮「只在对话中显示还是新建对话时就显示」。
+- 涉及：`packages/plugin/src/gui/registries.ts`、`packages/app/src/runtime/plugin/titlebar-items.tsx`、组件测试与夹具、`packages/gui-plugins/README.md`、`DEVLOG.md`。
+
+- 改了什么：新增自建更新站点通道。电脑端启动时按「站点地址文件 > GitHub 令牌文件 > 本机更新目录」的顺序选更新源；站点地址文件只接受 https 地址。新增 `publish:site` 发布脚本：与本地打包共用构建与免安装版冒烟测试，发布时站点只保留最新安装包、GitHub 发布保留全部历史版本。站点基础设施已在腾讯云上海轻量服务器就位：`app.jeffrey-hub-private.com` 解析、nginx 静态站点、Let's Encrypt 证书自动续期、本机专用上传密钥。
+- 为何：GitHub 下载安装包在国内网络下反复被掐断（一次四分钟后连接关闭、重试仅约 108KB/秒），用户要求改走自建站点，并约定站点留最新、GitHub 留历史。
+- 涉及：`packages/gui-plugins/src/updater/main.ts`、`platform.ts`、`local-feed.ts` 及其测试、`packages/desktop/script/release-build.ts`、`publish-local.ts`、`publish-site.ts`、`local.example.md`、`packages/desktop/README.md`、`.gitignore`。
+
 - 改了什么：对话侧栏三处修复合并并发版：失败的对话点开后红点立即清除、离开后不复现；项目收起时仍显示等你 permission／回答、未读失败、未读完成的对话；铃铛通知条目按两行撑高并留上下间隔。「点开对话不算项目活动」的排序修复仍在进行（T9），本版未包含。
 - 为何：用户 2026-12-08 夜反馈四处问题，前三处验收通过（「除了排序都没问题」），排序一处继续改。
 - 涉及：`packages/app/src/shell/conversation-sidebar.tsx`、`packages/app/e2e/regression/tabs.spec.ts`、`.tasks/T7.md`、`.tasks/T8.md`、`.tasks/T10.md`、`.tasks/index.md`。

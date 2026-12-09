@@ -29,6 +29,7 @@ export const make = Effect.fn("Updater.platform")(function* (
     readonly installOnQuit: boolean
     readonly onQuitPendingChanged?: () => void
     readonly localFeed?: { readonly directory: string; readonly signal: AbortSignal }
+    readonly remoteFeed?: string
     readonly githubToken?: string
   },
 ) {
@@ -59,6 +60,15 @@ export const make = Effect.fn("Updater.platform")(function* (
     updateClient.setFeedURL({ provider: "generic", url, channel: "latest", useMultipleRangeRequest: false })
   }
 
+  if (options.remoteFeed) {
+    updateClient.setFeedURL({
+      provider: "generic",
+      url: options.remoteFeed,
+      channel: "latest",
+      useMultipleRangeRequest: false,
+    })
+  }
+
   if (options.githubToken) {
     updateClient.setFeedURL({
       provider: "github",
@@ -71,12 +81,13 @@ export const make = Effect.fn("Updater.platform")(function* (
 
   updateClient.channel = "latest"
   updateClient.requestHeaders = { "User-Agent": userAgent }
-  updateClient.allowPrerelease = !!options.localFeed
-  updateClient.allowDowngrade = !options.localFeed && !options.githubToken
+  updateClient.allowPrerelease = !!options.localFeed || !!options.remoteFeed
+  updateClient.allowDowngrade = !options.localFeed && !options.remoteFeed && !options.githubToken
   updateClient.autoDownload = false
   updateClient.autoInstallOnAppQuit = options.installOnQuit
   yield* Effect.logInfo("auto updater configured", {
     channel: updateClient.channel,
+    remoteFeed: options.remoteFeed,
     allowPrerelease: updateClient.allowPrerelease,
     allowDowngrade: updateClient.allowDowngrade,
     autoInstallOnAppQuit: updateClient.autoInstallOnAppQuit,
@@ -145,7 +156,11 @@ export const make = Effect.fn("Updater.platform")(function* (
           // be patched from the cached x64 one.
           updateClient.disableDifferentialDownload =
             process.platform === "win32" &&
-            (!!options.localFeed || !!options.githubToken || !stageOptions.differential || app.runningUnderARM64Translation)
+            (!!options.localFeed ||
+              !!options.remoteFeed ||
+              !!options.githubToken ||
+              !stageOptions.differential ||
+              app.runningUnderARM64Translation)
           // BaseUpdater registers its one-time app quit listener inside downloadUpdate() only when
           // autoInstallOnAppQuit is true, and re-checks autoInstallOnAppQuit inside that listener at quit time.
           // Keeping it true across the download lets toggling the setting on later install an already-staged update.
