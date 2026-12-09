@@ -610,6 +610,11 @@ export interface TitlebarItem {
   readonly busy?: boolean
   /** Shows the pill pressed (`aria-pressed`). */
   readonly pressed?: boolean
+  /**
+   * Shows the pill only while a conversation is routed. It is hidden on Home, on a draft (the new-conversation screen)
+   * and on every other route. Defaults to false: the pill shows on every route.
+   */
+  readonly sessionOnly?: boolean
   /** Runs when the user clicks the pill. Omit it for an item that only shows. */
   run?(): void
 }

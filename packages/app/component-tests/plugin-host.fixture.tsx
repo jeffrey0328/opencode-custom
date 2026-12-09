@@ -39,7 +39,9 @@ import { Schema } from "effect"
 import { render } from "solid-js/web"
 import { PlatformProvider, type Platform } from "@/runtime/platform/platform"
 import { Persist, persisted } from "@/runtime/persistence/storage"
+import { ServerConnection } from "@/runtime/server/registry"
 import { ServerScope } from "@/runtime/server/scope"
+import { sessionHref } from "@/shell/routes/session"
 import { PluginHostProvider, usePluginHost, type HostApiFactories, type PluginInput } from "../src/runtime/plugin/host"
 import { createHostApis } from "../src/runtime/plugin/host-apis"
 import type { Bridge, Entry } from "@opencode/plugin/gui/host"
@@ -48,6 +50,7 @@ import { createSessionScreenLayout } from "../src/session/screen-layout"
 import type { SessionModel } from "../src/session/model"
 import { createClosedTabs } from "../src/runtime/plugin/closed-tabs"
 import { PluginLinks, PluginSlot, PluginThemes } from "../src/runtime/plugin/render"
+import { TitlebarItems, useTitlebarItems } from "../src/runtime/plugin/titlebar-items"
 import { Markdown } from "@opencode/session-ui/markdown"
 import { ThemeProvider, useTheme, type ColorScheme } from "@opencode/ui/theme/context"
 import { persistedHandle } from "../src/runtime/plugin/stores"
@@ -55,6 +58,7 @@ import { LanguageProvider } from "../src/runtime/i18n/language"
 import { ExtensionPlugins } from "../src/runtime/plugin/extension-plugins"
 import { SessionPluginPills } from "../src/session/composer/plugin-pills"
 import { ui } from "../src/runtime/plugin/ui"
+import { createMemoryHistory, MemoryRouter, Route, useLocation } from "@solidjs/router"
 
 export {
   bindPlugin,
@@ -69,6 +73,7 @@ export {
   Slot,
   Store,
   Theme,
+  TitlebarItem,
 } from "@opencode/plugin/gui"
 
 export { Schema }
@@ -987,6 +992,76 @@ export function mountHostApis(input: { definitions: readonly Entry[] }) {
     attach: () => void captured.apis?.attach(mounted),
     reload: (id: string) => hosts[0]?.reload(id),
     status: (id: string) => hosts[0]?.status(id),
+    unmount: () => {
+      dispose()
+      container.remove()
+    },
+  }
+}
+
+/**
+ * Mounts the real host and HostApis under a memory router, and the titlebar's pills for the plugins' `TitlebarItem`s,
+ * as the titlebar renders them. `go(path)` routes as the shell does and resolves once that route has landed, so
+ * `pills()` reads the labels on screen there.
+ */
+export function mountTitlebarItems(input: { definitions: readonly Entry[] }) {
+  const container = document.createElement("div")
+  container.dataset.testid = "titlebar-items"
+  document.body.appendChild(container)
+  const captured: Captured = {}
+  const history = createMemoryHistory()
+  let current: ReturnType<typeof useLocation> | undefined
+
+  history.set({ value: "/", replace: true, scroll: false })
+
+  function Pills() {
+    const host = usePluginHost()
+    const items = useTitlebarItems()
+    current = useLocation()
+
+    return (
+      <Show when={host.ready()}>
+        <TitlebarItems items={items} />
+      </Show>
+    )
+  }
+
+  const dispose = render(
+    () => (
+      <MemoryRouter history={history}>
+        <Route
+          path="*all"
+          component={() => (
+            <LanguageProvider locale="en">
+              <PlatformProvider value={web}>
+                <DialogProvider>
+                  <RealHost definitions={input.definitions} captured={captured}>
+                    <Pills />
+                  </RealHost>
+                </DialogProvider>
+              </PlatformProvider>
+            </LanguageProvider>
+          )}
+        />
+      </MemoryRouter>
+    ),
+    container,
+  )
+
+  return {
+    container,
+    /** A conversation's route, as the shell links to one. */
+    conversation: sessionHref(ServerConnection.Key.make("sidecar"), "s_1"),
+    /** Routes to `path`, once the router shows it. */
+    async go(path: string) {
+      history.set({ value: path, scroll: false })
+      await until(() => !!current && `${current.pathname}${current.search}` === path)
+    },
+    /** The accessible labels of the pills on screen, in order. */
+    pills: () =>
+      Array.from(container.querySelectorAll('[data-slot="titlebar-update"] button'), (button) =>
+        button.getAttribute("aria-label"),
+      ),
     unmount: () => {
       dispose()
       container.remove()
