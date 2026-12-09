@@ -1,7 +1,7 @@
 import { createContext, useContext, type Accessor } from "solid-js"
 import type { Browser } from "@opencode/plugin/gui/browser"
 import type { Changes } from "@opencode/plugin/gui/review"
-import type { LineRange, Live, MountedSession, OpenOptions } from "@opencode/plugin/gui"
+import type { LineRange, Live, MountedSession, OpenOptions, SessionScreen } from "@opencode/plugin/gui"
 import type { OpenApp } from "./apps"
 import type { PickerView } from "./picker-machine"
 
@@ -48,7 +48,8 @@ export interface FileShared {
   }
   /** The tab is the session's selected side tab. */
   active(session: MountedSession, id: string): boolean
-  open(session: MountedSession, path: string, options?: OpenOptions): void
+  /** Opens a file in a tab on `screen`, which is the screen the caller renders `session` on. */
+  open(session: MountedSession, screen: SessionScreen, path: string, options?: OpenOptions): void
 }
 
 export const FileContext = createContext<FileShared>()

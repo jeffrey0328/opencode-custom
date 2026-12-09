@@ -254,12 +254,8 @@ const setup: Plugin.Setup<typeof File> = (ctx) => {
     )
   }
 
-  // Opens on the session screen, whose file model serves the routed session `session` is.
-  const openSource = (session: MountedSession, path: string, options?: OpenOptions) => {
-    const screen = ctx.screen.current()
-
-    if (!screen) return
-
+  // Opens a file in a tab on `screen`, whose file model serves the session `session` is rendered on.
+  const openSource = (session: MountedSession, screen: SessionScreen, path: string, options?: OpenOptions) => {
     // Not batched: the mobile tab strip must register the new tab before it leaves the browser, or Kobalte falls back
     // to the first tab and reselects it.
     layout.open(key(screen.file, path), session, options)
@@ -284,10 +280,11 @@ const setup: Plugin.Setup<typeof File> = (ctx) => {
   }
 
   ctx.provide(FileSource, { open(session, address, tab, unprompted) {
-    const files = ctx.screen.current()?.file
+    const screen = ctx.screen.current()
+    const files = screen?.file
     const path = files?.resolve(address)
 
-    if (!files || !path || files.absolute(path) || path.split(/[\\/]/).includes("..") || sessions.current()?.key !== session.key)
+    if (!screen || !files || !path || files.absolute(path) || path.split(/[\\/]/).includes("..") || sessions.current()?.key !== session.key)
       return ctx.toast.show({ variant: "error", title: ctx.t("load.failed") })
 
     if (tab === "append" && layout.state(key(files, address), session) !== "visible") setUnseen(`${session.key}\n${fileTabId(files, address)}`, true)
@@ -295,13 +292,13 @@ const setup: Plugin.Setup<typeof File> = (ctx) => {
     // The selection changes what is under the person's pointer without a press of theirs.
     if (unprompted && tab === "select" && layout.state(key(files, address), session) !== "visible")
       dispatchArrival({ type: "arrived", key: `${session.key}\n${fileTabId(files, address)}` })
-    openSource(session, address, tab ? { tab, background: true } : undefined)
+    openSource(session, screen, address, tab ? { tab, background: true } : undefined)
   } })
 
-  const open = (session: MountedSession, path: string, options?: OpenOptions) => {
-    if (!desktop || artifactKind(path) !== "html") return openSource(session, path, options)
+  const open = (session: MountedSession, screen: SessionScreen, path: string, options?: OpenOptions) => {
+    if (!desktop || artifactKind(path) !== "html") return openSource(session, screen, path, options)
 
-    if (ctx.screen.current()?.file.absolute(path)) {
+    if (screen.file.absolute(path)) {
       ctx.toast.show({ variant: "error", title: ctx.t("preview.outside") })
 
       return
@@ -313,7 +310,8 @@ const setup: Plugin.Setup<typeof File> = (ctx) => {
 
     ctx.toast.show({ variant: "error", title: ctx.t("preview.unavailable"), actions: [{
       label: ctx.t("view.viewSource"), run: () => {
-        if (sessions.current()?.key === session.key) openSource(session, path)
+        // A session's file opens only while that session is routed; a draft has no route of its own.
+        if (session.id === "" || sessions.current()?.key === session.key) openSource(session, screen, path)
       },
     }] })
   }
@@ -464,6 +462,9 @@ const setup: Plugin.Setup<typeof File> = (ctx) => {
     dom: { panel: TABPANEL },
   })
 
+  // The tab a draft's strip starts with, one object so its trigger never renders again.
+  const start = launcher(OPEN)
+
   const fileTab = (files: Files, id: string): BuiltinPanelTab => {
     const path = () => fileTabPath(files, id)
     const missing = () => files.missing(path())
@@ -498,6 +499,8 @@ const setup: Plugin.Setup<typeof File> = (ctx) => {
     id: "main",
     region: "side",
     legacy: { "open-file": OPEN },
+    // The file browser shows a draft's directory as it does a session's.
+    newSession: true,
     // Older builds stored some files as absolute paths; one file is one tab once the workspace root is known.
     // Resolves the stored URL once and encodes the result, so an encoded name such as a%23b.txt stays one file.
     normalize: (input) =>
@@ -513,6 +516,9 @@ const setup: Plugin.Setup<typeof File> = (ctx) => {
       icon: "folder",
     },
     list(input) {
+      // On a draft, while its strip stores no file tab, the panel starts with its browser.
+      if (input.session.id === "" && input.open.length === 0) return [start]
+
       return input.open.flatMap((id) => {
         if (!isLauncher(id) && !isFileTab(id)) return []
 
@@ -926,13 +932,13 @@ const setup: Plugin.Setup<typeof File> = (ctx) => {
 
     if (!routed || !screen) return
 
-    if (effect.type === "open-exact") return open(routed, effect.path, { background: effect.background })
+    if (effect.type === "open-exact") return open(routed, screen, effect.path, { background: effect.background })
 
-    if (effect.type === "open-source") return openSource(routed, effect.path, { background: effect.background })
+    if (effect.type === "open-source") return openSource(routed, screen, effect.path, { background: effect.background })
 
     if (effect.type === "open-picker") return openPicker(routed, effect.query, { background: effect.background })
 
-    if (effect.type === "open-browser") return open(routed, effect.path)
+    if (effect.type === "open-browser") return open(routed, screen, effect.path)
 
     batch(() => {
       applySelection(routed, screen.file, effect.path, effect.selection)

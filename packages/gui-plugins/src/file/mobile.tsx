@@ -30,7 +30,7 @@ export default function SessionMobileFiles(props: { session: MountedSession; scr
   const kinds = new Map<string, ChangeKind>()
 
   const open = (path: string) => {
-    shared.open(props.session, path)
+    shared.open(props.session, props.screen, path)
   }
 
   return (
