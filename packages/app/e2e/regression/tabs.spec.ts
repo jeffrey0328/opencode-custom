@@ -18,7 +18,7 @@ import { openFileLauncher, reviewTabs } from "../utils/side-panel"
 import { mockServers } from "../utils/mock-server"
 import { fixture, mockStressTimeline } from "../utils/session-fixture"
 import { fileNode, mockWorkspace, openSession } from "../utils/workspace"
-import { expectSessionTitle } from "../utils/waits"
+import { APP_READY_TIMEOUT, expectSessionTitle } from "../utils/waits"
 import { openWithDirection } from "../utils/direction"
 
 const a = { id: "ses_tab_a", title: "Tab A session" }
@@ -2699,6 +2699,83 @@ test("the conversation sidebar keeps the chosen order when opening archived conv
   await sort.click()
   await page.getByRole("menuitemradio", { name: "Needs attention", exact: true }).click()
   await expect(rows).toHaveText(["Newer conversation", "Older conversation"])
+})
+
+test("opening a completed conversation leaves it where it was in the conversations sidebar until a new message", async ({
+  page,
+}) => {
+  const messages = (id: string): SessionMessageInfo[] => [
+    { id: `msg_${id}_request`, type: "user", text: "Finish the report", time: { created: T0 + 10 } },
+    {
+      id: `msg_${id}_answer`,
+      type: "assistant",
+      agent: "build",
+      model: { providerID: "opencode", id: "test" },
+      content: [{ type: "text", text: "The report is finished." }],
+      finish: "stop",
+      time: { created: T0 + 11, completed: T0 + 12 },
+    },
+  ]
+
+  // The sidebar lists conversations by their last update. The working one last changed before the newer
+  // conversation ran, so it sits below a completed conversation, as a long step leaves it.
+  await mockWorkspace(page, {
+    name: "ConversationPlace",
+    sessions: [
+      {
+        id: "ses_place_newer",
+        title: "Newer conversation",
+        time: { created: T0, updated: T0 + 30, idle: T0 + 30 },
+      },
+      { id: "ses_place_running", title: "Running conversation", time: { created: T0, updated: T0 + 20 } },
+      {
+        id: "ses_place_older",
+        title: "Older conversation",
+        time: { created: T0, updated: T0 + 10, idle: T0 + 10 },
+      },
+    ],
+    sessionStatus: { ses_place_running: { type: "running" } },
+    // The mock then records a new message as activity the way the server does.
+    projectActivity: true,
+    pageMessages: (sessionID: string) => ({ items: messages(sessionID) }),
+    seed: { tabs: [], settings: { appearance: { conversationSidebar: true } } },
+  })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+
+  const rows = page
+    .getByRole("group", { name: "ConversationPlace", exact: true })
+    .locator("xpath=ancestor::section[1]/button")
+
+  const older = rows.filter({ hasText: "Older conversation" })
+  const editor = page.locator('[data-component="composer-editor"]')
+  const order = [/Newer conversation/, /Running conversation/, /Older conversation/]
+
+  await expect(rows).toHaveText(order)
+
+  // Opening the completed conversation reports it viewed and reads it. Neither is activity, so it stays last.
+  const viewed = page.waitForRequest(
+    (request) => request.method() === "POST" && new URL(request.url()).pathname === "/api/session/ses_place_older/view",
+  )
+
+  await older.click()
+  await viewed
+  await expect(editor).toBeEditable({ timeout: APP_READY_TIMEOUT })
+  await expect(page.locator('[data-timeline-row="UserMessage"]')).toBeVisible({ timeout: APP_READY_TIMEOUT })
+  await expect(older).toHaveAttribute("aria-current", "page")
+  await expect(rows).toHaveText(order)
+
+  // A new message in another conversation is activity: that one moves to the top.
+  const prompted = page.waitForRequest(
+    (request) =>
+      request.method() === "POST" && new URL(request.url()).pathname === "/api/session/ses_place_running/prompt",
+  )
+
+  await rows.filter({ hasText: "Running conversation" }).click()
+  await expect(editor).toBeEditable({ timeout: APP_READY_TIMEOUT })
+  await editor.fill("Status update")
+  await editor.press("Enter")
+  await prompted
+  await expect(rows).toHaveText([/Running conversation/, /Newer conversation/, /Older conversation/])
 })
 
 test("the conversation sidebar bell gives each notification room for its two lines", async ({ page }) => {

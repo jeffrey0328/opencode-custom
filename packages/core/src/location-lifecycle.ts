@@ -14,8 +14,15 @@ import { SessionEvent } from "./session/event.js"
 import { InteractionSettlement } from "./session/interaction-settlement.js"
 
 const isSessionEvent = Schema.is(SessionEvent.Durable)
-const durableSessionEventTypes: ReadonlySet<string> = new Set(
-  SessionEvent.DurableDefinitions.map((definition) => definition.type),
+// A reader's watermark and a session's permission rules are not work: both leave session recency alone, so both
+// leave Project activity alone too. A client attached to a session rewrites its rules, as the desktop's browser
+// plugin does for the conversation it shows. `packages/app/e2e/utils/mock-server.ts` mirrors this set under
+// `projectActivity`.
+const quietTypes: ReadonlySet<string> = new Set([SessionEvent.Viewed.type, SessionEvent.Permissions.type])
+const activityTypes: ReadonlySet<string> = new Set(
+  SessionEvent.DurableDefinitions.filter((definition) => !quietTypes.has(definition.type)).map(
+    (definition) => definition.type,
+  ),
 )
 
 export class Service extends Context.Service<
@@ -44,9 +51,10 @@ const layer = Layer.effect(
     const self = LocationServiceMap.canonical(
       Location.Ref.make({ directory: location.directory, workspaceID: location.workspaceID }),
     )
-    yield* project.activate(location.project.id)
+    // Starting the Location resolves its Project but is not activity, so opening or reading a conversation does
+    // not move that Project. Only session work recorded in it does.
     const unsubscribe = yield* bus.listen((event) => {
-      if (!event.location || !durableSessionEventTypes.has(event.type)) return Effect.void
+      if (!event.location || !activityTypes.has(event.type)) return Effect.void
       const ref = LocationServiceMap.canonical(event.location)
       if (ref.directory !== self.directory || ref.workspaceID !== self.workspaceID) return Effect.void
       if (!isSessionEvent(event)) return Effect.void

@@ -5,6 +5,7 @@ import {
   holdRoute,
   NO_PROVIDER,
   project,
+  provider,
   REMOTE_SERVER,
   seed,
   SERVER,
@@ -12,7 +13,7 @@ import {
   sessionHref,
   T0,
 } from "../utils/app"
-import { mockOpenCodeServer, mockServers } from "../utils/mock-server"
+import { mockOpenCodeServer, mockServers, type MockServerConfig } from "../utils/mock-server"
 import { fixture, mockStressTimeline } from "../utils/session-fixture"
 import { mockRemoteServer, mockWorkspace, newSessionLocation } from "../utils/workspace"
 import { APP_READY_TIMEOUT, expectAppVisible } from "../utils/waits"
@@ -437,7 +438,13 @@ const entry = (name: string, active: number, id = `proj_${name}`) =>
     time: { created: T0, updated: T0, active: T0 + active },
   })
 
-async function homeProjects(page: Page, projects: unknown[]) {
+async function homeProjects(
+  page: Page,
+  projects: unknown[],
+  config: Partial<
+    Pick<MockServerConfig, "sessions" | "projectActivity" | "provider" | "pageMessages" | "onLocationGet">
+  > = {},
+) {
   const directory = "C:/OpenCode/home"
 
   const server = await mockOpenCodeServer(page, {
@@ -447,6 +454,7 @@ async function homeProjects(page: Page, projects: unknown[]) {
     provider: NO_PROVIDER,
     sessions: [],
     pageMessages: () => ({ items: [] }),
+    ...config,
   })
 
   return { server, rows: page.locator('[data-component="home-project-row"] [data-slot="home-row-label"]') }
@@ -501,6 +509,81 @@ test("Home lists the used server projects by recent activity, hides them, and li
   await expect(newSessionLocation(page)).toContainText("recent")
   await page.getByRole("button", { name: "Home", exact: true }).click()
   await expect(view.rows).toHaveText(["oldest", "recent"])
+})
+
+test("opening a session keeps the project order until a prompt in it makes its project active", async ({ page }) => {
+  // A conversation that ran to completion, with its answer unread so that opening it also reports it viewed.
+  const beta = {
+    id: "ses_home_beta",
+    title: "Beta session",
+    directory: "C:/OpenCode/beta",
+    projectID: "proj_beta",
+    time: { created: T0, updated: T0 + 20, idle: T0 + 20 },
+  }
+
+  const resolved: string[] = []
+
+  const view = await homeProjects(page, [entry("alpha", 3), entry("beta", 2)], {
+    sessions: [beta],
+    projectActivity: true,
+    provider: provider(),
+    pageMessages: () => ({
+      items: [
+        { id: "msg_home_beta_request", type: "user", text: "Finish the report", time: { created: T0 + 10 } },
+        {
+          id: "msg_home_beta_answer",
+          type: "assistant",
+          agent: "build",
+          model: { providerID: "opencode", id: "test" },
+          content: [{ type: "text", text: "The report is finished." }],
+          finish: "stop",
+          time: { created: T0 + 11, completed: T0 + 20 },
+        },
+      ],
+    }),
+    onLocationGet: (directory) => resolved.push(directory),
+  })
+
+  const home = page.getByRole("button", { name: "Home", exact: true })
+  await seed(page, { usedProjects: { local: ["proj_alpha", "proj_beta"] } })
+  await page.goto("/")
+  await expect(view.rows).toHaveText(["alpha", "beta"])
+
+  // Opening the conversation reads it, reports it viewed and resolves its directory for the location-scoped reads.
+  // The server records activity for none of that, and neither does the mock.
+  const viewed = page.waitForRequest(
+    (request) => request.method() === "POST" && new URL(request.url()).pathname === `/api/session/${beta.id}/view`,
+  )
+
+  // The last request the app makes for a conversation it opens.
+  const refreshed = page.waitForRequest((request) => new URL(request.url()).pathname === "/api/worktree/refresh")
+
+  const editor = page.locator('[data-component="composer-editor"]')
+
+  await row(page, beta.title).click()
+  await viewed
+  await refreshed
+  await expect(page.locator('[data-timeline-row="UserMessage"]')).toBeVisible({ timeout: APP_READY_TIMEOUT })
+  await expect(editor).toBeEditable({ timeout: APP_READY_TIMEOUT })
+  expect(resolved).toContain("C:/OpenCode/beta")
+  await home.click()
+  await expect(page).toHaveURL("/")
+  await expect(view.rows).toHaveText(["alpha", "beta"])
+
+  // A new prompt in the conversation is.
+  await row(page, beta.title).click()
+  await expect(editor).toBeEditable({ timeout: APP_READY_TIMEOUT })
+
+  const prompted = page.waitForRequest(
+    (request) => request.method() === "POST" && new URL(request.url()).pathname === `/api/session/${beta.id}/prompt`,
+  )
+
+  await editor.fill("Continue")
+  await editor.press("Enter")
+  await prompted
+  await home.click()
+  await expect(page).toHaveURL("/")
+  await expect(view.rows).toHaveText(["beta", "alpha"])
 })
 
 test("Home migrates the directories an older build listed to the server's current projects", async ({ page }) => {

@@ -77,6 +77,14 @@ export interface MockServerConfig {
   // Replaces the `/api/project` inventory, which defaults to `[project]`. A location inside a listed project
   // resolves to that project; any other location resolves to `project`.
   projects?: Resolvable<unknown[]>
+  // Mirrors what the server counts as conversation activity (`packages/core/src/location-lifecycle.ts`, which
+  // records it for a session's durable events other than the viewed watermark and permission changes): a
+  // conversation created in a project, or a prompt admitted in one of its sessions, updates that conversation,
+  // makes its project the most recently active, moves it to the front of the inventory `projects` returns and
+  // publishes its `project.updated`. Reading a session, reporting it viewed and resolving its directory are not
+  // activity, so they never change an order. Off by default, so other scenarios keep the inventory and the times
+  // they seeded.
+  projectActivity?: boolean
   // Runs on GET /api/location for a named directory before it answers, as the server registers the project of a
   // directory it resolves.
   onLocationGet?: (directory: string) => void
@@ -705,6 +713,49 @@ function mockHandlers(
       new MockUnsupported({ message: `The mock server does not ${operation}; configure ${handler} for this scenario` }),
     )
 
+  // Like the server, conversation activity makes its session's project the most recently active and publishes that
+  // project. Change this together with the server's rule in `packages/core/src/location-lifecycle.ts`: the reads
+  // a conversation open makes (`sessionGet`, `sessionView`, `location` and the inventories) must stay left out.
+  const recordActivity = (sessionID: string) => {
+    if (!config.projectActivity) return
+
+    const session = config.sessions.find((item) => item.id === sessionID)
+    const directory = session && currentSession(session, config.directory).location.directory
+
+    if (!session || !directory) return
+
+    // The durable event behind it is also the server's record of the conversation's last update.
+    session.time = { ...currentSession(session, config.directory).time, updated: Date.now() }
+
+    // SAFETY: a scenario that tracks activity lists complete projects, as `project.updated` carries.
+    const project = listedProject(config, location(config, directory).project.id) as
+      | Extract<OpenCodeEvent, { type: "project.updated" }>["data"]
+      | undefined
+
+    if (!project) return
+
+    const active = Date.now()
+    project.time = { ...project.time, active }
+
+    // The inventory keeps the server's order, most recently active first.
+    if (config.projects) {
+      const inventory = resolve(config.projects)
+
+      inventory.splice(inventory.indexOf(project), 1)
+      inventory.unshift(project)
+    }
+
+    state.emit([
+      {
+        id: `evt_project_active_${sessionID}_${active}`,
+        created: active,
+        type: "project.updated",
+        location: { directory },
+        data: project,
+      },
+    ])
+  }
+
   return HttpApiBuilder.group(MockApi, "mock", (handlers) =>
     handlers
       .handleRaw("event", () => {
@@ -813,6 +864,7 @@ function mockHandlers(
           )
 
           config.sessions.push(created)
+          recordActivity(created.id)
 
           return HttpServerResponse.jsonUnsafe({ data: created })
         }),
@@ -1441,13 +1493,13 @@ function mockHandlers(
             const time = currentSession(session, config.directory).time
 
             session.time = { ...time, viewed: Math.max(time.viewed ?? 0, ctx.payload.idle) }
+            // The server publishes the watermark without a Location: it is not project activity.
             state.emit([
               {
                 id: `evt_viewed_${session.id}_${ctx.payload.idle}`,
                 created: Date.now(),
                 type: "session.viewed",
                 durable: { aggregateID: session.id, seq: 1, version: 1 },
-                location: { directory: requestDirectory(config, ctx.request) },
                 data: { sessionID: session.id, idle: ctx.payload.idle },
               },
             ])
@@ -1475,6 +1527,7 @@ function mockHandlers(
           Effect.sync(() => {
             const body = Option.getOrElse(decodeJsonObject(ctx.payload), () => ({}))
             config.onPrompt?.({ sessionID: ctx.params.sessionID, body })
+            recordActivity(ctx.params.sessionID)
             const prompt = Option.getOrUndefined(decodePromptRequest(body))
 
             return {
@@ -1682,6 +1735,14 @@ function location(config: MockServerConfig, directory = config.directory) {
     directory,
     project: { id: projectSeed(config)?.id, directory: config.directory, canonical: config.directory },
   }
+}
+
+// The inventory entry of the project with `id`: a listed one, or the configured project.
+function listedProject(config: MockServerConfig, id: string | undefined) {
+  if (config.projects)
+    return resolve(config.projects).find((item) => Option.getOrUndefined(decodeProject(item))?.id === id)
+
+  return id === projectSeed(config)?.id ? projectFields(config) : undefined
 }
 
 // The project fields the mock reads.

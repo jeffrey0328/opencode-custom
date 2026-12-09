@@ -1057,7 +1057,12 @@ function projectSession(db: DatabaseService, event: SessionEvent.DurableEvent): 
         })
       })
     case SessionEvent.Permissions.type:
-      return setSession(db, event.data.sessionID, { permission: event.data.permissions, time_updated: event.created })
+      // A session's permission rules are settings, not conversation activity: a client that attaches to a session
+      // rewrites them, as the desktop's browser plugin does for the conversation it shows.
+      return setSession(db, event.data.sessionID, {
+        permission: event.data.permissions,
+        time_updated: sql`${SessionTable.time_updated}`,
+      })
     case SessionEvent.Viewed.type: {
       const idle = event.data.idle
       return setSession(db, event.data.sessionID, {
