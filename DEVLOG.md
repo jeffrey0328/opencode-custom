@@ -2,6 +2,10 @@
 
 ## 2026-12-09
 
+- 改了什么：排序修复合并：权限规则变更不再算对话活动或项目活动。桌面端内置浏览器插件附加到当前显示的会话时会让服务器授予浏览器权限，这条权限设置变更原来会刷新会话更新时间并把项目顶到最前；现在只写权限本身。打开/阅读对话不再改变项目顺序与侧栏位置；真实消息、运行步骤、重命名、归档照常排序。补核心回归（含真实浏览器附加请求）与首页/侧栏 e2e，mock 的活动规则与真实服务器对齐。
+- 为何：用户反馈「点一个已经完成的对话会跑到最上面」；隔离真实服务器抓写入日志定位到权限授予这一步，修复前后对照明确。
+- 涉及：`packages/core/src/session/projector.ts`、`packages/core/src/location-lifecycle.ts`、`packages/core/test/project-activate.test.ts`、`packages/app/e2e/regression/home.spec.ts`、`packages/app/e2e/regression/tabs.spec.ts`、`packages/app/e2e/utils/mock-server.ts`、`.tasks/T9.md`、`.tasks/T9-round2.md`、`.tasks/index.md`。
+
 - 改了什么：站点发布脚本加固为双表面保证：GitHub 发布建完立即回读资产列表（安装包＋清单齐全才通过），与站点清单回读一起构成脚本内双验收；任一面缺失即报错并保留构建产物供续传；开跑时若发现站点领先而 GitHub 缺版本，直接从站点自有安装包补建发布，不重新构建。仓库说明同步「功能发版一律走站点脚本、本地脚本仅开发迭代」。
 - 为何：用户要求以后发版保证同时到私人服务器与 GitHub；原脚本只断言站点，GitHub 回读与续传靠人。
 - 涉及：`packages/desktop/script/publish-site.ts`、`packages/desktop/README.md`、`DEVLOG.md`。
