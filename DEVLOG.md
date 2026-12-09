@@ -2,6 +2,10 @@
 
 ## 2026-12-09
 
+- 改了什么：新增自建更新站点通道。电脑端启动时按「站点地址文件 > GitHub 令牌文件 > 本机更新目录」的顺序选更新源；站点地址文件只接受 https 地址。新增 `publish:site` 发布脚本：与本地打包共用构建与免安装版冒烟测试，发布时站点只保留最新安装包、GitHub 发布保留全部历史版本。站点基础设施已在腾讯云上海轻量服务器就位：`app.jeffrey-hub-private.com` 解析、nginx 静态站点、Let's Encrypt 证书自动续期、本机专用上传密钥。
+- 为何：GitHub 下载安装包在国内网络下反复被掐断（一次四分钟后连接关闭、重试仅约 108KB/秒），用户要求改走自建站点，并约定站点留最新、GitHub 留历史。
+- 涉及：`packages/gui-plugins/src/updater/main.ts`、`platform.ts`、`local-feed.ts` 及其测试、`packages/desktop/script/release-build.ts`、`publish-local.ts`、`publish-site.ts`、`local.example.md`、`packages/desktop/README.md`、`.gitignore`。
+
 - 改了什么：对话侧栏三处修复合并并发版：失败的对话点开后红点立即清除、离开后不复现；项目收起时仍显示等你 permission／回答、未读失败、未读完成的对话；铃铛通知条目按两行撑高并留上下间隔。「点开对话不算项目活动」的排序修复仍在进行（T9），本版未包含。
 - 为何：用户 2026-12-08 夜反馈四处问题，前三处验收通过（「除了排序都没问题」），排序一处继续改。
 - 涉及：`packages/app/src/shell/conversation-sidebar.tsx`、`packages/app/e2e/regression/tabs.spec.ts`、`.tasks/T7.md`、`.tasks/T8.md`、`.tasks/T10.md`、`.tasks/index.md`。

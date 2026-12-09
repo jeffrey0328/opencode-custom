@@ -3,7 +3,21 @@ import { mkdtemp, rename, rm, writeFile } from "node:fs/promises"
 import { get } from "node:http"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { serveLocalUpdates } from "./local-feed"
+import { parseRemoteFeed, serveLocalUpdates } from "./local-feed"
+
+test("a remote feed only accepts https URLs and keeps the app path", () => {
+  const cases = [
+    ["https://app.example.com/opencode/", "https://app.example.com/opencode/"],
+    ["https://app.example.com/opencode", "https://app.example.com/opencode/"],
+    ["  https://app.example.com/opencode/ \n", "https://app.example.com/opencode/"],
+    ["http://app.example.com/opencode/", undefined],
+    ["file:///C:/updates/", undefined],
+    ["not a url", undefined],
+    ["", undefined],
+  ] as const
+
+  for (const [input, expected] of cases) expect(parseRemoteFeed(input)).toBe(expected)
+})
 
 test("the local update feed serves published packages, then closes with its owner", async () => {
   const directory = await mkdtemp(join(tmpdir(), "opencode-local-update-"))
