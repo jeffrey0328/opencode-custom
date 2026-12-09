@@ -18,7 +18,7 @@
     "outDir": "node_modules/.ts-dist",
     "types": ["vite/client", "node", "electron"]
   },
-  "references": [{ "path": "../app" }],
+  "references": [{ "path": "../app" }, { "path": "./script" }],
   "include": ["src", "perf", "package.json"],
   "exclude": ["src/**/*.test.ts"]
 }
