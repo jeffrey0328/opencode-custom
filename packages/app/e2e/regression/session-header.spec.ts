@@ -43,15 +43,13 @@ for (const direction of ["ltr", "rtl"] as const) {
     expect(titleBounds).not.toBeNull()
 
     // Every control in the header highlights the same 28px band on hover.
-    const usage = header.getByRole("button", { name: "Toggle session context", exact: true })
-
     const heights = await Promise.all(
-      [project, header.getByRole("heading"), options, usage, details, review].map(
+      [project, header.getByRole("heading"), options, details, review].map(
         async (control) => (await control.boundingBox())?.height,
       ),
     )
 
-    expect(heights).toEqual([28, 28, 28, 28, 28, 28])
+    expect(heights).toEqual([28, 28, 28, 28, 28])
 
     const rename = header.getByRole("heading").getByRole("button", { name: fixture.expected.targetTitle, exact: true })
 
@@ -349,9 +347,7 @@ test.describe("location", () => {
     sessions: [{ id: "ses_location", title: "Location session", directory: worktree }],
   }
 
-  test("collapses the worktree name, then the project, then the usage details, and only then truncates the title", async ({
-    page,
-  }) => {
+  test("collapses the worktree name, then the project, and only then truncates the title", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.clock.install()
     await openSession(page, {
@@ -363,29 +359,22 @@ test.describe("location", () => {
     const worktreeName = header.locator('[data-slot="session-location-worktree"]')
     const location = header.locator('[data-slot="session-location-trigger"]')
     const row = header.locator(".session-header-layout")
-    const review = page.getByRole("button", { name: "Toggle review", exact: true })
     const tooltip = page.getByRole("tooltip")
-    const usage = header.getByRole("button", { name: "Toggle session context", exact: true })
-    const usageMenu = header.getByRole("button", { name: "View context usage", exact: true })
     await expect(header.getByRole("button", { name: "More options", exact: true })).toBeVisible()
     await expect(project).toHaveText("Location")
     await expect(worktreeName).toHaveText("quiet-falcon")
 
     // Keep the viewport fixed: a pane can narrow a session independently of the window.
     for (const state of [
-      { width: 1000, project: true, worktree: true, usage: true, truncated: false },
-      { width: 680, project: true, worktree: false, usage: true, truncated: false },
-      { width: 600, project: false, worktree: false, usage: true, truncated: false },
-      { width: 550, project: false, worktree: false, usage: false, truncated: false },
-      { width: 490, project: false, worktree: false, usage: false, truncated: true },
-      { width: 680, project: true, worktree: false, usage: true, truncated: false },
-      { width: 1000, project: true, worktree: true, usage: true, truncated: false },
+      { width: 1000, project: true, worktree: true, truncated: false },
+      { width: 560, project: true, worktree: false, truncated: false },
+      { width: 440, project: false, worktree: false, truncated: true },
+      { width: 560, project: true, worktree: false, truncated: false },
+      { width: 1000, project: true, worktree: true, truncated: false },
     ]) {
       await row.evaluate((element, width) => (element.style.inlineSize = `${width}px`), state.width)
       await expect(project).toBeVisible({ visible: state.project })
       await expect(worktreeName).toBeVisible({ visible: state.worktree })
-      await expect(usage).toBeVisible({ visible: state.usage })
-      await expect(usageMenu).toBeVisible({ visible: !state.usage })
       await expect(header.locator(".session-location-worktree-icon")).toBeVisible()
       await expect
         .poll(() =>
@@ -430,29 +419,19 @@ test.describe("location", () => {
       await header.screenshot({ path: test.info().outputPath(`location-${state.width}.png`) })
     }
 
-    // Find takes room from the title, so the usage details give way, and come back once Find closes.
+    // Find takes room from the title, and the title gets it back once Find closes.
     const search = header.locator('[data-component="timeline-search-bar"] input')
     await row.evaluate((element) => (element.style.inlineSize = "680px"))
-    await expect(usage).toBeVisible()
     await page.keyboard.press("ControlOrMeta+f")
     await expect(search).toBeFocused()
-    await expect(usageMenu).toBeVisible()
     await header.screenshot({ path: test.info().outputPath("location-find-open.png") })
     await search.press("Escape")
     await expect(search).toHaveCount(0)
     await expect(project).toBeVisible()
-    await expect(usage).toBeVisible()
     await header.screenshot({ path: test.info().outputPath("location-find-closed.png") })
 
-    await row.evaluate((element) => element.style.removeProperty("inline-size"))
-    await review.click()
-    await expect(review).toHaveAttribute("aria-expanded", "true")
-    await expect(worktreeName).toBeHidden()
-    await review.click()
-    await expect(worktreeName).toBeVisible()
-
     // A title change must refit even when the session container itself never resizes.
-    await row.evaluate((element) => (element.style.inlineSize = "600px"))
+    await row.evaluate((element) => (element.style.inlineSize = "490px"))
     await expect(project).toBeHidden()
     await header.getByRole("heading").click()
     await header.getByRole("textbox").fill("Short title")
@@ -470,18 +449,6 @@ test.describe("location", () => {
     await expect(tooltip).toBeHidden()
     await page.keyboard.press("Escape")
     await expect(page.locator('[data-slot="session-location-card"]')).toBeHidden()
-
-    // The compact usage opens its details in a menu, which also opens the context panel.
-    await row.evaluate((element) => (element.style.inlineSize = "490px"))
-    await usageMenu.click()
-    const details = page.getByRole("menu", { name: "View context usage", exact: true })
-    await expect(details).toContainText("Tokens0")
-    await expect(details).toContainText("Cost$0.00")
-    await expect(details).toContainText("Context0%")
-    await page.screenshot({ path: test.info().outputPath("usage-menu.png") })
-    await details.getByRole("menuitem", { name: "View context usage", exact: true }).click()
-    await expect(details).toBeHidden()
-    await expect(page.getByRole("tab", { name: "Context", exact: true })).toHaveAttribute("aria-selected", "true")
   })
 
   test("collapses to the project avatar when there is no worktree", async ({ page }) => {
