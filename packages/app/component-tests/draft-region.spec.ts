@@ -249,7 +249,7 @@ test("the state of a draft's region does not survive a remount", async ({ page }
   await unmountAll(page)
 })
 
-test("with the parity on, the draft's New tab view lists the launchers and the plugins' new-tab content", async ({
+test("with the parity on, the draft's region opens on the New tab view and a launcher opens its panel", async ({
   page,
 }) => {
   await page.evaluate(
@@ -284,23 +284,25 @@ test("with the parity on, the draft's New tab view lists the launchers and the p
   )
 
   await open(page)
-  await expect.poll(() => strip(page)).toEqual(DRAFT_TABS)
 
-  await region(page).getByRole("button", { name: "Add tab" }).click()
-
+  // The region opens empty onto the New tab view, as a session with no stored tabs does: no panel tab is pre-opened.
   await expect(region(page).getByRole("tab", { name: "New tab" })).toBeVisible()
   await expect(page.getByTestId("draft-new-slot")).toBeVisible()
   await expect(region(page).getByRole("button", { name: "Open file" })).toBeVisible()
-  // An open panel does not list itself as a launcher, as in a session; closing Review brings its row back.
+  await expect(region(page).getByRole("button", { name: /Review/ })).toBeVisible()
+  await expect.poll(() => strip(page)).toEqual([])
+
+  // Picking Review opens its tab in place of the New tab.
+  await region(page).getByRole("button", { name: /Review/ }).click()
+  await expect.poll(() => strip(page)).toEqual(["review:changes"])
+
+  // "+" brings the New tab view back; an open panel no longer lists itself as a launcher.
+  await region(page).getByRole("button", { name: "Add tab" }).click()
   await expect(region(page).getByRole("button", { name: /Review/ })).toHaveCount(0)
 
-  await region(page).locator('[data-pane-tab="review:changes"]').getByRole("button").click()
-  await region(page).getByRole("button", { name: "Add tab" }).click()
-  await expect(region(page).getByRole("button", { name: /Review/ })).toBeVisible()
-
-  // The file launcher reads the draft context through Sessions.draft and opens another launcher tab in the strip.
+  // The file launcher reads the draft context through Sessions.draft and opens its browser tab in the strip.
   await region(page).getByRole("button", { name: "Open file" }).click()
-  await expect.poll(() => strip(page)).toEqual(["file:open", expect.stringMatching(/^file:open:.+/)])
+  await expect.poll(() => strip(page)).toEqual(["review:changes", expect.stringMatching(/^file:open:.+/)])
 
   await unmountAll(page)
 })

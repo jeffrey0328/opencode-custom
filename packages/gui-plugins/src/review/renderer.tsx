@@ -218,7 +218,18 @@ const setup: Plugin.Setup<typeof Review> = (ctx) => {
       order: 10,
       kind: "tab",
     },
-    list: (input) => (!layout.narrow() && input.session.project ? [tab] : []),
+    list: (input) => {
+      if (layout.narrow() || !input.session.project) return []
+
+      // With the parity on, a draft opens on the New tab view: its tab lists only once stored, as a launcher pick.
+      if (
+        input.session.id === "" &&
+        input.session.server.data.location.flag("draft_side_region", input.session.location)
+      )
+        return input.open.includes(TAB) ? [tab] : []
+
+      return [tab]
+    },
     // Lists as "Review" rather than the tab's change count.
     closed: (): ClosedPanelTab => ({ title: ctx.t("tab.title"), icon: "review" }),
     render: (props) => {
