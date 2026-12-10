@@ -32,6 +32,21 @@ test("viewport IPC accepts Auto or two bounded whole CSS dimensions", () => {
   }
 })
 
+const registration = { binding: "desktop", server: "http://127.0.0.1:4096" }
+
+test.each([
+  ["a session", { ...registration, session: "ses_1" }, true],
+  ["a draft with its location", { ...registration, draft: "d_1", location: "/repo" }, true],
+  ["a session that does not start with ses", { ...registration, session: "sx_1" }, false],
+  ["a draft without its location", { ...registration, draft: "d_1" }, false],
+  ["neither a session nor a draft", registration, false],
+])("the pane's register input accepts %s only as the schema says", (_name, input, valid) => {
+  const decode = () => Schema.decodeUnknownSync(BrowserPane.spec.methods.register.input)(input)
+
+  if (valid) expect(decode).not.toThrow()
+  else expect(decode).toThrow()
+})
+
 // The client stands in for the pane's main entry; `reject` is the error its register rejects with.
 function fixture(reject?: Error) {
   const listeners = new Map<string, (event: PaneEvent) => void>()
