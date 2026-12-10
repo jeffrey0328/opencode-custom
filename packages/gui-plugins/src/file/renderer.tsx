@@ -589,7 +589,7 @@ const setup: Plugin.Setup<typeof File> = (ctx) => {
   })
 
   const browse = () => {
-    const session = sessions.current()
+    const session = sessions.current() ?? sessions.draft()
 
     if (session) openPicker(session, shared.filter.get(session.key))
   }
@@ -604,7 +604,7 @@ const setup: Plugin.Setup<typeof File> = (ctx) => {
       group: ctx.t("command.category.view"),
       bind: mac ? "ctrl+meta+p" : "ctrl+alt+p",
       editable: true,
-      enabled: !!sessions.current(),
+      enabled: !!(sessions.current() ?? sessions.draft()),
       run: browse,
     }),
   )
@@ -620,7 +620,7 @@ const setup: Plugin.Setup<typeof File> = (ctx) => {
       keybind: "file.browse",
       order: 30,
       run: () => {
-        const session = sessions.current()
+        const session = sessions.current() ?? sessions.draft()
 
         if (session) openPicker(session, "", { another: true })
       },

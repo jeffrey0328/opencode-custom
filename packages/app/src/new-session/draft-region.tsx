@@ -1,6 +1,6 @@
-import { Show, createMemo, createRenderEffect, createSignal, onCleanup, type Accessor } from "solid-js"
+import { Show, createEffect, createMemo, createRenderEffect, createSignal, onCleanup, type Accessor } from "solid-js"
 import { createMediaQuery } from "@solid-primitives/media"
-import type { MountedSession, SessionScreen } from "@opencode/plugin/gui"
+import type { MountedSession, SessionRef, SessionScreen } from "@opencode/plugin/gui"
 import { BuiltinPanel } from "@opencode/plugin/gui/builtin"
 import { SessionHeaderActions } from "@/session/header/session-header-actions"
 import { useCommand } from "@/shell/commands/command"
@@ -14,6 +14,7 @@ import { usePluginAttachment } from "@/runtime/plugin/host-apis"
 import { panelKey } from "@/runtime/plugin/panel-keys"
 import { createPanelSidebar, createRegion } from "@/runtime/plugin/panels"
 import { DraftPaneTabs } from "@/runtime/plugin/side-region"
+import type { SessionPane } from "@/shell/state/session-tabs"
 
 /** The share of the row the region takes when it is open; the prompt keeps the rest. */
 const REGION_SHARE = "44%"
@@ -32,7 +33,8 @@ function remapStrip(state: DraftStripState, rewrite: (tab: string) => string) {
 
 /**
  * The side region of a draft: the panels that opt into drafts, in a strip that lives in the draft tab's memory. Its
- * open state, tabs and selection are never stored.
+ * open state, tabs and selection are never stored. With the `draft_side_region` flag on, the strip offers the
+ * session's New tab view: launchers, the plugins' new-tab slots and recently closed tabs.
  */
 export function createDraftRegion(input: { draftID: string; view: Accessor<MountedSession>; screen: SessionScreen }) {
   const tabs = useTabs()
@@ -40,10 +42,22 @@ export function createDraftRegion(input: { draftID: string; view: Accessor<Mount
   const attachment = usePluginAttachment()
   const language = useLanguage()
   const command = useCommand()
+  const isDesktop = createMediaQuery("(min-width: 768px)")
+  // Read once at setup: promoting the draft replaces its tab before the route leaves, and the transfer below runs
+  // after the tab is gone.
+  const draftTab = tabs.draft(input.draftID)
+  const from = input.view()
+  const parity = createMemo(() => input.view().server.data.location.flag("draft_side_region", input.view().location))
 
-  const [strip, setStrip] = tabs.state(tabs.draft(input.draftID), "draft-side-region", () =>
-    createSignal(createDraftStripState()),
-  )
+  const [strip, setStrip] = tabs.state(draftTab, "draft-side-region", () => {
+    const state = createSignal(createDraftStripState())
+
+    // The draft's tab memory goes when the draft is discarded or its promotion completes. The panels move their
+    // draft-keyed state to the promoted session then, or clean it up; the host carries the strip's keys itself.
+    onCleanup(() => attachment.transferDraft(from, tabs.stateValue<SessionRef>(draftTab, "draft-promoted")))
+
+    return state
+  })
 
   // What each panel lists while the strip stores nothing of its own. An emptied region opens with these again.
   const defaults = createMemo(() =>
@@ -62,6 +76,21 @@ export function createDraftRegion(input: { draftID: string; view: Accessor<Mount
           .map((tab) => panelKey(item.plugin, tab.id)),
       ),
   )
+
+  let presence: HTMLDivElement | undefined
+  let content: HTMLDivElement | undefined
+
+  const motion = createPanelMotion({
+    open: () => isDesktop() && strip().opened,
+    identity: () => from.key,
+    paint: (closed) => {
+      if (content) content.style.opacity = panelOpacity(closed)
+
+      if (presence) presence.style.width = closed === 1 ? "0px" : `calc(${REGION_SHARE} * ${1 - closed})`
+    },
+    element: () => presence,
+    distance: () => presence?.getBoundingClientRect().width,
+  })
 
   const region = createRegion({
     region: "side",
@@ -89,18 +118,19 @@ export function createDraftRegion(input: { draftID: string; view: Accessor<Mount
         tab && setStrip((state) => ({ ...state, tabs: { ...state.tabs, tabs: { ...state.tabs.tabs, active: tab } } })),
       close: (key) => layout.close(key),
       remap: (rewrite) => setStrip((state) => remapStrip(state, rewrite)),
-      target: () => undefined,
+      target: (pane, plugin, index) => setStrip((state) => ({ ...state, target: { pane, plugin, index } })),
     }),
     closed: createClosedTabs(),
     open: (key) => layout.open(key, { tab: "select" }),
     side: () => ({ opened: () => strip().opened, toggle: () => layout.toggle() }),
     // Closing the last tab closes the region, which opens with every panel's tab again.
     onEmptied: () => setStrip((state) => (state.opened ? { ...state, opened: false } : state)),
+    settled: (run) => motion.whenSettled(run),
   })
 
   // A plugin's `Layout` call that names the draft context changes this strip, in place of the stored layout.
   const layout = createDraftLayout({
-    key: input.view().key,
+    key: from.key,
     state: strip,
     set: setStrip,
     panels: {
@@ -117,6 +147,13 @@ export function createDraftRegion(input: { draftID: string; view: Accessor<Mount
 
   onCleanup(attachment.draft(layout))
 
+  // The draft context plugins read through `Sessions.draft`, while the parity is on.
+  createEffect(() => {
+    if (!parity()) return
+
+    onCleanup(attachment.draftView(input.view()))
+  })
+
   // The session's shortcut opens the draft's region too, so its toggle shows the same keybind.
   command.register("new-session-review", () => [
     {
@@ -128,13 +165,58 @@ export function createDraftRegion(input: { draftID: string; view: Accessor<Mount
     },
   ])
 
+  const sideFocused = () => !!document.activeElement?.closest("#review-panel")
+
+  // The side region's own tab shortcuts, as the session registers them, while the parity is on.
+  command.register("new-session-side-tabs", () =>
+    parity()
+      ? [
+          {
+            id: "file.tab.new",
+            title: "",
+            hidden: true,
+            keybind: "mod+t",
+            when: sideFocused,
+            onSelect: () => region.openNewTab("side"),
+          },
+          {
+            id: "new-session-side-close",
+            title: "",
+            hidden: true,
+            follows: "tab.close",
+            when: sideFocused,
+            onSelect: () => {
+              if (region.closeNewTab("side")) return
+
+              const key = region.pane("side").active()
+              const tab = key ? region.entry(key)?.tab : undefined
+
+              if (key && tab && !tab.pinned && tab.closable !== false) return region.close(key)
+              region.toggle()
+            },
+          },
+        ]
+      : [],
+  )
+
   return {
     region,
     view: input.view,
     screen: input.screen,
-    key: input.view().key,
+    key: from.key,
     opened: () => strip().opened,
     preview: () => strip().tabs.preview,
+    parity,
+    motion,
+    presenceEl: () => presence,
+    contentEl: () => content,
+    setPresence: (el: HTMLDivElement) => (presence = el),
+    setContent: (el: HTMLDivElement) => (content = el),
+    /** Where the strip's "+" asks its next tab to open, as the session's pane-target intent. */
+    setTarget: (pane: SessionPane, plugin?: string, index?: number) =>
+      setStrip((state) => ({ ...state, target: { pane, plugin, index } })),
+    /** Promotes the preview tab: opens and selects it, as the session's strip does. */
+    promote: (key: string) => layout.open(key, { tab: "select" }),
   }
 }
 
@@ -169,28 +251,14 @@ export function DraftSideRegion(props: { region: DraftRegion }) {
   const sidebar = createPanelSidebar()
   const [root, setRoot] = createSignal<HTMLElement>()
   const shown = () => isDesktop() && props.region.opened()
-
-  let presence: HTMLDivElement | undefined
-  let content: HTMLDivElement | undefined
+  const motion = props.region.motion
 
   // The region's contents keep the width they land at, so a centred file tree does not jump half the change.
   holdLandingWidth(
-    () => content,
+    () => props.region.contentEl(),
     "blocks",
-    () => content?.querySelector<HTMLElement>('[data-slot="session-review-content"]'),
+    () => props.region.contentEl()?.querySelector<HTMLElement>('[data-slot="session-review-content"]'),
   )
-
-  const motion = createPanelMotion({
-    open: shown,
-    identity: () => props.region.key,
-    paint: (closed) => {
-      if (content) content.style.opacity = panelOpacity(closed)
-
-      if (presence) presence.style.width = closed === 1 ? "0px" : `calc(${REGION_SHARE} * ${1 - closed})`
-    },
-    element: () => presence,
-    distance: () => presence?.getBoundingClientRect().width,
-  })
 
   // Focus leaves a region that is closing, back to the draft's review toggle.
   guardClosingFocus({
@@ -204,7 +272,7 @@ export function DraftSideRegion(props: { region: DraftRegion }) {
   return (
     <Show when={motion.mounted()}>
       <div
-        ref={presence}
+        ref={props.region.setPresence}
         data-slot="session-side-panel-presence"
         class={`z-0 min-w-0 h-full overflow-visible ${
           motion.present() ? "relative shrink-0" : "absolute inset-y-0 end-0 w-0 [content-visibility:hidden]"
@@ -212,7 +280,7 @@ export function DraftSideRegion(props: { region: DraftRegion }) {
         style={{ width: "0px" }}
       >
         <div
-          ref={content}
+          ref={props.region.setContent}
           data-slot="session-side-panel-content"
           class="absolute inset-y-0 start-0 size-full [contain:layout_style] will-change-[opacity]"
         >
@@ -244,11 +312,18 @@ export function DraftSideRegion(props: { region: DraftRegion }) {
                       view={props.region.view()}
                       screen={props.region.screen}
                       preview={props.region.preview}
+                      target={props.region.setTarget}
+                      promote={props.region.promote}
                       sidebar={sidebar}
                       shown={() => shown() && motion.present()}
                       present={motion.present}
                       animate={() => false}
                       placeholder
+                      fixed={!props.region.parity()}
+                      actions={props.region.parity()}
+                      toggle={
+                        <DraftReviewToggle opened={props.region.opened} onToggle={props.region.region.toggle} />
+                      }
                     />
                   </div>
                 </div>

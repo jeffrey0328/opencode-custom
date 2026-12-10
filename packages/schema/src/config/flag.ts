@@ -35,11 +35,13 @@ export const registry = {
     "Offer Sign in with Google (AI Ultra), which runs Gemini models on the user's Google AI plan instead of an API key.",
   browser_stream_tunnel:
     "Stream remote desktop browser TCP traffic over one prewarmed, ticket-authenticated binary WebSocket per live browser attachment instead of per-chunk RPC.",
+  draft_side_region:
+    "Give the new-conversation screen's side region the session's New tab view: launcher rows, the browser address bar and recent pages, and recently closed tabs, with browser and terminal working on drafts and open tabs carrying over when the first prompt promotes the draft.",
 } as const satisfies Record<string, string>
 export type Key = keyof typeof registry
 
 /** Flags the server reports to clients at `GET /api/experimental/flag`, so they can adapt their UI. */
-export const ui: readonly Key[] = ["full_codemode"]
+export const ui: readonly Key[] = ["full_codemode", "draft_side_region"]
 
 export const optInOnly: ReadonlySet<Key> = new Set(["todo"])
 

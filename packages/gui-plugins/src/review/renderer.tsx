@@ -282,7 +282,7 @@ const setup: Plugin.Setup<typeof Review> = (ctx) => {
 
   // Opens the review tab, the side region with it, unless the session has no changes to review.
   const show = () => {
-    const session = sessions.current()
+    const session = sessions.current() ?? sessions.draft()
 
     if (session?.project && !layout.narrow()) layout.open(KEY, session, { tab: "select" })
   }
@@ -297,13 +297,13 @@ const setup: Plugin.Setup<typeof Review> = (ctx) => {
       group: ctx.t("command.category.view"),
       bind: mac ? "ctrl+meta+r" : "ctrl+alt+r",
       editable: true,
-      enabled: !!sessions.current()?.project && !layout.narrow(),
+      enabled: !!(sessions.current() ?? sessions.draft())?.project && !layout.narrow(),
       run: show,
     }),
   )
 
   ctx.add(MenuItem, (): MenuItem | undefined => {
-    const session = sessions.current()
+    const session = sessions.current() ?? sessions.draft()
 
     if (!session?.project || layout.narrow()) return undefined
 

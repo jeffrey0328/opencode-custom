@@ -154,6 +154,8 @@ export function createHostApis() {
   // acts on it: it lives in memory and never reaches the stored layout.
   const [draft, setDraft] = createSignal<DraftLayout>()
   const draftFor = (session: SessionRef) => (session.id === "" && draft()?.key === session.key ? draft() : undefined)
+  // The draft screen's context, published while the `draft_side_region` parity is on; `Sessions.draft` reads it.
+  const [draftView, setDraftView] = createSignal<MountedSession>()
   // Removals of a session's store wait for its location, as layout writes do.
   const located = createLocatedWrites()
 
@@ -419,6 +421,7 @@ export function createHostApis() {
     sessions: () => ({
       list: () => current()?.sessions() ?? [],
       current: () => current()?.current(),
+      draft: () => draftView(),
     }),
     // Before the interface mounts, no tabs are listed and writes wait for it.
     tabs: () => ({
@@ -601,6 +604,14 @@ export function createHostApis() {
         if (draft() === value) setDraft(undefined)
       }
     },
+    /** The draft screen's context, which `Sessions.draft` returns while the parity is on. */
+    draftView(value: MountedSession) {
+      setDraftView(() => value)
+
+      return () => {
+        if (draftView() === value) setDraftView(undefined)
+      }
+    },
     /**
      * Runs `run` now while the app interface is mounted and no write waits; otherwise after the interface's first
      * render, behind the writes made before it. The returned function cancels a run that still waits.
@@ -620,6 +631,24 @@ export function createHostApis() {
 }
 
 export type HostApis = ReturnType<typeof createHostApis>
+
+/**
+ * Runs `Panel.transfer` for every panel that opts into drafts, as a draft's tab memory goes: `to` is the promoted
+ * session when the promotion carried the strip, undefined when the draft was discarded. Each panel's move runs on
+ * its own, so one that throws cannot drop the others.
+ */
+export function transferDraftPanels(
+  host: ReturnType<typeof usePluginHost>,
+  from: SessionRef,
+  to: SessionRef | undefined,
+) {
+  host.items(BuiltinPanel).forEach((item) => {
+    const transfer = item.value.newSession ? item.value.transfer : undefined
+
+    if (!transfer) return
+    void Promise.try(() => transfer({ from, to })).catch((cause: unknown) => console.error("[plugin]", cause))
+  })
+}
 
 export { PluginAttachmentProvider, usePluginAttachment } from "./attachment"
 
@@ -1387,6 +1416,13 @@ export function createPluginAttachment(apis: HostApis) {
     },
     /** The strip of the draft screen that is routed, which `Layout` calls naming its draft context act on. */
     draft: (value: DraftLayout) => apis.draft(value),
+    /** The draft screen's context, which `Sessions.draft` returns while the parity is on. */
+    draftView: (value: MountedSession) => apis.draftView(value),
+    /**
+     * Runs `Panel.transfer` for every panel that opts into drafts, as the draft's tab memory goes: `to` is the
+     * promoted session when the promotion carried the strip, undefined when the draft was discarded.
+     */
+    transferDraft: (from: SessionRef, to: SessionRef | undefined) => transferDraftPanels(host, from, to),
     /** Workspace files the routed session's side tabs show, in strip order, and the selected one. */
     files: {
       opened,

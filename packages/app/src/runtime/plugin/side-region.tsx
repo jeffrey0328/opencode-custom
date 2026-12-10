@@ -232,13 +232,30 @@ const NO_DRAG: PaneDrag = { dragging: () => undefined, start: () => undefined, L
 const NO_TARGET: Pick<StripActions, "target" | "promote"> = { target: () => undefined, promote: () => undefined }
 
 /**
- * One pane of a draft's region: the same strip, with only the tabs it stores. It lists no launchers, opens no New tab
- * view, renders no plugin strip actions and reads no session layout.
+ * One pane of a draft's region: the same strip, with only the tabs it stores. Fixed (the parity flag off), it lists
+ * no launchers, opens no New tab view and renders no plugin strip actions. With the parity on, it takes the draft
+ * strip's own preview, target and promote, and offers the session's New tab view. It reads no session layout.
  */
 export function DraftPaneTabs(
-  props: Omit<PaneTabsProps, "drag" | "actions" | "end" | "toggle"> & { preview: Accessor<string | undefined> },
+  props: Omit<PaneTabsProps, "drag" | "end"> & {
+    preview: Accessor<string | undefined>
+    target: StripActions["target"]
+    promote: StripActions["promote"]
+    fixed?: boolean
+  },
 ) {
-  return <PaneStrip {...props} drag={NO_DRAG} strip={{ ...NO_TARGET, preview: props.preview }} fixed />
+  return (
+    <PaneStrip
+      {...props}
+      drag={NO_DRAG}
+      strip={
+        props.fixed
+          ? { ...NO_TARGET, preview: props.preview }
+          : { preview: props.preview, target: props.target, promote: props.promote }
+      }
+      fixed={props.fixed}
+    />
+  )
 }
 
 function PaneStrip(props: PaneTabsProps & { strip: StripActions; fixed?: boolean }) {
