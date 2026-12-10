@@ -92,7 +92,11 @@ functionality fails in V2, use the `report` skill to file a compatibility bug.
 Covers hooks, transforms, tools, plugin context, and package entrypoints. Also
 see [CLI plugins](https://opencode.ai/docs/build/plugins/cli) for TUI
 extensions and [RPC](https://opencode.ai/docs/build/plugins/rpc) for custom
-methods and events shared across plugins or clients.
+methods and events shared across plugins or clients. To extend OpenCode without
+changing the app (commands, agents, skills, MCP servers, custom providers,
+formatters, themes, or a server, TUI, or GUI plugin), use the `extend` skill. For
+desktop extensions (`./gui-experimental`: panels, commands, menu items, settings
+pages), see [GUI plugins](https://opencode.ai/docs/build/plugins/gui).
 
 ## [Service](https://opencode.ai/docs/troubleshooting#check-the-background-service)
 

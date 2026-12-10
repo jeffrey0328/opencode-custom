@@ -63,6 +63,15 @@ describe("SkillPlugin.Plugin", () => {
           description: expect.stringContaining("opencode issue"),
         }),
       )
+      expect(skills).toContainEqual(
+        expect.objectContaining({
+          id: "extend",
+          name: "Extend OpenCode",
+          path: "skill://extend/SKILL.md",
+          description: expect.stringContaining("without changing the app"),
+          content: SkillPlugin.ExtendContent,
+        }),
+      )
       expect(report?.content).toContain("- opencode version: 1.2.3")
       expect(report?.content).toContain("- install/channel: beta")
     }),

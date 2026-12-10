@@ -14,16 +14,20 @@ import { Global } from "@opencode/util/global"
 import os from "os"
 import opencodeContent from "./skill/opencode.md" with { type: "text" }
 import reportContent from "./skill/report.md" with { type: "text" }
+import extendContent from "./skill/extend.md" with { type: "text" }
 import apiContent from "./skill/opencode-api.md" with { type: "text" }
 import { files } from "./skill/opencode/api.js"
 
 export const OpencodeContent = opencodeContent
 export const ReportContent = reportContent
+export const ExtendContent = extendContent
 
 export const OpencodeDescription =
   "Use this skill for any question about OpenCode itself, including how OpenCode works, using or configuring it, migrating from V1 to V2, troubleshooting it, developing plugins or integrations, using the OpenCode SDK, clients, server, or API, and contributing to the OpenCode codebase. Also use it for OpenCode agents, commands, skills, tools, permissions, MCP servers, providers, models, themes, keybinds, formatters, the CLI, TUI, desktop app, and web app."
 const REPORT_DESCRIPTION =
   "Use when the user wants to report an opencode issue or bug. Collect standard diagnostics, add user-specific reproduction context, and publish the issue with GitHub CLI."
+const EXTEND_DESCRIPTION =
+  "Use when the user wants to extend or customize OpenCode without changing the app: add a slash command, agent, skill, instruction file, MCP server, custom provider, formatter, or theme, or write a plugin (a server tool or hook, a terminal UI addition, or a desktop UI side panel, command, menu item, or settings page) and load it from config. Also use when a plugin or extension fails to build, load, or show. Gives the way to choose, the smallest working form of each, and how to enable and verify it."
 
 export const Plugin = define({
   id: "opencode.skill",
@@ -55,6 +59,15 @@ export const Plugin = define({
           description: REPORT_DESCRIPTION,
           path: AbsolutePath.make("skill://report/SKILL.md"),
           content: reportContent,
+        }),
+      )
+      editor.add(
+        Skill.Info.make({
+          id: Skill.ID.make("extend"),
+          name: Skill.Name.make("Extend OpenCode"),
+          description: EXTEND_DESCRIPTION,
+          path: AbsolutePath.make("skill://extend/SKILL.md"),
+          content: ExtendContent,
         }),
       )
     })
