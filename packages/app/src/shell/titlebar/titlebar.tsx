@@ -349,6 +349,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement }; conver
                 case "settings":
                 case "connect":
                 case "components":
+                case "page":
                 case "home": {
                   const selection = layout.home.selection()
 

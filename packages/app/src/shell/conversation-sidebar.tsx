@@ -23,6 +23,7 @@ import { useCommand } from "@/shell/commands/command"
 import { compareConversations } from "@/shell/conversation-order"
 import { SidebarToggle } from "@/shell/sidebar-toggle"
 import { useTabs } from "@/shell/tabs/tabs"
+import { RailItems, useTitlebarItems } from "@/runtime/plugin/titlebar-items"
 import { createSessionInbox, inboxArchived, type InboxEntry } from "@/shell/titlebar/inbox-model"
 import { DeleteInboxSessionDialog } from "@/shell/titlebar/inbox"
 import { reorderPins } from "@/shell/titlebar/recent-sessions-model"
@@ -163,6 +164,7 @@ export function ConversationSidebar(props: { mount?: HTMLElement }) {
   const pickDirectory = useDirectoryPicker()
   const openSettings = useSettingsCommand()
   const inbox = createSessionInbox({ all: true, archived: true })
+  const titlebarItems = useTitlebarItems()
 
   const [prefs, setPrefs, , ready] = persisted(Persist.global("conversation-sidebar"), SidebarPreferences, {
     order: "updated",
@@ -661,6 +663,7 @@ export function ConversationSidebar(props: { mount?: HTMLElement }) {
           onClick={() => command.trigger("automations.open")}
         />
         <ConversationUpdateButton />
+        <RailItems items={titlebarItems} />
         <IconButton
           type="button"
           variant="ghost-muted"

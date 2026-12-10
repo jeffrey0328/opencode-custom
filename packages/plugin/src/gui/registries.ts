@@ -623,7 +623,7 @@ export interface LinkHandler {
   exists?(link: Link): boolean | Promise<boolean>
 }
 
-/** A pill in the titlebar or the tabs footer; the label shows on hover. */
+/** A pill in the titlebar or the tabs footer, or an icon button in the conversation rail; the label shows on hover. */
 export interface TitlebarItem {
   /** The item's id; the host keeps the pill's element while the id stays. */
   readonly id: string
@@ -642,8 +642,47 @@ export interface TitlebarItem {
    * and on every other route. Defaults to false: the pill shows on every route.
    */
   readonly sessionOnly?: boolean
+  /**
+   * The id of one of this plugin's `Page` contributions. Clicking the pill opens that page, the pill shows pressed
+   * while the page is open, and clicking it again returns the user to where they were. Use it instead of `run`; when
+   * both are set, `page` wins. An id no `Page` has leaves the pill without an action. On an app that does not support
+   * pages yet, the field is ignored and the `Page` export is `undefined`: check `Page !== undefined` before relying on
+   * it, and give the user a fallback, such as `ctx.toast.show`, instead of a pill that does nothing.
+   */
+  readonly page?: string
   /** Runs when the user clicks the pill. Omit it for an item that only shows. */
   run?(): void
+}
+
+/**
+ * A full page the plugin shows in the app's main area, as `/settings` and `/automations` are shown. The page fills the
+ * window's content area, and the titlebar and the rail stay visible. The user opens it from a `TitlebarItem` whose
+ * `page` is the page's `id`; the route is `/plugin/<plugin id>/<page id>`, with both ids URL-encoded.
+ * - The page scrolls itself: its root is a plain element that fills the frame (`height: 100%`) with `overflow-y: auto`
+ *   and `data-scrollable`. The frame only clips; it does not scroll.
+ * - The page must not suspend after its first paint: read async data through `createLatest`.
+ * - The page unmounts when the plugin is disabled or the user leaves the page.
+ */
+export interface Page {
+  /** The page's id, unique within the plugin. A `TitlebarItem`'s `page` names it. */
+  readonly id: string
+  /** The page's title. Read it from a getter so it follows the locale. */
+  readonly title: string
+  /**
+   * Renders the page's content once its route opens; its own reactivity updates it. The host owns the page's frame.
+   *
+   * @param props - The page's props. Read `props.close` where you use it.
+   */
+  render(props: PageProps): JSX.Element
+}
+
+/** What a page's `render` receives. */
+export interface PageProps {
+  /**
+   * Returns the user to where they were before the page opened, as the titlebar item's second click does. Call it from
+   * the page's own back or close control.
+   */
+  readonly close: () => void
 }
 
 /**
@@ -1048,6 +1087,23 @@ export const LinkHandler = Registry.define<LinkHandler>("link-handler")
  * ```
  */
 export const TitlebarItem = Registry.define<TitlebarItem>("titlebar-item")
+
+/**
+ * The registry of full pages in the app's main area, each opened from a `TitlebarItem` with `page`.
+ *
+ * @example
+ * ```tsx
+ * ctx.add(Page, {
+ *   id: "board",
+ *   get title() {
+ *     return ctx.t("board")
+ *   },
+ *   render: (props) => <Board onClose={props.close} />,
+ * })
+ * ctx.add(TitlebarItem, (): TitlebarItem => ({ id: "board", label: ctx.t("board"), icon: "folder", page: "board" }))
+ * ```
+ */
+export const Page = Registry.define<Page>("page")
 
 /**
  * The registry of pills above the session composer.

@@ -2,7 +2,7 @@
 // fails the typecheck if its line stops being an error.
 
 import { Schema } from "effect"
-import { Command, Contract, Ipc, Plugin, Store, TitlebarItem, type IconName } from "./index.js"
+import { Command, Contract, Ipc, Page, Plugin, Store, TitlebarItem, type IconName } from "./index.js"
 
 const Notes = Contract.define<{ count(): number }, "acme.notes">("acme.notes")
 
@@ -35,6 +35,8 @@ const declared = Plugin.define({
 const setup: Plugin.Setup<typeof declared> = (ctx) => {
   ctx.stores.count.set({ n: ctx.stores.count.value.n + 1 })
   ctx.add(TitlebarItem, { id: "count", label: "Count", icon: ctx.icons.mark })
+  ctx.add(Page, { id: "count", title: "Count", render: () => "Count" })
+  ctx.add(TitlebarItem, { id: "count", label: "Count", icon: ctx.icons.mark, page: "count" })
 }
 
 // A plugin's icon name comes from `ctx.icons`: a string written by hand names no declared icon.

@@ -12,6 +12,45 @@ test.beforeEach(async ({ mount }) => {
   await mount("ui-line-comment--editor")
 })
 
+// The conversation rail has no room for a label: each pill is an icon button named by its label, and a click runs it.
+test("a pill in the conversation rail is named by its label, and a click runs it", async ({ page }) => {
+  const result = await page.evaluate(async (modules) => {
+    const { mountTitlebarItems, TitlebarItem, until } = await import(modules.fixture)
+    const runs: string[] = []
+
+    const host = mountTitlebarItems({
+      rail: true,
+      definitions: [
+        {
+          id: "fixture",
+          windowEntry: async () => ({
+            default: (ctx: Context) => {
+              ctx.add(TitlebarItem, {
+                id: "terminal",
+                label: "Terminal",
+                run: () => {
+                  runs.push("terminal")
+                },
+              })
+            },
+          }),
+        },
+      ],
+    })
+
+    await until(() => host.pills().includes("Terminal"))
+    await host.press("Terminal")
+
+    const outcome = { pills: host.pills(), runs }
+
+    host.unmount()
+
+    return outcome
+  }, modules)
+
+  expect(result).toEqual({ pills: ["Terminal"], runs: ["terminal"] })
+})
+
 // A pill shows on every route unless it sets `sessionOnly`, which hides it everywhere but a routed conversation.
 test("a session-only pill shows only while a conversation is routed", async ({ page }) => {
   const shown = await page.evaluate(async (modules) => {

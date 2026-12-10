@@ -57,7 +57,8 @@ import { createSessionScreenLayout } from "../src/session/screen-layout"
 import type { SessionModel } from "../src/session/model"
 import { createClosedTabs } from "../src/runtime/plugin/closed-tabs"
 import { PluginLinks, PluginSlot, PluginThemes } from "../src/runtime/plugin/render"
-import { TitlebarItems, useTitlebarItems } from "../src/runtime/plugin/titlebar-items"
+import { RailItems, TitlebarItems, useTitlebarItems } from "../src/runtime/plugin/titlebar-items"
+import { PluginPageScreen } from "../src/runtime/plugin/page"
 import { Markdown } from "@opencode/session-ui/markdown"
 import { ThemeProvider, useTheme, type ColorScheme } from "@opencode/ui/theme/context"
 import { persistedHandle } from "../src/runtime/plugin/stores"
@@ -67,7 +68,7 @@ import { SessionPluginPills } from "../src/session/composer/plugin-pills"
 import { ui } from "../src/runtime/plugin/ui"
 import { createMemoryHistory, MemoryRouter, Route, useLocation } from "@solidjs/router"
 import { DialogLabRuntime, LAB_SERVER } from "../src/lab/dialog-runtime"
-import { useTabs } from "../src/shell/tabs/tabs"
+import { draftHref, useTabs } from "../src/shell/tabs/tabs"
 import { PluginAttachmentProvider, usePluginAttachment } from "../src/runtime/plugin/host-apis"
 import type { DraftLayout } from "../src/runtime/plugin/draft-strip"
 import { transferDraftPanels } from "../src/runtime/plugin/host-apis"
@@ -82,6 +83,7 @@ export {
   Contract,
   createKeyed,
   Ipc,
+  Page,
   Panel,
   Slot,
   Store,
@@ -434,7 +436,14 @@ function standIn(overrides: Partial<Interface>): Interface {
 }
 
 /** The real host over the real HostApis of a web window; `mounted`, when given, attaches as the app interface. */
-function RealHost(props: ParentProps<{ definitions: readonly Entry[]; captured: Captured; mounted?: Interface }>) {
+function RealHost(
+  props: ParentProps<{
+    definitions: readonly Entry[]
+    captured: Captured
+    mounted?: Interface
+    disabled?: () => ReadonlySet<string>
+  }>,
+) {
   const apis = createHostApis()
   props.captured.apis = apis
 
@@ -443,7 +452,7 @@ function RealHost(props: ParentProps<{ definitions: readonly Entry[]; captured: 
   return (
     <PluginHostProvider
       definitions={() => props.definitions}
-      disabled={() => new Set<string>()}
+      disabled={props.disabled ?? (() => new Set<string>())}
       apis={apis.apis}
       whenMounted={apis.whenMounted}
     >
@@ -1019,7 +1028,7 @@ export function mountHostApis(input: { definitions: readonly Entry[] }) {
  * as the titlebar renders them. `go(path)` routes as the shell does and resolves once that route has landed, so
  * `pills()` reads the labels on screen there.
  */
-export function mountTitlebarItems(input: { definitions: readonly Entry[] }) {
+export function mountTitlebarItems(input: { definitions: readonly Entry[]; rail?: true }) {
   const container = document.createElement("div")
   container.dataset.testid = "titlebar-items"
   document.body.appendChild(container)
@@ -1036,29 +1045,40 @@ export function mountTitlebarItems(input: { definitions: readonly Entry[] }) {
 
     return (
       <Show when={host.ready()}>
-        <TitlebarItems items={items} />
+        {input.rail ? (
+          <div data-testid="rail">
+            <RailItems items={items} />
+          </div>
+        ) : (
+          <TitlebarItems items={items} />
+        )}
       </Show>
     )
   }
 
   const dispose = render(
     () => (
-      <MemoryRouter history={history}>
-        <Route
-          path="*all"
-          component={() => (
-            <LanguageProvider locale="en">
-              <PlatformProvider value={web}>
-                <DialogProvider>
-                  <RealHost definitions={input.definitions} captured={captured}>
-                    <Pills />
-                  </RealHost>
-                </DialogProvider>
-              </PlatformProvider>
-            </LanguageProvider>
-          )}
-        />
-      </MemoryRouter>
+      <ThemeProvider onThemeApplied={() => undefined}>
+        <MemoryRouter history={history}>
+          <Route
+            path="*all"
+            component={() => (
+              <LanguageProvider locale="en">
+                <PlatformProvider value={web}>
+                  <DialogProvider>
+                    {/* The pills' page actions read the shell's tabs, which the Lab runtime provides. */}
+                    <DialogLabRuntime>
+                      <RealHost definitions={input.definitions} captured={captured}>
+                        <Pills />
+                      </RealHost>
+                    </DialogLabRuntime>
+                  </DialogProvider>
+                </PlatformProvider>
+              </LanguageProvider>
+            )}
+          />
+        </MemoryRouter>
+      </ThemeProvider>
     ),
     container,
   )
@@ -1074,9 +1094,135 @@ export function mountTitlebarItems(input: { definitions: readonly Entry[] }) {
     },
     /** The accessible labels of the pills on screen, in order. */
     pills: () =>
-      Array.from(container.querySelectorAll('[data-slot="titlebar-update"] button'), (button) =>
+      Array.from(container.querySelectorAll(input.rail ? '[data-testid="rail"] button' : PILL_BUTTONS), (button) =>
         button.getAttribute("aria-label"),
       ),
+    /** Clicks a pill by its accessible name once it is on screen. */
+    async press(name: string) {
+      await until(() => find(name) !== undefined)
+      find(name)?.click()
+    },
+    unmount: () => {
+      dispose()
+      container.remove()
+    },
+  }
+
+  function find(name: string) {
+    return Array.from(container.querySelectorAll("button")).find((button) => button.getAttribute("aria-label") === name)
+  }
+}
+
+/**
+ * Mounts the real host, the titlebar's pills and the plugin page screen under a memory router, in the Lab runtime
+ * that provides the shell's tabs. `openDraft()` opens a draft tab and routes to it: the route a page returns to, as a
+ * conversation the user had open is. `press(name)` clicks a button by its accessible name once it is on screen, and
+ * `disable(ids)` disables plugins as Settings does. `route()` is the router's path and search, `page()` the text of the
+ * page frame, or undefined when no frame is shown.
+ */
+export function mountPluginPages(input: { definitions: readonly Entry[]; rail?: true }) {
+  const container = document.createElement("div")
+  container.dataset.testid = "plugin-pages"
+  document.body.appendChild(container)
+  const captured: Captured = {}
+  const history = createMemoryHistory()
+  const hosts: PluginHost[] = []
+  const [disabled, setDisabled] = createSignal<ReadonlySet<string>>(new Set())
+  let current: ReturnType<typeof useLocation> | undefined
+  let tabs: ReturnType<typeof useTabs> | undefined
+
+  history.set({ value: "/", replace: true, scroll: false })
+
+  function Screen() {
+    const host = usePluginHost()
+    const items = useTitlebarItems()
+    const location = useLocation()
+    hosts.push(host)
+    current = location
+    tabs = useTabs()
+
+    return (
+      <Show when={host.ready()}>
+        {input.rail ? (
+          <div data-testid="rail">
+            <RailItems items={items} />
+          </div>
+        ) : (
+          <TitlebarItems items={items} />
+        )}
+        <Show when={location.pathname.startsWith("/plugin/")}>
+          <PluginPageScreen />
+        </Show>
+      </Show>
+    )
+  }
+
+  const dispose = render(
+    () => (
+      <ThemeProvider onThemeApplied={() => undefined}>
+        <MemoryRouter history={history}>
+          <Route
+            path="*all"
+            component={() => (
+              <LanguageProvider locale="en">
+                <PlatformProvider value={web}>
+                  <DialogProvider>
+                    <DialogLabRuntime>
+                      <RealHost definitions={input.definitions} captured={captured} disabled={disabled}>
+                        <Screen />
+                      </RealHost>
+                    </DialogLabRuntime>
+                  </DialogProvider>
+                </PlatformProvider>
+              </LanguageProvider>
+            )}
+          />
+        </MemoryRouter>
+      </ThemeProvider>
+    ),
+    container,
+  )
+
+  const route = () => (current ? `${current.pathname}${current.search}` : undefined)
+
+  async function go(path: string) {
+    history.set({ value: path, scroll: false })
+    await until(() => route() === path)
+  }
+
+  function find(name: string) {
+    return Array.from(container.querySelectorAll("button")).find(
+      (button) => (button.getAttribute("aria-label") ?? button.textContent?.trim()) === name,
+    )
+  }
+
+  return {
+    container,
+    route,
+    go,
+    async openDraft() {
+      if (!tabs) throw new Error("The shell's tabs did not mount")
+
+      const tab = await tabs.newDraft({ server: ServerConnection.key(LAB_SERVER), directory: DRAFT_DIRECTORY })
+      const path = draftHref(tab.draftID)
+
+      await until(() => route() === path)
+
+      return path
+    },
+    async press(name: string) {
+      await until(() => find(name) !== undefined)
+      find(name)?.click()
+    },
+    /** The accessible labels and `aria-pressed` values of the pills on screen, in order. */
+    pills: () =>
+      Array.from(container.querySelectorAll(input.rail ? '[data-testid="rail"] button' : PILL_BUTTONS), (button) => ({
+        label: button.getAttribute("aria-label"),
+        pressed: button.getAttribute("aria-pressed"),
+      })),
+    page: () => container.querySelector('[data-slot="plugin-page"]')?.textContent ?? undefined,
+    failure: (id: string) => hosts[0]?.failure(id),
+    disable: (ids: readonly string[]) => setDisabled(new Set(ids)),
     unmount: () => {
       dispose()
       container.remove()
@@ -1085,6 +1231,8 @@ export function mountTitlebarItems(input: { definitions: readonly Entry[] }) {
 }
 
 const DRAFT_DIRECTORY = "/draft"
+
+const PILL_BUTTONS = '[data-slot="titlebar-update"] button'
 
 /** A workspace with a README and a `src` folder, as a screen's file model lists it. */
 const DRAFT_NODES: readonly FileNode[] = [

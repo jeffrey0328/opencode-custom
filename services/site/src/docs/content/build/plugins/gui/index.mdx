@@ -1258,7 +1258,7 @@ interface ServerRowMenuItem {
 
 ### Titlebar items
 
-`TitlebarItem` renders a pill button in the window titlebar or tabs footer. Its label shows on hover.
+`TitlebarItem` renders a pill button in the window titlebar or tabs footer, and an icon button in the conversation rail. Its label shows on hover.
 
 ```ts
 import { TitlebarItem } from "@opencode/plugin/gui"
@@ -1271,6 +1271,7 @@ ctx.add(TitlebarItem, (): TitlebarItem | undefined =>
 - `title` is the accessible name when it differs from `label`.
 - `busy` shows a spinner and disables the pill. `pressed` shows it pressed.
 - `run` runs on click. Omit it for an item that only shows.
+- `page` opens one of your [pages](#pages) instead. The pill shows pressed while the page is open. When both are set, `page` wins.
 
 #### Reference
 
@@ -1282,7 +1283,49 @@ interface TitlebarItem {
   icon?: IconName
   busy?: boolean
   pressed?: boolean
+  page?: string
   run?(): void
+}
+```
+
+### Pages
+
+`Page` adds a full page to the app's main area, shown as a route beside the titlebar and the rail. A `TitlebarItem` opens
+it through its `page` field, which names the page's `id`:
+
+```tsx
+import { Page, TitlebarItem } from "@opencode/plugin/gui"
+
+ctx.add(Page, {
+  id: "board",
+  get title() {
+    return ctx.t("board")
+  },
+  render: (props) => <Board onClose={props.close} />,
+})
+ctx.add(TitlebarItem, (): TitlebarItem => ({ id: "board", label: ctx.t("board"), icon: "folder", page: "board" }))
+```
+
+- Clicking the pill opens the page. Clicking it again returns the user to where they were.
+- `close` returns the user to where they were before the page opened.
+- The page scrolls itself: its root is an element that fills the frame (`height: 100%`) with `overflow-y: auto` and
+  `data-scrollable`. The frame only clips; it does not scroll, so content outside a root that is shorter than the frame is
+  not reachable.
+- Read async data through `createLatest`, so the page never suspends after its first paint.
+- The page unmounts when the plugin is disabled or the user leaves the page.
+- On an app without pages, `Page` is `undefined`. Check it, and offer a fallback such as `ctx.toast.show` instead of a pill that does nothing.
+
+#### Reference
+
+```ts
+interface Page {
+  id: string
+  title: string
+  render(props: PageProps): JSX.Element
+}
+
+interface PageProps {
+  close: () => void
 }
 ```
 

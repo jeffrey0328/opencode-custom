@@ -1,7 +1,7 @@
 // Type-level contract of the registries, checked by `bun typecheck`. Nothing imports this file. Each `@ts-expect-error`
 // fails the typecheck if its line stops being an error.
 import { Plugin } from "./index.js"
-import { CodeBlock, CodeBlockAction, MenuItem, Theme, TitlebarItem } from "./index.js"
+import { CodeBlock, CodeBlockAction, MenuItem, Page, Theme, TitlebarItem } from "./index.js"
 
 const Fixture = Plugin.define({})
 
@@ -32,6 +32,27 @@ export const menus: Plugin.Setup<typeof Fixture> = (ctx) => {
 
   // A pill without `run` only shows its label.
   ctx.add(TitlebarItem, { id: "status", label: "Ready" })
+  // A pill opens one of the plugin's pages.
+  ctx.add(TitlebarItem, { id: "board", label: "Board", page: "board" })
+  // @ts-expect-error the page names a page id, not a function
+  ctx.add(TitlebarItem, { id: "board", label: "Board", page: () => "board" })
+}
+
+export const pages: Plugin.Setup<typeof Fixture> = (ctx) => {
+  ctx.add(Page, {
+    id: "board",
+    title: "Board",
+    render: (props) => {
+      props.close()
+
+      return "Board"
+    },
+  })
+
+  // @ts-expect-error a page needs a render
+  ctx.add(Page, { id: "board", title: "Board" })
+  // @ts-expect-error a page has no `run`
+  ctx.add(Page, { id: "board", title: "Board", render: () => "Board", run() {} })
 }
 
 export const codeBlocks: Plugin.Setup<typeof Fixture> = (ctx) => {

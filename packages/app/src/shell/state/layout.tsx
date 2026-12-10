@@ -14,6 +14,7 @@ import { createScrollPersistence, type SessionScroll } from "./scroll"
 import type { ClosedSideTab } from "@/runtime/plugin/closed-tabs"
 import { SessionStateKey } from "@/runtime/server/scope"
 import { createSessionKeyReader, ensureSessionKey, pruneSessionKeys } from "./helpers"
+import { parsePageRoute } from "./page-route"
 import { requireServerKey } from "@/shell/routes/session"
 import {
   appendSessionTab,
@@ -73,6 +74,7 @@ export type TabRegions = {
 export type LayoutRoute =
   | { type: "home" }
   | { type: "automations" }
+  | { type: "page"; plugin: string; page: string }
   | { type: "settings" }
   | { type: "connect" }
   | { type: "components" }
@@ -87,6 +89,10 @@ export const currentRoute = (pathname: string, search: string): LayoutRoute => {
   if (parts[0] === "automations") return { type: "automations" }
 
   if (parts[0] === "settings") return { type: "settings" }
+
+  const page = parsePageRoute(parts)
+
+  if (page) return { type: "page", ...page }
 
   if (parts[0] === "connect") return { type: "connect" }
 
