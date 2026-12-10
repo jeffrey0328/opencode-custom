@@ -110,6 +110,9 @@ type PaneHandle = {
   focused: () => void
 }
 
+/** The draft part of a draft context's key (`draft:<id>`), which keys its pane in the desktop. */
+const draftToken = (key: string) => key.slice(key.indexOf("\n") + 1)
+
 export type Model = ReturnType<typeof createModel>
 
 // Attachments belong to the shell session tab, not the session route: native pages and the agent's
@@ -288,7 +291,14 @@ export function createModel(ctx: SetupContext<typeof definition>) {
 
       if (rest) saved.set(rest)
 
-      if (ref) void client()?.forget({server: ref.server.id, session:ref.id}).catch(() => undefined)
+      if (ref)
+        void client()
+          ?.forget(
+            ref.id
+              ? { server: ref.server.id, session: ref.id }
+              : { server: ref.server.id, draft: draftToken(ref.key) },
+          )
+          .catch(() => undefined)
     }
   }
 
@@ -323,7 +333,11 @@ export function createModel(ctx: SetupContext<typeof definition>) {
 
     if (!current) return dispatch({ type: "register.failed", sessionKey, attempt, unavailable: true, closed: false })
     registrations.get(sessionKey)?.registration.close()
-    const target = { server: drive.ref.server.id, session: drive.ref.id }
+    const ref = drive.ref
+
+    const target = ref.id
+      ? { server: ref.server.id, session: ref.id }
+      : { server: ref.server.id, draft: draftToken(ref.key), location: ref.location?.directory ?? "" }
 
     registrations.set(sessionKey, {
       attempt,
@@ -693,14 +707,20 @@ export function createModel(ctx: SetupContext<typeof definition>) {
     }, owner)
   }
 
-  // The routed session attaches, once its server is compatible and has the browser RPC.
+  // The routed session attaches, once its server is compatible and has the browser RPC. A routed draft attaches its
+  // local pane the same way, while the parity is on.
   createKeyed(() => {
     const view = sessions.current()
 
-    if (!view?.id) return
-    const ref = sessions.list().find((item) => item.key === view.key)
+    if (view?.id) {
+      const ref = sessions.list().find((item) => item.key === view.key)
 
-    return ref?.server.compatible ? ref : undefined
+      return ref?.server.compatible ? ref : undefined
+    }
+
+    const draft = sessions.draft()
+
+    return draft && draftPane(draft) && draft.server.compatible ? draft : undefined
   }, attach)
 
   onCleanup(() => {
@@ -748,8 +768,18 @@ export function createModel(ctx: SetupContext<typeof definition>) {
 
   const openable = (session: Session) => sessionOpenable(machine(), session.key)
 
+  // A draft's pane is local-only: no server session exists yet, so there is no attachment, grant or tunnel to hold.
+  const draftPane = (session: SessionRef) =>
+    session.id === "" &&
+    !!session.location &&
+    (session.server.local || session.server.builtin) &&
+    session.server.data.location.flag("draft_side_region", session.location)
+
   const available = (session: SessionRef) =>
-    sessionSupported(machine(), session.key) && !!session.id && session.server.compatible && !layout.narrow()
+    sessionSupported(machine(), session.key) &&
+    (!!session.id || draftPane(session)) &&
+    session.server.compatible &&
+    !layout.narrow()
 
   const tab = (session: Session, tabID: string) => sessionTab(machine(), session.key, tabID)
 

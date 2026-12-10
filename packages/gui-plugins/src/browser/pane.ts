@@ -57,7 +57,9 @@ import { remotePreview } from "./remote-preview"
 import { artifactPages } from "./artifact-preview"
 import { invalidReply, wireOutcome, wireState } from "./wire"
 
-type Target = { readonly server: string; readonly session: string; readonly restore?: Browser.State }
+type Target =
+  | { readonly server: string; readonly session: string; readonly restore?: Browser.State }
+  | { readonly server: string; readonly draft: string; readonly location: string; readonly restore?: Browser.State }
 
 /** The Electron and Effect handles of one binding; its phase lives in the pane machine. */
 type Handle = {
@@ -204,6 +206,67 @@ export function createBrowserPane(input: {
         throw new Error("browser.pane.owner.invalid")
 
       if (win.isDestroyed() || win.webContents.isDestroyed()) throw new Error("browser.pane.owner.unavailable")
+
+      // A draft has no session on the server yet: its pane browses this machine's network in the shared profile,
+      // with no server attachment, grant or tunnel. The window only sends a draft target for a local server.
+      if ("draft" in target) {
+        const storageKey = `${target.server}\n${target.draft}`
+        const saved = restore.load(storageKey)
+        const partition = input.profile.partition
+        const abort = new AbortController()
+        const closed = () => dispatchBinding(binding, { type: "owner.closed" })
+
+        const navigate = (event: Electron.Event<{ isMainFrame: boolean; isSameDocument: boolean }>) => {
+          if (event.isMainFrame && !event.isSameDocument) closed()
+        }
+
+        win.webContents.once("destroyed", closed)
+        win.webContents.on("did-start-navigation", navigate)
+
+        const scopes = owners.get(win) ?? new Map<string, Pick<Handle, "pluginTabs" | "background">>()
+        const rights = scopes.get(storageKey) ?? { pluginTabs: pluginTabs(), background: new Set<Browser.TabID>() }
+        scopes.set(storageKey, rights)
+        owners.set(win, scopes)
+
+        const handle: Handle = {
+          previewFailure: input.profile.previews.failure,
+          window,
+          win,
+          session: target.draft,
+          partition,
+          shared: true,
+          abort,
+          registered: Promise.withResolvers(),
+          cleanup: () => {
+            if (win.isDestroyed()) return
+            win.webContents.off("destroyed", closed)
+            win.webContents.off("did-start-navigation", navigate)
+          },
+          pages: new Map(),
+          activity: restoredActivity(saved),
+          ...rights,
+          passkeys: createPasskeyGroups(),
+          storageKey,
+          requests: new Map(),
+          network: createDirectNetwork(input.profile.session),
+          source: { type: "local", roots: () => selectFileRoots(machine.state, binding) },
+        }
+
+        handle.artifacts = () => artifactPages(input.profile.previews, server, target.location, abort.signal)
+        handle.workspace = () =>
+          workspacePages(input.profile.previews, input.verifier, target.location, handle.source!, abort.signal)
+
+        handles.set(binding, handle)
+        dispatch({ type: "registered", binding, window, storageKey, restore: target.restore, saved })
+        // No server handshake: the local pane is ready as soon as it is registered.
+        dispatchBinding(binding, { type: "server.attached", fileRoots: [target.location] })
+        await handle.registered.promise
+
+        if (!selectBinding(machine.state, binding)) throw new Error("browser.pane.registration.closed")
+
+        return
+      }
+
       const sessionID = SessionID.make(target.session)
       const storageKey = `${target.server}\n${sessionID}`
       const saved = restore.load(storageKey)

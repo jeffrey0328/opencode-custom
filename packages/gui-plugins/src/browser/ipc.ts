@@ -258,12 +258,23 @@ export const BrowserPane = Ipc.define({
   id: "browser.pane",
   methods: {
     register: {
-      input: Schema.Struct({
-        binding,
-        server: text(16_384),
-        session: text(256).check(Schema.isStartingWith("ses")),
-        restore: Schema.optionalKey(Browser.State),
-      }),
+      input: Schema.Union([
+        Schema.Struct({
+          binding,
+          server: text(16_384),
+          session: text(256).check(Schema.isStartingWith("ses")),
+          restore: Schema.optionalKey(Browser.State),
+        }),
+        // A draft's pane: no session exists on the server yet. The pane browses this machine's network in the
+        // shared profile, keyed by the draft token, with no server attachment.
+        Schema.Struct({
+          binding,
+          server: text(16_384),
+          draft: text(256),
+          location: text(4096),
+          restore: Schema.optionalKey(Browser.State),
+        }),
+      ]),
     },
     // Creates the page of a restored tab the first time the pane shows it.
     load: { input: Schema.Struct({ binding, tabID: Browser.TabID }) },
@@ -296,7 +307,12 @@ export const BrowserPane = Ipc.define({
     reveal: { input: Schema.Struct({ binding, tabID: Browser.TabID }) },
     openPage: { input: Schema.Struct({ binding, tabID: Browser.TabID, expected: text(16_384) }) },
     close: { input: Schema.Struct({ binding }) },
-    forget: { input: Schema.Struct({server:text(16_384),session:text(256).check(Schema.isStartingWith("ses"))}) },
+    forget: {
+      input: Schema.Union([
+        Schema.Struct({ server: text(16_384), session: text(256).check(Schema.isStartingWith("ses")) }),
+        Schema.Struct({ server: text(16_384), draft: text(256) }),
+      ]),
+    },
   },
   events: {
     event: Schema.Struct({ binding: Schema.String, event: PaneEvent }),
