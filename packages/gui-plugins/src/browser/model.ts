@@ -687,7 +687,8 @@ export function createModel(ctx: SetupContext<typeof definition>) {
       }))
       createKeyed(() => ref.server.data.session.status(ref.id) !== "running", () => dispatch({ type: "execution.ended", sessionKey }))
 
-      createKeyed(() => sessions.list().some(item => item.key === sessionKey && item.server.compatible) ? "listed" : "absent",
+      // A draft is never in the session list: its local pane has no server session to be listed under.
+      createKeyed(() => !ref.id || sessions.list().some(item => item.key === sessionKey && item.server.compatible) ? "listed" : "absent",
         value => dispatch({ type:"session.presence", sessionKey, listed:value === "listed" }))
 
       // The server finished creating the session.
