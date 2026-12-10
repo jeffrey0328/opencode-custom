@@ -516,8 +516,10 @@ const setup: Plugin.Setup<typeof File> = (ctx) => {
       icon: "folder",
     },
     list(input) {
-      // On a draft, while its strip stores no file tab, the panel starts with its browser.
-      if (input.session.id === "" && input.open.length === 0) return [start]
+      // On a draft, while its strip stores no file tab, the panel starts with its browser. With the parity on, the
+      // draft opens on the New tab view instead, where the browser is a launcher; the tab lists once stored.
+      if (input.session.id === "" && input.open.length === 0)
+        return input.session.server.data.location.flag("draft_side_region", input.session.location) ? [] : [start]
 
       return input.open.flatMap((id) => {
         if (!isLauncher(id) && !isFileTab(id)) return []
@@ -589,7 +591,7 @@ const setup: Plugin.Setup<typeof File> = (ctx) => {
   })
 
   const browse = () => {
-    const session = sessions.current()
+    const session = sessions.current() ?? sessions.draft()
 
     if (session) openPicker(session, shared.filter.get(session.key))
   }
@@ -604,7 +606,7 @@ const setup: Plugin.Setup<typeof File> = (ctx) => {
       group: ctx.t("command.category.view"),
       bind: mac ? "ctrl+meta+p" : "ctrl+alt+p",
       editable: true,
-      enabled: !!sessions.current(),
+      enabled: !!(sessions.current() ?? sessions.draft()),
       run: browse,
     }),
   )
@@ -620,7 +622,7 @@ const setup: Plugin.Setup<typeof File> = (ctx) => {
       keybind: "file.browse",
       order: 30,
       run: () => {
-        const session = sessions.current()
+        const session = sessions.current() ?? sessions.draft()
 
         if (session) openPicker(session, "", { another: true })
       },

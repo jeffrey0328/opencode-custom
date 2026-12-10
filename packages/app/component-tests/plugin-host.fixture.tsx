@@ -17,6 +17,7 @@ import {
   type Router,
   type Servers,
   type ServerRef,
+  type SessionRef,
   type SessionScreen,
   type Ipc,
   type IpcClient,
@@ -26,7 +27,7 @@ import {
   type StoreOptions,
   type Workspaces,
 } from "@opencode/plugin/gui"
-import type { BuiltinLayout, BuiltinLocale } from "@opencode/plugin/gui/builtin"
+import { BuiltinSlot, type BuiltinLayout, type BuiltinLocale } from "@opencode/plugin/gui/builtin"
 import {
   createComponent,
   createMemo,
@@ -69,6 +70,7 @@ import { DialogLabRuntime, LAB_SERVER } from "../src/lab/dialog-runtime"
 import { useTabs } from "../src/shell/tabs/tabs"
 import { PluginAttachmentProvider, usePluginAttachment } from "../src/runtime/plugin/host-apis"
 import type { DraftLayout } from "../src/runtime/plugin/draft-strip"
+import { transferDraftPanels } from "../src/runtime/plugin/host-apis"
 import { createDraftRegion, DraftReviewToggle, DraftSideRegion } from "../src/new-session/draft-region"
 
 export {
@@ -89,13 +91,15 @@ export {
 
 export { Schema }
 
+export { BuiltinSlot }
+
 type PluginHost = ReturnType<typeof usePluginHost>
 
 /** What the app interface hands the real host APIs when it mounts. */
 type Interface = Parameters<ReturnType<typeof createHostApis>["attach"]>[0]
 
 /** The host APIs a mounted fixture created, once it rendered. */
-type Captured = { apis?: ReturnType<typeof createHostApis> }
+type Captured = { apis?: ReturnType<typeof createHostApis>; discard?: () => void }
 
 /** A value the fixture's storage holds as JSON. */
 type Json = string | number | boolean | null | readonly Json[] | { readonly [key: string]: Json }
@@ -146,7 +150,7 @@ function fakeApis(storage: (plugin: string) => Storage): HostApiFactories {
     servers: () => servers,
     workspaces: () => workspaces,
     desktop: () => undefined,
-    sessions: () => ({ list: () => [], current: () => undefined }),
+    sessions: () => ({ list: () => [], current: () => undefined, draft: () => undefined }),
     screen: () => ({ current: () => undefined }),
     layout: () => layout,
     storage,
@@ -1093,7 +1097,7 @@ const DRAFT_NODES: readonly FileNode[] = [
  * scope. Without an `id` it is what a draft's panels receive, with `key` in the draft form; with one, a session there.
  * The server answers every diff and search with nothing.
  */
-export function draftContext(input: { id?: string }) {
+export function draftContext(input: { id?: string; parity?: boolean }) {
   const clientCalls = {
     vcs: { diff: async () => ({ data: [] }), init: async () => ({}) },
     session: { diff: async () => ({ data: [] }) },
@@ -1112,6 +1116,7 @@ export function draftContext(input: { id?: string }) {
         invalidate() {},
         sync: async () => ({}),
       },
+      flag: () => input.parity ?? false,
       invalidate() {},
       syncInfo: async () => ({}),
     },
@@ -1280,11 +1285,18 @@ export function mountDraftRegion(input: { definitions: readonly Entry[]; session
 
     if (!apis) throw new Error("The real host did not mount")
 
-    // SAFETY: the draft region reads `sidebar` and `draft` alone, and `draft` reaches the real HostApis.
+    // SAFETY: the draft region reads `sidebar` and `draft` alone, `draft` and `draftView` reach the real HostApis,
+    // and `transferDraft` runs the panels' transfer through the host under test.
     // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- see SAFETY above
     const attachment = {
       sidebar: () => () => undefined,
       draft: (value: DraftLayout) => apis.draft(value),
+      draftView: (value: MountedSession) => apis.draftView(value),
+      transferDraft: (from: SessionRef, to: SessionRef | undefined) => {
+        const host = hosts[0]
+
+        if (host) transferDraftPanels(host, from, to)
+      },
     } as unknown as ReturnType<typeof usePluginAttachment>
 
     return (
@@ -1297,6 +1309,13 @@ export function mountDraftRegion(input: { definitions: readonly Entry[]; session
   function Screen() {
     const tabs = useTabs()
     const [draftID, setDraftID] = createSignal<string>()
+
+    // Closing the draft tab destroys its memory, as abandoning or promoting it does in the app.
+    captured.discard = () => {
+      const index = tabs.store.findIndex((tab) => tab.type === "draft")
+
+      if (index !== -1) tabs.closeTab(index)
+    }
 
     // The region's state belongs to a draft tab, as it does in the app.
     onMount(
@@ -1354,6 +1373,8 @@ export function mountDraftRegion(input: { definitions: readonly Entry[]; session
     failure: (id: string) => hosts[0]?.failure(id)?.error,
     toggle: () => regions[0]?.region.toggle(),
     select: (key: string) => regions[0]?.region.select(key),
+    /** Closes the draft tab, destroying its memory as a discard or a completed promotion does. */
+    discardDraft: () => captured.discard?.(),
     unmount,
   }
 }

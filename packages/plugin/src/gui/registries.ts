@@ -399,6 +399,21 @@ export interface Panel {
    * @param input - The selected tab, routed session and owning screen. Do not destructure.
    */
   enter?(input: PanelProps): void
+  /**
+   * Runs when a draft this panel listed on is promoted to a session by its first prompt, or discarded without
+   * promotion, before the draft's strip memory is destroyed. Move the plugin's draft-keyed state to the new
+   * session, or clean it up. Only a panel that sets `newSession` receives it. The host carries the strip's stored
+   * tab keys itself; move only state the host cannot see, such as a tab inventory or a process group.
+   *
+   * @param input - `from` is the draft context the panel listed on; `to` is the promoted session, whose id and
+   * location are known, or undefined when the draft was discarded. Read the getters; do not destructure.
+   */
+  transfer?(input: {
+    /** The draft context the panel listed on. */
+    readonly from: SessionRef
+    /** The promoted session, or undefined when the draft was discarded without promotion. */
+    readonly to: SessionRef | undefined
+  }): void
 }
 
 /** A search entry of a `SettingsPage`, indexed without mounting the page. */

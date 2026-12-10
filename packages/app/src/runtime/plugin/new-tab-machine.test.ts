@@ -153,6 +153,8 @@ describe("new tab machine", () => {
     const opened = run([sync({}), sync(empty)])
 
     expect(selectPaneNewTabs(opened.state, "side")).toEqual(["new:1"])
+    // The auto-opened New tab does not take the keyboard; only a person's request does.
+    expect(selectNewTabFocus(opened.state, "side")).toBe(false)
 
     // Closing it inside the same opening does not bring it back.
     const dismissed = run([{ type: "dismiss", id: "new:1", empty: true }, sync(empty)], opened.state)

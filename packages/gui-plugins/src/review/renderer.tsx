@@ -218,7 +218,18 @@ const setup: Plugin.Setup<typeof Review> = (ctx) => {
       order: 10,
       kind: "tab",
     },
-    list: (input) => (!layout.narrow() && input.session.project ? [tab] : []),
+    list: (input) => {
+      if (layout.narrow() || !input.session.project) return []
+
+      // With the parity on, a draft opens on the New tab view: its tab lists only once stored, as a launcher pick.
+      if (
+        input.session.id === "" &&
+        input.session.server.data.location.flag("draft_side_region", input.session.location)
+      )
+        return input.open.includes(TAB) ? [tab] : []
+
+      return [tab]
+    },
     // Lists as "Review" rather than the tab's change count.
     closed: (): ClosedPanelTab => ({ title: ctx.t("tab.title"), icon: "review" }),
     render: (props) => {
@@ -282,7 +293,7 @@ const setup: Plugin.Setup<typeof Review> = (ctx) => {
 
   // Opens the review tab, the side region with it, unless the session has no changes to review.
   const show = () => {
-    const session = sessions.current()
+    const session = sessions.current() ?? sessions.draft()
 
     if (session?.project && !layout.narrow()) layout.open(KEY, session, { tab: "select" })
   }
@@ -297,13 +308,13 @@ const setup: Plugin.Setup<typeof Review> = (ctx) => {
       group: ctx.t("command.category.view"),
       bind: mac ? "ctrl+meta+r" : "ctrl+alt+r",
       editable: true,
-      enabled: !!sessions.current()?.project && !layout.narrow(),
+      enabled: !!(sessions.current() ?? sessions.draft())?.project && !layout.narrow(),
       run: show,
     }),
   )
 
   ctx.add(MenuItem, (): MenuItem | undefined => {
-    const session = sessions.current()
+    const session = sessions.current() ?? sessions.draft()
 
     if (!session?.project || layout.narrow()) return undefined
 

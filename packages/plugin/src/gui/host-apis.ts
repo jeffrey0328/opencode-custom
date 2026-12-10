@@ -821,6 +821,22 @@ export interface Sessions {
    * Reactive.
    */
   current(): MountedSession | undefined
+  /**
+   * The routed draft's context while the new-conversation screen is shown: the same shape as a panel's `session`
+   * input there, with an empty `id` and the draft's key. Undefined on Home, in a session, before the app interface
+   * mounts, and while the `draft_side_region` flag is off. Use it to offer a panel's launcher or command on a draft;
+   * `current()` stays undefined there. Reactive.
+   *
+   * @example
+   * ```ts
+   * ctx.add(MenuItem, () => {
+   *   const session = ctx.sessions.current() ?? ctx.sessions.draft()
+   *   if (!session) return undefined
+   *   return { menu: "session.panel", id: "open", title: ctx.t("open"), run: () => open(session) }
+   * })
+   * ```
+   */
+  draft(): MountedSession | undefined
 }
 
 /**

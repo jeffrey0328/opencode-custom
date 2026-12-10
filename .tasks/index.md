@@ -12,7 +12,7 @@
 | T8 | Collapsed projects keep showing conversations that need you | 执行档位：纯执行 | accepted | opencode/task-8-collapsed-needs-you-982f | `.tasks/T8.md` Verify |
 | T9 | Opening a conversation must not reorder projects | 执行档位：高级 | accepted | opencode/task-9-view-activity-982f | `.tasks/T9.md` Checks |
 | T10 | Notification menu items get room between entries | 执行档位：纯执行 | accepted | opencode/task-10-notification-room-982f | `.tasks/T10.md` Verify |
-| T11 | Host: the draft side region's New tab view, draft session accessor, feature flag | 执行档位：高级 | todo | | `.tasks/T11.md` Verify |
+| T11 | Host: the draft side region's New tab view, draft session accessor, feature flag | 执行档位：高级 | in progress | opencode/task-11-draft-new-tab-e39b | `.tasks/T11.md` Verify |
 | T12 | Browser panel on drafts: session-less local pane | 执行档位：高级 | todo | | `.tasks/T12.md` Verify |
 | T13 | Terminal panel on drafts: synthetic pty group | 执行档位：高级 | todo | | `.tasks/T13.md` Verify |
 | T14 | Promotion carry-over of the draft's side-region tabs | 执行档位：高级 | todo | | `.tasks/T14.md` Verify |

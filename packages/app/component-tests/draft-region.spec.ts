@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test"
-import type { Context } from "@opencode/plugin/gui"
+import type { Context, Panel } from "@opencode/plugin/gui"
 import type { Entry } from "@opencode/plugin/gui/host"
 import { expect, sourceURL, test } from "../../lab/playwright/test"
 
@@ -26,7 +26,7 @@ const unmountAll = (page: Page) =>
   page.evaluate(async (modules) => (await import(modules.fixture)).unmountMounted(), modules)
 
 /** Mounts the draft's region over the real built-ins a case names. */
-const mount = (page: Page, ids: readonly string[], session: { id?: string } = {}) =>
+const mount = (page: Page, ids: readonly string[], session: { id?: string; parity?: boolean } = {}) =>
   page.evaluate(
     async ({ modules, ids, session }) => {
       const fixture = await import(modules.fixture)
@@ -247,4 +247,111 @@ test("the state of a draft's region does not survive a remount", async ({ page }
   await expect(region(page).locator("[data-pane-tab]")).toHaveCount(0)
 
   await unmountAll(page)
+})
+
+test("with the parity on, the draft's region opens on the New tab view and a launcher opens its panel", async ({
+  page,
+}) => {
+  await page.evaluate(
+    async (modules) => {
+      const fixture = await import(modules.fixture)
+      const builtins: readonly Entry[] = (await import(modules.builtins)).builtins
+
+      fixture.mountDraftRegion({
+        definitions: [
+          ...builtins.filter((definition) => ["file", "review"].includes(definition.id)),
+          {
+            id: "marker",
+            windowEntry: async () => ({
+              default: (ctx: Context) =>
+                ctx.add(fixture.BuiltinSlot, {
+                  at: "session.panel.new",
+                  render: () => {
+                    const marker = document.createElement("div")
+                    marker.dataset.testid = "draft-new-slot"
+                    marker.textContent = "marker"
+
+                    return marker
+                  },
+                }),
+            }),
+          },
+        ],
+        session: fixture.draftContext({ parity: true }),
+      })
+    },
+    modules,
+  )
+
+  await open(page)
+
+  // The region opens empty onto the New tab view, as a session with no stored tabs does: no panel tab is pre-opened.
+  await expect(region(page).getByRole("tab", { name: "New tab" })).toBeVisible()
+  await expect(page.getByTestId("draft-new-slot")).toBeVisible()
+  await expect(region(page).getByRole("button", { name: "Open file" })).toBeVisible()
+  await expect(region(page).getByRole("button", { name: /Review/ })).toBeVisible()
+  await expect.poll(() => strip(page)).toEqual([])
+
+  // Picking Review opens its tab in place of the New tab.
+  await region(page).getByRole("button", { name: /Review/ }).click()
+  await expect.poll(() => strip(page)).toEqual(["review:changes"])
+
+  // "+" brings the New tab view back; an open panel no longer lists itself as a launcher.
+  await region(page).getByRole("button", { name: "Add tab" }).click()
+  await expect(region(page).getByRole("button", { name: /Review/ })).toHaveCount(0)
+
+  // The file launcher reads the draft context through Sessions.draft and opens its browser tab in the strip.
+  await region(page).getByRole("button", { name: "Open file" }).click()
+  await expect.poll(() => strip(page)).toEqual(["review:changes", expect.stringMatching(/^file:open:.+/)])
+
+  await unmountAll(page)
+})
+
+test("with the parity off, the draft's strip stays fixed and offers no New tab view", async ({ page }) => {
+  await mount(page, ["file", "review"])
+  await open(page)
+  await expect.poll(() => strip(page)).toEqual(DRAFT_TABS)
+
+  // The single listed launcher draws as the "+" button; its run has no draft context and opens nothing.
+  await region(page).getByRole("button", { name: "Open file" }).click()
+  await expect(region(page).getByRole("tab", { name: "New tab" })).toHaveCount(0)
+
+  await unmountAll(page)
+})
+
+test("a draft's panels move or clean their state when the draft's tab goes", async ({ page }) => {
+  const records = await page.evaluate(async (modules) => {
+    const { mountDraftRegion, Panel, until } = await import(modules.fixture)
+    const calls: string[] = []
+
+    const host = mountDraftRegion({
+      definitions: [
+        {
+          id: "notes",
+          windowEntry: async () => ({
+            default: (ctx: Context) =>
+              ctx.add(Panel, {
+                id: "main",
+                region: "side",
+                newSession: true,
+                list: () => [{ id: "notes", title: "Notes", pinned: true }],
+                render: () => null,
+                transfer: (input: Parameters<NonNullable<Panel["transfer"]>>[0]) => {
+                  calls.push(`${input.from.id}|${input.to?.id ?? "discarded"}`)
+                },
+              }),
+          }),
+        },
+      ],
+    })
+
+    await until(() => host.status("notes") === "active")
+    host.discardDraft()
+    await until(() => calls.length > 0)
+    host.unmount()
+
+    return calls
+  }, modules)
+
+  expect(records).toEqual(["|discarded"])
 })

@@ -4,7 +4,9 @@ import {
   appendSessionTab,
   closeSessionTab,
   openSessionTab,
+  placeSessionTabs,
   previewSessionTab,
+  type SessionPaneTarget,
   type SessionTabState,
 } from "@/shell/state/session-tabs"
 
@@ -21,6 +23,8 @@ export type DraftStripState = {
   /** The strip's own tabs the user closed. They stay closed until the region opens again after it emptied. */
   dismissed: readonly string[]
   scroll: Readonly<Record<string, ScrollOffset>>
+  /** Where the strip's "+" asked its next tab to open, consumed by the next write as the session's intent is. */
+  target?: SessionPaneTarget
 }
 
 export const createDraftStripState = (): DraftStripState => ({
@@ -38,7 +42,7 @@ export type DraftStripPanels = {
   defaults(): readonly string[]
 }
 
-/** Opens a tab where `Layout.open` places it, and shows the region. */
+/** Opens a tab where `Layout.open` places it, and shows the region. The strip's pending pane target lands it. */
 export function openDraftTab(
   state: DraftStripState,
   key: string,
@@ -51,22 +55,28 @@ export function openDraftTab(
   // An append adds the tab without showing it; a select also shows it.
   if (placement === "append" || placement === "select") {
     const appended = appendSessionTab(current.tabs, key)
+    const next = placement === "select" ? { ...appended, active: key } : appended
 
     return {
       ...state,
       opened: true,
-      tabs: { tabs: placement === "select" ? { ...appended, active: key } : appended },
+      target: undefined,
+      tabs: { tabs: placeSessionTabs(current.tabs, next, state.target) },
     }
   }
 
   // An open takes the preview's place.
-  const tabs = (
+  const opened =
     placement === "preview"
       ? previewSessionTab(current, key, panels.transient())
       : openSessionTab(current, key, panels.transient())
-  ).tabs
 
-  return { ...state, opened: true, tabs: { tabs } }
+  return {
+    ...state,
+    opened: true,
+    target: undefined,
+    tabs: { ...opened, tabs: placeSessionTabs(current.tabs, opened.tabs, state.target) },
+  }
 }
 
 /**
@@ -89,7 +99,11 @@ export function closeDraftTab(
   // An emptied region opens again with every tab its panels list.
   if (all.length === 0) return { ...createDraftStripState(), scroll: state.scroll }
 
-  return { ...state, tabs: { ...closed, tabs: { ...closed.tabs, all } }, dismissed }
+  return {
+    ...state,
+    tabs: { ...closed, tabs: placeSessionTabs(state.tabs.tabs, { ...closed.tabs, all }) },
+    dismissed,
+  }
 }
 
 /** Opens or closes the region. An emptied one opens with every tab its panels list. */

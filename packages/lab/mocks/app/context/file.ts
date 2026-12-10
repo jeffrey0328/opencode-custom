@@ -1,3 +1,5 @@
+import { createContext } from "solid-js"
+
 export type FileSelection = {
   startLine: number
   startChar: number
@@ -39,3 +41,6 @@ export function useFile() {
     },
   }
 }
+
+/** The palette reads this context; the mock leaves it unset, so its file entries stay empty. */
+export const FileContext = createContext<ReturnType<typeof useFile> | undefined>(undefined)
