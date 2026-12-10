@@ -22,7 +22,9 @@ export class Info extends Schema.Class<Info>("ConfigExperimental.Info")({
       description:
         ConfigFlag.optInOnly.has(key) || ConfigFlag.localOnly.has(key)
           ? description
-          : `${description} Defaults to on in local and dev builds and off in releases.`,
+          : ConfigFlag.onEverywhere.has(key)
+            ? `${description} Defaults to on in every build.`
+            : `${description} Defaults to on in local and dev builds and off in releases.`,
     }),
   ),
   video_generate: Schema.Union([
