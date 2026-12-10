@@ -11,6 +11,17 @@ test.each(["automations", "settings", "connect"] as const)("%s has its own layou
   expect(currentRoute(`/${type}`, "")).toEqual({ type })
 })
 
+test("a plugin page route decodes both ids and keeps a malformed escape from throwing", () => {
+  const plugin = encodeURIComponent("@acme/board:v2")
+  const page = encodeURIComponent("tasks/open")
+  expect(currentRoute(`/plugin/${plugin}/${page}`, "")).toEqual({
+    type: "page",
+    plugin: "@acme/board:v2",
+    page: "tasks/open",
+  })
+  expect(currentRoute("/plugin/%E0%A4%A/board", "")).toEqual({ type: "page", plugin: "%E0%A4%A", page: "board" })
+})
+
 describe("layout persistence", () => {
   const schema = Persistence.withInitial(layoutPersistence, initialLayout(ServerConnection.Key.make("local")))
   const decode = Schema.decodeUnknownSync(schema)

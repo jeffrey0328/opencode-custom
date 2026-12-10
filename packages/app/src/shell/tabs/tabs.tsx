@@ -5,6 +5,7 @@ import { produce } from "solid-js/store"
 import { Persist, persisted, removePersisted, draftPersistedKeys } from "@/runtime/persistence/storage"
 import { ServerConnection, useServers } from "@/runtime/server/registry"
 import { usePluginServers } from "@/runtime/plugin/servers"
+import { pageRoutePath } from "@/shell/state/page-route"
 import {
   createEffect,
   createMemo,
@@ -488,6 +489,18 @@ export const { use: useTabs, provider: TabsProvider } = createSimpleContext({
     // A sidebar that lists sessions in its own order, rather than as tabs, picks where the route goes when the session
     // it shows is removed. It answers false to leave the choice to the tab order.
     let removedSessionSuccessor: ((input: SessionTabsRemovedDetail) => boolean) | undefined
+
+    const returnFromPage = () => {
+      const tab = visibleTabs().find((tab) => tabKey(tab) === recentKey())
+
+      if (tab) {
+        navigateTab(tab)
+
+        return
+      }
+
+      navigate("/")
+    }
 
     const actions = {
       restoreReady() {
@@ -981,6 +994,22 @@ export const { use: useTabs, provider: TabsProvider } = createSimpleContext({
         }
 
         navigate("/automations")
+      },
+      returnFromPage,
+      togglePage(input: { plugin: string; page: string }) {
+        const route = currentRoute()
+
+        if (route.type === "page" && route.plugin === input.plugin && route.page === input.page) {
+          returnFromPage()
+
+          return
+        }
+
+        const current = store.find((tab) => tabMatchesRoute(tab, route))
+
+        if (current && current !== preview.current()) setRecentKey(tabKey(current))
+
+        navigate(pageRoutePath(input.plugin, input.page))
       },
       state<T>(tab: Tab, name: string, init: () => T) {
         return memory.ensure(tabKey(tab), name, init)

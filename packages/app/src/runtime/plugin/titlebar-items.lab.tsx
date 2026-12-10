@@ -1,6 +1,6 @@
 import { createEffect, createSignal, For, Show } from "solid-js"
 import type { TitlebarItem } from "@opencode/plugin/gui"
-import { TitlebarItems } from "./titlebar-items"
+import { RailItems, TitlebarItems } from "./titlebar-items"
 
 type Labels = { "status.label": string; "action.installRestart": string; "action.installing": string }
 
@@ -26,7 +26,7 @@ export default {
   args: { locale: "all", layout: "both", action: "label only", label: "" },
   argTypes: {
     locale: { options: ["all", ...locales.map((entry) => entry.locale)] },
-    layout: { options: ["both", "horizontal", "vertical"] },
+    layout: { options: ["both", "horizontal", "vertical", "rail"] },
     action: { options: actions },
   },
   render: (args: Args) => (
@@ -56,12 +56,19 @@ export default {
             },
           })
 
-          const items = { ids: () => ["update"], item }
+          const items = {
+            ids: () => ["update"],
+            pill: () => {
+              const current = item()
+
+              return { item: current, pressed: current.pressed, run: () => current.run?.() }
+            },
+          }
 
           return (
             <div data-locale={entry.locale} dir={rtl.has(entry.locale) ? "rtl" : "ltr"} class="flex items-center gap-4">
               <span class="w-10 shrink-0 font-mono text-[11px] text-v2-text-text-weak">{entry.locale}</span>
-              <Show when={args.layout !== "vertical"}>
+              <Show when={args.layout === "both" || args.layout === "horizontal"}>
                 <div
                   data-slot="lab-horizontal"
                   class="flex h-10 w-[320px] shrink-0 items-center justify-end rounded-md bg-v2-background-bg-deep/60"
@@ -71,12 +78,20 @@ export default {
                   </div>
                 </div>
               </Show>
-              <Show when={args.layout !== "horizontal"}>
+              <Show when={args.layout === "both" || args.layout === "vertical"}>
                 <div
                   data-slot="lab-vertical"
                   class="flex w-[220px] shrink-0 flex-col rounded-md bg-v2-background-bg-deep/60 p-2"
                 >
                   <TitlebarItems items={items} vertical />
+                </div>
+              </Show>
+              <Show when={args.layout === "rail"}>
+                <div
+                  data-slot="lab-rail"
+                  class="flex w-10 shrink-0 flex-col items-center gap-1.5 rounded-md bg-v2-background-bg-deep/60 py-1"
+                >
+                  <RailItems items={items} />
                 </div>
               </Show>
             </div>
@@ -95,3 +110,5 @@ export const ReadyToInstall = { args: { locale: "en", action: "install", layout:
 export const Installing = { args: { locale: "en", action: "installing" } }
 
 export const Pressed = { args: { locale: "en", layout: "vertical", action: "toggle on", label: "Terminal" } }
+
+export const Rail = { args: { locale: "en", layout: "rail", action: "toggle on", label: "Terminal" } }

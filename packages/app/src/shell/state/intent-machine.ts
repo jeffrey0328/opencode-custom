@@ -212,5 +212,7 @@ function sameRoute(a: LayoutRoute, b: LayoutRoute) {
 
   if (a.type === "session") return b.type === "session" && a.server === b.server && a.sessionId === b.sessionId
 
+  if (a.type === "page") return b.type === "page" && a.plugin === b.plugin && a.page === b.page
+
   return a.type === b.type
 }

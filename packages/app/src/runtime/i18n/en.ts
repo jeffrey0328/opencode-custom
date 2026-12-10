@@ -2,6 +2,8 @@ import { DESKTOP_NATIVE_ENGLISH } from "./desktop-native"
 
 export const dict = {
   "experiment.voiceCalls": "Voice calls",
+  "plugin.page.unavailable": "This page is not available",
+  "plugin.page.back": "Back",
   "automations.title": "Automations",
   "automations.new": "New automation",
   "automations.search": "Search",

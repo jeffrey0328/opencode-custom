@@ -28,6 +28,10 @@ const AutomationsScreen = lazy(() =>
   import("@/automations/route").then((module) => ({ default: module.AutomationsScreen })),
 )
 
+const PluginPageScreen = lazy(() =>
+  import("@/runtime/plugin/page").then((module) => ({ default: module.PluginPageScreen })),
+)
+
 const ConnectServerScreen = lazy(() =>
   import("@/servers/connect/screen").then((module) => ({ default: module.ConnectServerScreen })),
 )
@@ -52,6 +56,8 @@ export function preloadRoute(url: string) {
 
   if (pathname === "/automations") return AutomationsScreen.preload().then(() => undefined)
 
+  if (/^\/plugin\/[^/]+\/[^/]+$/.test(pathname)) return PluginPageScreen.preload().then(() => undefined)
+
   if (/^\/server\/[^/]+\/session\/[^/]+$/.test(pathname))
     return TargetSessionRouteContent.preload().then(() => undefined)
 
@@ -64,6 +70,18 @@ export function AppRoutes() {
       <Route path="/" component={Home} />
       <Route path="/automations" component={AutomationsScreen} />
       <Route path="/settings" component={SettingsScreen} />
+      <Route
+        path="/plugin/:plugin/:page"
+        component={() => (
+          <Suspense
+            fallback={
+              <div class="flex min-h-0 flex-1 px-[var(--shell-inline-inset,8px)] pb-[var(--shell-bottom-inset,8px)] pt-[var(--shell-top-inset,8px)]" />
+            }
+          >
+            <PluginPageScreen />
+          </Suspense>
+        )}
+      />
       <Route
         path="/server/:serverKey/session/:id"
         component={() => (

@@ -153,6 +153,7 @@ test("a tab owns the route that shows it, including its child session, whichever
   expect(tabMatchesRoute(draft, { type: "draft", draftID: "other" })).toBe(false)
   expect(tabMatchesRoute(tab, { type: "home" })).toBe(false)
   expect(tabMatchesRoute(tab, { type: "settings" })).toBe(false)
+  expect(tabMatchesRoute(tab, { type: "page", plugin: "board", page: "root" })).toBe(false)
 })
 
 describe("tab memory", () => {

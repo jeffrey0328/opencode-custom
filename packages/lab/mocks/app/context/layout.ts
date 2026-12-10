@@ -3,6 +3,7 @@ import { createSignal, type ParentProps } from "solid-js"
 import type { ServerConnection } from "@/runtime/server/registry"
 import type { Project } from "@/runtime/server/types"
 import { requireServerKey } from "@/shell/routes/session"
+import { parsePageRoute } from "@/shell/state/page-route"
 
 export type LocalProject = Partial<Project> & { worktree: string; expanded?: boolean }
 
@@ -12,6 +13,7 @@ export type LayoutRoute =
   | { type: "connect" }
   | { type: "components" }
   | { type: "draft"; draftID: string }
+  | { type: "page"; plugin: string; page: string }
   | { type: "session"; sessionId: string; server: ServerConnection.Key }
 
 export function currentRoute(pathname: string, search: string): LayoutRoute {
@@ -34,6 +36,10 @@ export function currentRoute(pathname: string, search: string): LayoutRoute {
   if (parts[0] === "server" && parts[2] === "session" && parts[3]) {
     return { type: "session", server: requireServerKey(parts[1]), sessionId: parts[3] }
   }
+
+  const page = parsePageRoute(parts)
+
+  if (page) return { type: "page", ...page }
 
   return { type: "home" }
 }
