@@ -30,7 +30,7 @@ const document = (experimental?: ConstructorParameters<typeof ConfigExperimental
     info: new Info(experimental === undefined ? {} : { experimental: new ConfigExperimental.Info(experimental) }),
   })
 
-// todo is opt-in only, so the build defaults and both wildcards leave it off.
+// todo is opt-in only, so the build defaults and both wildcards leave it off. draft_side_region is on in every build.
 const every = (state: Flag.State, local: Flag.State = { enabled: false, source: "default" }): Record<Flag.Key, Flag.State> => ({
   ...Record.map(ConfigFlag.registry, () => state),
   todo: { enabled: false, source: "default" },
@@ -45,9 +45,25 @@ describe("Flag.resolve", () => {
     ["latest", false],
     ["unknown", false],
   ] as const)("applies %s build defaults", (channel, enabled) => {
-    expect(Flag.resolve({ entries: [], channel })).toEqual(
-      every({ enabled, source: "default" }, { enabled, source: "default" }),
-    )
+    expect(Flag.resolve({ entries: [], channel })).toEqual({
+      ...every({ enabled, source: "default" }, { enabled, source: "default" }),
+      draft_side_region: { enabled: true, source: "default" },
+    })
+  })
+
+  test("draft_side_region defaults to on in every build and still turns off by config or OPENCODE_FLAGS", () => {
+    const resolve = (channel: string, overrides?: string, experimental?: { draft_side_region?: boolean }) =>
+      Flag.resolve({ entries: experimental ? [document(experimental)] : [], channel, overrides }).draft_side_region
+    for (const channel of ["local", "dev", "latest", "beta", "unknown"])
+      expect([
+        resolve(channel),
+        resolve(channel, "-draft_side_region"),
+        resolve(channel, undefined, { draft_side_region: false }),
+      ]).toEqual([
+        { enabled: true, source: "default" },
+        { enabled: false, source: "env" },
+        { enabled: false, source: "config" },
+      ])
   })
 
   test.each(["todo"] as const)("%s is opt-in only: on only when named in OPENCODE_FLAGS or experimental.%s", (key) => {
@@ -183,9 +199,10 @@ describe("Flag.resolve", () => {
     expect(
       Flag.resolve({ entries: [global, document({ subagent_depth: 2, full_codemode: false })], channel: "latest" }),
     ).toEqual({ ...every({ enabled: true, source: "config" }), full_codemode: { enabled: false, source: "config" } })
-    expect(Flag.resolve({ entries: [global, document({ all_flags: false })], channel: "latest" })).toEqual(
-      every({ enabled: false, source: "default" }),
-    )
+    expect(Flag.resolve({ entries: [global, document({ all_flags: false })], channel: "latest" })).toEqual({
+      ...every({ enabled: false, source: "default" }),
+      draft_side_region: { enabled: true, source: "default" },
+    })
   })
 })
 

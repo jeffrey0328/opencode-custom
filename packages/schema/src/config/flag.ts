@@ -5,7 +5,8 @@ export const wildcard = "all"
 
 /**
  * Flags default to on in local and dev builds and off in releases, except for `optInOnly` flags, which must be
- * named explicitly in `experimental.<key>` or `OPENCODE_FLAGS`. Read a flag with Core's `Flag.enabled("<key>")`.
+ * named explicitly in `experimental.<key>` or `OPENCODE_FLAGS`, and `onEverywhere` flags, which default to on in
+ * every build. Read a flag with Core's `Flag.enabled("<key>")`.
  */
 export const registry = {
   todo: "Enable the experimental todowrite tool. Off by default in every build, including local and dev; opt in with OPENCODE_FLAGS=todo or experimental.todo: true.",
@@ -44,6 +45,9 @@ export type Key = keyof typeof registry
 export const ui: readonly Key[] = ["full_codemode", "draft_side_region"]
 
 export const optInOnly: ReadonlySet<Key> = new Set(["todo"])
+
+/** Flags that default to on in every build, releases included. `OPENCODE_FLAGS` and `experimental.<key>` still turn them off. */
+export const onEverywhere: ReadonlySet<Key> = new Set(["draft_side_region"])
 
 /** Flags that stay off outside local and dev builds, whatever `OPENCODE_FLAGS` or config say. */
 export const localOnly: ReadonlySet<Key> = new Set(["opencode_api", "google_ai_plan"])
