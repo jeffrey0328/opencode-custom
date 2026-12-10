@@ -113,6 +113,13 @@ type PaneHandle = {
 /** The draft part of a draft context's key (`draft:<id>`), which keys its pane in the desktop. */
 const draftToken = (key: string) => key.slice(key.indexOf("\n") + 1)
 
+// A draft's pane is local-only: no server session exists yet, so there is no attachment, grant or tunnel to hold.
+const draftPane = (session: SessionRef) =>
+  session.id === "" &&
+  !!session.location &&
+  (session.server.local || session.server.builtin) &&
+  session.server.data.location.flag("draft_side_region", session.location)
+
 export type Model = ReturnType<typeof createModel>
 
 // Attachments belong to the shell session tab, not the session route: native pages and the agent's
@@ -595,7 +602,7 @@ export function createModel(ctx: SetupContext<typeof definition>) {
 
   const wakeCurrent = (takes: boolean) => {
     if (document.visibilityState !== "visible") return
-    const view = sessions.current()
+    const view = sessions.current() ?? sessions.draft()
 
     if (view) dispatch({ type: "session.wake", sessionKey: view.key, takes })
   }
@@ -731,7 +738,7 @@ export function createModel(ctx: SetupContext<typeof definition>) {
   // These are edges, not a reactive dependency on suspended state: eviction while the window
   // remains focused must not immediately reopen the browser and defeat resource cleanup.
   createKeyed(
-    () => sessions.current()?.key,
+    () => sessions.current()?.key ?? sessions.draft()?.key,
     (sessionKey) => {
       const drive = drives.get(sessionKey)
 
@@ -767,13 +774,6 @@ export function createModel(ctx: SetupContext<typeof definition>) {
   const attached = (session: Session) => sessionAttached(machine(), session.key)
 
   const openable = (session: Session) => sessionOpenable(machine(), session.key)
-
-  // A draft's pane is local-only: no server session exists yet, so there is no attachment, grant or tunnel to hold.
-  const draftPane = (session: SessionRef) =>
-    session.id === "" &&
-    !!session.location &&
-    (session.server.local || session.server.builtin) &&
-    session.server.data.location.flag("draft_side_region", session.location)
 
   const available = (session: SessionRef) =>
     sessionSupported(machine(), session.key) &&
