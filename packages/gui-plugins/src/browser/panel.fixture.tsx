@@ -525,9 +525,11 @@ export function browserPaneFixture(input: PaneHost | LabHost) {
     // Address rejection counters and cleanup run through the real model over this main-process Ipc boundary.
     const pane: PaneClient = {
       register: async (value) => {
-        bindings.set(value.session, value.binding)
+        const session = "draft" in value ? value.draft : value.session
+
+        bindings.set(session, value.binding)
         queueMicrotask(() => {
-          const tab = report(value.session)
+          const tab = report(session)
 
           // A suspended attachment reports its retained inventory once. The next interaction can reconnect it.
           if (store.error === "browser.pane.suspended") return setStore("error", undefined)
@@ -1569,7 +1571,11 @@ export function mountBrowserRegion(input: RegionHost) {
       register: async (value) => {
         setStore("registrations", (items) => [
           ...items,
-          { binding: value.binding, session: value.session, restore: value.restore?.tabs.length ?? 0 },
+          {
+            binding: value.binding,
+            session: "draft" in value ? value.draft : value.session,
+            restore: value.restore?.tabs.length ?? 0,
+          },
         ])
       },
       load: async () => undefined,

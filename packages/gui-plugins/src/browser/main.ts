@@ -260,7 +260,7 @@ const setup: Plugin.MainSetup = (ctx) => {
     reveal: async (input, caller) => (await pane()).reveal(caller.window, input.binding, input.tabID),
     openPage: async (input, caller) => (await pane()).openPage(caller.window, input.binding, input.tabID, input.expected),
     close: async (input, caller) => (await pane()).close(caller.window, input.binding),
-    forget: async (input) => (await load()).forget(input.server,input.session),
+    forget: async (input) => (await load()).forget(input.server, "draft" in input ? input.draft : input.session),
   })
 
   // Jobs that write the profile run one after another, whichever window or surface started them: each surface runs

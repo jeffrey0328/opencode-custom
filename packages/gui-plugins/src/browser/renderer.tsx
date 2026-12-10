@@ -597,7 +597,18 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
   ctx.add(BuiltinPanel, {
     id: "main",
     region: "side",
+    newSession: true,
     list(input) {
+      // On a draft the browser lists only while the parity is on and its local pane can open; a remote server's
+      // draft has no session to attach a tunnel to.
+      if (input.session.id === "") {
+        const session = input.session
+        const local = session.server.local || session.server.builtin
+
+        if (!local || !session.location || !session.server.data.location.flag("draft_side_region", session.location))
+          return []
+      }
+
       // While the model loads, the stored tabs hold the strip and its selection, as before the first inventory.
       const ids = model()?.tabs(input.session, input.open) ?? input.open
 
