@@ -473,6 +473,26 @@ test("the side panel's New tab opens what its address field names in a browser t
   await expect(root.getByRole("status").getByText("https://www.google.com/search?q=solid%20signals", { exact: true })).toBeVisible()
 })
 
+test("a draft's New tab view offers the browser address field, though no session list holds the draft", async ({ page }) => {
+  const root = page.getByTestId("browser-region-fixture")
+  const mod = (await page.evaluate(() => /Mac|iPhone|iPad|iPod/.test(navigator.platform))) ? "Meta" : "Control"
+  const field = root.getByTestId("side-new-tab-view").getByRole("combobox", { name: "Browser address", exact: true })
+  await expect(root.getByText("Registrations: 1", { exact: true })).toBeVisible()
+  await expect(root.getByText("Draft registrations: 0", { exact: true })).toBeVisible()
+
+  await root.getByRole("button", { name: "Draft", exact: true }).dispatchEvent("click")
+  await expect(root.getByText("Draft registrations: 1", { exact: true })).toBeVisible()
+
+  await page.locator("#review-panel").getByTestId("selected").click()
+  await page.keyboard.press(`${mod}+t`)
+  await expect(root.getByTestId("side-new-tab")).toHaveText("shown")
+  await expect(field).toBeVisible()
+
+  await field.fill("example.com")
+  await field.press("Enter")
+  await expect(root.getByTestId("browser-opens")).toHaveText("1")
+})
+
 test("⌘T and ⌘W follow focus: side tabs inside the side panel, session tabs elsewhere", async ({ page }) => {
   const root = page.getByTestId("browser-region-fixture")
   const mod = (await page.evaluate(() => /Mac|iPhone|iPad|iPod/.test(navigator.platform))) ? "Meta" : "Control"

@@ -1370,6 +1370,8 @@ export function mountBrowserRegion(input: RegionHost) {
   function Fixture() {
     const alpha = "browser-test\nses_alpha"
     const beta = "browser-test\nses_beta"
+    // The new-conversation screen's context: an empty id, and in no session list.
+    const draft = "browser-test\ndraft:d1"
     const tabID = Browser.TabID.make("tab_33333333-3333-3333-3333-333333333333")
 
     const [store, setStore] = createStore<RegionFixtureState>({
@@ -1377,6 +1379,7 @@ export function mountBrowserRegion(input: RegionHost) {
       strips: {
         [alpha]: { all: ["file://alpha.ts"], active: "file://alpha.ts" },
         [beta]: { all: ["file://beta.ts", `browser:${tabID}`], active: `browser:${tabID}` },
+        [draft]: { all: [] },
       },
       registrations: [],
       away: false,
@@ -1412,7 +1415,7 @@ export function mountBrowserRegion(input: RegionHost) {
       id: "browser-test",
       name: "Browser test",
       url: "http://127.0.0.1:4096",
-      data: { on: () => () => undefined, session: { status: () => "idle" } },
+      data: { on: () => () => undefined, session: { status: () => "idle" }, location: { flag: () => true } },
       local: true,
       builtin: true,
       compatible: true,
@@ -1442,10 +1445,10 @@ export function mountBrowserRegion(input: RegionHost) {
 
     // One object per routed session, as the host gives each its own.
     const views = new Map(
-      [alpha, beta].map((key) => {
+      [alpha, beta, draft].map((key) => {
         const routed = {
           key,
-          id: key.split("\n")[1],
+          id: key === draft ? "" : key.split("\n")[1],
           tab: key,
           visit: {},
           server,
@@ -1656,7 +1659,12 @@ export function mountBrowserRegion(input: RegionHost) {
         capture: async () => undefined,
       }),
       system: () => ({ copy: async () => undefined, openExternal() {}, save: async () => false }),
-      sessions: () => ({ list: () => refs, current: view }),
+      sessions: () => ({
+        list: () => refs,
+        // A draft is the routed context while its key is selected, and then no session is.
+        current: () => (store.session === draft ? undefined : view()),
+        draft: () => (store.session === draft ? view() : undefined),
+      }),
       screen: () => ({ current: () => screen }),
       toast: () => ({ show: (input: { title: string }) => {
         setStore("toast", input.title)
@@ -1957,6 +1965,8 @@ export function mountBrowserRegion(input: RegionHost) {
                 <textarea aria-label="Main event" ref={setMainEvent} />
                 <button onClick={sendMainEvent}>Send main event</button>
                 <button onClick={() => setStore("session", alpha)}>Alpha</button>
+                <button onClick={() => setStore({ session: draft, closed: false })}>Draft</button>
+                <p>Draft registrations: {store.registrations.filter((item) => item.session === "draft:d1").length}</p>
                 {/* As the host's layout does (`prune` in layout.tsx): it stores the strips of the 50 sessions used last. Fifty
                     other sessions were used since Beta, so it forgets Beta's, whose shell tab is still open. No plugin
                     hears of it. */}
