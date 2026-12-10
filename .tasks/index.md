@@ -13,7 +13,7 @@
 | T9 | Opening a conversation must not reorder projects | 执行档位：高级 | accepted | opencode/task-9-view-activity-982f | `.tasks/T9.md` Checks |
 | T10 | Notification menu items get room between entries | 执行档位：纯执行 | accepted | opencode/task-10-notification-room-982f | `.tasks/T10.md` Verify |
 | T11 | Host: the draft side region's New tab view, draft session accessor, feature flag | 执行档位：高级 | in progress | opencode/task-11-draft-new-tab-e39b | `.tasks/T11.md` Verify |
-| T12 | Browser panel on drafts: session-less local pane | 执行档位：高级 | in progress | opencode/task-12-browser-draft-eee3 | `.tasks/T12.md` Verify |
+| T12 | Browser panel on drafts: session-less local pane | 执行档位：高级 | in review | opencode/task-12-browser-draft-eee3 | `.tasks/T12.md` Verify |
 | T13 | Terminal panel on drafts: synthetic pty group | 执行档位：高级 | todo | | `.tasks/T13.md` Verify |
 | T14 | Promotion carry-over of the draft's side-region tabs | 执行档位：高级 | todo | | `.tasks/T14.md` Verify |
 | T15 | Unpacked desktop run-through of draft parity with video evidence | 执行档位：高级 | todo | | `.tasks/T15.md` Verify |
@@ -43,7 +43,7 @@ Dependencies: T12 and T13 need T11. T14 needs T12 and T13. T15 runs last, after 
 ### Agreed decisions — draft parity
 
 - User's scope words: the draft's New tab view shows at least the session's entries (review, terminal, open file) and the same page, including opening web pages; carried-over tabs survive promotion ("带过去").
-- Feature flag `draft_side_region` (schema flag registry, `ui` list) gates the whole parity: off keeps today's fixed draft strip and no browser/terminal on drafts. Plugins read it through the existing `server.data.flag`; the host through its data layer.
+- Feature flag `draft_side_region` (schema flag registry, `ui` list) gates the whole parity: off keeps today's fixed draft strip and no browser/terminal on drafts. Plugins read it through `server.data.location.flag(key, location)` (not `server.data.flag`); the host through its data layer. Default (user's choice, 2026-12-10): on in every build, releases included (`ConfigFlag.onEverywhere`); `experimental.draft_side_region: false` or `OPENCODE_FLAGS=-draft_side_region` turns it off.
 - SDK additions are additive and documented: `ctx.sessions.draft()` (the routed draft context, undefined elsewhere; `current()` keeps its documented contract) and `Panel.transfer` (promotion/discard hook, defined in T11, called by the host in T11 for discard and T14 for promotion).
 - Browser on drafts is a session-less local pane: no server attach RPC, no grant, direct local network egress; local/builtin servers only. Remote-server drafts show no browser entry (the tunnel is session-keyed; a remote draft attach is out of scope).
 - Terminal on drafts uses a synthetic pty group `ses_draft_<draft id>`; no daemon or protocol change. Promotion keeps the draft group and the new session lists both groups; explicit cleanup on draft discard and on session deletion.
