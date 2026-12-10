@@ -1879,7 +1879,7 @@ const surfaces: Surface[] = [
         name: "Accordion rows: the next row covers the bottom of the ring",
         failure: "Clipped",
         target: '[data-slot="accordion-trigger"]',
-        keys: "Open the Context tab in the right panel and Tab through Raw messages.",
+        keys: "Tab through the list of collapsible rows, one per message role.",
         sizing: "Rows overlap by 1px so their borders merge, and each sticky header has the same z-index.",
         source: "ui/src/data-display/accordion/accordion.css, ui/src/components/sticky-accordion-header.css",
         fix: "The header holding the focused trigger is raised above its neighbours, so the whole inset ring shows. Sticky headers rise above the other sticky headers.",

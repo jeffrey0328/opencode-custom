@@ -1,5 +1,4 @@
 import { compose } from "@opencode/plugin/gui/host"
-import context from "./context"
 import btw from "./btw"
 import debug from "./debug"
 import terminal from "./terminal"
@@ -17,7 +16,6 @@ import goal from "./goal"
 
 /** Built-in plugins with their main entries, by id. Lists every built-in so their ids stay reserved. */
 export const builtins = compose({
-  context,
   btw,
   debug: { ...debug, mainEntry: () => import("./debug/main") },
   terminal,

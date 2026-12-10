@@ -1,12 +1,10 @@
 import { expect, test } from "bun:test"
 import { createRoot } from "solid-js"
-import { BuiltinPanel, type BuiltinStoreDeclaration } from "@opencode/plugin/gui/builtin"
+import type { BuiltinStoreDeclaration } from "@opencode/plugin/gui/builtin"
 import type { Platform } from "@/runtime/platform/platform"
 import { Persist, persisted, removePersisted } from "@/runtime/persistence/storage"
-import { legacyKeys } from "@/runtime/plugin/panel-keys"
 import { globalStoreTarget, renamedStoreName, storeName } from "@/runtime/plugin/stores"
 import { migrateKeybinds } from "@/settings/keybinds/migration"
-import contextSetup from "../../gui-plugins/src/context/renderer"
 import review from "../../gui-plugins/src/review/index"
 import updater from "../../gui-plugins/src/updater/index"
 
@@ -80,11 +78,6 @@ test.each([
     home: () => renamed([["session.summary.toggle", "f8"]]),
     expected: { "details.toggle": "f8" },
   },
-  {
-    name: "panel key context, from before plugins → context:main",
-    home: () => legacyKeys(contextPanels()).get("context"),
-    expected: "context:main",
-  },
 ])("$name", (row) => {
   expect(row.home()).toEqual(row.expected)
 })
@@ -143,28 +136,4 @@ function renamed(stored: readonly (readonly [string, string])[]) {
   dispose()
 
   return Object.fromEntries(keybinds)
-}
-
-/** The panels the context plugin's setup contributes, as the host lists them. */
-function contextPanels() {
-  const panels: { plugin: string; value: BuiltinPanel }[] = []
-
-  const fake = {
-    t: (key: string) => key,
-    add: (registry: { readonly id: string }, item: () => BuiltinPanel) => {
-      if (registry.id === BuiltinPanel.id) panels.push({ plugin: "context", value: item() })
-
-      return () => undefined
-    },
-  }
-
-  createRoot((dispose) => {
-    // SAFETY: this setup reads only `t` and `add`, and contributes its panel in the reactive form, a function returning
-    // it, which `add` calls for the panel registry only.
-    // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- see SAFETY above
-    contextSetup(fake as unknown as Parameters<typeof contextSetup>[0])
-    dispose()
-  })
-
-  return panels
 }

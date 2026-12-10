@@ -14,7 +14,7 @@ import {
   session,
   sessionHref,
 } from "../utils/app"
-import { openFileLauncher, reviewTabs } from "../utils/side-panel"
+import { openFileLauncher, openReviewLauncher, reviewTabs } from "../utils/side-panel"
 import { mockServers } from "../utils/mock-server"
 import { fixture, mockStressTimeline } from "../utils/session-fixture"
 import { fileNode, mockWorkspace, openSession } from "../utils/workspace"
@@ -2266,7 +2266,7 @@ test("loads a tab's transcript while the pointer rests on it, and not when it pa
   expect(requested.filter((id) => id === b.id)).toHaveLength(1)
 })
 
-test("⌘W in a focused Context tab closes it, then the panel, and keeps the session tab", async ({ page }) => {
+test("⌘W in a focused Review tab closes it, then the panel, and keeps the session tab", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   const alpha = { id: "ses_side_context_alpha", title: "Side context alpha" }
   const beta = { id: "ses_side_context_beta", title: "Side context beta" }
@@ -2274,14 +2274,15 @@ test("⌘W in a focused Context tab closes it, then the panel, and keeps the ses
 
   const panel = page.locator("#review-panel")
   const toggle = page.getByRole("button", { name: "Toggle review", exact: true })
-  const context = panel.getByRole("tab", { name: "Context", exact: true })
+  const review = panel.locator("#session-side-panel-review-tab")
   const alphaTab = page.locator(`[data-titlebar-tab-slot]:has(a[href="${sessionHref(alpha.id)}"])`)
 
-  await page.getByRole("button", { name: "Toggle session context" }).click()
-  await expect(context).toHaveAttribute("aria-selected", "true")
+  await toggle.click()
+  await openReviewLauncher(panel)
+  await expect(review).toHaveAttribute("aria-selected", "true")
   await panel.click({ position: { x: 100, y: 300 } })
   await page.keyboard.press("ControlOrMeta+w")
-  await expect(context).toHaveCount(0)
+  await expect(review).toHaveCount(0)
   await expect(toggle).toHaveAttribute("aria-expanded", "false")
   await expect(alphaTab).toHaveCount(1)
   await expectPath(page, sessionHref(alpha.id))
