@@ -535,8 +535,6 @@ export const SessionQuestionDockClassic: Component<{
 
     if (event.repeat) return
 
-    // A number answers a single-choice question: it picks and moves on, or sends on the last question.
-    if (/^[1-9]$/.test(event.key) && !multi()) return commit(index)
     selectOption(index)
   }
 
@@ -592,7 +590,6 @@ export const SessionQuestionDockClassic: Component<{
         return
       }
 
-      if (props.composer && !multi()) return commit(index)
       selectOption(index)
       focus(index)
 
@@ -1108,7 +1105,7 @@ export const SessionQuestionDockClassic: Component<{
                 submit={submitKey()}
                 ref={(el) => (optsRef[i()] = el)}
                 onFocus={() => setStore("focus", i())}
-                onClick={() => (props.composer && !multi() ? commit(i()) : selectOption(i()))}
+                onClick={() => selectOption(i())}
                 onCommit={() => commit(i())}
               />
             )}

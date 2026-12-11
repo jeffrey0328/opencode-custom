@@ -368,13 +368,18 @@ test.describe("New question UI", () => {
     )
   })
 
-  test("answers with numbers in the list and types anything else into the field", async ({ mount, page }) => {
+  test("picks with numbers in the list and types anything else into the field", async ({ mount, page }) => {
     const { dock, list, field, option } = await mountComposer(mount)
 
     const question = dock.locator('[data-slot="question-text"]')
+    const first = await question.innerText()
 
     await expect(list).toBeFocused()
     await page.keyboard.press("2")
+    await expect(option(/Wide/)).toHaveAttribute("aria-selected", "true")
+    await expect(question).toHaveText(first)
+
+    await page.keyboard.press("Enter")
     await expect(question).toHaveText("Which supporting surfaces should remain visible?")
 
     await page.keyboard.press("2")
@@ -393,7 +398,8 @@ test.describe("New question UI", () => {
     await expect(option(/Wide/)).toHaveAttribute("aria-selected", "true")
 
     await option(/Focused/).click()
-    await expect(question).toHaveText("Which supporting surfaces should remain visible?")
+    await expect(option(/Focused/)).toHaveAttribute("aria-selected", "true")
+    await expect(question).toHaveText(first)
   })
 
   test("sends the typed answer, not the answer under the pointer, from the field", async ({ mount, page }) => {
@@ -504,7 +510,9 @@ test.describe("New question UI", () => {
     await page.keyboard.press("ArrowUp")
     await page.keyboard.press("1")
     await expect(problem).toHaveCount(0)
+    await expect(question).toHaveText("Which layout should the session use?")
 
+    await page.keyboard.press("Enter")
     await expect(question).toHaveText("Which panels should stay open?")
     await expect(field).toHaveCount(0)
     await page.keyboard.press("Space")
