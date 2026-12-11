@@ -5,6 +5,11 @@
 - This repository does not use Changesets. Do not add `.changeset` files; follow the existing release workflow instead.
 - Upstream ([anomalyco/opencode](https://github.com/anomalyco/opencode)) has default branch `dev`. This checkout has no upstream remote configured; add one before comparing with upstream, and diff against its `dev` only for that purpose.
 
+## UI change recordings
+
+- After any change that affects what the user sees or does in the UI (`packages/app`, `packages/ui`, `packages/session-ui`, `packages/gui-plugins`, `packages/desktop`, TUI), record a short video of the changed flow and give the user its path before reporting the change done.
+- Record from a Lab story or the dev app with `jeffrey-agent-toolbox-skill` (browser capture). Show the start state, the action, and the result.
+
 ## Local desktop updates
 
 - Ship desktop changes to the running app only through the local update feed: from `packages/desktop`, run `bun run publish:local` (Windows x64). The installed app picks the build up through its existing updater.

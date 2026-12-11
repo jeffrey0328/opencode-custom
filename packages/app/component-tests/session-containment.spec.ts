@@ -50,7 +50,7 @@ async function open(page: Page, mount: (id: string) => Promise<Locator>, markup:
     const { mountContainment } = await import(fixture)
     mountContainment(markup, delivery)
   }, { fixture, markup, delivery })
-  await expect(page.getByTestId("containment-fixture").getByRole("button", { name: "Allow once" })).toBeVisible()
+  await expect(page.getByTestId("containment-fixture").getByRole("button", { name: "Confirm", exact: true })).toBeVisible()
 
   return message(page, delivery)
 }
@@ -75,7 +75,7 @@ async function press(root: Locator) {
 
 async function expectContained(page: Page, root: Locator, delivery: "text" | "tool") {
   const host = page.getByTestId("containment-fixture")
-  const dock = await frontmost(page, host.getByRole("button", { name: "Allow once" }))
+  const dock = await frontmost(page, host.getByRole("button", { name: "Confirm", exact: true }))
   const contained = await layout(page, root)
   // Answered, the dock gives way to the composer in a fresh render of the same history; press the message again.
   await page.evaluate(async (fixture) => {

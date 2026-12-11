@@ -57,8 +57,18 @@ test("shows a pending question dock", async ({ page }) => {
       rejectRequests.push(request.url())
   })
 
-  const reply = waitForReply(page, "frm_question_request")
+  const replies: string[] = []
+  page.on("request", (request) => {
+    if (request.method() === "POST" && new URL(request.url()).pathname.endsWith("/form/frm_question_request/reply"))
+      replies.push(request.url())
+  })
+
   await minimal.click()
+  await expect(minimal).toHaveAttribute("aria-selected", "true")
+  expect(replies).toEqual([])
+
+  const reply = waitForReply(page, "frm_question_request")
+  await question.getByRole("button", { name: "Send", exact: true }).click()
   expect((await reply).postDataJSON()).toEqual({ answer: { q0: "minimal" } })
   expect(rejectRequests).toEqual([])
 })
@@ -245,7 +255,7 @@ test.describe("question dock keys", () => {
     expect((await reply).postDataJSON()).toEqual({ answer: { q0: "extended" } })
   })
 
-  test("a number answers a single-choice question and sends it", async ({ page }) => {
+  test("a number only picks a single-choice answer until Send is pressed", async ({ page }) => {
     await mockServer(page, {
       forms: [
         {
@@ -272,11 +282,16 @@ test.describe("question dock keys", () => {
     await page.goto(sessionHref(sessionID))
     await expectSessionTitle(page, title)
 
-    const list = page.locator('[data-component="dock-prompt"][data-kind="question"]').getByRole("listbox")
+    const question = page.locator('[data-component="dock-prompt"][data-kind="question"]')
+    const list = question.getByRole("listbox")
     await expect(list).toBeFocused()
 
-    const reply = waitForReply(page, "frm_question_single_number")
     await list.press("2")
+    await expect(question.getByRole("option", { name: /Extended/ })).toHaveAttribute("aria-selected", "true")
+    await expect(question).toBeVisible()
+
+    const reply = waitForReply(page, "frm_question_single_number")
+    await question.getByRole("button", { name: "Send", exact: true }).click()
     expect((await reply).postDataJSON()).toEqual({ answer: { q0: "extended" } })
   })
 
@@ -452,11 +467,20 @@ test("shows a pending permission dock", async ({ page }) => {
   await expect(permission.getByText("Run shell commands", { exact: true })).toBeVisible()
   await expect(permission.getByText("git status")).toBeVisible()
   await expect(permission.getByText("git diff")).toBeVisible()
-  await expect(permission.locator('[data-slot="permission-footer-actions"] button')).toHaveCount(3)
+  await expect(permission.getByRole("radio")).toHaveText(["Allow once", "Allow always", "Deny"])
+  await expect(permission.locator('[data-slot="permission-footer-actions"] button')).toHaveCount(1)
   await expect(page.locator('[data-component="composer"]')).toHaveCount(0)
 
+  const confirm = permission.getByRole("button", { name: "Confirm", exact: true })
+  await expect(confirm).toBeDisabled()
+  await permission.getByRole("radio", { name: "Deny" }).click()
+  await permission.getByRole("radio", { name: "Allow once" }).click()
+  await expect(permission.getByRole("radio", { name: "Allow once" })).toBeChecked()
+  await expect(permission.getByRole("radio", { name: "Deny" })).not.toBeChecked()
+  expect(replies).toEqual([])
+
   const reply = page.waitForResponse((response) => response.request().method() === "POST")
-  await permission.getByRole("button", { name: "Allow once" }).click()
+  await confirm.click()
   const response = await reply
   expect(new URL(response.url()).pathname).toBe(`/api/session/${sessionID}/permission/permission-request/reply`)
   expect(response.request().postDataJSON()).toEqual({ decision: "once" })
@@ -481,7 +505,7 @@ test("scrolls a long permission resource list within the dock", async ({ page })
   const permission = page.locator('[data-component="dock-prompt"][data-kind="permission"]')
   const list = permission.locator('[data-slot="permission-patterns"]')
   await expect(list.locator("code")).toHaveCount(patterns.length)
-  await expect(permission.getByRole("button", { name: "Allow once" })).toBeInViewport()
+  await expect(permission.getByRole("button", { name: "Confirm", exact: true })).toBeInViewport()
 
   const size = await list.evaluate((element) => ({ client: element.clientHeight, scroll: element.scrollHeight }))
   expect(size.scroll).toBeGreaterThan(size.client)
@@ -489,7 +513,7 @@ test("scrolls a long permission resource list within the dock", async ({ page })
 
   await list.evaluate((element) => element.scrollTo({ top: element.scrollHeight }))
   await expect(list.getByText("echo step-40", { exact: true })).toBeInViewport()
-  await expect(permission.getByRole("button", { name: "Allow once" })).toBeInViewport()
+  await expect(permission.getByRole("button", { name: "Confirm", exact: true })).toBeInViewport()
 })
 
 test("sends one permission reply and closes the dock when it lands, before permission.replied", async ({ page }) => {
@@ -521,12 +545,14 @@ test("sends one permission reply and closes the dock when it lands, before permi
   await expectSessionTitle(page, title)
 
   const permission = page.locator('[data-component="dock-prompt"][data-kind="permission"]')
-  const actions = permission.locator('[data-slot="permission-footer-actions"]')
-  await permission.getByRole("button", { name: "Allow once" }).dblclick()
+  await permission.getByRole("radio", { name: "Allow once" }).click()
+  await permission.getByRole("button", { name: "Confirm", exact: true }).dblclick()
   await expect.poll(() => replies.length).toBe(1)
 
+  await expect(permission.getByRole("button", { name: "Confirm", exact: true })).toBeDisabled()
+
   for (const name of ["Deny", "Allow always", "Allow once"])
-    await expect(actions.getByRole("button", { name, exact: true })).toBeDisabled()
+    await expect(permission.getByRole("radio", { name, exact: true })).toBeDisabled()
 
   released.resolve()
   await expect(permission).toHaveCount(0)
@@ -843,7 +869,8 @@ test("recovers a running child session's permission on load and across reconnect
       new URL(response.url()).pathname === `/api/session/${childID}/permission/perm_child_reconnect/reply`,
   )
 
-  await permission.getByRole("button", { name: "Allow once" }).click()
+  await permission.getByRole("radio", { name: "Allow once" }).click()
+  await permission.getByRole("button", { name: "Confirm", exact: true }).click()
   expect((await reply).status()).toBe(204)
   expect(replies).toEqual([{ sessionID: childID, permissionID: "perm_child_reconnect", body: { decision: "once" } }])
   await expect(permission).toHaveCount(0)

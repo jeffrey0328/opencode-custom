@@ -1775,6 +1775,80 @@
     }
   }
 
+  [data-slot="permission-options"] {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+
+  [data-slot="permission-option"] {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    box-sizing: border-box;
+    inline-size: 100%;
+    padding: 10px;
+    border: 0;
+    border-radius: 6px;
+    background-color: var(--v2-background-bg-base);
+    box-shadow: inset 0 0 0 0.5px var(--v2-border-border-base);
+    color: var(--v2-text-text-base);
+    font-family: var(--font-family-sans);
+    font-size: 13px;
+    line-height: var(--line-height-base);
+    text-align: start;
+    cursor: pointer;
+    touch-action: manipulation;
+
+    &[data-picked="true"] {
+      background-color: var(--v2-question-answer-bg-selected);
+      box-shadow: var(--v2-elevation-raised);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--v2-border-border-focus);
+      outline-offset: -2px;
+    }
+
+    &:disabled {
+      cursor: not-allowed;
+      opacity: 0.5;
+    }
+  }
+
+  [data-slot="permission-option-box"] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    inline-size: 16px;
+    block-size: 16px;
+    flex: 0 0 16px;
+    border-radius: 50%;
+    background: linear-gradient(180deg, var(--v2-alpha-light-6), var(--v2-alpha-light-0)), var(--v2-background-bg-base);
+    box-shadow: inset 0 0 0 0.5px var(--v2-border-border-strong);
+  }
+
+  [data-slot="permission-option-dot"] {
+    inline-size: 6px;
+    block-size: 6px;
+    border-radius: 50%;
+    background-color: var(--v2-grey-300);
+    box-shadow: var(--v2-elevation-elements);
+    opacity: 0;
+  }
+
+  [data-slot="permission-option"][data-picked="true"] [data-slot="permission-option-box"] {
+    background:
+      linear-gradient(180deg, var(--v2-alpha-light-20), var(--v2-alpha-light-0)), var(--v2-background-bg-accent);
+    box-shadow: none;
+  }
+
+  [data-slot="permission-option"][data-picked="true"] [data-slot="permission-option-dot"] {
+    opacity: 1;
+  }
+
   [data-slot="permission-footer"] {
     display: flex;
     align-items: center;
