@@ -5,7 +5,8 @@ import { createServer } from "node:http"
 import { join } from "node:path"
 import { pipeline } from "node:stream/promises"
 
-export const localUpdateVersion = /^\d+\.\d+\.\d+-local\.\d+$/
+/** Feature releases are plain `2.4.6`; `publish:local` dev builds add `-local.<stamp>`. Both read the local update channel files. */
+export const localUpdateVersion = /^\d+\.\d+\.\d+(?:-local\.\d+)?$/
 
 /** A self-hosted feed must be https; anything else falls through to the next channel. The trailing slash keeps manifest resolution inside the app's path. */
 export const parseRemoteFeed = (value: string) => {

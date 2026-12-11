@@ -3,7 +3,22 @@ import { mkdtemp, rename, rm, writeFile } from "node:fs/promises"
 import { get } from "node:http"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { parseRemoteFeed, serveLocalUpdates } from "./local-feed"
+import { localUpdateVersion, parseRemoteFeed, serveLocalUpdates } from "./local-feed"
+
+test("shipped and dev local builds read the local update channel, other versions do not", () => {
+  const cases = [
+    ["2.4.6", true],
+    ["2.4.5-local.1796976988419", true],
+    ["0.0.0-beta-123", false],
+    ["2.4.6-beta.1", false],
+    ["2.4.6-local", false],
+    ["2.4", false],
+    ["v2.4.6", false],
+    ["", false],
+  ] as const
+
+  for (const [version, expected] of cases) expect([version, localUpdateVersion.test(version)]).toEqual([version, expected])
+})
 
 test("a remote feed only accepts https URLs and keeps the app path", () => {
   const cases = [
