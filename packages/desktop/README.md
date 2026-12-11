@@ -36,7 +36,7 @@ default. `bun dev --download-server <version>` instead downloads that CLI versio
 
 ## Local update feeds
 
-Windows local-channel builds (`2.4.5-local.<stamp>` versions) pick their update feed at startup from
+Windows local-channel builds (feature releases are plain `2.4.5`; `publish:local` dev builds are `2.4.5-local.<stamp>`) pick their update feed at startup from
 `%LOCALAPPDATA%\ai.opencode.desktop`, in this order:
 
 1. `update-feed-url` — an https base URL of a self-hosted static feed (manifest plus installer), checked like the local feed.
@@ -44,10 +44,14 @@ Windows local-channel builds (`2.4.5-local.<stamp>` versions) pick their update 
 3. Neither file — the `local-updates` directory beside them, served over loopback.
 
 `bun run publish:local` builds a release and publishes it to that directory; it is for dev iteration only.
-Feature releases go through `bun run publish:site`, which builds the same release, uploads it to the self-hosted
-site (keeping only the newest installer there) and creates a GitHub release for the same version, so the site stays
-small while GitHub keeps every history package. It reads both sides back before cleaning staging: the site manifest
-must name the version and the GitHub release must carry the installer and manifest assets. A run that finds the site
+Feature releases go through `bun run ship` (which runs `bun run publish:site`) with `--notes-file <path>`, a
+hand-written Markdown file that becomes the GitHub release notes. The release version is exactly the `version` in this
+package's `package.json`, digits only (`2.4.6`), and must be higher than the version the site serves. The installer is
+named `opencode-<version>.exe`. It builds the same release, uploads it to the self-hosted
+site (keeping only the newest installer there) and creates a GitHub release `v<version>` for the same version, so the
+site stays small while GitHub keeps every history package. It reads both sides back before cleaning staging: the site
+manifest must name the version and the GitHub release must carry the installer (GitHub holds history only; it does
+not carry `latest.yml`, since updates come from the site). A run that finds the site
 ahead of GitHub repairs the missing release from the site's own installer instead of building a new version; an
 incomplete run keeps its staging directory and says where. The site's ssh endpoints live in `script/local.md`
 (git-ignored); copy `script/local.example.md` to fill them in. Both scripts share `script/release-build.ts`, which

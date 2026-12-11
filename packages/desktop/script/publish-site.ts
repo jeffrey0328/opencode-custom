@@ -1,6 +1,7 @@
 import { $ } from "bun"
 import { mkdir, mkdtemp, open, rm } from "node:fs/promises"
 import { join } from "node:path"
+import desktop from "../package.json"
 import { buildRelease } from "./release-build"
 
 // Publishes one release to the self-hosted update site (latest package only) and to GitHub releases
@@ -27,7 +28,9 @@ try {
   const repaired = await repairIfNeeded(config, siteVersion, siteManifest)
 
   if (!repaired) {
-    const release = await buildRelease(stampOf(siteManifest))
+    requireNewer(siteVersion)
+
+    const release = await buildRelease()
     let verified = false
 
     try {
@@ -39,9 +42,9 @@ try {
       await $`ssh ${ssh} ${config.host} ${`mv -f ${config.dir}/latest.yml.tmp ${config.dir}/latest.yml`}`
 
       // The site keeps only the newest package; GitHub releases below keep the history.
-      await $`ssh ${ssh} ${config.host} ${`find ${config.dir} -maxdepth 1 -name 'opencode-local-*.exe' ! -name ${release.installerName} -delete`}`
+      await $`ssh ${ssh} ${config.host} ${`find ${config.dir} -maxdepth 1 -name 'opencode-*.exe' ! -name ${release.installerName} -delete`}`
 
-      await $`gh release create ${`v${release.version}`} ${release.installer} ${release.manifest} --repo ${repo} --title ${`v${release.version}`} --notes ${`Local release ${release.version}`}`
+      await $`gh release create ${`v${release.version}`} ${release.installer} --repo ${repo} --title ${`v${release.version}`} --notes ${await releaseNotes(release.version)}`
 
       const published = await fetchManifest(config.feed)
 
@@ -50,7 +53,7 @@ try {
       }
 
       const assets = await githubAssets(release.version)
-      const missing = [release.installerName, "latest.yml"].filter((name) => !assets.includes(name))
+      const missing = [release.installerName].filter((name) => !assets.includes(name))
 
       if (missing.length > 0) throw new Error(`GitHub release v${release.version} lacks assets: ${missing.join(", ")}`)
 
@@ -96,6 +99,12 @@ async function readConfig() {
   return { host, key, dir, feed: feed.endsWith("/") ? feed : `${feed}/` }
 }
 
+async function releaseNotes(version: string) {
+  const file = process.env.RELEASE_NOTES_FILE
+
+  return file ? (await Bun.file(file).text()).trim() : `Local release ${version}`
+}
+
 async function fetchManifest(feed: string) {
   const response = await fetch(`${feed}latest.yml`).catch(() => undefined)
 
@@ -103,11 +112,16 @@ async function fetchManifest(feed: string) {
 }
 
 function versionOf(manifest: string | undefined) {
-  return /^version: (\d+\.\d+\.\d+-local\.\d+)\s*$/m.exec(manifest ?? "")?.[1]
+  return /^version: (\d+\.\d+\.\d+(?:-local\.\d+)?)\s*$/m.exec(manifest ?? "")?.[1]
 }
 
-function stampOf(manifest: string | undefined) {
-  return Number(versionOf(manifest)?.split("-local.")[1] ?? 0)
+// The package version is the release version, so a ship must have moved it past what the site serves.
+function requireNewer(siteVersion: string | undefined) {
+  if (siteVersion && Bun.semver.order(desktop.version, siteVersion) <= 0) {
+    throw new Error(
+      `The site serves ${siteVersion} and packages/desktop/package.json is ${desktop.version}. Bump the version first.`,
+    )
+  }
 }
 
 async function githubHas(version: string) {
@@ -144,12 +158,11 @@ async function repairFromSite(config: { feed: string }, version: string, manifes
     if (!response.ok) throw new Error(`The site does not serve ${installerName} for the repair.`)
 
     await Bun.write(installer, await response.arrayBuffer())
-    await Bun.write(join(scratch, "latest.yml"), manifest)
 
-    await $`gh release create ${`v${version}`} ${installer} ${join(scratch, "latest.yml")} --repo ${repo} --title ${`v${version}`} --notes ${`Local release ${version}`}`
+    await $`gh release create ${`v${version}`} ${installer} --repo ${repo} --title ${`v${version}`} --notes ${await releaseNotes(version)}`
 
     const assets = await githubAssets(version)
-    const missing = [installerName, "latest.yml"].filter((name) => !assets.includes(name))
+    const missing = [installerName].filter((name) => !assets.includes(name))
 
     if (missing.length > 0) throw new Error(`Repaired GitHub release v${version} still lacks assets: ${missing.join(", ")}`)
   } finally {

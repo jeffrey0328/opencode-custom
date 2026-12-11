@@ -1,6 +1,6 @@
 import { $ } from "bun"
 import { readdir, rm } from "node:fs/promises"
-import { join } from "node:path"
+import { join, resolve } from "node:path"
 
 // Ships the checked-out commit to the self-hosted update site (latest package only) and to GitHub releases (every
 // version kept), reads both back, and leaves the checkout as it found it. Committing, merging and carrying the
@@ -10,6 +10,8 @@ const desktop = join(import.meta.dir, "..")
 const root = join(desktop, "..", "..")
 
 const repo = "jeffrey0328/opencode-custom"
+
+const notesFile = requireNotes()
 
 await requireShippable()
 
@@ -21,7 +23,19 @@ await cleanup()
 
 console.log(`Shipped ${version} to the update site and GitHub releases. Update from the app; it is not restarted.`)
 
+// Release notes are written by hand for each ship: `bun run ship --notes-file <path>`.
+function requireNotes() {
+  const at = process.argv.indexOf("--notes-file")
+  const file = at === -1 ? undefined : process.argv[at + 1]
+
+  if (!file) throw new Error("Pass the release notes: bun run ship --notes-file <path to a Markdown file>.")
+
+  return resolve(file)
+}
+
 async function requireShippable() {
+  if (!(await Bun.file(notesFile).text()).trim()) throw new Error(`The release notes file is empty: ${notesFile}`)
+
   const dirty = (await $`git status --porcelain`.cwd(root).text()).trim()
 
   if (dirty) throw new Error(`Commit or discard these changes before shipping:\n${dirty}`)
@@ -35,7 +49,12 @@ async function requireShippable() {
 
 // Runs the site publisher and returns the version it reports. A failed publish keeps its staging for the repair run.
 async function publish() {
-  const child = Bun.spawn(["bun", "run", "script/publish-site.ts"], { cwd: desktop, stdout: "pipe", stderr: "inherit" })
+  const child = Bun.spawn(["bun", "run", "script/publish-site.ts"], {
+    cwd: desktop,
+    env: { ...process.env, RELEASE_NOTES_FILE: notesFile },
+    stdout: "pipe",
+    stderr: "inherit",
+  })
 
   const lines: string[] = []
 
@@ -66,7 +85,7 @@ async function publish() {
 
 async function verify(version: string) {
   const feed = await siteFeed()
-  const installer = `opencode-local-${version}.exe`
+  const installer = `opencode-${version}.exe`
 
   const manifest = await fetch(`${feed}latest.yml`)
 
@@ -84,7 +103,7 @@ async function verify(version: string) {
     .split(/\r?\n/)
     .map((line) => line.trim())
 
-  const missing = [installer, "latest.yml"].filter((name) => !assets.includes(name))
+  const missing = [installer].filter((name) => !assets.includes(name))
 
   if (missing.length > 0) throw new Error(`GitHub release v${version} lacks assets: ${missing.join(", ")}`)
 }

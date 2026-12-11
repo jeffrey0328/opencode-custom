@@ -7,23 +7,28 @@ import { parseCliVersion } from "../src/main/service/cli-version"
 import desktop from "../package.json"
 
 // Builds and packs one local-channel release, then smoke-tests the unpacked app in an isolated home.
-// Callers own the publish lock, read their feed's previous build, and remove `output` once published.
-export async function buildRelease(previousBuild: number) {
+// Callers own the publish lock and remove `output` once published. A feature release passes no stamp and is versioned
+// exactly as packages/desktop/package.json (digits only). A dev iteration passes its feed's previous stamp and gets
+// `<major>.<minor>.<patch + 1>-local.<stamp>`, so repeated builds of one commit still update.
+export async function buildRelease(previousBuild?: number) {
   if (process.platform !== "win32" || process.arch !== "x64" || !process.env.LOCALAPPDATA) {
     throw new Error("Local desktop updates require a Windows x64 user profile.")
   }
 
-  const base = /^(\d+\.\d+)\.(\d+)/.exec(desktop.version)
+  const base = /^(\d+\.\d+)\.(\d+)$/.exec(desktop.version)
 
-  if (!base) throw new Error(`Cannot version a local release from ${desktop.version}`)
+  if (!base) throw new Error(`Cannot version a release from ${desktop.version}; it must be digits only, like 2.4.5.`)
 
   const cwd = resolve(import.meta.dir, "..")
   const output = await mkdtemp(join(cwd, ".publish-tmp-"))
   const name = "latest.yml"
 
   try {
-    const version = `${base[1]}.${Number(base[2]) + 1}-local.${Math.max(Date.now(), previousBuild + 1)}`
-    const installer = `opencode-local-${version}.exe`
+    const version =
+      previousBuild === undefined
+        ? desktop.version
+        : `${base[1]}.${Number(base[2]) + 1}-local.${Math.max(Date.now(), previousBuild + 1)}`
+    const installer = previousBuild === undefined ? `opencode-${version}.exe` : `opencode-local-${version}.exe`
     const cliDist = join(output, "cli")
 
     // Desktop always waits on service.json. A prod-channel CLI writes service-prod.json instead,

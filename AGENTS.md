@@ -19,6 +19,17 @@
 - Do not ask the user to restart the live desktop app or background service in order to pick up workspace code.
 - Publishing only makes the update available. The user initiates installation by clicking the update action in the installed app.
 
+## Version bumps
+
+- The shipped version is exactly the `version` in `packages/desktop/package.json`, digits only (`2.4.5`, never `-local.*` or any suffix). It is the GitHub release tag (`v2.4.5`), the installer version and the update feed version. `bun run ship` refuses to run when it is not higher than the version the update site serves, so the version must move before every ship. (`bun run publish:local` dev builds still add a `-local.<stamp>` suffix; they are never shipped.)
+- Every user-visible change that will be shipped bumps the version in the same commit (or the last commit of its PR), before `bun run ship`. Docs-, test- and refactor-only changes that are not shipped do not bump.
+- Bump the root `package.json` and every `package.json` under `packages/`, `sdks/` and `services/` (including `packages/plugins/*` and `packages/data/*`) to the same new value. They move in lockstep; do not leave any at the old version.
+- Patch (`2.4.4` → `2.4.5`) for fixes and small features. Minor (`2.4.x` → `2.5.0`) for a new feature area or a change to the public Protocol, SDK or plugin API. Major only when the user says so.
+- A version that was shipped is never reused. If the version was already bumped by an unshipped commit, do not bump it again.
+- Before `bun run ship`, check that `packages/desktop/package.json` is higher than the latest release (`gh release list`). If it is not, bump first and say so.
+- Do not create `.changeset` files or git tags by hand for this; `ship` creates the release tag.
+- Every release needs hand-written notes. Before shipping, write a short Markdown file (outside the repo, for example in the temp directory) listing what changed for the user since the last release, in the user's language, grouped under new features and fixes, one line each. Do not paste commit titles or write "Local release". Ship with `bun run ship --notes-file <path>`; it refuses to run without notes and uses them for the GitHub release.
+
 ## Live TUI Testing
 
 - Run `bun run dev:live` from a development worktree to test its TUI against the currently elected `opencode` background server and live sessions.
