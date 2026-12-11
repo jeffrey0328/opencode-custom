@@ -1,0 +1,931 @@
+<!doctype html>
+<html lang="zh-CN" data-scheme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>opencode 手机端原型</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/inter/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/inter/600.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/inter/700.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/noto-sans-sc/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/noto-sans-sc/700.css">
+<style>
+:root{--bg:#f4edd8;--surface:#ffffff;--surface2:#ebe4cf;--fg:#1b1c1e;--muted:#6f6a5c;--line:#ddd5bd;--accent:#2f855a;--on-accent:#ffffff;--warn:#c85a00;--on-warn:#ffffff;--r:14px;--fs:15px;--font:"Inter","Noto Sans SC",system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--fg);font:var(--fs)/1.5 var(--font);overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:inherit}
+button:disabled{cursor:not-allowed;opacity:.4}
+button:focus-visible,input:focus-visible,.cp:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+svg{display:block;flex:none}
+code,pre{font-family:ui-monospace,"Cascadia Mono",Consolas,monospace}
+code{font-size:.87em;background:var(--surface2);padding:1px 5px;border-radius:5px;word-break:break-all}
+
+.app{position:relative;height:100dvh;display:flex;flex-direction:column;max-width:560px;margin:0 auto;overflow:hidden}
+
+/* top bar */
+.top{position:relative;z-index:30;display:flex;align-items:center;gap:4px;padding:calc(env(safe-area-inset-top,0px) + 8px) 8px 4px 12px;background:var(--bg)}
+.slotA{flex:1;min-width:0}
+.devices{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px 0}
+.devices::-webkit-scrollbar{display:none}
+.dev{position:relative;display:flex;align-items:center;gap:8px;flex:none;height:44px;min-width:44px;padding:0 11px;border-radius:22px;color:var(--muted)}
+.dev.sel{background:var(--surface);color:var(--fg);padding-right:12px;box-shadow:0 1px 4px rgba(0,0,0,.14)}
+.pv{flex-wrap:wrap;gap:8px}
+.pvs{padding:4px 14px;border-radius:14px;font-size:.87em;border:1px solid var(--line)}
+.dev.isoff .ic>svg{opacity:.5}
+.dev .ic{position:relative}
+.dot{position:absolute;right:-4px;bottom:-3px;width:10px;height:10px;border-radius:50%;border:2px solid var(--bg);background:var(--muted)}
+.dev.sel .dot{border-color:var(--surface)}
+.dot.on{background:var(--accent)}
+.nm{font-weight:600;white-space:nowrap;max-width:9em;overflow:hidden;text-overflow:ellipsis}
+.bd{min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--warn);color:var(--on-warn);font-size:11px;font-weight:700;line-height:18px;text-align:center;flex:none}
+.sk{flex:none;width:44px;height:44px;border-radius:22px;background:var(--surface2);animation:pulse 1.2s ease-in-out infinite}
+.ib{display:flex;align-items:center;justify-content:center;flex:none;width:44px;height:44px;border-radius:22px;color:var(--muted)}
+.ib:hover{background:var(--surface2)}
+.ib.on{background:var(--surface);color:var(--fg);box-shadow:0 1px 4px rgba(0,0,0,.14)}
+.ib.big{width:52px;height:52px;border-radius:26px;background:var(--surface2);color:var(--fg)}
+.ib.go{background:var(--accent);color:var(--on-accent)}
+.ib.warn{background:var(--warn);color:var(--on-warn)}
+.top.nb .slotA{padding-left:8px}
+.top{padding-left:4px;min-height:60px}
+.sline{display:flex;align-items:center;gap:8px;min-height:48px;padding:0 4px}
+.pending{display:flex;flex-direction:column;gap:4px;max-height:46%;overflow-y:auto;padding:4px 12px;background:var(--bg)}
+.pending .card{box-shadow:0 -2px 12px rgba(0,0,0,.12)}
+.sline .tt{min-width:0;flex:1;line-height:1.3}
+.sline .t{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sline .sub{display:block;color:var(--muted);font-size:.8em;word-break:break-word}
+.pdot{width:8px;height:8px;border-radius:50%;background:var(--warn);flex:none}
+.sp{display:inline-block;flex:none;width:14px;height:14px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite}
+
+/* list */
+.chatwrap{position:relative;flex:1;min-height:0;display:flex}
+.clist{flex:1;min-width:0;overflow-y:auto;padding:4px 8px 96px}
+.crow{display:flex;align-items:center;gap:12px;width:100%;min-height:68px;padding:8px 12px;border-radius:14px}
+.crow:hover{background:var(--surface2)}
+.crow .ct{flex:1;min-width:0}
+.crow .ct b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.crow .ct small{display:block;color:var(--muted);font-size:.87em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.crow .meta{display:flex;flex-direction:column;align-items:flex-end;gap:4px;color:var(--muted);font-size:.8em;flex:none}
+.fab{position:absolute;right:16px;bottom:calc(env(safe-area-inset-bottom,0px) + 16px);z-index:5;width:56px;height:56px;border-radius:28px;display:flex;align-items:center;justify-content:center;background:var(--accent);color:var(--on-accent);box-shadow:0 4px 14px rgba(0,0,0,.28)}
+
+/* new conversation */
+.newv{flex:1;min-width:0;overflow-y:auto;padding:8px 16px;display:flex;flex-direction:column;gap:10px}
+.pick{display:flex;align-items:center;gap:12px;max-width:100%;min-height:52px;flex:none;padding:6px 12px;border-radius:12px}
+.pick .rt{flex:0 1 auto;min-width:0}
+.pick .rt small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pending.bare{align-items:flex-start}
+.pick:hover{background:var(--surface2)}
+.pick .rt b{font-weight:600}
+.pick .none{color:var(--muted)}
+.pick>svg:last-child{color:var(--muted)}
+.newv .hintbox{margin:auto;display:flex;flex-direction:column;align-items:center;gap:12px;color:var(--muted);text-align:center;font-size:.93em;padding:16px}
+
+/* chat */
+.chat{flex:1;min-width:0;overflow-y:auto;padding:8px 16px 16px;display:flex;flex-direction:column;gap:12px}
+.swap{animation:swap .25s ease}
+.dim{opacity:.35;pointer-events:none}
+.m.u{align-self:flex-end;max-width:85%;background:var(--surface2);padding:8px 14px;border-radius:18px 18px 4px 18px;word-break:break-word}
+.m.a{max-width:94%;word-break:break-word}
+.m.t{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:.87em}
+.m.t .tx{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:12px;display:flex;flex-direction:column;gap:10px}
+.card.pend{border-color:var(--warn)}
+.ch{display:flex;align-items:center;gap:8px;color:var(--warn);font-weight:600;font-size:.93em}
+.ch .dir{margin-left:auto;color:var(--muted);font-weight:400;font-size:.8em}
+.card code{display:block;padding:8px 10px;border-radius:10px}
+.acts{display:flex;align-items:center;gap:10px}
+.acts .sp2{flex:1}
+.lnk{color:var(--muted);font-size:.87em;padding:0 6px;height:44px}
+.opt{display:flex;align-items:center;gap:10px;min-height:44px;padding:8px 12px;border-radius:12px;background:var(--surface2)}
+.opt:hover{outline:1px solid var(--accent)}
+.empty{margin:auto;display:flex;flex-direction:column;align-items:center;gap:16px;color:var(--muted)}
+.skl{height:16px;border-radius:8px;background:var(--surface2);animation:pulse 1.2s ease-in-out infinite}
+.skr{height:52px;border-radius:14px;background:var(--surface2);margin:10px 4px;animation:pulse 1.2s ease-in-out infinite}
+.offl{position:absolute;inset:0;z-index:6;background:color-mix(in srgb,var(--bg) 88%,transparent);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:var(--muted);text-align:center;padding:24px;font-size:.93em}
+
+/* composer */
+.composer{padding:8px 12px calc(env(safe-area-inset-bottom,0px) + 10px);background:var(--bg)}
+.field{display:flex;flex-wrap:wrap;align-items:center;gap:2px;background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:4px}
+.field #ta{order:0;flex:1 1 100%}
+.field #attach{order:1}
+.field .chipslot{order:2;margin-left:auto}
+.field #act{order:3}
+.chipslot{display:flex;flex:none}
+.chip{display:flex;align-items:center;gap:4px;flex:none;height:36px;padding:0 8px;border-radius:18px;color:var(--muted);font-size:.8em}
+.chip:hover{background:var(--surface2)}
+.tfoot{margin:6px 2px 2px;padding:8px 10px;border-top:1px solid var(--line)}
+.tfoot .hd{display:flex;align-items:center;gap:12px;min-height:40px}
+.lvs{display:flex;gap:6px;flex-wrap:wrap;padding:2px 0 4px 34px}
+.lv{height:36px;padding:0 14px;border-radius:18px;background:var(--surface2);font-size:.93em}
+.lv[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
+.msearch{display:flex;align-items:center;gap:8px;padding:0 10px;height:44px;margin:2px 2px 6px;border-radius:22px;background:var(--surface2);color:var(--muted)}
+.msearch input{flex:1;min-width:0;border:0;background:none;font:inherit;color:var(--fg);outline:0;height:44px}
+.menu .sw{margin-left:auto}
+.chip span{white-space:nowrap}
+.field:focus-within{border-color:var(--accent)}
+.field textarea{min-width:0;border:0;background:none;resize:none;font:inherit;color:inherit;padding:10px 12px 4px;max-height:120px;outline:0;line-height:1.4}
+.field textarea::placeholder{color:var(--muted)}
+.voice{background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:16px;display:flex;flex-direction:column;gap:14px;min-height:210px}
+.vt{min-height:48px;font-size:1.13em;line-height:1.5;word-break:break-word}
+.vt.m2{color:var(--muted)}
+.caret{display:inline-block;width:2px;height:1.1em;background:var(--accent);vertical-align:text-bottom;margin-left:1px;animation:blink 1s steps(2) infinite}
+.wv{display:flex;align-items:center;justify-content:center;gap:3px;height:36px}
+.wv i{width:3px;height:6px;border-radius:2px;background:var(--accent);animation:wave 1s ease-in-out infinite}
+.fixing{display:flex;align-items:center;justify-content:center;gap:8px;color:var(--accent);height:36px}
+.fixing svg{animation:spin 1.2s linear infinite}
+.fx{display:inline;background:color-mix(in srgb,var(--accent) 24%,transparent);border-radius:4px;padding:0 2px}
+.fx.raw{background:none;color:var(--muted);text-decoration:line-through}
+.vh{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:.87em}
+.vb{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:auto}
+
+/* dropdowns & sheets */
+.layer{position:absolute;inset:0;z-index:10}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.4);animation:fade .2s}
+.scrim.clear{background:rgba(0,0,0,.18)}
+.menu{position:absolute;left:12px;width:min(360px,calc(100% - 24px));z-index:2;overflow-y:auto;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:6px;box-shadow:0 12px 32px rgba(0,0,0,.25);animation:fade .15s}
+.mrow .mb,.ditem{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:6px 10px;border-radius:12px}
+.mrow .mb:hover,.ditem:hover{background:var(--surface2)}
+.mrow.sel .mb,.ditem.sel{background:var(--surface2)}
+.ditem .rt b{font-weight:600}
+.ditem .rt small{font-size:.8em}
+.ditem .ok{color:var(--accent)}
+.sheet{position:absolute;left:0;right:0;bottom:0;max-height:80%;overflow:auto;background:var(--surface);border-radius:22px 22px 0 0;padding:8px 16px calc(env(safe-area-inset-bottom,0px) + 16px);animation:up .25s ease;z-index:2}
+.grab{width:36px;height:4px;border-radius:2px;background:var(--line);margin:4px auto 12px}
+.dh{display:flex;align-items:center;gap:14px;margin-bottom:16px}
+.dic{display:flex;align-items:center;justify-content:center;width:52px;height:52px;border-radius:26px;background:var(--surface2)}
+.dn{font-size:1.2em;font-weight:600}
+.ds{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:.87em}
+.dot2{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.dot2.on{background:var(--accent)}
+.del{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:52px;border-radius:26px;background:var(--surface2);color:var(--fg)}
+.del.armed{background:var(--warn);color:var(--on-warn)}
+
+/* settings */
+.settings{flex:1;min-height:0;overflow-y:auto;padding:8px 16px 24px;display:flex;flex-direction:column;gap:16px;animation:fade .2s}
+.sechead{flex:none;display:flex;align-items:center;justify-content:space-between;min-height:24px;margin:0 0 -10px;padding:0 6px;color:var(--muted);font-size:.87em;font-weight:600}
+.sechead.act{min-height:44px;margin:0 -6px -12px 0}
+.list{flex:none;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.row{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:6px 14px;color:var(--fg)}
+.row+.row{border-top:1px solid var(--line)}
+button.row:hover{background:var(--surface2)}
+.ric{position:relative;display:flex;color:var(--muted)}
+.ric .dot{border-color:var(--surface)}
+.rt{flex:1;min-width:0}
+.rt small{display:block;color:var(--muted);font-size:.8em;line-height:1.3}
+.row>svg:last-child{color:var(--muted)}
+.bd.s{position:static}
+.seg{display:flex;background:var(--surface2);border-radius:22px;padding:2px}
+.seg .ib{width:40px;height:40px;border-radius:20px;color:var(--muted)}
+.seg .ib[aria-pressed=true]{background:var(--surface);color:var(--fg);box-shadow:0 1px 3px rgba(0,0,0,.18)}
+.cp{position:relative;display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:22px;flex:none}
+.cp input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.cp i{display:block;width:30px;height:30px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(128,128,128,.45)}
+.sw{position:relative;flex:none;width:46px;height:28px;border-radius:14px;background:var(--line);transition:background .15s}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .15s}
+.sw.on{background:var(--accent)}
+.sw.on::after{transform:translateX(18px)}
+.subh{display:flex;align-items:center;margin:0 -8px}
+.scan{position:relative;align-self:center;width:min(240px,70%);aspect-ratio:1;border-radius:20px;background:var(--surface);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;color:var(--muted);overflow:hidden}
+.scan i.c{position:absolute;width:28px;height:28px;border:3px solid var(--accent)}
+.scan .tl{top:14px;left:14px;border-right:0;border-bottom:0;border-radius:8px 0 0 0}
+.scan .tr{top:14px;right:14px;border-left:0;border-bottom:0;border-radius:0 8px 0 0}
+.scan .bl{bottom:14px;left:14px;border-right:0;border-top:0;border-radius:0 0 0 8px}
+.scan .br{bottom:14px;right:14px;border-left:0;border-top:0;border-radius:0 0 8px 0}
+.scan .ln{position:absolute;left:18px;right:18px;height:2px;background:var(--accent);animation:scan 2s ease-in-out infinite alternate}
+.linkrow{display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:26px;padding:4px 4px 4px 14px;color:var(--muted)}
+.linkrow:focus-within{border-color:var(--accent)}
+.linkrow input{flex:1;min-width:0;border:0;background:none;font:inherit;color:var(--fg);outline:0;height:44px}
+.hint{text-align:center;color:var(--muted);font-size:.87em;margin:0}
+
+.toast{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 86px);z-index:50;transform:translateX(-50%);display:flex;align-items:center;gap:8px;max-width:88%;padding:10px 16px;border-radius:22px;background:var(--fg);color:var(--bg);font-size:.93em;animation:fade .2s}
+
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pulse{50%{opacity:.5}}
+@keyframes blink{50%{opacity:0}}
+@keyframes fade{from{opacity:0}}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+@keyframes swap{from{opacity:0;transform:translateX(14px)}}
+@keyframes wave{50%{height:30px}}
+@keyframes scan{from{top:20%}to{top:78%}}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.001s!important;animation-iteration-count:1!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <header class="top" id="top">
+    <button class="ib" id="backbtn" data-act="goback" aria-label="返回" hidden></button>
+    <div class="slotA" id="slotA"><div class="devices" id="devices"></div><div class="sline" id="sline" hidden></div></div>
+    <button class="ib" id="gear" data-act="settings" aria-label="设置"></button>
+  </header>
+  <div class="chatwrap" id="chatwrap">
+    <div class="clist" id="list"></div>
+    <div class="newv" id="newv" hidden></div>
+    <div class="chat" id="chat" aria-live="polite" hidden></div>
+    <button class="fab" id="fab" data-act="newsess" aria-label="新建对话"></button>
+    <div class="offl" id="off" hidden></div>
+  </div>
+  <div class="settings" id="settings" hidden></div>
+  <div class="pending" id="pending" hidden></div>
+  <div class="composer" id="composer" hidden>
+    <div class="field" id="field">
+      <button class="ib" data-act="attach" aria-label="添加附件" id="attach"></button>
+      <textarea id="ta" rows="1" placeholder="说点什么" aria-label="消息"></textarea>
+      <span class="chipslot" id="chipslot"></span>
+      <button class="ib" id="act" data-act="mic" aria-label="语音输入"></button>
+    </div>
+    <div class="voice" id="voice" hidden></div>
+  </div>
+  <div class="layer" id="layer" hidden></div>
+  <div class="toast" id="toast" role="status" hidden></div>
+</div>
+
+<script>
+(function () {
+  var q = new URLSearchParams(location.search);
+  var STATE = q.get("state") || "data";
+
+  /* ---------- icons ---------- */
+  var I = {
+    laptop: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/>',
+    monitor: '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>',
+    server: '<rect x="2" y="3" width="20" height="8" rx="2"/><rect x="2" y="13" width="20" height="8" rx="2"/><path d="M6 7h.01M6 17h.01"/>',
+    cloud: '<path d="M17.5 19a4.5 4.5 0 1 0-1.4-8.8A6 6 0 0 0 4.5 12.5 3.5 3.5 0 0 0 6.5 19z"/>',
+    sliders: '<path d="M3 6h9M16 6h5M3 12h3M10 12h11M3 18h13M20 18h1"/><circle cx="14" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
+    mic: '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/>',
+    send: '<path d="M12 19V5M5 12l7-7 7 7"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    check: '<path d="M5 12l5 5 9-10"/>',
+    x: '<path d="M6 6l12 12M18 6L6 18"/>',
+    down: '<path d="M6 9l6 6 6-6"/>',
+    up: '<path d="M6 15l6-6 6 6"/>',
+    right: '<path d="M9 6l6 6-6 6"/>',
+    left: '<path d="M15 6l-6 6 6 6"/>',
+    rotate: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',
+    trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+    scan: '<path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3"/><path d="M7 12h10"/>',
+    link: '<path d="M10 14a4 4 0 0 0 5.6 0l3-3a4 4 0 0 0-5.6-5.6l-1 1"/><path d="M14 10a4 4 0 0 0-5.6 0l-3 3a4 4 0 0 0 5.6 5.6l1-1"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+    moon: '<path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z"/>',
+    bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21a2 2 0 0 0 4 0"/>',
+    shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',
+    spark: '<path d="M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/>',
+    pencil: '<path d="M4 20l1-4L16 5a2.1 2.1 0 0 1 3 3L8 19z"/>',
+    msg: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',
+    wifioff: '<path d="M2 2l20 20M8.5 16.4a5 5 0 0 1 7 0M2 8.8a15 15 0 0 1 4.2-2.7M10.7 5.1A15 15 0 0 1 22 8.8M5 12.9a10 10 0 0 1 5-2.6M19 12.9a10 10 0 0 0-2.4-1.9M12 20h.01"/>',
+    file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',
+    folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+    drop: '<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>',
+    layers: '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
+    square: '<rect x="4" y="4" width="16" height="16" rx="3"/>',
+    marker: '<path d="M4 20h6M14 5l5 5-8 8H6v-5z"/>',
+    type: '<path d="M5 6V4h14v2M12 4v16M9 20h6"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+    bulb: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/>',
+    size: '<path d="M3 20l5-12 5 12M5 15h6M16 10h5M18.5 7.5v5"/>'
+  };
+  function ic(n, s) {
+    s = s || 22;
+    return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + I[n] + "</svg>";
+  }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function fmt(s) { return esc(s).replace(/`([^`]+)`/g, "<code>$1</code>"); }
+  function $(id) { return document.getElementById(id); }
+
+  /* ---------- appearance: four colours per mode, fonts, sizes ---------- */
+  var COLORS = [
+    { k: "primary", label: "主色", icon: "square" },
+    { k: "bg", label: "背景色", icon: "layers" },
+    { k: "hi", label: "高亮色", icon: "drop" },
+    { k: "warn", label: "提醒色", icon: "bell" }
+  ];
+  var DEFAULTS = {
+    light: { primary: "#ffffff", bg: "#f4edd8", hi: "#2f855a", warn: "#c85a00" },
+    dark: { primary: "#23211b", bg: "#15140f", hi: "#5fbf8a", warn: "#f0933a" }
+  };
+  function rgb(h) { var n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+  function hex(c) { return "#" + c.map(function (v) { return ("0" + Math.round(v).toString(16)).slice(-2); }).join(""); }
+  function mix(a, b, t) { var x = rgb(a), y = rgb(b); return hex([0, 1, 2].map(function (i) { return x[i] * (1 - t) + y[i] * t; })); }
+  function lum(h) { var c = rgb(h).map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; }
+  function on(h) { return lum(h) > 0.4 ? "#141414" : "#ffffff"; }
+
+  var FONT_STACK = "'Inter','Noto Sans SC',system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif";
+  var SIZES = [{ id: "s", label: "小", px: 14, icon: 12 }, { id: "m", label: "中", px: 15, icon: 15 }, { id: "l", label: "大", px: 17, icon: 18 }];
+  var saved = {};
+  try { saved = JSON.parse(localStorage.getItem("ocp-appearance3") || "{}"); } catch (e) {}
+  var S = {
+    type: "pc", dev: "d1", sdev: "d1", view: "list", sess: { d1: "s1", d2: "s3", d4: "s6" }, draft: null,
+    scheme: q.get("scheme") || saved.scheme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"),
+    colors: { light: Object.assign({}, DEFAULTS.light, (saved.colors || {}).light), dark: Object.assign({}, DEFAULTS.dark, (saved.colors || {}).dark) },
+    size: saved.size || "m",
+    sheet: null, pick: null, settings: false, sub: null, fix: true, notify: true,
+    armed: null, stick: true, busy: {}, voice: null
+  };
+  function applyAppearance(persist) {
+    var m = S.scheme === "dark" ? "dark" : "light";
+    var c = S.colors[m];
+    var bgDark = lum(c.bg) < 0.4;
+    var fg = bgDark ? "#ececea" : "#1b1c1e";
+    var st = document.documentElement.style;
+    st.setProperty("--bg", c.bg);
+    st.setProperty("--fg", fg);
+    st.setProperty("--surface", c.primary);
+    st.setProperty("--surface2", mix(c.bg, fg, 0.07));
+    st.setProperty("--line", mix(c.bg, fg, 0.14));
+    st.setProperty("--muted", mix(fg, c.bg, 0.42));
+    st.setProperty("--accent", c.hi);
+    st.setProperty("--on-accent", on(c.hi));
+    st.setProperty("--warn", c.warn);
+    st.setProperty("--on-warn", on(c.warn));
+    st.setProperty("--font", FONT_STACK);
+    st.setProperty("--fs", SIZES.filter(function (z) { return z.id === S.size; })[0].px + "px");
+    st.colorScheme = bgDark ? "dark" : "light";
+    document.documentElement.setAttribute("data-scheme", m);
+    if (persist) { try { localStorage.setItem("ocp-appearance3", JSON.stringify({ colors: S.colors, scheme: S.scheme, size: S.size })); } catch (e) {} }
+  }
+
+  /* ---------- mock data ---------- */
+  var TYPES = [
+    { id: "pc", icon: "monitor", label: "电脑", disabled: false },
+    { id: "cloud", icon: "cloud", label: "云端", disabled: true }
+  ];
+  var D = [
+    { id: "d1", type: "pc", name: "笔记本", icon: "laptop", state: "on", link: "直连", ms: 12,
+      projects: [{ id: "p1", name: "opencode-custom", path: "D:\\ProductDev\\opencode-custom" }, { id: "p2", name: "storyboard-workbench", path: "D:\\ProductDev\\storyboard-workbench" }],
+      models: [
+        { id: "m1", name: "Claude Sonnet 5.5", prov: "Anthropic", levels: ["低", "中", "高"], def: "中" },
+        { id: "m4", name: "Claude Opus 5", prov: "Anthropic", levels: ["低", "中", "高", "极高"], def: "高" },
+        { id: "m5", name: "Claude Haiku 4.5", prov: "Anthropic" },
+        { id: "m2", name: "GPT-5.5", prov: "OpenAI", levels: ["低", "中", "高", "极高"], def: "中" },
+        { id: "m6", name: "GPT-5.5 mini", prov: "OpenAI" },
+        { id: "m3", name: "DeepSeek V4", prov: "DeepSeek" }] },
+    { id: "d2", type: "pc", name: "工作站", icon: "monitor", state: "on", link: "直连", ms: 18,
+      projects: [{ id: "p1", name: "AgentWorkbench", path: "D:\\ProductDev\\AgentWorkbench" }, { id: "p2", name: "FORGE", path: "D:\\ProductDev\\FORGE" }],
+      models: [
+        { id: "m1", name: "Claude Opus 5", prov: "Anthropic", levels: ["低", "中", "高", "极高"], def: "高" },
+        { id: "m2", name: "Qwen3 Max", prov: "阿里云" },
+        { id: "m3", name: "Qwen3 Coder", prov: "阿里云" }] },
+    { id: "d3", type: "cloud", name: "云服务器", icon: "cloud", state: "on", link: "中继", ms: 86,
+      projects: [{ id: "p1", name: "update-site", path: "/srv/update" }], models: [{ id: "m1", name: "Claude Sonnet 5.5", prov: "Anthropic" }] },
+    { id: "d4", type: "pc", name: "家里 NAS", icon: "server", state: "lost", link: "中继", ms: 0, seen: "2 小时前在线", projects: [], models: [] }
+  ];
+  var SS = [
+    { id: "s1", dev: "d1", proj: "p1", model: "m1", title: "重写手机端界面", ago: "刚刚", msgs: [
+      { t: "u", text: "把手机端做成对话列表，点进去才是对话" },
+      { t: "a", text: "好的，我先看现有布局的响应式断点。" },
+      { t: "t", text: "读取 titlebar.tsx", st: "done" },
+      { t: "t", text: "读取 mobile-drawer.tsx", st: "done" },
+      { t: "a", text: "断点在 767px。我打算新增一个 `ConversationList` 组件，并把抽屉里的标签页移出来。先跑一遍类型检查确认基线干净。" },
+      { t: "perm", cmd: "bun check", dir: "packages/app", pending: true }
+    ] },
+    { id: "s2", dev: "d1", proj: "p1", model: "m2", title: "整理 PR 描述", ago: "昨天", msgs: [
+      { t: "u", text: "帮我把这次改动的 PR 描述写一下" },
+      { t: "a", text: "已经按模板写好了，五个标题都在，类型选了 feat。" }
+    ] },
+    { id: "s7", dev: "d1", proj: "p2", model: "m1", title: "检查分镜工作台进度", ago: "周三", msgs: [
+      { t: "a", text: "33 个任务完成了 32 个，还剩 1 个进行中。" }
+    ] },
+    { id: "s3", dev: "d2", proj: "p1", model: "m1", title: "修复会话恢复的重试逻辑", ago: "5 分钟前", msgs: [
+      { t: "u", text: "会话恢复失败后不会再重试，帮我修一下" },
+      { t: "t", text: "读取 session-execution.ts", st: "done" },
+      { t: "a", text: "原因找到了：恢复失败后没有再次登记执行标记。有两种改法，你想用哪一种？" },
+      { t: "ask", q: "重试放在哪里", opts: ["启动恢复时重试", "在 runner 内部重试"], pending: true }
+    ] },
+    { id: "s4", dev: "d2", proj: "p2", model: "m2", title: "清理 lint 警告", ago: "昨天", msgs: [
+      { t: "a", text: "warn 级别的 anti-slop 诊断已清零。" }
+    ] },
+    { id: "s6", dev: "d4", proj: "p1", model: "m1", title: "备份脚本", ago: "2 小时前", msgs: [
+      { t: "u", text: "每天凌晨备份一次数据库" },
+      { t: "a", text: "已加入计划任务，保留最近七份。" }
+    ] }
+  ];
+
+  if (STATE === "error") { D[0].state = "lost"; D[0].seen = "刚刚中断"; }
+  if (STATE === "empty") { SS = SS.filter(function (s) { return s.dev !== "d1"; }); }
+  var LOADING = STATE === "loading";
+
+  function dev(id) { return D.filter(function (d) { return d.id === id; })[0]; }
+  function projOf(s) { return dev(s.dev).projects.filter(function (p) { return p.id === s.proj; })[0]; }
+  function modelOf(s) { return dev(s.dev).models.filter(function (p) { return p.id === s.model; })[0]; }
+  function tgt() { return S.view === "new" ? S.draft : cur(); }
+  function think(t) {
+    var m = t && dev(S.dev).models.filter(function (x) { return x.id === t.model; })[0];
+    return m && m.levels ? { on: t.think !== false, level: t.level || m.def, levels: m.levels } : null;
+  }
+  function sessOf(devId) {
+    var rank = { wait: 0, run: 1, idle: 2 };
+    return SS.filter(function (s) { return s.dev === devId; }).sort(function (a, b) { return rank[sst(a)] - rank[sst(b)]; });
+  }
+  function cur() { return SS.filter(function (s) { return s.id === S.sess[S.dev]; })[0]; }
+  function pend(devId) {
+    return SS.filter(function (s) { return s.dev === devId; }).reduce(function (n, s) { return n + s.msgs.filter(function (m) { return m.pending; }).length; }, 0);
+  }
+  function pendType(t) { return D.filter(function (d) { return d.type === t; }).reduce(function (n, d) { return n + pend(d.id); }, 0); }
+  function sst(s) { return s.msgs.some(function (m) { return m.pending; }) ? "wait" : s.running ? "run" : "idle"; }
+  function stText(d) { return d.state === "on" ? d.link + " · " + d.ms + "ms" : (d.seen || "无法连接"); }
+  function preview(s) {
+    var last = s.msgs.filter(function (m) { return m.t === "a" || m.t === "u"; }).slice(-1)[0];
+    var proj = projOf(s);
+    var text = last ? last.text.replace(/`/g, "") : "还没有消息";
+    return (proj ? proj.name + " · " : "") + text;
+  }
+  function draftReady() { var r = S.draft; return !!(r && r.proj && r.model); }
+
+  /* ---------- render ---------- */
+  function render() {
+    applyAppearance(false);
+    var talk = (S.view === "chat" || S.view === "new") && !S.settings;
+    $("app").classList.toggle("settings", S.settings);
+    $("settings").hidden = !S.settings;
+    $("chatwrap").hidden = S.settings;
+    $("composer").hidden = !talk;
+    renderTop();
+    renderPending();
+    renderList();
+    renderNew();
+    renderChat();
+    renderOverlay();
+    renderComposer();
+    renderSettings();
+    renderLayer();
+  }
+
+  function renderTop() {
+    $("devices").innerHTML = LOADING ? '<i class="sk"></i><i class="sk"></i>' : TYPES.map(function (t) {
+      if (t.disabled) return '<button class="dev" disabled title="云端暂未开放" aria-label="云端（暂未开放）">' + ic(t.icon, 24) + "</button>";
+      var d = dev(S.dev);
+      var n = pendType(t.id);
+      return '<button class="dev sel' + (d.state !== "on" ? " isoff" : "") + '" data-act="type" aria-haspopup="menu" aria-expanded="' + (S.sheet === "menu") + '" aria-label="' + esc(t.label + "：" + d.name) + '">' +
+        '<span class="ic">' + ic(t.icon, 24) + '<i class="dot' + (d.state === "on" ? " on" : "") + '"></i></span>' +
+        '<span class="nm">' + esc(d.name) + "</span>" + (n ? '<b class="bd">' + n + "</b>" : "") + ic("down", 16) + "</button>";
+    }).join("");
+    var listPage = S.view === "list" && !S.settings;
+    var g = $("gear");
+    g.hidden = S.settings;
+    g.innerHTML = ic("sliders", 24);
+    g.className = "ib";
+    g.setAttribute("aria-label", "设置");
+    $("devices").hidden = !listPage;
+    $("sline").hidden = listPage;
+    $("backbtn").hidden = listPage;
+    $("backbtn").innerHTML = ic("left", 24);
+    $("top").classList.toggle("nb", listPage);
+    if (listPage) return;
+    var title = "", sub = "", st = "idle";
+    if (S.settings) { title = S.sub === "add" ? "添加设备" : "设置"; }
+    else if (S.view === "new") { title = "新对话"; sub = dev(S.dev).name; }
+    else {
+      var s = cur();
+      if (s && !LOADING) {
+        title = s.title; st = sst(s);
+        var p = projOf(s), m = modelOf(s);
+        sub = [dev(S.dev).name, p && p.name, m && m.name].filter(Boolean).join(" · ");
+      }
+    }
+    $("sline").innerHTML = '<span class="tt"><span class="t">' + esc(title) + "</span>" + (sub ? '<span class="sub">' + esc(sub) + "</span>" : "") + "</span>" +
+      (st === "run" ? '<i class="sp"></i>' : st === "wait" ? '<i class="pdot"></i>' : "");
+  }
+
+  function renderList() {
+    var el = $("list");
+    var d = dev(S.dev);
+    el.hidden = S.view !== "list";
+    $("fab").hidden = S.view !== "list" || d.state !== "on" || LOADING;
+    $("fab").innerHTML = ic("plus", 26);
+    if (el.hidden) return;
+    var items = sessOf(S.dev);
+    if (LOADING) { el.innerHTML = '<div class="skr"></div><div class="skr"></div><div class="skr"></div><div class="skr"></div>'; return; }
+    if (!items.length) { el.innerHTML = '<div class="empty" style="height:100%">' + ic("msg", 44) + "</div>"; }
+    else {
+      el.innerHTML = items.map(function (s) {
+        var st = sst(s);
+        var n = s.msgs.filter(function (m) { return m.pending; }).length;
+        return '<button class="crow" data-act="open" data-id="' + s.id + '"><span class="ct"><b>' + esc(s.title) + "</b><small>" + esc(preview(s)) + "</small></span>" +
+          '<span class="meta"><span>' + esc(s.ago) + "</span>" + (n ? '<b class="bd">' + n + "</b>" : st === "run" ? '<i class="sp"></i>' : "") + "</span></button>";
+      }).join("");
+    }
+    el.classList.toggle("dim", d.state !== "on");
+  }
+
+  function renderNew() {
+    var el = $("newv");
+    el.hidden = S.view !== "new";
+    if (el.hidden) return;
+    el.innerHTML = '<div class="hintbox">' + ic("msg", 44) + "<div>" + (draftReady() ? "在下面输入第一条消息" : "先在设备上配置模型和项目") + "</div></div>";
+  }
+
+  function pickBar() {
+    var d = dev(S.dev), r = S.draft || {};
+    var proj = d.projects.filter(function (p) { return p.id === r.proj; })[0];
+    return '<button class="pick" data-act="pickproj" ' + (d.projects.length ? "" : "disabled") + ' aria-label="选择项目"><span class="ric">' + ic("folder", 22) + "</span>" +
+      '<span class="rt">' + (proj ? "<b>" + esc(proj.name) + "</b><small>" + esc(proj.path) + "</small>" : '<span class="none">该设备上还没有项目</span>') + "</span>" + ic("up", 18) + "</button>";
+  }
+
+  function modelChip() {
+    var d = dev(S.dev), t = tgt() || {};
+    var model = d.models.filter(function (m) { return m.id === t.model; })[0];
+    var off = !(d.models.length && d.state === "on");
+    return '<button class="chip" data-act="pickmodel" ' + (off ? "disabled" : "") + ' aria-label="选择模型">' + ic("spark", 16) +
+      "<span>" + esc(model ? model.name : "未配置模型") + "</span>" + (model ? ic("up", 14) : "") + "</button>";
+  }
+
+  function renderChat() {
+    var chat = $("chat");
+    var d = dev(S.dev);
+    chat.hidden = S.view !== "chat";
+    if (chat.hidden) return;
+    var s = cur();
+    var near = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 120;
+    chat.innerHTML = LOADING
+      ? '<div class="skl" style="width:55%;align-self:flex-end"></div><div class="skl" style="width:80%"></div><div class="skl" style="width:65%"></div>'
+      : s ? s.msgs.map(function (m, i) { return m.pending ? "" : msg(m, i); }).join("") : "";
+    chat.classList.toggle("dim", d.state !== "on");
+    if (S.stick || near) { chat.scrollTop = chat.scrollHeight; S.stick = false; }
+  }
+
+  function renderPending() {
+    var el = $("pending");
+    var ready = !S.settings && !LOADING && dev(S.dev).state === "on";
+    var s = S.view === "chat" && ready ? cur() : null;
+    var html = S.view === "new" && ready ? pickBar() : s ? s.msgs.map(function (m, i) { return m.pending ? msg(m, i) : ""; }).join("") : "";
+    el.hidden = !html;
+    el.classList.toggle("bare", S.view === "new");
+    el.innerHTML = html;
+  }
+
+  function renderOverlay() {
+    var d = dev(S.dev);
+    var off = $("off");
+    off.hidden = d.state === "on" || LOADING;
+    if (off.hidden) return;
+    off.innerHTML = ic("wifioff", 40) + "<div>无法连接 · " + esc(d.seen || "") + "</div>" +
+      '<button class="ib big" data-act="reconnect" aria-label="重试连接">' + (S.busy[d.id] ? '<i class="sp"></i>' : ic("rotate", 24)) + "</button>";
+  }
+
+  function msg(m, i) {
+    if (m.t === "u") return '<div class="m u">' + fmt(m.text) + "</div>";
+    if (m.t === "a") return '<div class="m a">' + fmt(m.text) + "</div>";
+    if (m.t === "t") return '<div class="m t">' + ic("file", 16) + '<span class="tx">' + esc(m.text) + "</span>" + (m.st === "run" ? '<i class="sp"></i>' : ic("check", 16)) + "</div>";
+    if (m.t === "perm") {
+      if (!m.pending) return '<div class="m t">' + ic(m.result === "deny" ? "x" : "check", 16) + "<span>" + (m.result === "deny" ? "已拒绝" : m.result === "always" ? "已总是允许" : "已允许") + "</span><code>" + esc(m.cmd) + "</code></div>";
+      return '<div class="card pend"><div class="ch">' + ic("shield", 18) + "<span>运行命令</span><span class=\"dir\">" + esc(m.dir) + "</span></div><code>" + esc(m.cmd) + "</code>" +
+        '<div class="acts"><button class="lnk" data-act="always" data-m="' + i + '">总是允许</button><span class="sp2"></span>' +
+        '<button class="ib big" data-act="deny" data-m="' + i + '" aria-label="拒绝">' + ic("x", 24) + "</button>" +
+        '<button class="ib big go" data-act="allow" data-m="' + i + '" aria-label="允许">' + ic("check", 24) + "</button></div></div>";
+    }
+    if (m.t === "ask") {
+      if (!m.pending) return '<div class="m t">' + ic("check", 16) + "<span>已选择：" + esc(m.picked) + "</span></div>";
+      return '<div class="card pend"><div class="ch">' + ic("msg", 18) + "<span>" + esc(m.q) + "</span></div>" +
+        m.opts.map(function (o, k) { return '<button class="opt" data-act="pick" data-m="' + i + '" data-o="' + k + '">' + ic("right", 16) + "<span>" + esc(o) + "</span></button>"; }).join("") + "</div>";
+    }
+    return "";
+  }
+
+  function renderComposer() {
+    var d = dev(S.dev);
+    var ok = d.state === "on" && !LOADING && (S.view !== "new" || draftReady());
+    var has = $("ta").value.trim().length > 0;
+    $("ta").disabled = !ok;
+    $("attach").innerHTML = ic("plus", 24);
+    var a = $("act");
+    a.disabled = !ok;
+    a.dataset.act = has ? "send" : "mic";
+    a.setAttribute("aria-label", has ? "发送" : "语音输入");
+    a.className = "ib" + (has ? " go" : "");
+    a.innerHTML = ic(has ? "send" : "mic", 24);
+    $("chipslot").innerHTML = S.view === "new" || (S.view === "chat" && cur() && !LOADING) ? modelChip() : "";
+    $("field").hidden = !!S.voice;
+    $("voice").hidden = !S.voice;
+    if (S.voice) renderVoice();
+  }
+
+  function renderSettings() {
+    if (!S.settings) return;
+    $("settings").innerHTML = S.sub === "add" ? addHtml() : settingsHtml();
+  }
+
+  function settingsHtml() {
+    var devs = D.map(function (d) {
+      var n = pend(d.id);
+      return '<button class="row" data-act="opendev" data-id="' + d.id + '"><span class="ric">' + ic(d.icon, 22) + '<i class="dot' + (d.state === "on" ? " on" : "") + '"></i></span>' +
+        '<span class="rt">' + esc(d.name) + "<small>" + esc(stText(d)) + "</small></span>" + (n ? '<b class="bd s">' + n + "</b>" : "") + ic("right", 18) + "</button>";
+    }).join("");
+    var m = S.scheme === "dark" ? "dark" : "light";
+    var cols = COLORS.map(function (c) {
+      var v = S.colors[m][c.k];
+      return '<div class="row"><span class="ric">' + ic(c.icon, 22) + '</span><span class="rt">' + c.label + '<small id="hex-' + c.k + '">' + v.toUpperCase() + "</small></span>" +
+        '<label class="cp"><input type="color" data-k="' + c.k + '" value="' + v + '" aria-label="' + c.label + '"><i id="sw-' + c.k + '" style="background:' + v + '"></i></label></div>';
+    }).join("");
+    var sizes = SIZES.map(function (z) {
+      return '<button class="ib" data-act="size" data-v="' + z.id + '" aria-pressed="' + (S.size === z.id) + '" aria-label="字号' + z.label + '" style="font-size:' + z.icon + 'px;font-weight:600">A</button>';
+    }).join("");
+    return '<div class="sechead act"><span>设备管理</span><button class="ib" data-act="add" aria-label="添加设备" title="添加设备">' + ic("scan", 24) + "</button></div>" +
+      '<div class="list">' + devs + "</div>" +
+      '<div class="sechead"><span>外观</span></div>' +
+      '<div class="list" id="appearance">' +
+      '<div class="row"><span class="ric">' + ic(m === "dark" ? "moon" : "sun", 22) + '</span><span class="rt">深浅</span><div class="seg">' +
+      '<button class="ib" data-act="scheme" data-v="light" aria-pressed="' + (m === "light") + '" aria-label="浅色">' + ic("sun", 20) + "</button>" +
+      '<button class="ib" data-act="scheme" data-v="dark" aria-pressed="' + (m === "dark") + '" aria-label="深色">' + ic("moon", 20) + "</button></div></div>" +
+      '<div id="colors">' + cols +
+      '<div class="row pv"><span class="pvs" style="background:var(--surface)">主色</span><span class="pvs" style="background:var(--accent);color:var(--on-accent)">高亮</span><span class="pvs" style="background:var(--warn);color:var(--on-warn)">提醒</span><span class="pvs" style="background:var(--bg)">背景</span><span class="pvs fx">高亮字</span></div></div>' +
+      '<button class="row" data-act="resetcolors"><span class="ric">' + ic("rotate", 22) + '</span><span class="rt">恢复默认颜色</span></button>' +
+      '<div class="row"><span class="ric">' + ic("size", 22) + '</span><span class="rt">字号</span><div class="seg">' + sizes + "</div></div></div>" +
+      '<div class="sechead"><span>语音与通知</span></div>' +
+      '<div class="list">' +
+      '<button class="row" data-act="tfix" role="switch" aria-checked="' + S.fix + '"><span class="ric">' + ic("spark", 22) + '</span><span class="rt">语音语义纠正</span><i class="sw' + (S.fix ? " on" : "") + '"></i></button>' +
+      '<button class="row" data-act="tnotify" role="switch" aria-checked="' + S.notify + '"><span class="ric">' + ic("bell", 22) + '</span><span class="rt">待批准推送</span><i class="sw' + (S.notify ? " on" : "") + '"></i></button></div>';
+  }
+
+  function addHtml() {
+    return '<button class="scan" data-act="scan" aria-label="扫码添加"><i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i><i class="ln"></i>' + ic("scan", 44) + "</button>" +
+      '<div class="linkrow">' + ic("link", 20) + '<input id="lnk" placeholder="配对链接" aria-label="配对链接" autocomplete="off"><button class="ib go" data-act="pairlink" aria-label="添加">' + ic("check", 22) + "</button></div>" +
+      '<p class="hint">在要添加的设备上运行 <code>opencode pair</code></p>';
+  }
+
+  function renderLayer() {
+    var el = $("layer");
+    if (!S.sheet) { el.hidden = true; el.innerHTML = ""; return; }
+    el.hidden = false;
+    el.innerHTML = S.sheet === "menu" ? menuHtml() : S.sheet === "pick" ? pickHtml() : deviceSheet();
+  }
+
+  function menuStyle(pos) {
+    if (typeof pos === "number") return 'style="top:' + pos + 'px;max-height:calc(100% - ' + (pos + 12) + 'px)"';
+    return 'style="' + (pos.top != null ? "top:" + pos.top : "bottom:" + pos.bottom) + "px;max-height:" + Math.max(160, pos.max) + 'px"';
+  }
+
+  function menuHtml() {
+    var top = $("top").offsetHeight + 2;
+    var rows = D.filter(function (d) { return d.type === S.type; }).map(function (d) {
+      var n = pend(d.id);
+      return '<div class="mrow' + (d.id === S.dev ? " sel" : "") + '"><button class="mb" role="menuitem" data-act="pickdev" data-id="' + d.id + '">' +
+        '<span class="ric">' + ic(d.icon, 22) + '<i class="dot' + (d.state === "on" ? " on" : "") + '"></i></span>' +
+        '<span class="rt">' + esc(d.name) + "<small>" + esc(stText(d)) + "</small></span>" + (n ? '<b class="bd">' + n + "</b>" : "") + "</button></div>";
+    }).join("");
+    return '<div class="scrim clear" data-act="close"></div><div class="menu" role="menu" ' + menuStyle(top) + ">" + rows + "</div>";
+  }
+
+  function pickHtml() {
+    var p = S.pick, d = dev(S.dev), body = "";
+    if (p.kind === "proj") {
+      body = d.projects.map(function (x) {
+        var sel = S.draft.proj === x.id;
+        return '<button class="ditem' + (sel ? " sel" : "") + '" role="option" data-act="setproj" data-id="' + x.id + '"><span class="ric">' + ic("folder", 22) + '</span><span class="rt"><b>' + esc(x.name) + "</b><small>" + esc(x.path) + "</small></span>" + (sel ? '<span class="ok">' + ic("check", 18) + "</span>" : "") + "</button>";
+      }).join("");
+    } else if (p.kind === "model") {
+      body = '<div class="msearch">' + ic("search", 18) + '<input id="mq" placeholder="搜索模型" value="' + esc(p.q) + '" autocomplete="off" aria-label="搜索模型"></div><div id="mlist">' + modelList() + "</div>" + thinkFooter();
+    }
+    return '<div class="scrim clear" data-act="close"></div><div class="menu" role="listbox" ' + menuStyle(p.pos) + ">" + body + "</div>";
+  }
+
+  function thinkFooter() {
+    var th = think(tgt());
+    if (!th) return "";
+    return '<div class="tfoot"><button class="hd" style="width:100%" role="switch" aria-checked="' + th.on + '" data-act="tthink"><span class="ric">' + ic("bulb", 22) + '</span><span class="rt"><b>思考</b></span><i class="sw' + (th.on ? " on" : "") + '"></i></button>' +
+      (th.on ? '<div class="lvs">' + th.levels.map(function (l) { return '<button class="lv" data-act="setlevel" data-v="' + l + '" aria-pressed="' + (th.level === l) + '">' + l + "</button>"; }).join("") + "</div>" : "") + "</div>";
+  }
+
+  function modelList() {
+    var d = dev(S.dev), t = tgt() || {}, p = S.pick, q = p.q.trim().toLowerCase();
+    var row = function (m, withProv) {
+      var sel = t.model === m.id;
+      return '<button class="ditem' + (sel ? " sel" : "") + '" role="option" data-act="setmodel" data-id="' + m.id + '"><span class="ric">' + ic("spark", 22) + '</span><span class="rt"><b>' + esc(m.name) + "</b>" + (withProv ? "<small>" + esc(m.prov) + "</small>" : "") + "</span>" + (sel ? '<span class="ok">' + ic("check", 18) + "</span>" : "") + "</button>";
+    };
+    if (q) {
+      var hit = d.models.filter(function (m) { return (m.name + " " + m.prov).toLowerCase().indexOf(q) >= 0; });
+      return hit.length ? hit.map(function (m) { return row(m, true); }).join("") : '<div class="glabel">没有匹配的模型</div>';
+    }
+    if (p.prov) {
+      return '<button class="ditem" data-act="provback"><span class="ric">' + ic("left", 22) + '</span><span class="rt"><b>' + esc(p.prov) + "</b></span></button>" +
+        d.models.filter(function (m) { return m.prov === p.prov; }).map(function (m) { return row(m, false); }).join("");
+    }
+    var provs = [];
+    d.models.forEach(function (m) { if (provs.indexOf(m.prov) < 0) provs.push(m.prov); });
+    return provs.map(function (v) {
+      var n = d.models.filter(function (m) { return m.prov === v; }).length;
+      return '<button class="ditem" data-act="provstep" data-v="' + esc(v) + '"><span class="rt"><b>' + esc(v) + "</b><small>" + n + " 个模型</small></span>" + ic("right", 18) + "</button>";
+    }).join("");
+  }
+
+  function deviceSheet() {
+    var d = dev(S.sdev);
+    var on = d.state === "on";
+    var armed = S.armed === d.id;
+    return '<div class="scrim" data-act="close"></div><div class="sheet" role="dialog" aria-label="' + esc(d.name) + '"><div class="grab"></div>' +
+      '<div class="dh"><span class="dic">' + ic(d.icon, 26) + '</span><div><div class="dn">' + esc(d.name) + '</div><div class="ds"><i class="dot2' + (on ? " on" : "") + '"></i>' +
+      (on ? "在线 · " : "失联 · ") + esc(stText(d)) + "</div></div></div>" +
+      '<button class="del' + (armed ? " armed" : "") + '" data-act="remove" aria-label="移除设备">' + ic("trash", 22) + "<span>" + (armed ? "再点一次确认移除" : "移除设备") + "</span></button></div>";
+  }
+
+  /* ---------- actions ---------- */
+  function swap(id) { var el = $(id); el.classList.remove("swap"); void el.offsetWidth; el.classList.add("swap"); }
+  function anchorTop(el) {
+    var a = $("app").getBoundingClientRect(), r = el.getBoundingClientRect();
+    var below = a.bottom - r.bottom - 12, above = r.top - a.top - $("top").offsetHeight - 12;
+    return below >= 300 || below >= above
+      ? { top: r.bottom - a.top + 4, max: below - 4 }
+      : { bottom: a.bottom - r.top + 4, max: above - 4 };
+  }
+
+  var A = {
+    type: function () { S.settings = false; S.sub = null; S.sheet = S.sheet === "menu" ? null : "menu"; render(); },
+    pickdev: function (d) { S.dev = d.id; S.view = "list"; S.sheet = null; S.settings = false; stopVoice(true); render(); swap("list"); },
+    settings: function () { S.settings = !S.settings; S.sub = null; S.sheet = null; render(); },
+    close: function () { S.sheet = null; S.armed = null; render(); },
+    open: function (d) { S.sess[S.dev] = d.id; S.view = "chat"; S.stick = true; render(); swap("chat"); },
+    back: function () { S.view = "list"; stopVoice(true); render(); swap("list"); },
+    newsess: function () {
+      var d = dev(S.dev);
+      if (d.state !== "on") { toast("设备不在线", "wifioff"); return; }
+      S.draft = { proj: d.projects.length ? d.projects[0].id : null, model: d.models.length ? d.models[0].id : null };
+      S.view = "new"; render(); swap("newv");
+    },
+    pickproj: function (d, el) { S.pick = { kind: "proj", pos: anchorTop(el) }; S.sheet = "pick"; renderLayer(); },
+    pickmodel: function (d, el) { S.pick = { kind: "model", pos: anchorTop(el), prov: null, q: "" }; S.sheet = "pick"; renderLayer(); },
+    provstep: function (d) { S.pick.prov = d.v; renderLayer(); },
+    provback: function () { S.pick.prov = null; renderLayer(); },
+    tthink: function () { var t = tgt(); t.think = think(t).on ? false : true; renderLayer(); },
+    setlevel: function (d) { var t = tgt(); t.level = d.v; t.think = true; renderLayer(); },
+    setproj: function (d) { S.draft.proj = d.id; S.sheet = null; render(); },
+    setmodel: function (d) { var t = tgt(); t.model = d.id; delete t.think; delete t.level; S.sheet = null; render(); },
+    allow: function (d) { resolvePerm(+d.m, "allow"); },
+    always: function (d) { resolvePerm(+d.m, "always"); },
+    deny: function (d) { resolvePerm(+d.m, "deny"); },
+    pick: function (d) {
+      var s = cur(); var m = s.msgs[+d.m];
+      m.pending = false; m.picked = m.opts[+d.o];
+      s.running = true; s.msgs.push({ t: "t", text: "按「" + m.picked + "」修改", st: "run" }); render();
+      setTimeout(function () { s.msgs[s.msgs.length - 1].st = "done"; say(s, "好，我按「" + m.picked + "」来改，改完会跑相关测试再告诉你结果。"); }, 1100);
+    },
+    send: function () { sendText($("ta").value.trim()); $("ta").value = ""; autosize(); render(); },
+    attach: function () { toast("选择文件或图片", "plus"); },
+    mic: function () { startVoice(); },
+    vcancel: function () { stopVoice(); },
+    vdone: function () { finishListening(); },
+    flip: function (d) { var v = S.voice; if (v.flips[d.i]) delete v.flips[d.i]; else v.flips[d.i] = 1; renderVoice(); },
+    vedit: function () { var t = voiceText(); stopVoice(); $("ta").value = t; autosize(); renderComposer(); $("ta").focus(); },
+    vsend: function () { var t = voiceText(); stopVoice(); sendText(t); render(); },
+    opendev: function (d) { S.sdev = d.id; S.armed = null; S.sheet = "device"; render(); },
+    add: function () { S.sub = "add"; render(); },
+    goback: function () {
+      if (S.settings) { if (S.sub) S.sub = null; else S.settings = false; render(); }
+      else A.back();
+    },
+    scan: function () { toast("识别中…", null, true); setTimeout(function () { addDevice(); }, 1300); },
+    pairlink: function () { if (!$("lnk").value.trim()) { $("lnk").focus(); return; } addDevice(); },
+    scheme: function (d) { S.scheme = d.v; applyAppearance(true); render(); },
+    size: function (d) { S.size = d.v; applyAppearance(true); renderSettings(); },
+    resetcolors: function () { S.colors[S.scheme === "dark" ? "dark" : "light"] = Object.assign({}, DEFAULTS[S.scheme === "dark" ? "dark" : "light"]); applyAppearance(true); render(); toast("已恢复默认颜色", "rotate"); },
+    tfix: function () { S.fix = !S.fix; renderSettings(); },
+    tnotify: function () { S.notify = !S.notify; renderSettings(); },
+    remove: function () {
+      var d = dev(S.sdev);
+      if (S.armed !== d.id) { S.armed = d.id; renderLayer(); setTimeout(function () { if (S.armed === d.id) { S.armed = null; renderLayer(); } }, 3000); return; }
+      S.armed = null; D = D.filter(function (x) { return x.id !== d.id; });
+      if (S.dev === d.id) { S.dev = D.filter(function (x) { return x.type === "pc"; })[0].id; S.view = "list"; }
+      S.sheet = null; toast("已移除 " + d.name, "trash"); render();
+    },
+    reconnect: function () {
+      var d = dev(S.dev); S.busy[d.id] = 1; render();
+      setTimeout(function () { delete S.busy[d.id]; toast("仍无法连接 " + d.name, "wifioff"); render(); }, 1300);
+    }
+  };
+
+  function addDevice() {
+    var id = "d" + (D.length + 5);
+    D.push({ id: id, type: "pc", name: "新设备", icon: "laptop", state: "on", link: "中继", ms: 64, projects: [], models: [] });
+    S.dev = id; S.view = "list"; S.settings = false; S.sub = null; toast("已添加新设备", "check"); render();
+  }
+
+  function resolvePerm(i, how) {
+    var s = cur(); var m = s.msgs[i];
+    m.pending = false; m.result = how;
+    if (how === "deny") { s.running = true; render(); setTimeout(function () { say(s, "好的，我不运行它。改用只读检查：先看类型定义，再给你改动方案。"); }, 700); return; }
+    s.running = true; s.msgs.push({ t: "t", text: m.cmd, st: "run" }); render();
+    setTimeout(function () { s.msgs[s.msgs.length - 1].st = "done"; say(s, "基线干净，没有类型错误。开始新增 `ConversationList`，每条对话带待办数字。"); }, 1500);
+  }
+
+  function say(s, text) {
+    var m = { t: "a", text: "" }; s.msgs.push(m);
+    var i = 0;
+    var h = setInterval(function () {
+      m.text = text.slice(0, ++i);
+      if (i >= text.length) { clearInterval(h); s.running = false; }
+      render();
+    }, 28);
+  }
+
+  function sendText(text) {
+    if (!text) return;
+    var s;
+    if (S.view === "new") {
+      s = { id: "s" + (SS.length + 30), dev: S.dev, proj: S.draft.proj, model: S.draft.model, think: S.draft.think, level: S.draft.level, title: text.slice(0, 14), ago: "刚刚", msgs: [] };
+      SS.push(s); S.sess[S.dev] = s.id; S.view = "chat";
+    } else s = cur();
+    s.ago = "刚刚";
+    s.msgs.push({ t: "u", text: text }); s.running = true; S.stick = true; render();
+    setTimeout(function () { s.msgs.push({ t: "t", text: "读取相关文件", st: "run" }); render(); }, 500);
+    setTimeout(function () { s.msgs[s.msgs.length - 1].st = "done"; say(s, "收到。这是原型里的模拟回复；真实对话会交给「" + dev(s.dev).name + "」上的 opencode，用「" + modelOf(s).name + "」。"); }, 1500);
+  }
+
+  /* ---------- voice ---------- */
+  var SEG = [{ f: "重新", r: "从新" }, "设计", { f: "手机端", r: "手机段" }, "的", { f: "界面", r: "借面" }, "，用 ", { f: "opencode", r: "open 扣" }, " 的", { f: "机器链路", r: "机器连路" }];
+  var RAW = SEG.map(function (s) { return typeof s === "string" ? s : s.r; }).join("");
+  var vtimer = 0;
+
+  function startVoice() {
+    stopVoice(true);
+    S.voice = { mode: "listen", typed: 0, flips: {} };
+    vtimer = setInterval(function () {
+      if (S.voice && S.voice.mode === "listen" && S.voice.typed < RAW.length) { S.voice.typed++; renderVoice(); }
+    }, 110);
+    renderComposer();
+  }
+  function stopVoice(silent) {
+    clearInterval(vtimer); clearTimeout(vtimer);
+    S.voice = null;
+    if (!silent) renderComposer();
+  }
+  function finishListening() {
+    clearInterval(vtimer);
+    var v = S.voice;
+    if (!S.fix) { v.mode = "review"; v.plain = true; v.typed = RAW.length; renderVoice(); return; }
+    v.mode = "fix"; renderVoice();
+    vtimer = setTimeout(function () { if (S.voice) { S.voice.mode = "review"; renderVoice(); } }, 1000);
+  }
+  function voiceText() {
+    var v = S.voice;
+    if (v.plain) return RAW;
+    return SEG.map(function (s, i) { return typeof s === "string" ? s : (v.flips[i] ? s.r : s.f); }).join("");
+  }
+  function renderVoice() {
+    var v = S.voice; if (!v) return;
+    var el = $("voice");
+    var bars = ""; for (var i = 0; i < 28; i++) bars += '<i style="animation-delay:' + (i * 0.07).toFixed(2) + 's"></i>';
+    if (v.mode === "listen") {
+      el.innerHTML = '<div class="vt">' + esc(RAW.slice(0, v.typed)) + '<i class="caret"></i></div><div class="wv">' + bars + "</div>" +
+        '<div class="vb"><button class="ib big" data-act="vcancel" aria-label="取消">' + ic("x", 24) + '</button><button class="ib big go" data-act="vdone" aria-label="完成">' + ic("check", 24) + "</button></div>";
+    } else if (v.mode === "fix") {
+      el.innerHTML = '<div class="vt m2">' + esc(RAW) + '</div><div class="fixing">' + ic("spark", 22) + "</div>" +
+        '<div class="vb"><button class="ib big" data-act="vcancel" aria-label="取消">' + ic("x", 24) + "</button></div>";
+    } else {
+      var n = 0;
+      var text = v.plain ? esc(RAW) : SEG.map(function (s, i) {
+        if (typeof s === "string") return esc(s);
+        n++;
+        return '<button class="fx' + (v.flips[i] ? " raw" : "") + '" data-act="flip" data-i="' + i + '" aria-label="切换原话">' + esc(v.flips[i] ? s.r : s.f) + "</button>";
+      }).join("");
+      el.innerHTML = '<div class="vt">' + text + "</div>" + (v.plain ? "" : '<div class="vh">' + ic("spark", 14) + "已纠正 " + (n - Object.keys(v.flips).length) + " 处，点词可还原</div>") +
+        '<div class="vb"><button class="ib big" data-act="vcancel" aria-label="放弃">' + ic("x", 24) + '</button><span style="flex:1"></span>' +
+        '<button class="ib big" data-act="vedit" aria-label="放进输入框修改">' + ic("pencil", 24) + '</button><button class="ib big go" data-act="vsend" aria-label="发送">' + ic("send", 24) + "</button></div>";
+    }
+  }
+
+  /* ---------- toast & input ---------- */
+  var ttimer = 0;
+  function toast(text, icon, spin) {
+    var el = $("toast"); el.hidden = false;
+    el.innerHTML = (spin ? '<i class="sp"></i>' : icon ? ic(icon, 18) : "") + "<span>" + esc(text) + "</span>";
+    clearTimeout(ttimer); ttimer = setTimeout(function () { el.hidden = true; }, 2200);
+  }
+  function autosize() { var t = $("ta"); t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 120) + "px"; }
+
+  document.addEventListener("click", function (e) {
+    var el = e.target.closest("[data-act]");
+    if (!el || el.disabled) return;
+    var f = A[el.dataset.act];
+    if (f) f(el.dataset, el, e);
+  });
+  document.addEventListener("input", function (e) {
+    if (e.target.id === "mq") { S.pick.q = e.target.value; $("mlist").innerHTML = modelList(); return; }
+    var k = e.target.dataset && e.target.dataset.k;
+    if (!k) return;
+    S.colors[S.scheme === "dark" ? "dark" : "light"][k] = e.target.value;
+    applyAppearance(true);
+    $("sw-" + k).style.background = e.target.value;
+    $("hex-" + k).textContent = e.target.value.toUpperCase();
+  });
+  $("ta").addEventListener("input", function () { autosize(); renderComposer(); });
+  $("ta").addEventListener("keydown", function (e) { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if ($("ta").value.trim()) A.send(); } });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") { if (S.voice) stopVoice(); else if (S.sheet) A.close(); } });
+
+  /* ---------- boot ---------- */
+  render();
+
+  var open = q.get("open");
+  if (open === "chat") A.open({ id: "s1" });
+  else if (open === "menu") A.type();
+  else if (open === "new") A.newsess();
+  else if (open === "project") { A.newsess(); A.pickproj({}, document.querySelector('[data-act=pickproj]')); }
+  else if (open === "chatmodel") { A.open({ id: "s1" }); A.pickmodel({}, document.querySelector("[data-act=pickmodel]")); }
+  else if (open === "focus") { A.newsess(); $("ta").focus(); }
+  else if (open === "model") { A.newsess(); A.pickmodel({}, document.querySelector('[data-act=pickmodel]')); }
+  else if (open === "device") A.opendev({ id: "d1" });
+  else if (open === "settings") A.settings();
+  else if (open === "colors") { A.settings(); $("colors").scrollIntoView(); }
+  else if (open === "add") { S.settings = true; S.sub = "add"; render(); }
+  else if (open === "voice") { A.open({ id: "s1" }); startVoice(); }
+})();
+</script>
+</body>
+</html>
