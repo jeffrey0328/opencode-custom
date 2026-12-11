@@ -1,5 +1,6 @@
 import type { SessionMessageInfo } from "@opencode/client/promise"
 import type { Conversation, Round } from "./overview"
+import type { Marker } from "./turn"
 
 const pageLimit = 200
 // Caps the subagents read per conversation across the whole tree, not per page. A conversation with more is cut short.
@@ -38,6 +39,15 @@ export function stepsFromMessages(
     if (message.type !== "assistant") return []
 
     return [{ sessionID, source, model: message.model.id, time: message.time, tokens: message.tokens }]
+  })
+}
+
+export function markersFromMessages(messages: readonly SessionMessageInfo[]): Marker[] {
+  return messages.flatMap((message): Marker[] => {
+    if (message.type === "user" || message.type === "synthetic") return [{ kind: "input", created: message.time.created }]
+    if (message.type === "idle") return [{ kind: "idle", created: message.time.created }]
+
+    return []
   })
 }
 
@@ -147,7 +157,7 @@ export async function loadConversation(input: {
   const reads = await mapLimit(
     sessions,
     readConcurrency,
-    (session) => readRounds(input.api, session.id, session.source, signal),
+    (session) => readMessages(input.api, session.id, session.source, signal),
     signal,
   )
 
@@ -157,7 +167,8 @@ export async function loadConversation(input: {
     id: input.root.id,
     title: input.root.title,
     updatedAt: Math.max(input.root.time.updated, ...children.map((child) => child.time.updated)),
-    rounds: reads.flat().toSorted((a, b) => a.time.created - b.time.created),
+    rounds: reads.flatMap((read) => read.rounds).toSorted((a, b) => a.time.created - b.time.created),
+    markers: reads.flatMap((read) => read.markers),
   }
 }
 
@@ -273,8 +284,9 @@ async function listChildren(api: Api, parentID: string, signal?: AbortSignal) {
   return children
 }
 
-async function readRounds(api: Api, sessionID: string, source: string | undefined, signal?: AbortSignal) {
+async function readMessages(api: Api, sessionID: string, source: string | undefined, signal?: AbortSignal) {
   const rounds: Round[] = []
+  const markers: Marker[] = []
   let cursor: string | undefined
 
   do {
@@ -283,8 +295,10 @@ async function readRounds(api: Api, sessionID: string, source: string | undefine
     const page = await api.message.list({ sessionID, limit: pageLimit, cursor }, { signal })
 
     rounds.push(...stepsFromMessages(page.data, sessionID, source))
+    // Only the conversation itself has turns; a subagent's prompt belongs to the turn that started it.
+    if (source === undefined) markers.push(...markersFromMessages(page.data))
     cursor = page.cursor.next ?? undefined
   } while (cursor !== undefined)
 
-  return rounds
+  return { rounds, markers }
 }

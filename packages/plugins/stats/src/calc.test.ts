@@ -282,3 +282,11 @@ test.each([
 ])("formats %d ms as %s", (ms, text) => {
   expect(formatDuration(ms)).toBe(text)
 })
+
+test("the rate counts from the first token, not from creation", () => {
+  const done = step({ created: 0, firstToken: 4000, streamed: 14_000, completed: 14_000 }, { tokens: tokens({ output: 600 }) })
+  const row = describeStep(done, 20_000)
+
+  expect(row.modelMs).toBe(14_000)
+  expect(row.tokensPerSecond).toBeCloseTo(60)
+})

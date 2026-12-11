@@ -29,7 +29,7 @@ A full page, "Conversation stats", covers every conversation the desktop app kno
 
 - Total time is from the round's creation to its completion, or to now while it runs.
 - Model time is from the creation to the end of the model's output (the streamed time), or to completion when there is no streamed time. Tool time is the rest, from the streamed time to completion.
-- Tokens per second is the generated tokens (output plus reasoning) divided by the model time. The overview divides the sum of tokens by the sum of model time over the finished rounds.
+- Tokens per second is the generated tokens (output plus reasoning) divided by the time from the first streamed token to the end of the output (from creation when the first-token time is not recorded), so the wait for the first token is not counted. The overview divides the sum of tokens by the sum of model time over the finished rounds.
 - Cache hit rate is the cache read divided by the whole input (input plus cache read and write).
 
 ## Build

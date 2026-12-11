@@ -1,11 +1,12 @@
-import { describeStep, isFinished, summarize, type Overview, type Step, type StepRow } from "./calc"
+import { isFinished, type Step } from "./calc"
+import { describeTurn, groupTurns, summarizeTurns, type Marker, type TurnOverview, type TurnRow } from "./turn"
 
 // One assistant message, with the session it came from. Subagent rounds carry `source`, like in the routed panel.
 export type Round = Step & { sessionID: string }
 
 // A root session with all its descendants. `updatedAt` is the family's last activity: the newest `time.updated` among
-// the root and every descendant.
-export type Conversation = { id: string; title?: string; updatedAt: number; rounds: Round[] }
+// the root and every descendant. `markers` are the prompts and idle markers of the root session, which bound its turns.
+export type Conversation = { id: string; title?: string; updatedAt: number; rounds: Round[]; markers: Marker[] }
 
 export type ConversationRow = {
   id: string
@@ -25,12 +26,12 @@ export type ConversationRow = {
   hitRate?: number
 }
 
-export type RoundRow = StepRow & { conversationID: string; shortID: string }
+export type RoundRow = TurnRow & { conversationID: string; shortID: string }
 
-export type AllOverview = Overview & { conversations: number }
+export type AllOverview = TurnOverview & { conversations: number }
 
 export function conversationRow(conversation: Conversation, now: number): ConversationRow {
-  const summary = summarize(conversation.rounds, now)
+  const summary = summarizeTurns(turnsOf(conversation), now)
   // Token totals come from finished rounds only; with none, they are unknown, not zero, as in a round's own cells.
   const measured = conversation.rounds.some(isFinished)
 
@@ -58,8 +59,8 @@ export function roundRows(conversations: readonly Conversation[], now: number): 
     .flatMap((conversation) => {
       const shortID = shortIDOf(conversation.id)
 
-      return conversation.rounds.map((round) => ({
-        ...describeStep(round, now),
+      return turnsOf(conversation).map((turn) => ({
+        ...describeTurn(turn, now),
         conversationID: conversation.id,
         shortID,
       }))
@@ -68,13 +69,15 @@ export function roundRows(conversations: readonly Conversation[], now: number): 
 }
 
 export function overviewOf(conversations: readonly Conversation[], now: number): AllOverview {
-  const rounds = conversations.flatMap((conversation) => conversation.rounds)
-
-  return { ...summarize(rounds, now), conversations: conversations.length }
+  return { ...summarizeTurns(conversations.flatMap(turnsOf), now), conversations: conversations.length }
 }
 
 export function orderConversations(conversations: readonly Conversation[]) {
   return conversations.toSorted((a, b) => b.updatedAt - a.updatedAt)
+}
+
+function turnsOf(conversation: Conversation) {
+  return groupTurns(conversation.rounds, conversation.markers)
 }
 
 function shortIDOf(id: string) {

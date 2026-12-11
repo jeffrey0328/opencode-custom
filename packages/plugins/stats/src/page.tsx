@@ -359,10 +359,8 @@ export default function StatsPage() {
                             <td>
                               <span class="oc-stats-cell-model">
                                 {row.model}
-                                <Show when={row.source}>
-                                  {(source) => (
-                                    <span class="oc-stats-source">{ctx.t("round.subagent", { name: source() })}</span>
-                                  )}
+                                <Show when={row.subagents > 0}>
+                                  <span class="oc-stats-source">{ctx.plural("turn.subagents", row.subagents)}</span>
                                 </Show>
                               </span>
                             </td>

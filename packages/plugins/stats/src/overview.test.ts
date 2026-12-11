@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
-import { summarize, type Tokens } from "./calc"
-import { conversationRow, orderConversations, overviewOf, roundRows, type Conversation, type Round } from "./overview"
+import type { Tokens } from "./calc"
+import { conversationRow, orderConversations, overviewOf, roundRows, type Conversation } from "./overview"
 
 function tokens(input: Partial<Tokens> & { read?: number; write?: number } = {}): Tokens {
   return {
@@ -19,6 +19,12 @@ function tokens(input: Partial<Tokens> & { read?: number; write?: number } = {})
 const conversationA: Conversation = {
   id: "conversation-0123456789",
   updatedAt: 30_000,
+  markers: [
+    { kind: "input", created: 0 },
+    { kind: "idle", created: 15_000 },
+    { kind: "input", created: 19_000 },
+    { kind: "idle", created: 26_000 },
+  ],
   rounds: [
     {
       sessionID: "root",
@@ -46,26 +52,30 @@ const conversationA: Conversation = {
 const conversationB: Conversation = {
   id: "ses_b",
   updatedAt: 5000,
+  markers: [
+    { kind: "input", created: 1000 },
+    { kind: "input", created: 2000 },
+  ],
   rounds: [
     { sessionID: "root", model: "m3", time: { created: 1000 } },
     { sessionID: "root", model: "m3", time: { created: 2000, completed: 4000 }, tokens: tokens({ output: 10 }) },
   ],
 }
 
-const empty: Conversation = { id: "empty", updatedAt: 1, rounds: [] }
+const empty: Conversation = { id: "empty", updatedAt: 1, markers: [], rounds: [] }
 
 const now = 100_000
 
-test("a conversation row sums its rounds, subagent rounds included", () => {
+test("a conversation row counts turns, with subagent rounds inside the turn that started them", () => {
   expect(conversationRow(conversationA, now)).toEqual({
     id: "conversation-0123456789",
     shortID: "23456789",
     lastActive: 30_000,
     model: "m1 +1",
-    rounds: 3,
+    rounds: 2,
     subRounds: 1,
     tokensPerSecond: 26,
-    totalMs: 17_000,
+    totalMs: 20_000,
     modelMs: 15_000,
     toolMs: 2000,
     input: 160,
@@ -109,6 +119,7 @@ test("the model label is the most used model, with a count of the other distinct
   const twoModels: Conversation = {
     id: "two",
     updatedAt: 0,
+    markers: [],
     rounds: [
       { sessionID: "two", model: "m2", time: { created: 1 } },
       { sessionID: "two", model: "m1", time: { created: 2 } },
@@ -122,6 +133,7 @@ test("a tie in the model count goes to the model used first", () => {
   const tied: Conversation = {
     id: "tied",
     updatedAt: 0,
+    markers: [],
     rounds: [
       { sessionID: "tied", model: "m2", time: { created: 1 } },
       { sessionID: "tied", model: "m1", time: { created: 2 } },
@@ -130,22 +142,22 @@ test("a tie in the model count goes to the model used first", () => {
   expect(conversationRow(tied, now).model).toBe("m2 +1")
 })
 
-test("round rows are newest first across conversations, with the conversation's short id", () => {
+test("turn rows are newest first across conversations, with the conversation's short id", () => {
   const rows = roundRows([conversationA, conversationB], now)
-  expect(rows.map((row) => row.createdAt)).toEqual([20_000, 12_000, 2000, 1000, 0])
-  expect(rows[1]).toMatchObject({
+  expect(rows.map((row) => row.createdAt)).toEqual([19_000, 2000, 1000, 0])
+  expect(rows[3]).toMatchObject({
     conversationID: "conversation-0123456789",
     shortID: "23456789",
-    source: "explore",
-    model: "m2",
-    tokensPerSecond: 20,
-    totalMs: 2000,
-    modelMs: 2000,
-    toolMs: 0,
-    input: 10,
-    generated: 40,
-    cacheRead: 90,
-    hitRate: 0.9,
+    model: "m1",
+    steps: 2,
+    subagents: 1,
+    tokensPerSecond: 24,
+    totalMs: 14_000,
+    modelMs: 10_000,
+    toolMs: 2000,
+    input: 110,
+    generated: 240,
+    cacheRead: 390,
   })
 })
 
@@ -158,19 +170,17 @@ test("a round without completed has no tokens, rate or hit rate", () => {
 })
 
 test("the overview of all conversations is the summary of all their rounds", () => {
-  const rounds: Round[] = [...conversationA.rounds, ...conversationB.rounds]
   const overview = overviewOf([conversationA, conversationB], now)
-  expect(overview).toEqual({ ...summarize(rounds, now), conversations: 2 })
   expect(overview.conversations).toBe(2)
-  expect(overview.rounds).toBe(5)
+  expect(overview.rounds).toBe(4)
   expect(overview.running).toBe(1)
   expect(overview.subRounds).toBe(1)
   expect(overview.input).toBe(160)
   expect(overview.generated).toBe(400)
   expect(overview.hitRate).toBeCloseTo(0.65)
   expect(overview.tokensPerSecond).toBeCloseTo(400 / 17)
-  expect(overview.totalMs).toBe(118_000)
-  expect(overview.avgMs).toBe(23_600)
+  expect(overview.totalMs).toBe(121_000)
+  expect(overview.avgMs).toBe(30_250)
 })
 
 test("empty input has no rows, no rate and no average", () => {
@@ -194,6 +204,7 @@ test("a conversation with only a running round has no token figures, as its roun
   const running: Conversation = {
     id: "conversation-running1",
     updatedAt: 5_000,
+    markers: [{ kind: "input", created: 1_000 }],
     rounds: [{ sessionID: "root", model: "m1", time: { created: 1_000 } }],
   }
   const row = conversationRow(running, 4_000)
@@ -209,7 +220,7 @@ test("a conversation with only a running round has no token figures, as its roun
 })
 
 test("a conversation with no rounds has no token figures and no rate", () => {
-  const row = conversationRow({ id: "conversation-empty000", updatedAt: 0, rounds: [] }, 0)
+  const row = conversationRow({ id: "conversation-empty000", updatedAt: 0, markers: [], rounds: [] }, 0)
 
   expect(row.rounds).toBe(0)
   expect(row.input).toBeUndefined()
@@ -224,6 +235,10 @@ test("a conversation with a finished round reports its token totals alongside a 
   const mixed: Conversation = {
     id: "conversation-mixed0000",
     updatedAt: 10_000,
+    markers: [
+      { kind: "input", created: 0 },
+      { kind: "input", created: 5000 },
+    ],
     rounds: [
       {
         sessionID: "root",
