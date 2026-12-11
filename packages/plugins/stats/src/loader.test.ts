@@ -8,6 +8,7 @@ import {
   loadConversation,
   loadConversations,
   mapLimit,
+  markersFromMessages,
   stepsFromMessages,
 } from "./loader"
 import type { Conversation } from "./overview"
@@ -522,7 +523,7 @@ test("a map that starts already aborted runs nothing and returns nothing", async
 })
 
 test("the record cache returns a conversation only while its stamp matches", () => {
-  const conversation: Conversation = { id: "root", updatedAt: 900, rounds: [] }
+  const conversation: Conversation = { id: "root", updatedAt: 900, markers: [], rounds: [] }
   const cache = createRecordCache()
 
   expect(cache.get("root", "900")).toBeUndefined()
@@ -532,4 +533,10 @@ test("the record cache returns a conversation only while its stamp matches", () 
   expect(cache.get("root", "900")).toBe(conversation)
   expect(cache.get("root", "901")).toBeUndefined()
   expect(createRecordCache().get("root", "900")).toBeUndefined()
+})
+
+test("a conversation's prompts become markers, and a subagent's do not", () => {
+  expect(markersFromMessages([user("u1", 10, "hello"), assistant("a1", 20, "m1", 30)])).toEqual([
+    { kind: "input", created: 10 },
+  ])
 })

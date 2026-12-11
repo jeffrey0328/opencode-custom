@@ -92,9 +92,12 @@ export function roundTimes(step: Step, now: number) {
   const modelEnd = step.time.streamed ?? end
   const modelMs = modelEnd === undefined ? undefined : modelEnd - step.time.created
 
-  if (step.time.streamed === undefined) return { totalMs, modelMs, toolMs: 0 }
+  // The rate counts from the first streamed token, so the wait for it is not divided into the output rate.
+  const rateMs = modelEnd === undefined ? undefined : modelEnd - (step.time.firstToken ?? step.time.created)
 
-  return { totalMs, modelMs, toolMs: end === undefined ? undefined : end - step.time.streamed }
+  if (step.time.streamed === undefined) return { totalMs, modelMs, rateMs, toolMs: 0 }
+
+  return { totalMs, modelMs, rateMs, toolMs: end === undefined ? undefined : end - step.time.streamed }
 }
 
 export function tokensPerSecond(generated: number, ms: number | undefined) {
@@ -155,7 +158,7 @@ export function describeStep(step: Step, now: number): StepRow {
     cacheRead: tokens.cache.read,
     cacheWrite: tokens.cache.write,
     hitRate: cacheHitRate(tokens),
-    tokensPerSecond: tokensPerSecond(generatedTokens(tokens), times.modelMs),
+    tokensPerSecond: tokensPerSecond(generatedTokens(tokens), times.rateMs),
   }
 }
 
@@ -172,7 +175,7 @@ export function summarize(steps: Step[], now: number): Overview {
   }
 
   const timed = finished.flatMap((step) => {
-    const ms = roundTimes(step, now).modelMs
+    const ms = roundTimes(step, now).rateMs
 
     if (ms === undefined || ms <= 0) return []
 

@@ -1,10 +1,11 @@
-import { createMemo, createSignal, For, mapArray, onCleanup, Show } from "solid-js"
+import { createMemo, createSignal, Index, mapArray, onCleanup, Show } from "solid-js"
 import type { SessionMessageAssistant } from "@opencode/client/promise"
 import { createKeyed, usePlugin, type MountedSession } from "@opencode/plugin/gui"
 import { Card } from "./card"
-import { describeStep, summarize, type Activity, type Phase, type Step, type StepRow } from "./calc"
+import { isRunning, type Activity, type Phase, type Step } from "./calc"
 import { createStatsFormatter } from "./format"
 import { descendantsOf } from "./tree"
+import { describeTurn, groupTurns, summarizeTurns, type Marker, type TurnRow } from "./turn"
 
 export default function SessionStatsTab(props: { session: MountedSession }) {
   const ctx = usePlugin()
@@ -36,12 +37,19 @@ export default function SessionStatsTab(props: { session: MountedSession }) {
     },
   )
 
-  // One memo per session and per message, so a round's work reruns only when that round changes.
+  // One memo per session and per message, so a round's work reruns only when that round changes. Only the routed
+  // session's prompts and idle markers bound turns.
   const perSession = mapArray(ids, (id) => {
     const messages = createMemo(() => props.session.server.data.session.message.list(id))
 
     return mapArray(messages, (message) =>
-      createMemo(() => {
+      createMemo((): { step: Step } | { marker: Marker } | undefined => {
+        if (id === props.session.id && (message.type === "user" || message.type === "synthetic"))
+          return { marker: { kind: "input", created: message.time.created } }
+
+        if (id === props.session.id && message.type === "idle")
+          return { marker: { kind: "idle", created: message.time.created } }
+
         if (message.type !== "assistant") return undefined
 
         const data = props.session.server.data
@@ -49,24 +57,25 @@ export default function SessionStatsTab(props: { session: MountedSession }) {
         const source = id === props.session.id ? undefined : (info?.agent ?? info?.title ?? "subagent")
         const running = data.session.status(id) === "running" && message.time.completed === undefined
 
-        return { ...stepOf(message), source, running }
+        return { step: { ...stepOf(message), source, running } }
       }),
     )
   })
 
-  const steps = createMemo(() =>
-    perSession()
-      .flatMap((session) =>
-        session().flatMap((entry) => {
-          const step = entry()
-
-          return step ? [step] : []
-        }),
-      )
-      .toSorted((a, b) => a.time.created - b.time.created),
+  const entries = createMemo(() =>
+    perSession().flatMap((session) => session().flatMap((entry) => entry() ?? [])),
   )
 
-  const running = createMemo(() => steps().some((step) => step.running))
+  const steps = createMemo(() => entries().flatMap((entry) => ("step" in entry ? [entry.step] : [])))
+
+  const turns = createMemo(() =>
+    groupTurns(
+      steps(),
+      entries().flatMap((entry) => ("marker" in entry ? [entry.marker] : [])),
+    ),
+  )
+
+  const running = createMemo(() => steps().some(isRunning))
 
   // A running compaction is always among the newest messages, so only the last 20 of each session are read.
   const compacting = createMemo(() =>
@@ -85,11 +94,13 @@ export default function SessionStatsTab(props: { session: MountedSession }) {
     onCleanup(() => clearInterval(timer))
   })
 
-  const rows = mapArray(steps, (step) => createMemo(() => describeStep(step, step.running ? now() : 0)))
+  const ordered = createMemo(() =>
+    turns()
+      .map((turn) => describeTurn(turn, turn.steps.some(isRunning) ? now() : 0))
+      .toReversed(),
+  )
 
-  const ordered = createMemo(() => rows().toReversed())
-
-  const overview = createMemo(() => summarize(steps(), now()))
+  const overview = createMemo(() => summarizeTurns(turns(), now()))
 
   // The latest round's completed (or created) time, or the live clock while a round runs.
   const clockAt = createMemo(() => {
@@ -138,12 +149,12 @@ export default function SessionStatsTab(props: { session: MountedSession }) {
     return ctx.t("phase.waiting")
   }
 
-  const RoundCard = (cardProps: { row: StepRow }) => (
+  const RoundCard = (cardProps: { row: TurnRow }) => (
     <div classList={{ "oc-stats-round": true, "oc-stats-round-live": cardProps.row.running }}>
       <div class="oc-stats-round-head">
         <div class="oc-stats-round-id">
-          <Show when={cardProps.row.source}>
-            {(source) => <span class="oc-stats-source">{ctx.t("round.subagent", { name: source() })}</span>}
+          <Show when={cardProps.row.subagents > 0}>
+            <span class="oc-stats-source">{ctx.plural("turn.subagents", cardProps.row.subagents)}</span>
           </Show>
           <Show when={cardProps.row.phase}>
             {(phase) => (
@@ -236,7 +247,7 @@ export default function SessionStatsTab(props: { session: MountedSession }) {
             <span class="oc-stats-mono oc-stats-muted">{formatter().clock(clockAt())}</span>
           </div>
           <Show when={ordered().length > 0} fallback={<div class="oc-stats-muted">{ctx.t("rounds.empty")}</div>}>
-            <For each={ordered()}>{(row) => <RoundCard row={row()} />}</For>
+            <Index each={ordered()}>{(row) => <RoundCard row={row()} />}</Index>
           </Show>
         </div>
       </div>
