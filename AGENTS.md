@@ -11,13 +11,13 @@
 - After any change that affects what the user sees or does in the UI (`packages/app`, `packages/ui`, `packages/session-ui`, `packages/gui-plugins`, `packages/desktop`, TUI), record a short video of the changed flow and give the user its path before reporting the change done.
 - Record from a Lab story or the dev app with `jeffrey-agent-toolbox-skill` (browser capture). Show the start state, the action, and the result.
 
-## Local desktop updates
+## Desktop updates
 
-- Ship desktop changes to the running app only through the local update feed: from `packages/desktop`, run `bun run publish:local` (Windows x64). The installed app picks the build up through its existing updater.
-- That script builds a same-version `latest`-channel CLI, packs the desktop, then launches the unpacked app in an isolated home until its own background service answers. Do not skip those steps or set `OPENCODE_CHANNEL=prod` for this feed.
+- To publish, run `bun run ship` from `packages/desktop` (Windows x64), after the work is committed, merged and pushed. It publishes to the update site, which keeps only the latest package, and to GitHub releases, which keep every version. It reads both back and cleans up after the build. The installed app picks the build up through its existing updater.
+- The build inside it makes a same-version `latest`-channel CLI, packs the desktop, then launches the unpacked app in an isolated home until its own background service answers. Do not skip those steps or set `OPENCODE_CHANNEL=prod` for this feed.
 - Keep packaging and unpacked-app testing isolated from the user's installed app, running background service, sign-in state, and conversation data. If an operation may affect any of them and cannot be isolated, explain the expected impact and wait for the user's explicit approval before proceeding.
 - Do not ask the user to restart the live desktop app or background service in order to pick up workspace code.
-- Publishing to the local update feed only makes the update available. The user initiates installation by clicking the update action in the installed app.
+- Publishing only makes the update available. The user initiates installation by clicking the update action in the installed app.
 
 ## Live TUI Testing
 

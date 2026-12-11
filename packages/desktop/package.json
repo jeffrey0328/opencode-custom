@@ -19,6 +19,7 @@
     "pack": "bun run script/pack.ts",
     "publish:local": "bun run script/publish-local.ts",
     "publish:site": "bun run script/publish-site.ts",
+    "ship": "bun run script/ship.ts",
     "preview": "electron-vite preview"
   },
   "main": "./out/main/index.js",
