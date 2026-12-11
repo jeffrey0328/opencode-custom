@@ -3,6 +3,7 @@ import { useDialog } from "@opencode/ui/context/dialog"
 import { Button } from "@opencode/ui/button"
 import { DialogFooter, DialogHeader, DialogTitleGroup, Dialog } from "@opencode/ui/dialog"
 import { prefersReducedMotion } from "@opencode/ui/motion"
+import { createMediaQuery } from "@solid-primitives/media"
 import { hashKey, onlineManager, useQuery, useQueryClient } from "@tanstack/solid-query"
 import {
   type Accessor,
@@ -22,6 +23,7 @@ import { useGlobal } from "@/runtime/server/runtime"
 import { sessionHasOpenTab, useTabs } from "@/shell/tabs/tabs"
 import { errorMessage } from "@/shell/layout/helpers"
 import { useSessionTabAvatarState } from "@/shell/layout/project-avatar-state"
+import { sessionPendingCount } from "@/session/requests/pending"
 import { sessionTreeIDs } from "@/session/requests/session-request-tree"
 import { pathKey } from "@/workspaces/path-key"
 import { createSessionExporter } from "@/session/commands/export-session"
@@ -68,6 +70,7 @@ export function createHomeSessionsController(home: HomeController) {
   const dialog = useDialog()
   const language = useLanguage()
   const platform = usePlatform()
+  const mobile = createMediaQuery("(max-width: 767px)")
   const queryClient = useQueryClient()
   const global = useGlobal()
 
@@ -507,9 +510,15 @@ export function createHomeSessionsController(home: HomeController) {
         // Commit cache/project changes with navigation instead of rebuilding
         // the outgoing Home list before leaving it.
         void startTransition(() => {
-          const tab = tabs.addSessionTab({ server: connKey, sessionId: session.id })
+          // A phone shows the conversation and leaves again; it keeps no tab for it.
+          if (mobile() && !options?.background) {
+            tabs.previewSession({ server: connKey, sessionId: session.id })
+          } else {
+            const tab = tabs.addSessionTab({ server: connKey, sessionId: session.id })
 
-          if (!options?.background) tabs.select(tab)
+            if (!options?.background) tabs.select(tab)
+          }
+
           // Keep the canonical record's server times: the list row may carry a local send bump.
           ctx.data.session.remember(ctx.data.session.get(session.id) ?? session)
 
@@ -624,8 +633,16 @@ export function HomeSessionStatusController(props: {
   server: ServerConnection.Key
   record: HomeSessionRecord
   isOpenTab: (record: HomeSessionRecord) => boolean
-  render: (state: { unread: Accessor<boolean>; loading: Accessor<boolean>; open: Accessor<boolean> }) => JSX.Element
+  render: (state: {
+    unread: Accessor<boolean>
+    loading: Accessor<boolean>
+    open: Accessor<boolean>
+    /** Requests in this session waiting on you. */
+    pending: Accessor<number>
+  }) => JSX.Element
 }) {
+  const global = useGlobal()
+
   const avatar = useSessionTabAvatarState(
     () => props.server,
     () => props.record.session.id,
@@ -638,5 +655,10 @@ export function HomeSessionStatusController(props: {
     unread: avatar.unread,
     loading: avatar.loading,
     open: () => props.isOpenTab(props.record),
+    pending: () => {
+      const data = global.serverCtx(props.server)?.data
+
+      return data ? sessionPendingCount(data, props.record.session.id) : 0
+    },
   })
 }

@@ -81,7 +81,7 @@
 }
 
 @media (hover: hover) {
-  [data-titlebar-tab]:not(:where([data-slot="mobile-tabs-drawer"] *)):is(:hover, :has(:focus-visible))
+  [data-titlebar-tab]:is(:hover, :has(:focus-visible))
     [data-slot="tab-close"]:has(> button) [data-slot="tab-status"] {
     opacity: 0;
   }
@@ -136,7 +136,7 @@
   margin-block: auto;
 }
 
-[data-titlebar-tab]:not(:where([data-slot="mobile-tabs-drawer"] *)):is(
+[data-titlebar-tab]:is(
     :hover,
     :has(> [data-slot="tab-link"]:focus-visible)
   ):not([data-state="pressed"]):not([data-dragging="true"]):not([data-editing="true"]) {

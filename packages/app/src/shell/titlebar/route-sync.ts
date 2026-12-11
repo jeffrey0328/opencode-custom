@@ -1,3 +1,4 @@
+import { createMediaQuery } from "@solid-primitives/media"
 import { createEffect, createMemo, createSignal, onCleanup, untrack } from "solid-js"
 import { useLayout } from "@/shell/state/layout"
 import { useGlobal } from "@/runtime/server/runtime"
@@ -25,6 +26,7 @@ export function createRouteTabSync() {
   const tabs = useTabs()
   const projectNavigation = useProjectNavigation()
   const settings = useSettings()
+  const mobile = createMediaQuery("(max-width: 767px)")
   const [routeState, setRouteState] = createSignal(INITIAL_ROUTE_TAB_STATE)
   const lookups = new Map<number, { controller: AbortController; timer: ReturnType<typeof setTimeout> }>()
 
@@ -183,7 +185,7 @@ export function createRouteTabSync() {
               ? route.sessionId
               : ctx && cachedRootID(route.sessionId, (id) => ctx.data.session.get(id)),
         serverReady: !!ctx,
-        addsTabs: settings.appearance.conversationSidebar() || settings.appearance.tabLayout() !== "inbox",
+        addsTabs: !mobile() && (settings.appearance.conversationSidebar() || settings.appearance.tabLayout() !== "inbox"),
       },
     })
   })

@@ -90,11 +90,6 @@ export function HomeView(props: {
         bg-v2-background-bg-base shadow-[var(--v2-elevation-raised)]
       `}
     >
-      <Show when={mobile() && !props.projectScope}>
-        <div class="relative z-40 -mb-3 shrink-0 px-3 pt-3">
-          <HomeProjects projects={props.projects} scroll={scroll} dropdown />
-        </div>
-      </Show>
       <div class="relative flex min-h-0 flex-1 flex-col">
         <ScrollView
           class="isolate min-h-0 flex-1 [container-type:size]"

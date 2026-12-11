@@ -900,6 +900,11 @@ export const dict = {
   "common.copied": "Copied",
 
   "titlebar.tabs": "Tabs",
+  "titlebar.mobile.back": "Back to conversations",
+  "titlebar.mobile.devices": "Choose a device",
+  "titlebar.mobile.cloud": "Cloud devices (not available yet)",
+  "titlebar.mobile.pending.one": "{{count}} request waiting for you",
+  "titlebar.mobile.pending.other": "{{count}} requests waiting for you",
 
   "common.closeTab": "Close tab",
   "common.closeOtherTabs": "Close other tabs",
