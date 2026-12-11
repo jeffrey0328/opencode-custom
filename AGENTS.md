@@ -1,5 +1,5 @@
 - When a conversation starts in this repository, sync this checkout per jeffrey-agent-workflow-skill § Start of conversation before using these rules.
-- This fork's trunk is `main` on remote `origin`. Push this fork to `origin`. Agent base branch is `opencode/main`. Git, pull requests and merges for work that stays in this fork follow jeffrey-agent-workflow-skill § Git workflow.
+- This fork's trunk is `main` on remote `origin`. Push this fork to `origin`. Git, pull requests and merges for work that stays in this fork follow jeffrey-agent-workflow-skill § Git workflow.
 - After changing the public Protocol or Server `HttpApi`, run `bun run generate` from `packages/client`. Do not edit generated client files directly.
 - Keep runtime dependencies directed from Schema to Core and Protocol, then from Core and Protocol to Server. Client runtime code may depend on Schema and Protocol but never Core or Server; `sdk` composes Client, Core, and Server.
 - This repository does not use Changesets. Do not add `.changeset` files; follow the existing release workflow instead.
