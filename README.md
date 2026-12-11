@@ -14,7 +14,7 @@
 
 - 会话侧栏与对话布局
 - 可折叠的模型分组
-- 电脑端使用本仓库的私有发布页，可通过本机更新目录迁移，不走官方更新
+- 电脑端使用自建更新站更新，不走官方更新；GitHub 发布页保存历史安装包
 
 改动推到本仓库远程 `origin` 的主干 `main`，不推到官方远程。
 
@@ -38,16 +38,22 @@ bun run dev:web
 
 ## 打包
 
-在 Windows x64 上构建安装包并通过隔离启动检查：
+在 Windows x64 上发布新版本（需先提交、合并并推送）：
 
 ```bash
 cd packages/desktop
-bun run publish:local
+bun run ship --notes-file <更新说明.md>
 ```
 
-该命令把安装包和 `latest.yml` 写入 `%LOCALAPPDATA%\ai.opencode.desktop\local-updates`。旧版可从这里安装过渡版。远程发布时，把这两个文件一起上传到 [本仓库的发布页](https://github.com/jeffrey0328/opencode-custom/releases)，并将该发布标为最新正式发布。
+- 版本号就是 `packages/desktop/package.json` 的 `version`，只有数字（如 `2.4.6`），必须比更新站现在的版本高；发布前先把所有包升到同一个版本。
+- `--notes-file` 是手写的更新说明（Markdown），会成为 GitHub 发布页的说明；没有说明不能发布。
+- 构建的安装包 `opencode-<版本>.exe` 先通过隔离启动检查，再上传到自建更新站（站上只保留最新安装包）。应用从更新站的 `latest.yml` 判断是否有新版本。
+- 同时在 [本仓库的发布页](https://github.com/jeffrey0328/opencode-custom/releases) 创建 `v<版本>` 发布，只放安装包，用来保存历史版本，不放 `latest.yml`。
+- 更新站的服务器信息写在 `packages/desktop/script/local.md`（不提交），可参照 `local.example.md` 填写。
 
-装上支持远程更新的本地通道版（版本号带 `-local.`）后，在每台电脑的 `%LOCALAPPDATA%\ai.opencode.desktop\update-github-token` 放入一个仅授权读取本仓库内容的细粒度访问令牌。更新器在应用启动时读取该文件；没有令牌时继续检查本机更新目录。令牌单独保存，不随安装包分发。
+本机开发调试可用 `bun run publish:local`：它把安装包和 `latest.yml` 写入 `%LOCALAPPDATA%\ai.opencode.desktop\local-updates`，版本号带 `-local.<时间戳>`，不上线。
+
+应用启动时按以下顺序选更新源：`update-feed-url` 文件里的更新站地址，其次 `update-github-token` 文件里的只读令牌（读取本仓库私有发布页），最后是本机更新目录。这些文件都在 `%LOCALAPPDATA%\ai.opencode.desktop`，单独保存，不随安装包分发。
 
 根目录的 `bun run pack` 是给上游 npm 包用的，不是本仓库电脑端的发布方式。
 

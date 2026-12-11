@@ -14,7 +14,7 @@ It keeps local customizations on top of the upstream code, mainly:
 
 - Conversation sidebar and conversation layout
 - Collapsible model groups
-- Desktop updates only through the local update feed, not the official updater
+- Desktop updates come from a self-hosted update site, not the official updater; GitHub releases keep the installer history
 
 Changes are pushed to trunk `main` on remote `origin` (this repository), not to the official remote.
 
@@ -38,16 +38,22 @@ bun run dev:web
 
 ## Package
 
-Build and verify the Windows x64 installer with an isolated startup check:
+Ship a new Windows x64 version (commit, merge and push first):
 
 ```bash
 cd packages/desktop
-bun run publish:local
+bun run ship --notes-file <release-notes.md>
 ```
 
-This writes the installer and `latest.yml` to `%LOCALAPPDATA%\ai.opencode.desktop\local-updates`, where older builds can pick up the migration build. For remote distribution, upload both files to the [private repository releases](https://github.com/jeffrey0328/opencode-custom/releases) and mark the release as the latest regular release.
+- The version is exactly `version` in `packages/desktop/package.json`, digits only (for example `2.4.6`), and must be higher than the version the update site serves. Bump every package to the same version before shipping.
+- `--notes-file` is a hand-written Markdown file that becomes the GitHub release notes. Shipping is refused without it.
+- The installer `opencode-<version>.exe` passes an isolated startup check, then is uploaded to the self-hosted update site, which keeps only the newest installer. The app reads `latest.yml` on the site to find updates.
+- A `v<version>` release is also created on the [repository releases](https://github.com/jeffrey0328/opencode-custom/releases) with the installer only, as history. It does not carry `latest.yml`.
+- The site's server details live in `packages/desktop/script/local.md` (not committed); copy `local.example.md` to fill them in.
 
-After installing a remote-capable local-channel build (its version contains `-local.`), place a fine-grained access token with read access to this repository's contents in `%LOCALAPPDATA%\ai.opencode.desktop\update-github-token` on each computer. The updater reads it at startup and uses the local directory when no token is present. The token is kept separate from the installer.
+For local development, `bun run publish:local` writes the installer and `latest.yml` to `%LOCALAPPDATA%\ai.opencode.desktop\local-updates` with a `-local.<timestamp>` version. It is never shipped.
+
+At startup the app picks its update source in this order: the site URL in `update-feed-url`, then the read-only token in `update-github-token` (reads this repository's private releases), then the local update directory. These files live in `%LOCALAPPDATA%\ai.opencode.desktop`, are kept separate, and are not shipped with the installer.
 
 Root `bun run pack` is for upstream npm packages, not how this repository ships the desktop app.
 
