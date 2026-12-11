@@ -8,6 +8,29 @@
 - 下一步：写发布说明后执行 `bun run ship`；发布后给这台电脑写 `update-feed-url`、把令牌文件改名停用并重启一次应用，之后从更新站更新。另有 `packages/plugins/stats` 的版本还是 `0.0.0`，没有跟着升到 2.4.6，待定是否对齐。
 - 涉及：`packages/gui-plugins/src/updater/local-feed.ts`、`local-feed.test.ts`、`DEVLOG.md`。
 
+- 改了什么（18:15 到 18:44，直接推到主干）：版本号升到 2.4.6（34 个 `package.json` 同步）；发版改为纯数字版本号，发布版本就是 `packages/desktop/package.json` 的 `version`，必须比更新站现在的版本高，安装包叫 `opencode-<版本>.exe`；`bun run ship` 必须带 `--notes-file`（手写发布说明），没有说明不能发布；GitHub 发布页现在只放安装包，不放 `latest.yml`，应用从更新站的 `latest.yml` 判断新版本；`publish:local` 的开发构建仍带 `-local.<时间戳>`，不上线。两份 README 同步写了发布流程和更新源顺序，随后去掉了对 `opencode/main` 基线分支的描述。
+- 为何：提交说明没写原因，这里不替它补。
+- 现状：中间有一对提交先停止跟踪 `.opencode` 又在一分钟后撤回，最终没有变化。更新器里判断本地渠道的版本号写法当时没有跟着改，这是后面 PR #26 修的那处缺陷。
+- 涉及：`AGENTS.md`、`packages/desktop/README.md`、`packages/desktop/script/publish-site.ts`、`release-build.ts`、`ship.ts`、`README.md`、`README-EN.md`，以及所有包的 `package.json`。
+
+- 改了什么（16:19，PR #25）：新增 `bun run ship`，在 `packages/desktop` 下一条命令把当前提交发布到自建更新站（只留最新安装包）和 GitHub 发布页（保留全部历史版本），两边都回读验证，并清理构建残留（`bun.lock` 的行尾差异、`packages/cli/.bun-cache/`、临时目录）。`AGENTS.md` 的发布规则同步改为用 `ship`。
+- 为何：发版要同时到更新站和 GitHub，之前靠人分两步做。
+- 涉及：`packages/desktop/script/ship.ts`、`packages/desktop/package.json`、`AGENTS.md`。
+
+- 改了什么（16:10，PR #24）：`AGENTS.md` 规定本地检查（`bun run check`、GUI 包的 `lint:changed`、所改区域的测试）通过后即可合并，不等 GitHub CI。
+- 为何：这个仓库的 `check-standards` 和 `check-compliance` 会去读它没有的 `dev` 分支，总是失败，`unit (linux)` 一直停在等待。
+- 涉及：`AGENTS.md`。
+
+- 改了什么（16:08，PR #23）：权限和提问改为先选再确认。单选题点选或按数字键不再直接提交；权限卡片把「允许一次」「始终允许」「拒绝」列成选项，由一个「确认」按钮提交。同一个 PR 里统计扩展的输出速度改为从第一个字开始算，不含等待首字的时间；会话的统计页签按轮次分组，以用户提问和空闲标记为界。`AGENTS.md` 新增规则：影响界面的改动要录一段短视频并给出路径。
+- 涉及：`packages/app/src/session/requests/session-permission-dock.tsx`、`session-question-dock-classic.tsx`、`packages/session-ui/src/components/message-part.css`、对应的 e2e 与组件测试、`packages/plugins/stats/src/*`（新增 `turn.ts`）、`AGENTS.md`。
+
+- 改了什么（09:24，PR #22）：`AGENTS.md` 不再写「agent 基线分支是 `opencode/main`」，主干只说 `main`。
+- 涉及：`AGENTS.md`。
+
+- 改了什么（08:21，PR #20，4 个提交）：① GUI 插件页：插件可注册一个 `Page` 和带 `page` 的标题栏按钮，由宿主负责打开、按下态、切换和返回，路由为 `/plugin/<插件>/<页面>`，对话侧栏里现在也会显示插件的标题栏按钮；没有插件提供页面时不起作用，所以没加开关。② 删除内置的 `context` 插件及其测试和引用。③ 新增内置技能 `extend`（一个 Markdown 文件，讲清所有不改应用就能扩展 OpenCode 的方式），带一条测试，在它写的 GUI 模块列表与 `modules.ts` 不一致时失败，并在 `AGENTS.md` 加规则要求保持它不过期。④ 新增 `packages/plugins/stats`：非原生扩展，每个对话有侧栏面板，另有全部对话的总览页（默认最新 50 个，可看全部），只显示真实数值。
+- 现状：PR 里写的验证是 `bun run check` 38 项通过、统计包 88 个测试通过、隔离环境里用 58 个伪造对话核对总览页数字与独立算出的结果一致；当时本机 `lint:changed` 没能跑，改跑了 oxlint 和 gui-plugins 的 ast-grep 扫描。
+- 涉及：`packages/plugin/src/gui/*`、`packages/app/src/runtime/plugin/*`、`packages/core/src/plugin/skill/extend.md`、`packages/plugins/stats/*`。
+
 ## 2026-12-10
 
 - 改了什么：T12「草稿上的浏览器面板」实机验证通过并修好一个缺陷，等你验收。草稿的新建标签页现在有完整的浏览器栏，输入网址能真的打开网页（实测打开 example.com，标签页出现页面自己的标题「Example Domain」，地址栏为 `https://example.com/`）。同时新建对话页侧边区的功能开关改成所有版本默认开启，你仍可在配置里把它关掉。
