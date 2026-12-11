@@ -62,4 +62,3 @@ Root `bun run pack` is for upstream npm packages, not how this repository ships 
 | Branch | Role |
 | --- | --- |
 | `main` | Trunk |
-| `opencode/main` | Base branch for the current agent app |

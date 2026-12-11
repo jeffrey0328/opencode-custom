@@ -62,4 +62,3 @@ bun run ship --notes-file <更新说明.md>
 | 分支 | 用途 |
 | --- | --- |
 | `main` | 主干 |
-| `opencode/main` | 当前应用的基线分支 |
