@@ -383,6 +383,8 @@ test.describe("touch keyboard", () => {
     const mock = createQueueMock([])
     const view = await openQueue(page, mock, "steer")
     const bar = page.locator('[data-slot="composer-touch-bar"]')
+    const delivery = page.getByRole("button", { name: "Follow-up behavior", exact: true })
+    const send = bar.locator('[data-action="composer-submit"]')
     const stop = bar.getByRole("button", { name: "Stop", exact: true })
 
     const interrupted = page.waitForRequest((request) =>
@@ -397,13 +399,19 @@ test.describe("touch keyboard", () => {
     await view.input.press("Enter")
     await view.input.pressSequentially("then the tests")
     expect(mock.prompts).toEqual([])
-    await bar.getByRole("button", { name: "Queue", exact: true }).tap()
+    await expect(delivery).toHaveText("Queue")
+    await expect(bar.locator('[data-action="composer-alternate-delivery"]')).toHaveCount(0)
+    await send.tap()
     await expect
       .poll(() => mock.prompts.map((prompt) => [prompt.delivery, prompt.text]))
       .toEqual([["queue", "check the logs\nthen the tests"]])
 
     await view.input.fill("use the staging database")
-    await bar.getByRole("button", { name: "Steer", exact: true }).tap()
+    await delivery.tap()
+    await page.getByRole("menuitemradio", { name: "Send directly" }).tap()
+    await expect(delivery).toHaveText("Send directly")
+    await expect(view.input).toHaveText("use the staging database")
+    await send.tap()
     await expect
       .poll(() => mock.prompts.map((prompt) => [prompt.delivery, prompt.text]))
       .toEqual([
@@ -412,11 +420,24 @@ test.describe("touch keyboard", () => {
       ])
     await expect(view.input).toBeEmpty()
 
-    // Editing a queued prompt: the primary action puts it back in the queue, the other steers it.
+    await page.reload()
+    await expect(delivery).toHaveText("Send directly")
+    // Saving a queued edit keeps its place even when new prompts steer.
     await view.rows.filter({ hasText: "check the logs" }).locator('[data-action="session-queue-edit"]').tap()
     await expect(view.input).toHaveText(/check the logs/)
-    await expect(bar.locator('[data-action="composer-alternate-delivery"]')).toHaveText("Steer")
-    await expect(bar.locator('[data-action="composer-submit"]')).toHaveText("Queue")
+    await view.input.fill("check the server logs")
+    await send.tap()
+    await expect(view.rows).toHaveText([/check the server logs/])
+    await expect(delivery).toHaveText("Send directly")
+
+    await delivery.tap()
+    await page.getByRole("menuitemradio", { name: "Queue", exact: true }).tap()
+    await view.input.fill("run the checks first")
+    await send.tap()
+    const next = view.rows.filter({ hasText: "run the checks first" })
+    await next.getByRole("button", { name: "Steer", exact: true }).tap()
+    await expect(view.rows).toHaveText([/check the server logs/])
+    await expect.poll(() => mock.changes.at(-1)).toEqual({ inboxID: mock.prompts.at(-1)?.id, action: "steer" })
   })
 })
 

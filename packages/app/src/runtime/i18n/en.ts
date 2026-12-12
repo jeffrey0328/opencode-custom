@@ -824,6 +824,7 @@ export const dict = {
   "session.queue.steer": "Steer",
   "session.queue.first": "Queue first",
   "session.queue.send": "Send",
+  "session.queue.direct": "Send directly",
   "session.queue.steerTooltip": "Send without interrupting",
   "session.queue.remove": "Remove",
   "session.queue.undo": "Undo",

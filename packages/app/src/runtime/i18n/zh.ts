@@ -750,6 +750,7 @@ export const dict = {
   "session.queue.count.other": "{{count}} 个已排队",
   "session.queue.steer": "引导",
   "session.queue.send": "发送",
+  "session.queue.direct": "直接发送",
   "session.queue.steerTooltip": "发送但不中断",
   "session.queue.remove": "移除",
   "session.queue.reorder": "重新排列已排队的提示词",
