@@ -164,6 +164,8 @@ function HomeLab(props: HomeArgs) {
     session: {
       server: () => server.key,
       canCreate: () => visible().length > 0 && state.scenario !== "offline",
+      newSessionProject: home.project.newSession,
+      createIn: (directory) => setActivity(`New session in ${directory}`),
       showProjectName: () => !selected(),
       lookup: async (id) => records().find((record) => record.session.id === id),
       create: home.project.openNewSession,

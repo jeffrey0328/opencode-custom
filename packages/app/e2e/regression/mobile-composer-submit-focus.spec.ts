@@ -81,8 +81,5 @@ async function openSubmitSession(page: Page, width: number, direction: "ltr" | "
     pageMessages: () => ({ items: [] }),
   })
   await installStressSessionTabs(page)
-  await page.addInitScript(() => {
-    localStorage.setItem("settings.v3", JSON.stringify({ general: { mobileTitlebarPosition: "bottom" } }))
-  })
   await openWithDirection(page, sessionHref(fixture.targetID), direction)
 }

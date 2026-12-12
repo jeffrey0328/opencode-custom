@@ -37,6 +37,7 @@ import {
   type SessionDeleteEvent,
 } from "@/session/delete-machine"
 import { usePlatform } from "@/runtime/platform/platform"
+import { useSettings } from "@/settings/model"
 import { sessionLabel, sessionTitle } from "@/session/title"
 import { showToast } from "@/shell/notifications/toast"
 import { archiveHomeSession } from "./archive"
@@ -479,6 +480,14 @@ export function createHomeSessionsController(home: HomeController) {
       showProjectName: () => !home.project.selected(),
       server: () => home.selection.value().server,
       canCreate: () => !!home.project.newSession(),
+      /** The project a new conversation starts in when the reader has not picked one. */
+      newSessionProject: home.project.newSession,
+      /** Starts a new conversation in a project of the focused device. */
+      createIn: (directory: string) => {
+        const conn = home.server.focused()
+
+        if (conn) home.project.openProjectNewSession(conn, directory)
+      },
       lookup: async (sessionID: string, signal?: AbortSignal) => {
         const ctx = home.server.focusedContext()
 
@@ -642,6 +651,7 @@ export function HomeSessionStatusController(props: {
   }) => JSX.Element
 }) {
   const global = useGlobal()
+  const settings = useSettings()
 
   const avatar = useSessionTabAvatarState(
     () => props.server,
@@ -656,9 +666,9 @@ export function HomeSessionStatusController(props: {
     loading: avatar.loading,
     open: () => props.isOpenTab(props.record),
     pending: () => {
-      const data = global.serverCtx(props.server)?.data
+      const ctx = global.serverCtx(props.server)
 
-      return data ? sessionPendingCount(data, props.record.session.id) : 0
+      return ctx ? sessionPendingCount(ctx, settings, props.record.session.id, props.record.session) : 0
     },
   })
 }

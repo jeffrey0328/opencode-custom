@@ -1,3 +1,4 @@
+import { createMediaQuery } from "@solid-primitives/media"
 import { useDialog } from "@opencode/ui/context/dialog"
 import { createEffect, createMemo, For, on, onCleanup, onMount, Show, Switch, Match, type Accessor } from "solid-js"
 import { createStore } from "solid-js/store"
@@ -34,6 +35,7 @@ import { useSettingsSurface } from "./surface"
 import { settingsViewRedirect } from "./route"
 import { pageIcons, pageLabels } from "./pages"
 import { PluginSettingsPages } from "@/runtime/plugin/settings-page-view"
+import { PhoneSettings } from "./phone"
 import "@/settings/settings.css"
 
 const rootClientTabs = [
@@ -78,6 +80,7 @@ export function SettingsScreen() {
   const servers = useSettingsServers()
   const loaded = useSettingsServersLoaded()
   const global = useGlobal()
+  const mobile = createMediaQuery("(max-width: 767px)")
   let root: HTMLDivElement | undefined
 
   onMount(() => {
@@ -142,6 +145,7 @@ export function SettingsScreen() {
       data-testid="settings-screen"
       data-focus-scope
       class="settings-screen"
+      classList={{ "phone-settings-screen": mobile() }}
       tabIndex={-1}
       onKeyDown={(event) => {
         if (event.key !== "Escape" || event.defaultPrevented || dialog.active) return
@@ -150,6 +154,9 @@ export function SettingsScreen() {
       }}
     >
       <Switch>
+        <Match when={mobile()}>
+          <PhoneSettings />
+        </Match>
         <Match when={surface.view().type === "root"}>
           <RootSettings />
         </Match>

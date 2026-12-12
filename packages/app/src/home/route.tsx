@@ -82,6 +82,14 @@ export function HomeView(props: {
 
   const scroll = createHomeScrollController(props.search.result.groups)
 
+  // A phone's list is the page itself: the header above it is the phone titlebar, and it has no panel around it.
+  if (mobile())
+    return (
+      <div data-slot="home-mobile" class="flex min-h-0 flex-1 flex-col self-stretch overflow-hidden">
+        <HomeSessions sessions={props.sessions} search={props.search} scroll={scroll} />
+      </div>
+    )
+
   return (
     <div
       data-slot="home-panel"

@@ -624,8 +624,8 @@ test("navigation replaces commands without retaining disposed owners", async ({ 
   }
 
   await page.setViewportSize({ width: 600, height: 800 })
-  await page.locator('[data-slot="mobile-tabs-trigger"]').click()
-  await expect(page.locator('[data-slot="mobile-tabs-drawer"] [data-titlebar-tab-link]')).toHaveCount(4)
+  // A phone shows no tabs; the stored ones are still there when the window is wide again.
+  await expect(page.locator("[data-titlebar-tab-link]")).toHaveCount(0)
   await page.setViewportSize({ width: 1280, height: 800 })
   await expect(page.locator('[data-slot="titlebar-tabs"] [data-titlebar-tab-link]')).toHaveCount(4)
   const active = new URL(page.url())

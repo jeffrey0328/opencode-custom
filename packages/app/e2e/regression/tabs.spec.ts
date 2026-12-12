@@ -659,76 +659,6 @@ for (const row of [
   })
 }
 
-for (const row of [
-  { tabLayout: "horizontal", width: 360, hasTouch: false, direction: "ltr" },
-  { tabLayout: "vertical", width: 390, hasTouch: true, direction: "rtl" },
-]) {
-  test.describe(`mobile drawer (${row.tabLayout})`, () => {
-    test.use({ hasTouch: row.hasTouch })
-    test(`mobile drawer exposes close controls and navigates between tabs (${row.tabLayout})`, async ({ page }) => {
-      await page.setViewportSize({ width: row.width, height: 720 })
-      await mockWorkspace(page, {
-        name: "Tabs",
-        sessions: [a, b, c],
-        sessionPermissions: {
-          [b.id]: [
-            {
-              id: "permission-mobile-b",
-              sessionID: b.id,
-              action: "shell",
-              resources: ["git status"],
-              metadata: {},
-              save: [],
-            },
-          ],
-        },
-        seed: { settings: { appearance: { tabLayout: row.tabLayout } } },
-      })
-      await page.goto(sessionHref(a.id))
-      await page.locator("html").evaluate((element, direction) => element.setAttribute("dir", direction), row.direction)
-      // The session location bar also names the "Tabs" project, so scope to the titlebar.
-      await page.locator('[data-slot="titlebar-v2"]').getByRole("button", { name: "Tabs", exact: true }).click()
-
-      const drawer = page.locator('[data-slot="mobile-tabs-drawer"]')
-      const tabA = drawer.locator(`[data-titlebar-tab-slot]:has(a[href="${sessionHref(a.id)}"])`)
-      const tabB = drawer.locator(`[data-titlebar-tab-slot]:has(a[href="${sessionHref(b.id)}"])`)
-      await expect(tabA).toHaveAttribute("data-active", "true")
-      await expect(tabA.locator('[data-slot="tab-close"]')).toBeVisible()
-      await expect(tabB.locator('[data-slot="tab-close"]')).toBeVisible()
-      await expect(tabB.locator('[data-mark="attention"]')).toBeVisible()
-      await expect(tabB.locator('[data-slot="tab-status"]')).toHaveCSS("width", "20px")
-      await expect(tabB.locator('[data-slot="tab-status"]')).toHaveCSS("height", "20px")
-      await expect
-        .poll(() =>
-          tabB.evaluate((element) => {
-            const dot = element.querySelector('[data-slot="tab-status"]')!.getBoundingClientRect()
-            const close = element.querySelector('[data-slot="tab-close"]')!.getBoundingClientRect()
-
-            return dot.right <= close.left || dot.left >= close.right
-          }),
-        )
-        .toBe(true)
-      await expect(tabB.locator('[data-slot="tab-avatar-unread-dot"]')).toBeHidden()
-      await expect(tabB.getByRole("button", { name: "Close tab", exact: true })).toHaveCSS("opacity", "1")
-      await expect(page.locator('[data-slot="vertical-tabs-sidebar"]')).toHaveCount(0)
-
-      await tabB.locator(`a[href="${sessionHref(b.id)}"]`).click()
-
-      await expectPath(page, sessionHref(b.id))
-      await expect(page.getByRole("dialog", { name: "Tabs", exact: true })).toBeHidden()
-
-      if (row.tabLayout !== "vertical") return
-      await page.setViewportSize({ width: 1280, height: 720 })
-      await expect(
-        page
-          .locator('[data-slot="vertical-tabs-sidebar"]')
-          .locator(`[data-titlebar-tab-link][href="${sessionHref(b.id)}"]`),
-      ).toBeVisible()
-      await expect(page.locator('[data-slot="titlebar-tabs"]')).toHaveCount(0)
-    })
-  })
-}
-
 test("icon-only inactive tabs retain their avatar and attention badge instead of showing a close overlay", async ({
   page,
 }) => {
@@ -2174,12 +2104,6 @@ test("the Linux app menu renders in the vertical sidebar header without duplicat
 for (const row of [
   { name: "left tabs", width: 1280, settings: { appearance: { tabLayout: "vertical" } }, position: { x: 20, y: 25 } },
   { name: "top tabs", width: 1280, settings: { appearance: { tabLayout: "horizontal" } }, position: { x: 14, y: 15 } },
-  {
-    name: "a bottom titlebar",
-    width: 700,
-    settings: { general: { mobileTitlebarPosition: "bottom" } },
-    position: { x: 14, y: 14 },
-  },
 ]) {
   test(`macOS traffic lights center on the header line with ${row.name}`, async ({ page }) => {
     await page.setViewportSize({ width: row.width, height: 720 })

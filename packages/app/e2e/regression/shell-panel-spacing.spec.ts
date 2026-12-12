@@ -4,33 +4,6 @@ import { sessionHref, draftHref } from "../utils/app"
 import { openWithDirection } from "../utils/direction"
 
 for (const direction of ["ltr", "rtl"] as const) {
-  test(`bottom mobile navigation adds no extra top panel gutter in ${direction}`, async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 })
-    await mockStressTimeline(page)
-    await page.addInitScript(() => {
-      localStorage.setItem("settings.v3", JSON.stringify({ general: { mobileTitlebarPosition: "bottom" } }))
-    })
-    await openWithDirection(page, "/", direction)
-    const panel = page.locator('[data-slot="home-panel"]')
-    await expect(panel).toHaveCSS("--shell-top-inset", "0px")
-    await expect
-      .poll(async () => {
-        const titlebar = await page.locator('[data-slot="titlebar-v2"]').boundingBox()
-        const main = await page.getByRole("main").boundingBox()
-
-        return titlebar && main && titlebar.y >= main.y + main.height
-      })
-      .toBe(true)
-    await expect
-      .poll(async () => {
-        const bounds = await panel.boundingBox()
-        const main = await page.getByRole("main").boundingBox()
-
-        return bounds && main && bounds.y - main.y
-      })
-      .toBe(0)
-  })
-
   for (const screen of [
     { name: "home", href: () => "/", panel: (page: Page) => page.locator('[data-slot="home-panel"]') },
     {
@@ -45,10 +18,8 @@ for (const direction of ["ltr", "rtl"] as const) {
     },
     { name: "settings", href: () => "/settings", panel: (page: Page) => page.getByTestId("settings-screen") },
   ]) {
-    test(`${screen.name} keeps an 8px top gutter and only inline border clearance on mobile in ${direction}`, async ({
-      page,
-    }) => {
-      await page.setViewportSize({ width: 390, height: 844 })
+    test(`${screen.name} keeps the desktop gutter from the responsive breakpoint in ${direction}`, async ({ page }) => {
+      await page.setViewportSize({ width: 768, height: 900 })
       await mockStressTimeline(page)
 
       if (screen.name === "new-session") await installStressSessionTabs(page, { draftID: "shell-spacing-draft" })
@@ -58,30 +29,8 @@ for (const direction of ["ltr", "rtl"] as const) {
       const panel = screen.panel(page)
 
       await expect(panel).toBeVisible()
-      await expect(panel).toHaveCSS("--shell-top-inset", "8px")
-      await expect
-        .poll(async () => {
-          const bounds = await panel.boundingBox()
-          const main = await page.getByRole("main").boundingBox()
-
-          return bounds && main && bounds.y - main.y
-        })
-        .toBe(8)
-      await expect
-        .poll(async () => {
-          const bounds = await panel.boundingBox()
-          const main = await page.getByRole("main").boundingBox()
-
-          return bounds && main && { x: bounds.x - main.x, width: main.width - bounds.width }
-        })
-        .toEqual({ x: 1, width: 2 })
-
-      // The existing desktop gutter must return at the responsive breakpoint.
-      await page.setViewportSize({ width: 768, height: 900 })
       await expect(panel).toHaveCSS("--shell-inline-inset", "8px")
       await expect(panel).toHaveCSS("--shell-top-inset", "8px")
-
-      if (screen.name === "session") return
       await expect
         .poll(async () => {
           const bounds = await panel.boundingBox()
@@ -92,4 +41,16 @@ for (const direction of ["ltr", "rtl"] as const) {
         .toEqual({ x: 8, width: 16 })
     })
   }
+
+  test(`the phone shell fills the screen below the responsive breakpoint in ${direction}`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await mockStressTimeline(page)
+    await openWithDirection(page, "/", direction)
+    await expect(page.locator("html")).toHaveAttribute("dir", direction)
+
+    const list = page.locator('[data-slot="home-mobile-list"]')
+    await expect(list).toBeVisible()
+    // The list starts under the 60px phone header and spans the screen.
+    await expect.poll(async () => list.boundingBox()).toEqual({ x: 0, y: 60, width: 390, height: 784 })
+  })
 }

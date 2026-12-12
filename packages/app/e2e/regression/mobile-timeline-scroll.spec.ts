@@ -388,12 +388,9 @@ for (const device of ["Pixel 7", "iPhone 13"]) {
         await expect.poll(() => tail.evaluate((element) => element.getBoundingClientRect().top)).toBeGreaterThan(before)
 
         if (width < 768) {
-          await page.locator('[data-slot="mobile-tabs-trigger"]').click()
-          await page
-            .locator('[data-slot="mobile-tabs-drawer"]')
-            .locator(`[data-titlebar-tab-link][href$="/session/${second}"]`)
-            .click()
-          await expect(page.locator('[data-slot="mobile-tabs-trigger"]')).toContainText("Second gesture session")
+          await page.getByRole("button", { name: "Back to conversations", exact: true }).click()
+          await page.locator('[data-component="home-session-row"]').filter({ hasText: "Second gesture session" }).click()
+          await expect(page.locator('[data-slot="mobile-tab-title"]')).toHaveText("Second gesture session")
         }
 
         if (width >= 768) {
@@ -689,7 +686,9 @@ for (const device of ["Pixel 7", "iPhone 13"]) {
                 { completed: false },
               ),
             ],
-            viewport: { width: 390, height: 844 },
+            // The phone header is 66px shorter than the chrome it replaced, so the viewport is too: the timeline keeps
+            // the height this gesture's distances were written for, and the delayed image stays above the visible fold.
+            viewport: { width: 390, height: 778 },
           })
 
           const timeline = page.locator('[data-slot="session-timeline-scroll"]')

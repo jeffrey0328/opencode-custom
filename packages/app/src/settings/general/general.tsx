@@ -1,5 +1,4 @@
 import { Component, Show, createMemo } from "solid-js"
-import { createMediaQuery } from "@solid-primitives/media"
 import { Select } from "@opencode/ui/select"
 import { Switch } from "@opencode/ui/switch"
 import { Icon } from "@opencode/ui/icon"
@@ -262,7 +261,6 @@ export const SettingsGeneral: Component = () => {
   const language = useLanguage()
   const platform = usePlatform()
   const settings = useSettings()
-  const mobile = createMediaQuery("(max-width: 767px)")
   const desktop = createMemo(() => platform.platform === "desktop")
   const linux = createMemo(() => platform.platform === "desktop" && platform.os === "linux")
 
@@ -379,19 +377,6 @@ export const SettingsGeneral: Component = () => {
 
         <PluginSettingsSections page="general" section="general" />
 
-        <Show when={mobile()}>
-          <SettingsRow
-            title={language.t("settings.general.row.mobileTitlebarBottom.title")}
-            description={language.t("settings.general.row.mobileTitlebarBottom.description")}
-          >
-            <div data-action="settings-mobile-titlebar-bottom">
-              <Switch
-                checked={settings.general.mobileTitlebarPosition() === "bottom"}
-                onChange={(checked) => settings.general.setMobileTitlebarPosition(checked ? "bottom" : "top")}
-              />
-            </div>
-          </SettingsRow>
-        </Show>
       </SettingsList>
     </div>
   )

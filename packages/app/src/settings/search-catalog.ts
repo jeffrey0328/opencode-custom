@@ -99,12 +99,6 @@ export const clientSettings: Entry<SettingsRootTab>[] = [
   },
   {
     tab: "general",
-    label: "settings.general.row.mobileTitlebarBottom.title",
-    target: "settings-mobile-titlebar-bottom",
-    available: "mobile",
-  },
-  {
-    tab: "general",
     label: "settings.timeline.detail",
     target: "settings-timeline-detail",
     section: "settings.timeline.title",

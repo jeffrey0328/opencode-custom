@@ -296,7 +296,7 @@ function MainShell(props: ParentProps) {
       class="relative bg-v2-background-bg-deep flex-1 min-h-0 min-w-0 flex flex-col select-none [&_input]:select-text [&_textarea]:select-text [&_[contenteditable]]:select-text"
       style={{
         // Mobile panels only need clearance for their outer border.
-        "--shell-inline-inset": mobile() ? "1px" : "8px",
+        "--shell-inline-inset": mobile() ? "0px" : "8px",
         "--session-header-inset-end": verticalTabs() ? "10px" : "12px",
         "--sidebar-inset-start": "11px",
         "--sidebar-inset-end": "3px",
@@ -304,14 +304,15 @@ function MainShell(props: ParentProps) {
           preferences.appearance.tabLayout() === "inbox" || organizedSidebar() ? "var(--shell-inline-inset)" : "0px",
         // A bottom mobile titlebar leaves main's top edge to the safe area. Native Windows chrome supplies the gap;
         // retain outer-outline clearance.
-        "--shell-top-inset": bottomTitlebar()
+        "--shell-top-inset": mobile()
           ? "0px"
           : platform.platform === "desktop" && platform.os === "windows"
             ? "1px"
             : "8px",
-        "--shell-bottom-inset": bottomTitlebar()
-          ? "8px"
+        "--shell-bottom-inset": mobile()
+          ? "0px"
           : "max(0px, calc(8px - var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))))",
+        "background-color": mobile() ? "var(--phone-bg)" : undefined,
       }}
     >
       <Titlebar

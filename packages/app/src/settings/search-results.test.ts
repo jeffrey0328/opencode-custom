@@ -63,8 +63,6 @@ describe("settings search index", () => {
     expect(targets({ desktop: true, linux: true })).toContain("settings-smooth-scrolling")
     expect(targets({ browser: true })).not.toContain("settings-experimental-browser")
     expect(targets({})).not.toContain("settings-show-project-icon")
-    expect(targets({})).not.toContain("settings-mobile-titlebar-bottom")
-    expect(targets({ mobile: true })).toContain("settings-mobile-titlebar-bottom")
     expect(targets({})).not.toContain("settings-question-submit-key")
     expect(targets({ classicQuestions: true })).toContain("settings-question-submit-key")
   })

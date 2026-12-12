@@ -580,10 +580,8 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
         setSidebarOrganize(value: SidebarOrganize) {
           setStore("general", "sidebarOrganize", value)
         },
-        mobileTitlebarPosition: withFallback(
-          () => store.general?.mobileTitlebarPosition,
-          defaultSettings.general.mobileTitlebarPosition,
-        ),
+        // The phone titlebar is always at the top; a saved "bottom" from an older version no longer applies.
+        mobileTitlebarPosition: (): "top" | "bottom" => "top",
         setMobileTitlebarPosition(value: "top" | "bottom") {
           setStore("general", "mobileTitlebarPosition", value)
         },
