@@ -51,6 +51,13 @@ function trimFilter(dir: string, config: Configuration) {
 test.each(channels)("channel identity for $channel", ({ channel, appId, feed }) => {
   const config = load(channel)
   expect(config.appId).toBe(appId)
+
+  if (channel === "prod") {
+    expect(config.productName).toBe("黑豆 · BlackBean")
+    expect(config.nsis?.shortcutName).toBe(config.productName)
+    expect(config.executableName).toBe("OpenCode")
+  }
+
   // Every published channel updates from its own feed on the update service.
   expect(config.publish).toEqual({
     provider: "generic",

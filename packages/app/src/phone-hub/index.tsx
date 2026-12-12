@@ -14,6 +14,8 @@ import { Schema } from "effect"
 import { Button } from "@opencode/ui/button"
 import { Icon } from "@opencode/ui/icon"
 import { useLanguage } from "@/runtime/i18n/language"
+import { appName } from "@/runtime/platform/brand"
+import icon from "../../../desktop/icons/prod/64x64.png"
 import type { ServerConnection } from "@/runtime/server/registry"
 import { transition, type Mode } from "./machine"
 import "@/shell/mobile-theme.css"
@@ -176,7 +178,11 @@ export function HubGate(props: { children: (servers: ServerConnection.Http[]) =>
         when={servers().length}
         fallback={
           <main class="flex h-dvh flex-col bg-[var(--phone-bg)] text-[var(--phone-fg)]">
-            <h1 class="px-5 py-4 font-semibold">{language.t("phoneHub.pair")}</h1>
+            <h1 class="flex items-center gap-2 px-5 py-4 font-semibold">
+              <img src={icon} width="28" height="28" alt="" />
+              {appName}
+              <span class="ms-auto font-normal">{language.t("phoneHub.pair")}</span>
+            </h1>
             <HubPairing />
           </main>
         }

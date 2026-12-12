@@ -49,7 +49,7 @@ export default defineConfig({
   plugins: [
     basePath,
     desktopPlugin,
-    icons(channel),
+    icons(channel, process.env.VITE_OPENCODE_SERVER_MODE),
     serviceWorker(fileURLToPath(new URL("./dist", import.meta.url))),
     sentry,
   ] as any,

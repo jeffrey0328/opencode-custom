@@ -33,14 +33,14 @@ test.each(["dev", "beta", "prod", "local"])("bundles %s app icons", async (chann
   })
 })
 
-test("bundles app icons under a base path", async () => {
+test("the phone relay uses the release identity under its base path even without a release channel", async () => {
   const result = await build({
     root: import.meta.dirname,
     configFile: false,
     logLevel: "silent",
     base: "/opencode/",
     plugins: [
-      icons("prod"),
+      icons("dev", "relay"),
       {
         name: "icons-only-fixture",
         transformIndexHtml: {
@@ -101,9 +101,15 @@ test.each(["dev", "beta", "prod"])("serves %s app icons", async (channel) => {
 async function check(channel: string, read: (path: string) => Promise<Uint8Array>, base = "/") {
   const html = new TextDecoder().decode(await read("/index.html"))
   const actual: typeof manifest = JSON.parse(new TextDecoder().decode(await read("/site.webmanifest")))
+  const name = channel === "prod" ? "黑豆 · BlackBean" : "OpenCode"
+  const short = channel === "prod" ? "黑豆" : "OpenCode"
+  expect(html).toContain(`<title data-sm>${name}</title>`)
+  expect(html).toContain(`name="apple-mobile-web-app-title" content="${short}"`)
   expect(actual.icons.some((icon) => icon.purpose === "maskable")).toBe(true)
   expect(actual).toEqual({
     ...manifest,
+    name,
+    short_name: short,
     id: base,
     start_url: base,
     scope: base,

@@ -2,8 +2,9 @@ import { readFileSync } from "node:fs"
 import type { Plugin } from "vite"
 import manifest from "./manifest.json" with { type: "json" }
 
-export function icons(channel: string): Plugin {
-  const selected = channel === "beta" || channel === "prod" ? channel : "dev"
+export function icons(channel: string, mode?: string): Plugin {
+  const selected = mode === "relay" || channel === "prod" ? "prod" : channel === "beta" ? "beta" : "dev"
+  const identity = selected === "prod" ? manifest : { ...manifest, name: "OpenCode", short_name: "OpenCode" }
   const prefix = `icons/${selected}`
 
   const iconFiles = [
@@ -25,7 +26,7 @@ export function icons(channel: string): Plugin {
   const webManifest = () => ({
     fileName: "site.webmanifest",
     source: JSON.stringify({
-      ...manifest,
+      ...identity,
       id: base,
       start_url: base,
       scope: base,
@@ -57,6 +58,8 @@ export function icons(channel: string): Plugin {
       order: "pre",
       handler(html) {
         return html
+          .replace("%OPENCODE_APP_NAME%", identity.name)
+          .replace("%OPENCODE_SHORT_NAME%", identity.short_name)
           .replace("%OPENCODE_FAVICON%", `${base}${prefix}/favicon.ico`)
           .replace("%OPENCODE_APPLE_TOUCH_ICON%", `${base}${prefix}/apple-touch-icon.png`)
       },

@@ -8,6 +8,7 @@ import { useServerPendingCount } from "@/session/requests/pending"
 import { PendingBadge } from "@/shell/titlebar/mobile-header"
 import { HubDevices } from "@/phone-hub"
 import { phoneHub } from "@/runtime/platform/phone-hub"
+import { appName } from "@/runtime/platform/brand"
 import { VoiceSettings } from "@/phone-voice"
 import { createAppearanceSettingsController } from "@/settings/general/controllers"
 import { phoneAppearanceCopy } from "@/settings/appearance/phone-copy"
@@ -307,6 +308,9 @@ export function PhoneSettings(props: { onAddDevice: () => void }) {
       <div class={card}>
         <VoiceSettings />
       </div>
+      <Show when={phoneHub}>
+        <div class="text-center text-13-medium text-[color:var(--phone-muted)]">{appName}</div>
+      </Show>
     </div>
   )
 }
