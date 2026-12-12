@@ -1,5 +1,6 @@
 import { renderUnicodeCompact } from "../../packages/util/src/qr"
 import { createInterface } from "node:readline"
+import WebSocket from "ws"
 
 const MAX_CHUNK = 48 * 1024
 
@@ -47,6 +48,7 @@ export function connect(options: ConnectOptions): DeviceConnection {
   let socket: WebSocket | undefined
   let retry = 0
   let retryTimer: ReturnType<typeof setTimeout> | undefined
+  let heartbeat: ReturnType<typeof setInterval> | undefined
   let finish!: () => void
   const done = new Promise<void>((resolve) => (finish = resolve))
 
@@ -55,6 +57,7 @@ export function connect(options: ConnectOptions): DeviceConnection {
     stopped = true
     options.signal?.removeEventListener("abort", disconnect)
     if (retryTimer) clearTimeout(retryTimer)
+    clearInterval(heartbeat)
     controllers.forEach((controller) => controller.abort())
     controllers.clear()
     socket?.close(1000, "device disconnected")
@@ -73,34 +76,48 @@ export function connect(options: ConnectOptions): DeviceConnection {
 
   function open() {
     if (stopped) return
-    // Bun and Electron's Node runtime support handshake headers beyond the DOM constructor.
-    const Socket = WebSocket as typeof WebSocket & {
-      new (url: URL, init: { headers: { Authorization: string } }): WebSocket
-    }
-    const current = new Socket(socketUrl, {
+    const current = new WebSocket(socketUrl.href, {
       headers: { Authorization: `Bearer ${options.accessCode}` },
     })
     socket = current
-    current.addEventListener("open", () => {
+    // A network change can leave the socket OPEN long after the hub has lost it.
+    // Bound both the handshake and the wait for a pong without relying on a close event.
+    let waiting = false
+    heartbeat = setInterval(() => {
+      if (current.readyState !== WebSocket.OPEN || waiting) {
+        lost()
+        current.terminate()
+        return
+      }
+      waiting = true
+      current.ping()
+    }, 10_000)
+    current.on("pong", () => {
+      waiting = false
+    })
+    current.on("open", () => {
       if (socket !== current || stopped) return current.close()
       retry = 0
       if (options.onStatus) return options.onStatus(true)
       console.log("已连接到入口")
     })
-    current.addEventListener("message", (event) => {
-      if (socket !== current || stopped || typeof event.data !== "string") return
-      void receive(event.data)
+    current.on("message", (data, binary) => {
+      if (socket !== current || stopped || binary) return
+      void receive(data.toString())
     })
-    current.addEventListener("close", () => {
+    current.on("close", lost)
+    current.on("error", lost)
+
+    function lost() {
       if (socket !== current || stopped) return
+      clearInterval(heartbeat)
       socket = undefined
       controllers.forEach((controller) => controller.abort())
       controllers.clear()
       retryTimer = setTimeout(open, Math.min(30_000, 500 * 2 ** Math.min(retry++, 6)))
       if (options.onStatus) return options.onStatus(false)
       console.log("入口连接已断开，正在重连…")
-    })
-    current.addEventListener("error", () => current.close())
+    }
   }
 
   async function receive(text: string) {

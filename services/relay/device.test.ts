@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test"
+import { expect, jest, test } from "bun:test"
 import { renderUnicodeCompact } from "../../packages/util/src/qr"
 import { hub } from "./hub"
 import { directory } from "./store"
@@ -118,6 +118,65 @@ test("connects through the real hub, waits for phone approval, forwards safely, 
     else process.env.OPENCODE_SERVER_USERNAME = previousUsername
     if (previousPassword === undefined) delete process.env.OPENCODE_SERVER_PASSWORD
     else process.env.OPENCODE_SERVER_PASSWORD = previousPassword
+    await relay.stop(true)
+    await local.stop(true)
+    db.close()
+  }
+})
+
+test("replaces an open socket that stops answering, keeping the phone paired", async () => {
+  const db = directory(":memory:")
+  const accessCode = db.enroll("test")
+  const relay = hub({ db, base: new URL("http://localhost/"), port: 0 })
+  const local = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response("online") })
+  const first = Promise.withResolvers<void>()
+  const restored = Promise.withResolvers<void>()
+  const invite = Promise.withResolvers<string>()
+  const states: boolean[] = []
+  jest.useFakeTimers()
+  const connection = connect({
+    entry: relay.url.href,
+    accessCode,
+    server: local.url.origin,
+    onStatus(online) {
+      states.push(online)
+      if (online) (states.length === 1 ? first : restored).resolve()
+    },
+    onPair: invite.resolve,
+  })
+  try {
+    await first.promise
+    connection.pair()
+    const code = new URLSearchParams(new URL(await invite.promise).hash.slice(1)).get("pair")
+    const paired = await fetch(new URL("/hub/pair", relay.url), {
+      method: "POST",
+      headers: { origin: "http://localhost" },
+      body: JSON.stringify({ code }),
+    })
+    const cookie = paired.headers.get("set-cookie")!.split(";")[0]
+    const url = new URL(`/hub/d/${db.identify(accessCode)}/api/status`, relay.url)
+    const read = () => fetch(url, { headers: { cookie } }).then((response) => response.text())
+
+    // A round trip after the ping lets the hub's pong arrive before the next tick.
+    jest.advanceTimersToNextTimer()
+    expect(await read()).toBe("online")
+    jest.advanceTimersToNextTimer()
+    expect(states).toEqual([true])
+    // Advance past the next deadline without letting the socket deliver any more frames.
+    jest.advanceTimersToNextTimer()
+    expect(connection.online()).toBe(false)
+    expect(states).toEqual([true, false])
+    jest.advanceTimersToNextTimer()
+    await restored.promise
+    expect(await read()).toBe("online")
+    expect(states).toEqual([true, false, true])
+    connection.disconnect()
+    jest.advanceTimersByTime(60_000)
+    expect(connection.online()).toBe(false)
+    expect(states).toEqual([true, false, true])
+  } finally {
+    connection.disconnect()
+    jest.useRealTimers()
     await relay.stop(true)
     await local.stop(true)
     db.close()
