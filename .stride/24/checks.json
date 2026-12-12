@@ -1,14 +1,14 @@
 {
   "task_id": 473,
   "cwd": "../../packages/app",
-  "criteria_ids": [1640, 1641, 1642, 1643],
+  "criteria_ids": [1640, 1641, 1642, 1643, 1646],
   "checks": [
     {
       "type": "command",
       "name": "手机和电脑会话的发送、排队、修改、逐条提前发送和刷新保留",
       "run": "bun run test:e2e:built -- e2e/regression/session-queue.spec.ts --workers=5 --retries=0",
       "timeout_sec": 420,
-      "criteria": [1640, 1641, 1642, 1643]
+      "criteria": [1640, 1641, 1642, 1643, 1646]
     },
     {
       "type": "command",

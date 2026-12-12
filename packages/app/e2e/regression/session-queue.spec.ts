@@ -407,6 +407,13 @@ test.describe("touch keyboard", () => {
       .toEqual([["queue", "check the logs\nthen the tests"]])
 
     await view.input.fill("use the staging database")
+    await expect(view.rows).toHaveText([/check the logs/])
+    await expect(delivery).toBeInViewport({ ratio: 1 })
+    const action = (await send.boundingBox())!
+    const choice = (await delivery.boundingBox())!
+    expect(choice.y).toBeGreaterThanOrEqual(action.y + action.height)
+    expect(choice.x).toBeLessThan(action.x + action.width / 2)
+    expect(choice.x + choice.width).toBeGreaterThan(action.x + action.width / 2)
     await delivery.tap()
     await page.getByRole("menuitemradio", { name: "Send directly" }).tap()
     await expect(delivery).toHaveText("Send directly")

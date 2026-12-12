@@ -1,7 +1,10 @@
-import { For, Show, createEffect, createMemo, on, onCleanup, onMount } from "solid-js"
+import { For, Show, createEffect, createMemo, createUniqueId, on, onCleanup, onMount } from "solid-js"
 import { createStore } from "solid-js/store"
 import type { ModelSelection } from "@/providers/models/selection"
 import { useSettings } from "@/settings/model"
+import { SessionQueuePanel } from "@/session/composer/queue-panel"
+import type { SessionQueueView } from "@/session/composer/queue"
+import type { QueueRow } from "@/session/composer/queue-machine"
 import { createMediaQuery } from "@solid-primitives/media"
 import "@/shell/mobile-theme.css"
 import { LAB_MODEL } from "@opencode/session-ui/lab"
@@ -121,19 +124,66 @@ function TouchComposer(props: { state: State }) {
 
   const blank = () => !draft.prompt.some((part) => "content" in part && part.content.trim())
   const record = (entry: string) => setSession("log", (log) => [...log, entry])
+  const row = (value: string) => ({ id: createUniqueId(), text: value, attachments: 0, quotes: 0 })
+  const initial = props.state === "editing" ? row(drafts.editing) : undefined
+
+  const [pending, setPending] = createStore<{ rows: QueueRow[]; editing?: string }>({
+    rows: initial ? [initial] : [],
+    editing: initial?.id,
+  })
+
+  const load = (value: string) => setDraft({ prompt: text(value), cursor: value.length })
+
+  const remove = (id: string) => {
+    setPending("rows", (rows) => rows.filter((item) => item.id !== id))
+
+    if (pending.editing === id) setPending("editing", undefined)
+  }
+
+  const panel: SessionQueueView = {
+    rows: () => pending.rows,
+    editing: () => pending.editing,
+    working: () => session.working,
+    busy: () => false,
+    remove,
+    steer(id) {
+      const item = pending.rows.find((entry) => entry.id === id)
+
+      if (!item) return
+      record(item.text)
+      remove(id)
+    },
+    undo(id) {
+      const item = pending.rows.find((entry) => entry.id === id)
+
+      if (!item) return
+      editor.insertText(item.text)
+      remove(id)
+    },
+    edit(id) {
+      const item = pending.rows.find((entry) => entry.id === id)
+
+      if (!item) return false
+      setPending("editing", id)
+      load(item.text)
+
+      return true
+    },
+    reorder: (ids) => setPending("rows", ids.flatMap((id) => pending.rows.filter((entry) => entry.id === id))),
+  }
 
   const queue = {
-    count: () => (props.state === "editing" ? 1 : 0),
+    count: () => pending.rows.length,
     undoing: () => false,
     delivery: () => {
-      if (props.state === "editing") return "queue" as const
+      if (pending.editing) return "queue" as const
 
       if (phone()) return settings.general.followUpBehavior()
 
       return props.state === "queue" ? ("queue" as const) : ("steer" as const)
     },
     alternate: () => (props.state === "queue" ? ("steer" as const) : ("queue" as const)),
-    editing: () => (props.state === "editing" ? "inb_lab_editing" : undefined),
+    editing: panel.editing,
     confirmEdit: (delivery: "steer" | "queue") => record(`Edited queued prompt, ${delivery}`),
     cancelEdit: () => record("Cancelled the edit"),
     editFirst: () => false,
@@ -171,8 +221,17 @@ function TouchComposer(props: { state: State }) {
           const value = draft.prompt.map((part) => ("content" in part ? part.content : "")).join("")
           const delivery = session.working ? (options?.alternate ? queue.alternate() : queue.delivery()) : "send"
 
-          record(`${delivery}: ${value}`)
-          setDraft({ prompt: text(""), cursor: 0 })
+          if (delivery === "queue") {
+            const id = pending.editing
+
+            setPending("rows", (rows) =>
+              id ? rows.map((entry) => (entry.id === id ? { ...entry, text: value } : entry)) : [...rows, row(value)],
+            )
+            setPending("editing", undefined)
+          }
+
+          if (delivery !== "queue") record(value)
+          load("")
           setSession({ fresh: false, working: true })
         },
         onStop: () => {
@@ -237,6 +296,7 @@ function TouchComposer(props: { state: State }) {
         </Show>
       </div>
       <div class="shrink-0 px-2 pb-2">
+        <SessionQueuePanel queue={panel} />
         <Composer model={model} borderUnderlay />
       </div>
     </>
