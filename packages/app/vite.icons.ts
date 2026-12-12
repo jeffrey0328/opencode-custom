@@ -3,22 +3,32 @@ import type { Plugin } from "vite"
 import manifest from "./manifest.json" with { type: "json" }
 
 export function icons(channel: string, mode?: string): Plugin {
-  const selected = mode === "relay" || channel === "prod" ? "prod" : channel === "beta" ? "beta" : "dev"
+  const phone = mode === "relay"
+  const selected = phone || channel === "prod" ? "prod" : channel === "beta" ? "beta" : "dev"
   const identity = selected === "prod" ? manifest : { ...manifest, name: "OpenCode", short_name: "OpenCode" }
   const prefix = `icons/${selected}`
+  const touch = phone ? "phone/apple-touch-icon.png" : "apple-touch-icon.png"
 
-  const iconFiles = [
-    ...Object.entries({
-      "favicon.ico": "icon.ico",
-      "apple-touch-icon.png": "ios/AppIcon-60x60@3x.png",
-      "web-app-manifest-192x192.png": "android/mipmap-xxxhdpi/ic_launcher.png",
-      "web-app-manifest-512x512.png": "icon.png",
-    }).map(([name, source]) => ({
-      fileName: `${prefix}/${name}`,
-      source: readFileSync(new URL(`../desktop/icons/${selected}/${source}`, import.meta.url)),
-      type: name.endsWith(".ico") ? "image/x-icon" : "image/png",
-    })),
-  ]
+  // Android zooms the maskable artwork before cropping it to the launcher's shape.
+  const launcher = manifest.icons.map((icon) => ({
+    ...icon,
+    src: phone ? `/phone/${icon.purpose}-${icon.sizes}.png` : icon.src,
+  }))
+
+  const sources = new Map([
+    ["favicon.ico", "icon.ico"],
+    ["apple-touch-icon.png", "ios/AppIcon-60x60@3x.png"],
+    ["web-app-manifest-192x192.png", "android/mipmap-xxxhdpi/ic_launcher.png"],
+    ["web-app-manifest-512x512.png", "icon.png"],
+  ])
+
+  const paths = new Set(["favicon.ico", touch, ...launcher.map((icon) => icon.src.slice(1))])
+
+  const iconFiles = Array.from(paths, (name) => ({
+    fileName: `${prefix}/${name}`,
+    source: readFileSync(new URL(`../desktop/icons/${selected}/${sources.get(name) ?? name}`, import.meta.url)),
+    type: name.endsWith(".ico") ? "image/x-icon" : "image/png",
+  }))
 
   // Vite's resolved `base`, such as `/opencode/` for `vite build --base=/opencode/`.
   let base = "/"
@@ -30,7 +40,7 @@ export function icons(channel: string, mode?: string): Plugin {
       id: base,
       start_url: base,
       scope: base,
-      icons: manifest.icons.map((icon) => ({ ...icon, src: `${base}${prefix}${icon.src}` })),
+      icons: launcher.map((icon) => ({ ...icon, src: `${base}${prefix}${icon.src}` })),
     }),
     type: "application/manifest+json",
   })
@@ -61,7 +71,7 @@ export function icons(channel: string, mode?: string): Plugin {
           .replace("%OPENCODE_APP_NAME%", identity.name)
           .replace("%OPENCODE_SHORT_NAME%", identity.short_name)
           .replace("%OPENCODE_FAVICON%", `${base}${prefix}/favicon.ico`)
-          .replace("%OPENCODE_APPLE_TOUCH_ICON%", `${base}${prefix}/apple-touch-icon.png`)
+          .replace("%OPENCODE_APPLE_TOUCH_ICON%", `${base}${prefix}/${touch}`)
       },
     },
   }
