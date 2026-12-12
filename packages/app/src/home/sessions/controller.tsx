@@ -264,7 +264,28 @@ export function createHomeSessionsController(home: HomeController) {
     }),
   )
 
-  const records = createMemo(() => allRecords().slice(0, HOME_SESSION_LIMIT))
+  const settings = useSettings()
+
+  const records = createMemo(() => {
+    const list = allRecords()
+    const ctx = mobile() && home.server.focusedContext()
+
+    if (!ctx) return list.slice(0, HOME_SESSION_LIMIT)
+
+    const waiting: HomeSessionRecord[] = []
+    const rest: HomeSessionRecord[] = []
+
+    for (const record of list) {
+      const pending = sessionPendingCount(ctx, settings, record.session.id, record.session)
+
+      const bucket = pending ? waiting : rest
+
+      bucket.push(record)
+    }
+
+    return waiting.concat(rest).slice(0, HOME_SESSION_LIMIT)
+  })
+
   const groups = createMemo(() => groupSessions(records(), language))
   const prefetched = new Set<string>()
 

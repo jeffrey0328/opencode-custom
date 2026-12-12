@@ -7,6 +7,7 @@ import { ServerScope } from "@/runtime/server/scope"
 import { sameLoopbackServer } from "./loopback"
 import type { PluginServerStatus } from "./plugin-machine"
 import { ServerHttp, ServerHttpBase, ServerKey, ServerState } from "./persistence"
+import { phoneHub } from "@/runtime/platform/phone-hub"
 
 type StoredState = typeof ServerState.Type
 
@@ -233,6 +234,8 @@ export const { use: useServers, provider: ServersProvider } = createSimpleContex
     const language = useLanguage()
 
     const allServers = createMemo((): Array<ServerConnection.Any> => {
+      if (phoneHub) return props.servers ?? []
+
       return resolveServerList({ stored: store.list, props: props.servers })
     })
 

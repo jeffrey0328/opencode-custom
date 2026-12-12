@@ -24,6 +24,15 @@
   font-style: normal;
 }
 
+/* Noto Sans SC, OFL 1.1; its license ships in /assets/NotoSansSC-OFL.txt. */
+@font-face {
+  font-family: "Noto Sans SC";
+  src: url("./assets/fonts/NotoSansSC-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
 /* OpenMono, the code and terminal font: the app build of OpenMono Nerd 1.001, which has no ligatures and every
    character one cell wide (script/openmono.py builds these files from it; SIL OFL 1.1, /assets/OpenMono-OFL.txt).
    These faces take the name ahead of an installed OpenMono, which has ligatures. Regular covers every weight below

@@ -127,7 +127,7 @@ function MobileSessionRow(props: {
       type="button"
       data-component="home-session-row"
       data-session-id={session().id}
-      class="flex min-h-[68px] w-full items-center gap-3 rounded-[14px] px-3 py-2 text-start text-[15px] leading-[1.5] text-[color:var(--phone-fg)] hover:bg-[color:var(--phone-surface-2)]"
+      class="flex min-h-[68px] w-full items-center gap-3 rounded-[14px] px-3 py-2 text-start text-[length:var(--phone-font-size)] leading-[1.5] text-[color:var(--phone-fg)] hover:bg-[color:var(--phone-surface-2)]"
       onClick={() => props.onOpen(session())}
     >
       <span class="min-w-0 flex-1">

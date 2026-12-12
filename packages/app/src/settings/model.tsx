@@ -62,7 +62,8 @@ export const terminalDefault = "OpenMono"
 const monoFallback =
   '"OpenMono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace'
 
-const sansFallback = '"Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+const sansFallback =
+  '"Inter", "Noto Sans SC", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
 
 const monoBase = monoFallback
 
@@ -168,6 +169,22 @@ const generalSchema = Persistence.struct({
 
 const appearanceSchema = Persistence.struct({
   fontSize: Schema.Number,
+  phoneColors: Persistence.optional(
+    Persistence.struct({
+      light: Persistence.struct({
+        primary: Schema.String,
+        background: Schema.String,
+        accent: Schema.String,
+        warning: Schema.String,
+      }),
+      dark: Persistence.struct({
+        primary: Schema.String,
+        background: Schema.String,
+        accent: Schema.String,
+        warning: Schema.String,
+      }),
+    }),
+  ),
   mono: Schema.String,
   sans: Schema.String,
   terminal: Schema.String,
@@ -180,6 +197,11 @@ const appearanceSchema = Persistence.struct({
   sidebarOpen: Persistence.optional(Schema.Boolean),
   conversationSidebar: Persistence.optional(Schema.Boolean),
   reduceMotion: Schema.Literals(["system", "on", "off"]),
+})
+
+const defaultPhoneColors = () => ({
+  light: { primary: "#ffffff", background: "#f4edd8", accent: "#2f855a", warning: "#c85a00" },
+  dark: { primary: "#23211b", background: "#15140f", accent: "#5fbf8a", warning: "#f0933a" },
 })
 
 const permissionsSchema = Persistence.struct({
@@ -371,7 +393,7 @@ export const defaultSettings: Settings = {
     followUpBehavior: "steer",
     questionSubmitKey: "enter",
   },
-  appearance: { fontSize: 14, mono: "", sans: "", terminal: "", tabLayout: "horizontal", reduceMotion: "system" },
+  appearance: { fontSize: 15, mono: "", sans: "", terminal: "", tabLayout: "horizontal", reduceMotion: "system" },
   keybinds: {},
   permissions: { autoApprove: false, autoApproveProjects: {} },
   workspaces: { defaultDestination: "last-used", lastUsed: {} },
@@ -442,7 +464,11 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
   name: "Settings",
   gate: false,
   init: () => {
-    const [store, setStore, , ready] = persisted({ key: "settings.v3", sync: true }, settingsPersistence, defaultSettings)
+    const [store, setStore, , ready] = persisted(
+      { key: "settings.v3", sync: true },
+      settingsPersistence,
+      defaultSettings,
+    )
 
     const platform = usePlatform()
     const prototypes = recentSessionsAvailable(platform.platform, import.meta.env.VITE_OPENCODE_CHANNEL)
@@ -483,6 +509,27 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
       const mono = monoFontFamily(store.appearance?.mono)
       root.style.setProperty("--font-family-mono", mono)
       root.style.setProperty("--font-family-sans", sansFontFamily(store.appearance?.sans))
+      const size = store.appearance?.fontSize ?? defaultSettings.appearance.fontSize
+      const scale = size / defaultSettings.appearance.fontSize
+
+      const fontSizeTokens = [
+        ["--font-size-small", 13],
+        ["--font-size-base", 14],
+        ["--font-size-large", 16],
+        ["--font-size-x-large", 20],
+      ] as const
+
+      fontSizeTokens.forEach(([token, value]) => root.style.setProperty(token, `${value * scale}px`))
+      const palette = store.appearance?.phoneColors ?? defaultPhoneColors()
+
+      for (const [mode, colors] of Object.entries(palette)) {
+        root.style.setProperty(`--phone-${mode}-primary`, colors.primary)
+        root.style.setProperty(`--phone-${mode}-bg`, colors.background)
+        root.style.setProperty(`--phone-${mode}-accent`, colors.accent)
+        root.style.setProperty(`--phone-${mode}-warn`, colors.warning)
+      }
+
+      root.style.setProperty("--phone-font-size", `${size}px`)
       // Inline code can first appear during history backfill. Load its selected
       // face with the shell so that font discovery does not resize that mount.
       void document.fonts?.load(`440 13px ${mono}`).catch(() => undefined)
@@ -612,6 +659,19 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
         fontSize: withFallback(() => store.appearance?.fontSize, defaultSettings.appearance.fontSize),
         setFontSize(value: number) {
           setStore("appearance", "fontSize", value)
+        },
+        phoneColors: withFallback(() => store.appearance?.phoneColors, defaultPhoneColors()),
+        setPhoneColor(mode: "light" | "dark", key: "primary" | "background" | "accent" | "warning", value: string) {
+          setStore("appearance", "phoneColors", (current) => ({
+            ...(current ?? defaultPhoneColors()),
+            [mode]: {
+              ...(current?.[mode] ?? defaultPhoneColors()[mode]),
+              [key]: value,
+            },
+          }))
+        },
+        resetPhoneColors() {
+          setStore("appearance", "phoneColors", defaultPhoneColors())
         },
         font: withFallback(() => store.appearance?.mono, defaultSettings.appearance.mono),
         setFont(value: string) {
