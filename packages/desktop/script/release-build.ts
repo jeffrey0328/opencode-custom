@@ -3,6 +3,7 @@ import { spawn, spawnSync } from "node:child_process"
 import { mkdir, mkdtemp, rm } from "node:fs/promises"
 import { join, resolve } from "node:path"
 import { Service } from "@opencode/client/service"
+import { Schema } from "effect"
 import { parseCliVersion } from "../src/main/service/cli-version"
 import desktop from "../package.json"
 
@@ -10,7 +11,7 @@ import desktop from "../package.json"
 // Callers own the publish lock and remove `output` once published. A feature release passes no stamp and is versioned
 // exactly as packages/desktop/package.json (digits only). A dev iteration passes its feed's previous stamp and gets
 // `<major>.<minor>.<patch + 1>-local.<stamp>`, so repeated builds of one commit still update.
-export async function buildRelease(previousBuild?: number) {
+export async function buildRelease(source: { feed: string } | { previousBuild: number }) {
   if (process.platform !== "win32" || process.arch !== "x64" || !process.env.LOCALAPPDATA) {
     throw new Error("Local desktop updates require a Windows x64 user profile.")
   }
@@ -22,12 +23,14 @@ export async function buildRelease(previousBuild?: number) {
   const cwd = resolve(import.meta.dir, "..")
   const output = await mkdtemp(join(cwd, ".publish-tmp-"))
   const name = "latest.yml"
+  const previousBuild = "previousBuild" in source ? source.previousBuild : undefined
 
   try {
     const version =
       previousBuild === undefined
         ? desktop.version
         : `${base[1]}.${Number(base[2]) + 1}-local.${Math.max(Date.now(), previousBuild + 1)}`
+
     const installer = previousBuild === undefined ? `opencode-${version}.exe` : `opencode-local-${version}.exe`
     const cliDist = join(output, "cli")
 
@@ -41,6 +44,7 @@ export async function buildRelease(previousBuild?: number) {
       OPENCODE_DESKTOP_CLI_DIST: cliDist,
       OPENCODE_TARGET: "windows-x64",
       OPENCODE_VERSION: version,
+      OPENCODE_DESKTOP_UPDATE_FEED: "feed" in source ? source.feed : "",
       CSC_IDENTITY_AUTO_DISCOVERY: "false",
     }
 
@@ -53,9 +57,9 @@ export async function buildRelease(previousBuild?: number) {
 
     if (bundledVersion !== version) throw new Error(`Expected CLI ${version}, bundled ${bundledVersion}`)
 
-    await $`bunx electron-builder --win nsis --x64 --publish never --config electron-builder.config.ts ${
-      `-c.directories.output=${output}`
-    } ${`-c.artifactName=${installer}`} -c.detectUpdateChannel=false`.cwd(cwd).env(env)
+    await $`bunx electron-builder --win nsis --x64 --publish never --config electron-builder.config.ts ${`-c.directories.output=${output}`} ${`-c.artifactName=${installer}`} -c.detectUpdateChannel=false`
+      .cwd(cwd)
+      .env(env)
 
     const metadata = await Bun.file(join(output, name)).text()
 
@@ -63,9 +67,25 @@ export async function buildRelease(previousBuild?: number) {
       throw new Error("The generated update manifest does not match the local installer.")
     }
 
-    await assertUnpackedOpens(join(output, "win-unpacked"), version, join(output, "smoke"))
+    const unpacked = join(output, "win-unpacked")
 
-    return { version, output, installerName: installer, installer: join(output, installer), manifest: join(output, name) }
+    if ("feed" in source) {
+      const config = Schema.Struct({ provider: Schema.Literal("generic"), url: Schema.Literal(source.feed) })
+
+      Schema.decodeUnknownSync(config)(Bun.YAML.parse(await Bun.file(join(unpacked, "resources", "app-update.yml")).text()))
+
+      console.log("Verified the packaged updater uses the self-hosted feed")
+    }
+
+    await assertUnpackedOpens(unpacked, version, join(output, "smoke"))
+
+    return {
+      version,
+      output,
+      installerName: installer,
+      installer: join(output, installer),
+      manifest: join(output, name),
+    }
   } catch (error) {
     await rm(output, { recursive: true, force: true })
     throw error
@@ -84,9 +104,7 @@ async function assertUnpackedOpens(unpacked: string, version: string, scratch: s
   const settings = join(scratch, "desktop", "opencode.settings")
 
   const env = {
-    ...Object.fromEntries(
-      Object.entries(process.env).filter(([key]) => !/^(OPENCODE_|ELECTRON_|XDG_)/i.test(key)),
-    ),
+    ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^(OPENCODE_|ELECTRON_|XDG_)/i.test(key))),
     HOME: scratch,
     USERPROFILE: scratch,
     APPDATA: join(scratch, "roaming"),

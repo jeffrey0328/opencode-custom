@@ -19,27 +19,28 @@ const setup: Plugin.MainSetup = async (ctx) => {
 
   // Unpacked smoke tests and packages without an update manifest never check for updates.
   const enabled =
-    !process.env.OPENCODE_DESKTOP_TEST_ROOT && build.packaged && existsSync(join(process.resourcesPath, "app-update.yml"))
+    !process.env.OPENCODE_DESKTOP_TEST_ROOT &&
+    build.packaged &&
+    existsSync(join(process.resourcesPath, "app-update.yml"))
 
   const updateDirectory = join(process.env.LOCALAPPDATA ?? app.getPath("appData"), "ai.opencode.desktop")
   const feedFile = join(updateDirectory, "update-feed-url")
-  const tokenFile = join(updateDirectory, "update-github-token")
 
-  // A self-hosted static feed wins over the GitHub releases and the local directory.
+  // Shipped builds use their packaged app-update.yml. Only stamped dev builds use machine-local overrides.
+  const devFeed = local && build.version.includes("-local.")
+
   const remoteFeed =
-    local && enabled && existsSync(feedFile) ? parseRemoteFeed(await readFile(feedFile, "utf8")) : undefined
-
-  const githubToken =
-    local && enabled && !remoteFeed && existsSync(tokenFile) ? (await readFile(tokenFile, "utf8")).trim() : undefined
+    devFeed && enabled && existsSync(feedFile) ? parseRemoteFeed(await readFile(feedFile, "utf8")) : undefined
 
   if (ctx.signal.aborted) return
 
-  const localFeed = local && !remoteFeed && !githubToken
-    ? {
-        directory: join(updateDirectory, "local-updates"),
-        signal: ctx.signal,
-      }
-    : undefined
+  const localFeed =
+    devFeed && !remoteFeed
+      ? {
+          directory: join(updateDirectory, "local-updates"),
+          signal: ctx.signal,
+        }
+      : undefined
 
   // Holds no resources, so it needs no cleanup.
   const context = logContext(ctx.log.write)
@@ -72,7 +73,7 @@ const setup: Plugin.MainSetup = async (ctx) => {
             onQuitPendingChanged: () => publishPreferences.changed(),
             localFeed,
             remoteFeed,
-            githubToken,
+            local,
           }),
         ),
       )
@@ -103,7 +104,7 @@ const setup: Plugin.MainSetup = async (ctx) => {
     make({
       currentVersion: build.version,
       platform,
-      checkIntervalMs: localFeed || remoteFeed ? 15_000 : undefined,
+      checkIntervalMs: local ? 15_000 : undefined,
       // The updater stays active through the handoff, so a failed install returns to a state the user can retry.
       restart: (handoff) =>
         Effect.tryPromise({
