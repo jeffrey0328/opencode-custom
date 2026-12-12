@@ -19,8 +19,6 @@
   line-height: 1.5;
 }
 
-.phone-voice-hint,
-.phone-voice-help,
 .phone-voice-setting p {
   margin: 0;
   color: var(--v2-text-text-muted);
@@ -38,9 +36,20 @@
   animation: phone-voice-blink 1s steps(2) infinite;
 }
 
+.phone-voice-corrections {
+  display: flex;
+  overflow-x: auto;
+  gap: 6px;
+  padding: 4px 12px;
+}
+
 .phone-voice-correction {
-  padding: 0 2px;
-  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 4px;
+  padding: 6px 10px;
+  border-radius: 14px;
   background: color-mix(in srgb, var(--v2-icon-icon-accent) 24%, transparent);
   color: inherit;
 }
@@ -51,10 +60,6 @@
   justify-content: space-between;
   gap: 10px;
   margin-block-start: auto;
-}
-
-.phone-voice-review-actions > :first-child {
-  margin-inline-end: auto;
 }
 
 .phone-voice-button {

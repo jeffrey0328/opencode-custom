@@ -53,32 +53,24 @@ export function pairingRemote(input: {
     throw new Error(operation)
   }
 
-  const server: PairingServer = {
-    client: {
-      server: {
-        info: async () => {
-          const urls = ["http://localhost.invalid"]
-
-          if (state.enabled && state.tunnelPolls === 0) urls.push("https://pairing.invalid")
-          if (state.tunnelPolls > 0) state.tunnelPolls -= 1
-
-          return { urls }
-        },
-        pair: async ({ signal }) => {
-          if (input.response === "Code arrives slowly") await slowResponse(signal)
-          if (state.issued > 0) fail("Code refresh fails")
-          fail("Code request fails")
-          state.issued += 1
-          // As with server codes, encode 16 bytes. A new fixture replays the same sequence of QR codes.
-          const code = btoa(`lab:${String(state.issued).padStart(10, "0")}`).replace(/=+$/, "")
-
-          return { code, expires_in: input.expiresIn ?? 300 }
-        },
-      },
-    },
-  }
+  const server: PairingServer = { builtin: true }
 
   const client: IpcClient<typeof Pairing.spec> = {
+    address: async () => {
+      if (state.enabled && state.tunnelPolls === 0) return "https://pairing.invalid/opencode/"
+      if (state.tunnelPolls > 0) state.tunnelPolls -= 1
+
+      return ""
+    },
+    invite: async (options) => {
+      if (input.response === "Code arrives slowly") await slowResponse(options?.signal)
+      if (state.issued > 0) fail("Code refresh fails")
+      fail("Code request fails")
+      state.issued += 1
+      const code = btoa(`lab:${String(state.issued).padStart(10, "0")}`).replace(/=+$/, "")
+
+      return { code, expires_in: input.expiresIn ?? 120 }
+    },
     remote: async () => {
       fail("Remote read fails")
 

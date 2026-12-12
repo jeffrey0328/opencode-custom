@@ -64,7 +64,8 @@ import { QuoteCommentEditor } from "./quote-comment"
 import { selectQuoteCommentView, type QuoteCommentController } from "../quote-comment-machine"
 import "../attachments/attachments.css"
 import "./editor.css"
-import { PhoneVoice } from "@/phone-voice/phone-voice"
+import { PhoneVoice, VoiceCorrections, type VoiceReview } from "@/phone-voice/phone-voice"
+import { voiceText } from "@/phone-voice/machine"
 import "@/shell/palette-menu.css"
 
 const MobilePanelDrawer = lazy(async () => {
@@ -131,6 +132,22 @@ export function ComposerEditor(props: ComposerEditorProps) {
   // The shell's slot at the bottom of the screen; without one (a page), the touch bar stays under the composer.
   const [dock, setDock] = createSignal<HTMLElement>()
   const [voiceOpen, setVoiceOpen] = createSignal(false)
+  const [corrections, setCorrections] = createSignal<{ prompt: ComposerPrompt; result: VoiceReview }>()
+
+  function insertVoice(result: VoiceReview, previous?: ComposerPrompt) {
+    props.controller.insertText(voiceText(result.tokens).trim(), previous)
+    const prompt = props.controller.parts()
+    setCorrections(result.tokens.some((token) => token.corrected && !token.reverted) ? { prompt, result } : undefined)
+    setVoiceOpen(false)
+    props.controller.restoreFocus()
+  }
+
+  // Only offer undo while the dictated part is still the unedited tail of this draft.
+  createEffect(() => {
+    const current = corrections()
+
+    if (current && props.controller.parts() !== current.prompt) setCorrections(undefined)
+  })
 
   onMount(() => setDock(document.querySelector<HTMLElement>('[data-slot="composer-touch-bar-mount"]') ?? undefined))
 
@@ -603,6 +620,11 @@ export function ComposerEditor(props: ComposerEditorProps) {
         </div>
       </form>
       <Show when={touch()}>
+        <Show when={!voiceOpen() && corrections()}>
+          {(current) => (
+            <VoiceCorrections result={current().result} onChange={(result) => insertVoice(result, current().prompt)} />
+          )}
+        </Show>
         <Show
           when={voiceOpen()}
           fallback={
@@ -639,16 +661,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
             <PhoneVoice
               onClose={() => setVoiceOpen(false)}
               context={props.voiceContext?.() ?? ""}
-              onInsert={(text) => {
-                props.controller.insertText(text)
-                setVoiceOpen(false)
-                props.controller.restoreFocus()
-              }}
-              onSend={(text) => {
-                props.controller.insertText(text)
-                setVoiceOpen(false)
-                props.controller.submit()
-              }}
+              onInsert={insertVoice}
             />
           </div>
         </Show>

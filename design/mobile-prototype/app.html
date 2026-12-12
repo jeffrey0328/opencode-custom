@@ -60,6 +60,12 @@ code{font-size:.87em;background:var(--surface2);padding:1px 5px;border-radius:5p
 
 /* list */
 .chatwrap{position:relative;flex:1;min-height:0;display:flex}
+.home-search{display:flex;align-items:center;gap:8px;margin:2px 12px 6px;padding:0 8px 0 14px;border:1px solid var(--line);border-radius:22px;background:var(--surface);color:var(--muted)}
+.home-search:focus-within{border-color:var(--accent)}
+.home-search input{flex:1;min-width:0;height:44px;border:0;outline:0;background:none;color:var(--fg);font:inherit}
+.home-search input::placeholder{color:var(--muted)}
+.home-search .ib{width:36px;height:36px}
+.no-results{text-align:center;color:var(--muted);padding:32px 12px}
 .clist{flex:1;min-width:0;overflow-y:auto;padding:4px 8px 96px}
 .crow{display:flex;align-items:center;gap:12px;width:100%;min-height:68px;padding:8px 12px;border-radius:14px}
 .crow:hover{background:var(--surface2)}
@@ -108,6 +114,8 @@ code{font-size:.87em;background:var(--surface2);padding:1px 5px;border-radius:5p
 .composer{padding:8px 12px calc(env(safe-area-inset-bottom,0px) + 10px);background:var(--bg)}
 .field{display:flex;flex-wrap:wrap;align-items:center;gap:2px;background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:4px}
 .field #ta{order:0;flex:1 1 100%}
+.restores{order:1;display:flex;gap:6px;flex:1 1 100%;min-width:0;overflow-x:auto;padding:2px 8px 6px}
+.restore{flex:none;padding:4px 10px;border-radius:14px;background:var(--surface2);font-size:.8em;white-space:nowrap}
 .field #attach{order:1}
 .field .chipslot{order:2;margin-left:auto}
 .field #mic,.field #send{order:3}
@@ -231,6 +239,10 @@ button.row:hover{background:var(--surface2)}
     <div class="slotA" id="slotA"><div class="devices" id="devices"></div><div class="sline" id="sline" hidden></div></div>
     <button class="ib" id="gear" data-act="settings" aria-label="设置"></button>
   </header>
+  <div class="home-search" id="home-search">
+    <span id="search-icon"></span><input id="search" type="search" placeholder="搜索标题、项目或会话 ID" aria-label="搜索当前设备的会话" autocomplete="off">
+    <button class="ib" id="clear-search" data-act="clearsearch" aria-label="清除搜索" hidden></button>
+  </div>
   <div class="chatwrap" id="chatwrap">
     <div class="clist" id="list"></div>
     <div class="newv" id="newv" hidden></div>
@@ -244,6 +256,7 @@ button.row:hover{background:var(--surface2)}
     <div class="field" id="field">
       <button class="ib" data-act="attach" aria-label="添加附件" id="attach"></button>
       <textarea id="ta" rows="1" placeholder="说点什么" aria-label="消息"></textarea>
+      <div class="restores" id="restores" aria-label="还原语音纠正" hidden></div>
       <span class="chipslot" id="chipslot"></span>
       <button class="ib" id="mic" data-act="mic" aria-label="语音输入"></button>
       <button class="ib go" id="send" data-act="send" aria-label="发送" disabled></button>
@@ -333,7 +346,7 @@ button.row:hover{background:var(--surface2)}
     colors: { light: Object.assign({}, DEFAULTS.light, (saved.colors || {}).light), dark: Object.assign({}, DEFAULTS.dark, (saved.colors || {}).dark) },
     size: saved.size || "m",
     sheet: null, pick: null, settings: false, sub: null, fix: true, notify: true,
-    armed: null, stick: true, busy: {}, voice: null
+    armed: null, stick: true, busy: {}, voice: null, search: "", restores: [], draftText: ""
   };
   function applyAppearance(persist) {
     var m = S.scheme === "dark" ? "dark" : "light";
@@ -476,6 +489,7 @@ button.row:hover{background:var(--surface2)}
         '<span class="nm">' + esc(d.name) + "</span>" + (n ? '<b class="bd">' + n + "</b>" : "") + ic("down", 16) + "</button>";
     }).join("");
     var listPage = S.view === "list" && !S.settings;
+    $("home-search").hidden = !listPage;
     var g = $("gear");
     g.hidden = S.settings;
     g.innerHTML = ic("sliders", 24);
@@ -509,9 +523,13 @@ button.row:hover{background:var(--surface2)}
     $("fab").hidden = S.view !== "list" || d.state !== "on" || LOADING;
     $("fab").innerHTML = ic("plus", 26);
     if (el.hidden) return;
-    var items = sessOf(S.dev);
+    var query = S.search.trim().toLowerCase();
+    var items = sessOf(S.dev).filter(function (s) {
+      var p = projOf(s);
+      return [s.title, s.id, p && p.name].some(function (text) { return text && text.toLowerCase().includes(query); });
+    });
     if (LOADING) { el.innerHTML = '<div class="skr"></div><div class="skr"></div><div class="skr"></div><div class="skr"></div>'; return; }
-    if (!items.length) { el.innerHTML = '<div class="empty" style="height:100%">' + ic("msg", 44) + "</div>"; }
+    if (!items.length) { el.innerHTML = query ? '<div class="no-results">没有找到匹配的会话</div>' : '<div class="empty" style="height:100%">' + ic("msg", 44) + "</div>"; }
     else {
       el.innerHTML = items.map(function (s) {
         var st = sst(s);
@@ -608,6 +626,10 @@ button.row:hover{background:var(--surface2)}
     $("chipslot").innerHTML = S.view === "new" || (S.view === "chat" && cur() && !LOADING) ? modelChip() : "";
     $("field").hidden = !!S.voice;
     $("voice").hidden = !S.voice;
+    $("restores").hidden = !S.restores.length;
+    $("restores").innerHTML = S.restores.map(function (r, i) {
+      return '<button class="restore" data-act="restore" data-i="' + i + '" aria-label="将' + esc(r.fixed) + '还原为' + esc(r.raw) + '">' + esc(r.fixed) + " → " + esc(r.raw) + "</button>";
+    }).join("");
     if (S.voice) renderVoice();
   }
 
@@ -843,14 +865,18 @@ button.row:hover{background:var(--surface2)}
       s.running = true; s.msgs.push({ t: "t", text: "按「" + m.picked + "」修改", st: "run" }); render();
       setTimeout(function () { s.msgs[s.msgs.length - 1].st = "done"; say(s, "好，我按「" + m.picked + "」来改，改完会跑相关测试再告诉你结果。"); }, 1100);
     },
-    send: function () { sendText($("ta").value.trim()); $("ta").value = ""; autosize(); render(); },
+    send: function () { sendText($("ta").value.trim()); $("ta").value = ""; S.draftText = ""; S.restores = []; autosize(); render(); },
     attach: function () { toast("选择文件或图片", "plus"); },
     mic: function () { startVoice(); },
     vcancel: function () { stopVoice(); },
     vdone: function () { finishListening(); },
-    flip: function (d) { var v = S.voice; if (v.flips[d.i]) delete v.flips[d.i]; else v.flips[d.i] = 1; renderVoice(); },
-    vedit: function () { appendVoice(); $("ta").focus(); },
-    vsend: function () { appendVoice(); A.send(); },
+    restore: function (d) {
+      var r = S.restores[+d.i], ta = $("ta");
+      ta.setRangeText(r.raw, r.start, r.end, "end");
+      updateRestores(ta.value);
+      autosize(); renderComposer(); ta.focus();
+    },
+    clearsearch: function () { S.search = ""; $("search").value = ""; $("clear-search").hidden = true; renderList(); $("search").focus(); },
     opendev: function (d) { S.sdev = d.id; S.armed = null; S.sheet = "device"; render(); },
     add: function () { S.sub = "add"; render(); },
     goback: function () {
@@ -918,9 +944,18 @@ button.row:hover{background:var(--surface2)}
   /* ---------- voice ---------- */
   function appendVoice() {
     var ta = $("ta");
-    ta.value += (ta.value && !/\s$/.test(ta.value) ? " " : "") + voiceText();
+    var text = ta.value + (ta.value && !/\s$/.test(ta.value) ? " " : "");
+    SEG.forEach(function (s) {
+      if (typeof s === "string") { text += s; return; }
+      var start = text.length;
+      text += S.fix ? s.f : s.r;
+      if (S.fix) S.restores.push({ start: start, end: text.length, fixed: s.f, raw: s.r });
+    });
+    ta.value = text;
+    S.draftText = text;
     stopVoice();
     autosize();
+    ta.focus();
   }
   var SEG = [{ f: "重新", r: "从新" }, "设计", { f: "手机端", r: "手机段" }, "的", { f: "界面", r: "借面" }, "，用 ", { f: "opencode", r: "open 扣" }, " 的", { f: "机器链路", r: "机器连路" }];
   var RAW = SEG.map(function (s) { return typeof s === "string" ? s : s.r; }).join("");
@@ -928,7 +963,7 @@ button.row:hover{background:var(--surface2)}
 
   function startVoice() {
     stopVoice(true);
-    S.voice = { mode: "listen", typed: 0, flips: {} };
+    S.voice = { mode: "listen", typed: 0 };
     vtimer = setInterval(function () {
       if (S.voice && S.voice.mode === "listen" && S.voice.typed < RAW.length) { S.voice.typed++; renderVoice(); }
     }, 110);
@@ -941,15 +976,18 @@ button.row:hover{background:var(--surface2)}
   }
   function finishListening() {
     clearInterval(vtimer);
-    var v = S.voice;
-    if (!S.fix) { v.mode = "review"; v.plain = true; v.typed = RAW.length; renderVoice(); return; }
-    v.mode = "fix"; renderVoice();
-    vtimer = setTimeout(function () { if (S.voice) { S.voice.mode = "review"; renderVoice(); } }, 1000);
+    appendVoice();
   }
-  function voiceText() {
-    var v = S.voice;
-    if (v.plain) return RAW;
-    return SEG.map(function (s, i) { return typeof s === "string" ? s : (v.flips[i] ? s.r : s.f); }).join("");
+  function updateRestores(text) {
+    var old = S.draftText, start = 0, end = old.length, next = text.length;
+    while (start < end && start < next && old[start] === text[start]) start++;
+    while (end > start && next > start && old[end - 1] === text[next - 1]) { end--; next--; }
+    var delta = next - end;
+    S.restores = S.restores.filter(function (r) {
+      if (end <= r.start) { r.start += delta; r.end += delta; return true; }
+      return start >= r.end;
+    });
+    S.draftText = text;
   }
   function renderVoice() {
     var v = S.voice; if (!v) return;
@@ -958,19 +996,6 @@ button.row:hover{background:var(--surface2)}
     if (v.mode === "listen") {
       el.innerHTML = '<div class="vt">' + esc(RAW.slice(0, v.typed)) + '<i class="caret"></i></div><div class="wv">' + bars + "</div>" +
         '<div class="vb"><button class="ib big" data-act="vcancel" aria-label="取消">' + ic("x", 24) + '</button><button class="ib big go" data-act="vdone" aria-label="完成">' + ic("check", 24) + "</button></div>";
-    } else if (v.mode === "fix") {
-      el.innerHTML = '<div class="vt m2">' + esc(RAW) + '</div><div class="fixing">' + ic("spark", 22) + "</div>" +
-        '<div class="vb"><button class="ib big" data-act="vcancel" aria-label="取消">' + ic("x", 24) + "</button></div>";
-    } else {
-      var n = 0;
-      var text = v.plain ? esc(RAW) : SEG.map(function (s, i) {
-        if (typeof s === "string") return esc(s);
-        n++;
-        return '<button class="fx' + (v.flips[i] ? " raw" : "") + '" data-act="flip" data-i="' + i + '" aria-label="切换原话">' + esc(v.flips[i] ? s.r : s.f) + "</button>";
-      }).join("");
-      el.innerHTML = '<div class="vt">' + text + "</div>" + (v.plain ? "" : '<div class="vh">' + ic("spark", 14) + "已纠正 " + (n - Object.keys(v.flips).length) + " 处，点词可还原</div>") +
-        '<div class="vb"><button class="ib big" data-act="vcancel" aria-label="放弃">' + ic("x", 24) + '</button><span style="flex:1"></span>' +
-        '<button class="ib big" data-act="vedit" aria-label="放进输入框修改">' + ic("pencil", 24) + '</button><button class="ib big go" data-act="vsend" aria-label="发送">' + ic("send", 24) + "</button></div>";
     }
   }
 
@@ -991,13 +1016,15 @@ button.row:hover{background:var(--surface2)}
   });
   document.addEventListener("input", function (e) {
     if (e.target.id === "mq") { S.pick.q = e.target.value; $("mlist").innerHTML = modelList(); return; }
+    if (e.target.id === "search") { S.search = e.target.value; $("clear-search").hidden = !S.search; renderList(); }
   });
-  $("ta").addEventListener("input", function () { autosize(); renderComposer(); });
-  $("ta").addEventListener("keydown", function (e) { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if ($("ta").value.trim()) A.send(); } });
+  $("ta").addEventListener("input", function () { updateRestores(this.value); autosize(); renderComposer(); });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") { if (S.voice) stopVoice(); else if (S.sheet) A.close(); } });
 
   /* ---------- boot ---------- */
   $("mic").innerHTML = ic("mic", 24);
+  $("search-icon").innerHTML = ic("search", 20);
+  $("clear-search").innerHTML = ic("x", 20);
   $("send").innerHTML = ic("send", 24);
   render();
 

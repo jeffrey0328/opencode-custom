@@ -13,7 +13,7 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
   // Settings rows are small; load them while idle so settings opens without a blank row.
   onCleanup(onIdle(() => void Page.preload()))
 
-  // The desktop's own server. Its ref is already authenticated in this window, so codes need no main process.
+  // Only offer this computer, even when another server is selected in the window.
   const local = () =>
     servers
       .list()
@@ -27,7 +27,11 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
       return ctx.t("title")
     },
     get entries() {
-      const pairingEntry = { id: "pairing", title: ctx.t("title"), keywords: "pair device qr phone remote" }
+      const pairingEntry = {
+        id: "pairing",
+        title: ctx.t("title"),
+        keywords: "pair device qr phone remote 扫码 手机 配对",
+      }
 
       // Remote access and the display setting exist only while pairing's main side answers.
       if (pairing().status !== "active") return [pairingEntry]
@@ -38,7 +42,7 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
           id: "settings-remote-access",
           title: ctx.t("remote.title"),
           description: ctx.t("remote.description"),
-          keywords: "internet tunnel opentunnel",
+          keywords: "phone relay",
         },
         {
           id: "settings-keep-screen-active",

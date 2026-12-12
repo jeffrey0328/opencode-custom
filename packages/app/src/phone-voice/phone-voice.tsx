@@ -13,9 +13,10 @@ import "./phone-voice.css"
 export interface PhoneVoiceProps {
   context: string
   onClose: () => void
-  onInsert: (text: string) => void
-  onSend: (text: string) => void
+  onInsert: (result: VoiceReview) => void
 }
+
+export type VoiceReview = Extract<VoiceState, { status: "review" }>
 
 type SpeechAlternative = { transcript: string }
 
@@ -48,12 +49,6 @@ export function PhoneVoice(props: PhoneVoiceProps) {
   const status = createMemo(() => state().status)
   const capture = createMemo(() => voiceCapture(state()))
 
-  const reviewTokens = createMemo(() => {
-    const current = state()
-
-    return current.status === "review" ? current.tokens : []
-  })
-
   const error = () => {
     const current = state()
 
@@ -64,7 +59,9 @@ export function PhoneVoice(props: PhoneVoiceProps) {
   let wave: HTMLDivElement | undefined
 
   function dispatch(event: Parameters<typeof transitionVoice>[1]) {
-    setState((current) => transitionVoice(current, event))
+    const next = setState((current) => transitionVoice(current, event))
+
+    if (event.type === "finished" && next.status === "review") props.onInsert(next)
   }
 
   function release() {
@@ -199,15 +196,6 @@ export function PhoneVoice(props: PhoneVoiceProps) {
     }
   })
 
-  function submit(send: boolean) {
-    const current = state()
-
-    if (current.status !== "review") return
-    const text = voiceText(current.tokens).trim()
-
-    if (text) (send ? props.onSend : props.onInsert)(text)
-  }
-
   onMount(start)
   onCleanup(release)
 
@@ -248,55 +236,6 @@ export function PhoneVoice(props: PhoneVoiceProps) {
           </button>
         </div>
       </Show>
-      <Show when={status() === "review"}>
-        <p class="phone-voice-transcript" data-scrollable aria-label={language.t("phoneVoice.result")}>
-          <For each={reviewTokens()}>
-            {(token, index) =>
-              token.corrected && !token.reverted ? (
-                <button
-                  class="phone-voice-correction"
-                  type="button"
-                  aria-label={language.t("phoneVoice.revert", { corrected: token.text, original: token.raw })}
-                  onClick={() => dispatch({ type: "revert", index: index() })}
-                >
-                  {token.text}
-                </button>
-              ) : (
-                <span>{token.text}</span>
-              )
-            }
-          </For>
-        </p>
-        <Show when={reviewTokens().some((token) => token.corrected && !token.reverted)}>
-          <p class="phone-voice-help">{language.t("phoneVoice.correctionHint")}</p>
-        </Show>
-        <div class="phone-voice-actions phone-voice-review-actions">
-          <button
-            class="phone-voice-button"
-            type="button"
-            onClick={props.onClose}
-            aria-label={language.t("phoneVoice.discard")}
-          >
-            <Icon name="close" />
-          </button>
-          <button
-            class="phone-voice-button"
-            type="button"
-            onClick={() => submit(false)}
-            aria-label={language.t("phoneVoice.insert")}
-          >
-            <Icon name="edit" />
-          </button>
-          <button
-            class="phone-voice-button phone-voice-button-primary"
-            type="button"
-            onClick={() => submit(true)}
-            aria-label={language.t("phoneVoice.send")}
-          >
-            <Icon name="arrow-up" />
-          </button>
-        </div>
-      </Show>
       <Show when={error()}>
         <p class="phone-voice-error">{error()}</p>
         <div class="phone-voice-actions">
@@ -309,6 +248,39 @@ export function PhoneVoice(props: PhoneVoiceProps) {
         </div>
       </Show>
     </section>
+  )
+}
+
+export function VoiceCorrections(props: { result: VoiceReview; onChange: (result: VoiceReview) => void }) {
+  const language = useLanguage()
+
+  return (
+    <div
+      class="phone-voice-corrections"
+      data-scrollable
+      aria-label={language.t("phoneVoice.correctionHint")}
+      role="group"
+    >
+      <For each={props.result.tokens}>
+        {(token, index) => (
+          <Show when={token.corrected && !token.reverted}>
+            <button
+              class="phone-voice-correction"
+              type="button"
+              aria-label={language.t("phoneVoice.revert", { corrected: token.text, original: token.raw })}
+              onClick={() => {
+                const next = transitionVoice(props.result, { type: "revert", index: index() })
+
+                if (next.status === "review") props.onChange(next)
+              }}
+            >
+              <Icon name="outline-undo" size="small" />
+              {token.text}
+            </button>
+          </Show>
+        )}
+      </For>
+    </div>
   )
 }
 

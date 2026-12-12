@@ -462,12 +462,12 @@ const act = (name: "check" | "install") =>
   dispatchWindow({ type: "action.requested", action: name, available: state() !== undefined })
 ```
 
-The pairing settings page waits for its main side only where it needs it. Pairing codes come from the local server's `ServerRef`, so they never wait for main; remote access and the display setting render only while main is active, so the page never offers a switch that cannot answer:
+The pairing settings page requests invitations through main. Its phone access and display settings render only while main is active, so the page never offers a switch that cannot answer:
 
 <!-- source: src/pairing/page.tsx#main -->
 
 ```tsx
-// Remote access and the display setting need pairing's main side; codes come from the server, so they never wait.
+// Main owns the outbound connection, invitations and the display setting.
 const main = () => {
   const live = props.pairing()
 
@@ -558,9 +558,9 @@ A built-in always runs, whatever setting is saved under its id, so Extensions �
 
 ## Build your first plugin
 
-Pairing connects another device to this machine's server from anywhere, and keeps the display awake. It is small and uses both processes: a main entry that turns on remote access through the CLI and owns a power-save blocker, and a window entry that adds a settings page and a command. The window asks the local server for its remote address and pairing codes through `ctx.servers`: that server's `ServerRef` is already authenticated in the window, so its credentials never leave main. Each block below is its shipping source.
+Pairing connects a phone to this computer through a self-hosted relay. The main entry owns the outgoing connection and the display sleep blocker. The window adds a settings page and a command. It asks main for a single-use invitation, which it shows as a QR code or copies as a link. Each block below is its shipping source.
 
-1. **Define the contract.** `contract.ts` holds the tokens other code may import, here the Ipc between pairing's main and window entries. It carries only what needs the main process: remote access, a setting of the background service, and the display sleep blocker. The schemas type both sides and encode every value.
+1. **Define the contract.** `contract.ts` holds the tokens other code may import, here the Ipc between pairing's main and window entries. It exposes phone access, invitations and the display sleep blocker. The schemas type both sides and encode every value.
 
 <!-- source: src/pairing/contract.ts -->
 
@@ -568,21 +568,18 @@ Pairing connects another device to this machine's server from anywhere, and keep
 import { Schema } from "effect"
 import { Ipc } from "@opencode/plugin/gui"
 
-/**
- * Turns on remote access and keeps this machine's display awake while another device uses it. The window asks the
- * local server for its remote address and pairing codes through its own `ServerRef`; remote access, which changes
- * the background service's settings through the CLI, and the display sleep blocker need the main process.
- */
+/** The window receives one-time phone invitations. Only main holds the device key and calls the local server. */
 export const Pairing = Ipc.define({
   id: "pairing",
   methods: {
-    /** Whether remote access is on: the background service serves an OpenTunnel address. */
+    /** Whether this computer is configured to connect to the phone relay. */
     remote: { output: Schema.Boolean },
-    /**
-     * Turns remote access on or off, then starts the background service again. Turning it on the first time creates
-     * the tunnel, which can take a minute.
-     */
+    /** Starts or stops this desktop's outbound relay connection. */
     setRemote: { input: Schema.Boolean },
+    /** The phone site's base URL while this computer is online, otherwise an empty string. */
+    address: { output: Schema.String },
+    /** One short-lived invitation for this computer. */
+    invite: { output: Schema.Struct({ code: Schema.String, expires_in: Schema.Number }) },
     /** Whether main holds the display sleep blocker. */
     screenActive: { output: Schema.Boolean },
     /** Holds or releases the display sleep blocker, and remembers the choice. */
@@ -597,143 +594,79 @@ export const Pairing = Ipc.define({
 
 ```ts
 import { Plugin } from "@opencode/plugin/gui"
+import { builtinCatalog } from "@opencode/plugin/gui/builtin"
 import en from "./i18n/en"
 import pair from "./icons/pair.svg?raw"
 
-export default Plugin.define({ icons: { pair }, i18n: { en } })
+export default Plugin.define({ icons: { pair }, i18n: builtinCatalog({ en, zh: () => import("./i18n/zh") }) })
 ```
 
-3. **Provide it from main.** Whether main keeps the display awake is a main store, read synchronously and imported once from the key the desktop kept it under before; a built-in names that older home through `builtinMainContext`. Remote access runs `opencode service` through `ctx.cli`, one command at a time through the machine in `main-machine.ts`, with the same `createDispatch` loop as the settings page: a read stops when its caller goes away, a change goes on when the window closes, and every command has a timeout, so a hung one never holds the queue. `ctx.onCleanup` disposes the machine, which releases the blocker.
+3. **Provide it from main.** Main reads the display preference synchronously and imports its previous value once through `builtinMainContext`. The relay connector resolves the current local endpoint through `ctx.serverEndpoints` for each request. The enrollment key stays on this computer. `ctx.onCleanup` disconnects the relay and releases the display blocker.
 
 <!-- source: src/pairing/main.ts -->
 
 ```ts
-import { execFile } from "node:child_process"
+import { readFileSync } from "node:fs"
+import { homedir } from "node:os"
+import { join } from "node:path"
 import { powerSaveBlocker } from "electron"
 import { Schema } from "effect"
 import { builtinMainContext } from "@opencode/plugin/gui/builtin"
 import type { Plugin } from "@opencode/plugin/gui/main"
 import { Pairing } from "./contract"
-import { createDispatch } from "./dispatch"
-import {
-  createPairingMainState,
-  pairingMainEffectFailed,
-  selectBlocker,
-  transitionPairingMain,
-  type PairingMainEffect,
-  type ServiceRequest,
-} from "./main-machine"
-
-type Waiter = { resolve: (value: boolean | undefined) => void; reject: (error: Error) => void }
+import { phoneRelay } from "./phone-relay"
 
 const setup: Plugin.MainSetup = (ctx) => {
-  // Whether main keeps the display awake; stored before in the desktop's own settings namespace.
   const stored = builtinMainContext(ctx).storage.store("keepScreenActive", {
     schema: Schema.Boolean,
     initial: false,
     from: { state: ["opencode.settings", "keepScreenActive"] },
   })
 
-  const cli = ctx.cli
-  const log = ctx.log
-  const current = { state: createPairingMainState(), waiter: 0 }
-  // Each running command's abort controller, and each caller waiting on a command.
-  const commands = new Map<number, AbortController>()
-  const waiters = new Map<number, Waiter>()
+  const enabled = ctx.storage.store("phoneRelay", { schema: Schema.Boolean, initial: false })
 
-  const dispatch = createDispatch({
-    read: () => current.state,
-    write: (state) => {
-      current.state = state
-    },
-    transition: transitionPairingMain,
-    run: (effect: PairingMainEffect) => run(effect),
-    failed: pairingMainEffectFailed,
+  const relay = phoneRelay({
+    entry: "https://agent.jeffrey-hub-private.com/opencode/",
+    key: () => readFileSync(join(homedir(), ".local", "share", "opencode-phone", "device.key"), "utf8").trim(),
+    endpoint: () => ctx.serverEndpoints.get("sidecar"),
   })
 
-  // The OS can drop the blocker, so whether main holds it is asked each time.
-  const screenActive = () => {
-    const id = selectBlocker(current.state)
+  let blocker: number | undefined
+  const screenActive = () => blocker !== undefined && powerSaveBlocker.isStarted(blocker)
 
-    return id !== undefined && powerSaveBlocker.isStarted(id)
+  function screen(active: boolean) {
+    if (active && !screenActive()) blocker = powerSaveBlocker.start("prevent-display-sleep")
+
+    if (!active && blocker !== undefined) {
+      if (screenActive()) powerSaveBlocker.stop(blocker)
+      blocker = undefined
+    }
   }
 
-  const run = (effect: PairingMainEffect) => {
-    if (effect.type === "blocker.start")
-      return dispatch({ type: "blocker.started", id: powerSaveBlocker.start("prevent-display-sleep") })
+  ctx.onCleanup(() => {
+    relay.disconnect()
+    screen(false)
+  })
+  screen(stored.value)
 
-    if (effect.type === "blocker.stop") {
-      if (powerSaveBlocker.isStarted(effect.id)) powerSaveBlocker.stop(effect.id)
-
-      return
-    }
-
-    if (effect.type === "persist.screen") return stored.set(effect.enabled)
-
-    if (effect.type === "service.abort") {
-      commands.get(effect.attempt)?.abort()
-      commands.delete(effect.attempt)
-
-      return
-    }
-
-    if (effect.type === "waiter.resolve" || effect.type === "waiter.reject") {
-      const waiter = waiters.get(effect.waiter)
-
-      waiters.delete(effect.waiter)
-
-      if (effect.type === "waiter.resolve") return waiter?.resolve(effect.value)
-
-      return waiter?.reject(new Error(effect.message))
-    }
-
-    // Remote access is a setting of the background service, so it changes through the CLI the app runs, as with
-    // `opencode pair --remote`. A hung command ends at its timeout, so the next one always runs.
-    const attempt = effect.attempt
-    const controller = new AbortController()
-
-    commands.set(attempt, controller)
-    execFile(
-      cli.command[0] ?? "opencode",
-      [...cli.command.slice(1), "service", ...effect.args],
-      { signal: AbortSignal.any([ctx.signal, controller.signal]), timeout: effect.timeoutMs, windowsHide: true },
-      (error, stdout, stderr) => {
-        commands.delete(attempt)
-
-        if (!error) return dispatch({ type: "service.succeeded", attempt, stdout: stdout.trim() })
-        log.write("error", "pairing service command failed", { args: effect.args, error: error.message, stderr })
-        dispatch({ type: "service.failed", attempt, message: error.message })
-      },
-    )
-  }
-
-  // Queues a command. A read stops when its caller goes away; a change goes on.
-  const service = (request: ServiceRequest, signal?: AbortSignal) => {
-    current.waiter += 1
-    const waiter = current.waiter
-    const cancel = () => dispatch({ type: "waiter.cancelled", waiter })
-
-    return new Promise<boolean | undefined>((resolve, reject) => {
-      waiters.set(waiter, { resolve, reject })
-      signal?.addEventListener("abort", cancel, { once: true })
-      dispatch({ type: "service.requested", waiter, request })
-
-      if (signal?.aborted) cancel()
-    }).finally(() => signal?.removeEventListener("abort", cancel))
-  }
-
-  if (stored.value) dispatch({ type: "screen.set", enabled: true, started: false })
-  ctx.onCleanup(() => dispatch({ type: "disposed" }))
+  // The device key belongs to this installation, not to the app preferences restored from another computer.
+  if (enabled.value && !relay.start()) enabled.set(false)
 
   ctx.provide(Pairing, {
-    remote: async (_, caller) => (await service({ kind: "get-remote" }, caller.signal)) === true,
-    // Changing the setting stops the service, and starting it again brings it back. A window that closes meanwhile
-    // does not cancel the change.
-    setRemote: async (enabled) => {
-      await service({ kind: "set-remote", enabled })
+    remote: () => enabled.value,
+    setRemote: (active) => {
+      if (active && !relay.start()) throw new Error("This computer needs a phone relay device key")
+
+      if (!active) relay.disconnect()
+      enabled.set(active)
     },
+    address: relay.address,
+    invite: (_, caller) => relay.invite(caller.signal),
     screenActive,
-    setScreenActive: (enabled) => dispatch({ type: "screen.set", enabled, started: screenActive() }),
+    setScreenActive: (active) => {
+      screen(active)
+      stored.set(active)
+    },
   })
 }
 
@@ -760,7 +693,7 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
   // Settings rows are small; load them while idle so settings opens without a blank row.
   onCleanup(onIdle(() => void Page.preload()))
 
-  // The desktop's own server. Its ref is already authenticated in this window, so codes need no main process.
+  // Only offer this computer, even when another server is selected in the window.
   const local = () =>
     servers
       .list()
@@ -774,7 +707,11 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
       return ctx.t("title")
     },
     get entries() {
-      const pairingEntry = { id: "pairing", title: ctx.t("title"), keywords: "pair device qr phone remote" }
+      const pairingEntry = {
+        id: "pairing",
+        title: ctx.t("title"),
+        keywords: "pair device qr phone remote 扫码 手机 配对",
+      }
 
       // Remote access and the display setting exist only while pairing's main side answers.
       if (pairing().status !== "active") return [pairingEntry]
@@ -785,7 +722,7 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
           id: "settings-remote-access",
           title: ctx.t("remote.title"),
           description: ctx.t("remote.description"),
-          keywords: "internet tunnel opentunnel",
+          keywords: "phone relay",
         },
         {
           id: "settings-keep-screen-active",

@@ -87,6 +87,9 @@ export function HomeSessions(props: {
                 {(ctx) => (
                   <HomeMobileSessions
                     records={props.sessions.data.records()}
+                    searchRecords={props.sessions.data.searchRecords()}
+                    searchOlder={props.sessions.data.searchOlder}
+                    lookup={props.sessions.session.lookup}
                     listView={props.sessions.data.listView()}
                     server={server()}
                     device={device() ? servers.label(device()!) : ""}

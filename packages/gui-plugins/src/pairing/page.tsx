@@ -21,7 +21,6 @@ import {
   type PairingEffect,
   type PairingEvent,
 } from "./machine"
-import { remoteAddress } from "./remote"
 
 type Client = IpcClient<typeof Pairing.spec>
 
@@ -31,18 +30,7 @@ type OpenedDialog = { dialog?: DialogHandle }
 /** The pending clipboard timeout, or the return from "Copied" to the copy label. */
 type CopyTimer = { id?: ReturnType<typeof setTimeout> }
 
-/**
- * The parts of the local server's `ServerRef` the page uses. The renderer passes the live ref, so `client` is read
- * on every call and follows a restarted server.
- */
-export type PairingServer = {
-  readonly client: {
-    readonly server: {
-      info(options: { signal: AbortSignal }): Promise<{ readonly urls: readonly string[] }>
-      pair(options: { signal: AbortSignal }): Promise<{ readonly code: string; readonly expires_in: number }>
-    }
-  }
-}
+export type PairingServer = { readonly builtin: boolean }
 
 export default function PairingPage(props: {
   server: Accessor<PairingServer | undefined>
@@ -53,7 +41,7 @@ export default function PairingPage(props: {
   // The plugin's dialogs close with it, so disabling pairing also stops the dialog's code polling.
   const dialogs = ctx.dialogs
 
-  // Remote access and the display setting need pairing's main side; codes come from the server, so they never wait.
+  // Main owns the outbound connection, invitations and the display setting.
   const main = () => {
     const live = props.pairing()
 
@@ -143,8 +131,7 @@ export default function PairingPage(props: {
           .remote({ signal })
           .then((enabled) => dispatch({ type: "read.succeeded", attempt, enabled }), fail)
 
-      // Main restarts the background service on every change, so a setting that already matches is left alone unless
-      // `restart` asks for it, as a tunnel that never connected needs.
+      // Reconnect only on an explicit retry or a change of the saved setting.
       return void (async () => {
         if (effect.restart || (await live.value.remote({ signal })) !== effect.enabled)
           await live.value.setRemote(effect.enabled, { signal })
@@ -160,25 +147,23 @@ export default function PairingPage(props: {
     }
 
     const attempt = effect.attempt
-    const server = props.server()
+    const live = main()
 
     if (effect.type === "poll-tunnel") {
       const missing = () => dispatch({ type: "tunnel.missing", attempt })
 
-      if (!server) return missing()
+      if (!live) return missing()
 
-      return void server.client.server.info({ signal: start(attempt, effect.timeoutMs, missing) }).then((info) => {
-        const tunnel = remoteAddress(info.urls)
-
+      return void live.value.address({ signal: start(attempt, effect.timeoutMs, missing) }).then((tunnel) => {
         dispatch(tunnel ? { type: "tunnel.found", attempt, tunnel } : { type: "tunnel.missing", attempt })
       }, missing)
     }
 
     const failed = () => dispatch({ type: "code.failed", attempt })
 
-    if (!server) return failed()
+    if (!live) return failed()
 
-    void server.client.server.pair({ signal: start(attempt, effect.timeoutMs, failed) }).then(
+    void live.value.invite({ signal: start(attempt, effect.timeoutMs, failed) }).then(
       (pairing) =>
         dispatch({
           type: "code.loaded",
@@ -364,8 +349,7 @@ function DialogPairing(props: {
     return current.kind === "loading" ? current : undefined
   })
 
-  // The QR code carries the remote address as `opencode pair --remote` prints it, {"code","urls"} JSON, which the
-  // app's scanner reads. Keyed by its content, so the countdown and a refresh in flight never draw it again.
+  // The phone scanner and the clipboard use the same one-time link.
   const payload = createMemo(() => ready()?.qr)
 
   const qr = createMemo(() => {

@@ -9,14 +9,11 @@ export function remoteReadDelay(failures: number) {
   return Math.min(1_000 * 2 ** failures, 30_000)
 }
 
-/** How long turning remote access on or off may take: the first time creates the tunnel, which can take a minute. */
-export const REMOTE_CHANGE_TIMEOUT_MS = 180_000
+/** Upper bound for enabling the desktop connector. */
+export const REMOTE_CHANGE_TIMEOUT_MS = 15_000
 
-/**
- * The service attaches the tunnel in the background after it starts, so the dialog asks again this many times, a
- * second apart, about three minutes, as `opencode pair --remote` waits.
- */
-export const TUNNEL_RETRIES = 180
+/** The desktop connects in the background. Give the relay a short window to come online. */
+export const TUNNEL_RETRIES = 15
 
 export const TUNNEL_RETRY_DELAY_MS = 1_000
 
@@ -582,7 +579,10 @@ function transitionCode(state: PairingState, event: PairingEvent): PairingTransi
 
     if (!current) return { state, effects: NONE }
 
-    const url = event.type === "code.loaded" ? URL.parse(`/auth/connect/${event.code}`, dialog.tunnel)?.href : undefined
+    const url =
+      event.type === "code.loaded"
+        ? URL.parse(`#pair=${encodeURIComponent(event.code)}`, dialog.tunnel)?.href
+        : undefined
 
     return {
       state: {
@@ -683,7 +683,7 @@ function settle(state: PairingState, effects: readonly PairingEffect[]): Pairing
 
   if (dialog.status === "closed") return { state, effects }
 
-  // Codes and the tunnel address come from the local server.
+  // Invitations are only useful while the desktop's own server exists.
   if (!state.server) return toDialog(state, effects, { status: "unavailable" })
 
   if (
@@ -828,7 +828,7 @@ export type DialogView =
   | {
       readonly kind: "ready"
       readonly url: string
-      /** The QR code's content, as `opencode pair --remote` prints it: {"code","urls"} JSON the app's scanner reads. */
+      /** A URL with the invitation in its fragment, also accepted by the web scanner. */
       readonly qr: string
       readonly refreshing: boolean
     }
@@ -844,7 +844,7 @@ export function viewDialog(dialog: DialogState): DialogView {
     return {
       kind: "ready",
       url: dialog.url,
-      qr: JSON.stringify({ code: dialog.code, urls: [dialog.tunnel] }),
+      qr: dialog.url,
       refreshing: dialog.refreshing !== undefined,
     }
 

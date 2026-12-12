@@ -727,8 +727,9 @@ export function createComposerEditor(input: {
       if (input.view.draftOnly) return
       dispatch({ type: "input.changed", value, persist: !prompt })
     },
-    insertText(value: string) {
-      const prompt = draft.state.prompt
+    insertText(value: string, previous?: ComposerPersistedState["prompt"]) {
+      if (previous && previous !== draft.state.prompt) return
+      const prompt = previous ? previous.slice(0, -1) : draft.state.prompt
       const start = promptLength(prompt)
       const content = `${start ? " " : ""}${value}`
       draft.setPrompt(
