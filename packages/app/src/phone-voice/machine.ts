@@ -8,7 +8,7 @@ export type VoiceToken = {
 export type VoiceState =
   | { status: "idle" }
   | { status: "connecting" }
-  | { status: "listening" | "finishing"; tokens: VoiceToken[]; interim: string }
+  | { status: "listening" | "finishing"; tokens: VoiceToken[]; interim: string; reading?: boolean }
   | { status: "review"; tokens: VoiceToken[] }
   | { status: "error"; message: string }
 
@@ -16,6 +16,7 @@ export type VoiceEvent =
   | { type: "connect" }
   | { type: "started" }
   | { type: "finish" }
+  | { type: "scroll"; atEnd: boolean }
   | { type: "result"; tokens: VoiceToken[]; interim: string }
   | { type: "finished"; empty: string }
   | { type: "failed"; message: string }
@@ -33,18 +34,25 @@ export function transitionVoice(state: VoiceState, event: VoiceEvent): VoiceStat
 
   const recording = state.status === "listening" || state.status === "finishing"
 
-  if (event.type === "failed" && (recording || state.status === "connecting"))
+  if (event.type === "failed" && state.status === "connecting")
     return { status: "error", message: event.message }
+
+  if (event.type === "scroll" && recording) {
+    if (!!state.reading === !event.atEnd) return state
+
+    return { ...state, reading: !event.atEnd }
+  }
 
   if (event.type === "result" && recording) {
     return { ...state, tokens: event.tokens, interim: event.interim }
   }
 
-  if (event.type === "finished" && recording) {
+  if ((event.type === "finished" || event.type === "failed") && recording) {
     // Some recognizers stop after the last partial result, without ever marking it final.
     const tokens = state.interim.trim() ? [...state.tokens, ...transcript(state.interim, [], "", false)] : state.tokens
 
-    if (!voiceText(tokens).trim()) return { status: "error", message: event.empty }
+    if (!voiceText(tokens).trim())
+      return { status: "error", message: event.type === "failed" ? event.message : event.empty }
 
     return { status: "review", tokens }
   }

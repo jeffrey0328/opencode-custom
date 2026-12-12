@@ -13,7 +13,7 @@ import "./phone-voice.css"
 export interface PhoneVoiceProps {
   context: string
   onClose: () => void
-  onInsert: (result: VoiceReview) => void
+  onInsert: (result: VoiceReview, proofread: boolean) => void
 }
 
 export type VoiceReview = Extract<VoiceState, { status: "review" }>
@@ -57,11 +57,25 @@ export function PhoneVoice(props: PhoneVoiceProps) {
 
   let recognition: Pick<SpeechRecognitionLike, "stop" | "abort"> | undefined
   let wave: HTMLDivElement | undefined
+  let preview: HTMLParagraphElement | undefined
+
+  createEffect(() => {
+    const current = capture()
+
+    if (!current || current.reading) return
+
+    const frame = requestAnimationFrame(() => {
+      if (preview) preview.scrollTop = preview.scrollHeight
+    })
+
+    onCleanup(() => cancelAnimationFrame(frame))
+  })
 
   function dispatch(event: Parameters<typeof transitionVoice>[1]) {
+    const before = state()
     const next = setState((current) => transitionVoice(current, event))
 
-    if (event.type === "finished" && next.status === "review") props.onInsert(next)
+    if (before !== next && next.status === "review") props.onInsert(next, event.type === "finished" && readEnabled())
   }
 
   function release() {
@@ -76,9 +90,9 @@ export function PhoneVoice(props: PhoneVoiceProps) {
     dispatch({ type: "failed", message: language.t(speechErrorMessageKey(reason)) })
   }
 
-  function complete(empty = language.t("phoneVoice.error.noSpeech")) {
+  function complete() {
     release()
-    dispatch({ type: "finished", empty })
+    dispatch({ type: "finished", empty: language.t("phoneVoice.error.noSpeech") })
   }
 
   function start() {
@@ -92,16 +106,9 @@ export function PhoneVoice(props: PhoneVoiceProps) {
           ready: () => dispatch({ type: "started" }),
           level: (value) => wave?.style.setProperty("--voice-level", String(value)),
           result: (text, final) => {
-            if (!final) return dispatch({ type: "result", tokens: [], interim: text })
+            if (text.trim()) dispatch({ type: "result", tokens: [], interim: text })
 
-            if (text) {
-              const previous = capture()?.interim
-              const choices = previous && previous.length === text.length ? [previous] : []
-              const tokens = transcript(text, choices, props.context, readEnabled())
-              dispatch({ type: "result", tokens, interim: "" })
-            }
-
-            complete()
+            if (final) complete()
           },
           error: failed,
         })
@@ -189,7 +196,7 @@ export function PhoneVoice(props: PhoneVoiceProps) {
         if (phase === "connecting") return failed("network")
 
         if (phase === "listening") return finish()
-        complete(language.t("phoneVoice.error.network"))
+        failed("network")
       }, duration[phase])
 
       onCleanup(() => clearTimeout(timer))
@@ -202,7 +209,16 @@ export function PhoneVoice(props: PhoneVoiceProps) {
   return (
     <section class="phone-voice" aria-label={language.t("phoneVoice.input")}>
       <Show when={status() === "connecting" || capture()}>
-        <p class="phone-voice-transcript" data-scrollable aria-live="polite">
+        <p
+          ref={preview}
+          class="phone-voice-transcript"
+          data-scrollable
+          aria-live="polite"
+          onScroll={(event) => {
+            const el = event.currentTarget
+            dispatch({ type: "scroll", atEnd: el.scrollHeight - el.clientHeight - el.scrollTop <= 2 })
+          }}
+        >
           {voiceText(capture()?.tokens ?? [])}
           {capture()?.interim}
           <span class="phone-voice-caret" />
@@ -275,7 +291,9 @@ export function VoiceCorrections(props: { result: VoiceReview; onChange: (result
               }}
             >
               <Icon name="outline-undo" size="small" />
-              {token.text}
+              <bdi>{token.raw}</bdi>
+              <Icon name="arrow-right" size="small" />
+              <bdi>{token.text}</bdi>
             </button>
           </Show>
         )}

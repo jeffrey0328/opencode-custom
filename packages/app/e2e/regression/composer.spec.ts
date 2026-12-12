@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test"
 import { NO_PROVIDER, SERVER, T0, expectPath, holdRoute, pageMessagesFrom, provider, sessionHref } from "../utils/app"
+import { mockDictation } from "../utils/dictation"
 import { mockWorkspace, openDraft, openSession } from "../utils/workspace"
 import { mockPluginsActivating, type MockServerConfig } from "../utils/mock-server"
 
@@ -1042,49 +1043,22 @@ test.describe("touch keyboard", () => {
       .toEqual(["first line\nsecond line", "from the iPad keyboard"])
   })
 
-  test("the / and @ keys toggle their lists, and Backspace or typing in the editor closes them", async ({ page }) => {
+  test("typing / and @ on the phone opens suggestions and Backspace preserves the draft", async ({ page }) => {
     const view = await openSession(page, { name: "ComposerTouchSlash" })
     const suggestions = page.locator('[data-component="composer-suggestions"]')
-    const slash = page.locator('[data-slot="composer-touch-bar"] [data-action="composer-commands"]')
 
-    await slash.tap()
+    // The phone bar now has the microphone in place of the / and @ buttons.
+    await view.editor.pressSequentially("/")
     await expect(suggestions).toBeVisible()
     await expect(view.editor).toHaveText("/")
-    await slash.tap()
+    await view.editor.press("Backspace")
     await expect(suggestions).toBeHidden()
     await expect(view.editor).toBeEmpty()
 
-    await slash.tap()
-    await expect(suggestions).toBeVisible()
-    await page.keyboard.press("Backspace")
-    await expect(suggestions).toBeHidden()
-
-    // With a draft, / opens the searchable menu instead. Backspace backs out of it and keeps the draft, from the editor
-    // as well: iOS keeps the keyboard there rather than moving it to the menu's search.
-    await view.editor.fill("keep me")
-    await slash.tap()
-    await expect(suggestions).toBeVisible()
-    await view.editor.press("Backspace")
-    await expect(suggestions).toBeHidden()
-    await expect(view.editor).toHaveText("keep me")
-
-    await slash.tap()
-    await expect(suggestions).toBeVisible()
-    // Focusing the editor programmatically leaves the caret wherever the browser puts it, so move it to the end first.
-    await expect(suggestions.getByRole("textbox", { name: "Commands", exact: true })).toBeFocused()
-    await view.editor.focus()
-    await page.keyboard.press("End")
-    await page.keyboard.type(" now")
-    await expect(suggestions).toBeHidden()
-    await expect(view.editor).toHaveText("keep me now")
-
-    // @ toggles the same way, taking back only the @ it typed.
-    const at = page.locator('[data-slot="composer-touch-bar"] [data-action="composer-context"]')
-    await view.editor.pressSequentially(" ")
-    await at.tap()
+    await view.editor.pressSequentially("keep me now @")
     await expect(suggestions).toBeVisible()
     await expect(view.editor).toHaveText("keep me now @")
-    await at.tap()
+    await view.editor.press("Backspace")
     await expect(suggestions).toBeHidden()
     await expect(view.editor).toHaveText("keep me now ")
   })
@@ -1229,6 +1203,28 @@ test("shows the dropzone and attaches a dropped file", async ({ page }) => {
 
 test.describe("phone composer", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+
+  test("a dropped microphone leaves the partial transcript editable and cancellation leaves no trace", async ({ page }) => {
+    const disconnect = await mockDictation(page, "dictated words")
+    const prompts: unknown[] = []
+    const { editor } = await openSession(page, { name: "Dictation", onPrompt: (input) => void prompts.push(input.body) })
+    const mic = page.locator('[data-action="composer-voice"]')
+    const panel = page.getByRole("region", { name: "Voice input" })
+
+    await editor.fill("Original")
+    await mic.tap()
+    await expect(panel).toContainText("dictated words")
+    await panel.getByRole("button", { name: "Cancel" }).tap()
+    await expect(editor).toHaveText("Original")
+    await mic.tap()
+    await expect(panel).toContainText("dictated words")
+    await disconnect()
+    await expect(editor).toHaveText("Original dictated words")
+    await expect(editor).toBeEditable()
+    await editor.fill("My own edit")
+    await expect(editor).toHaveText("My own edit")
+    expect(prompts).toEqual([])
+  })
 
   test("lists and searches every available model before sending with the chosen provider", async ({ page }) => {
     await page.clock.setFixedTime(T0)

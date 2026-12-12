@@ -1,0 +1,20 @@
+{
+  "task_id": 465,
+  "cwd": "../../packages/app",
+  "criteria_ids": [1611, 1612, 1613, 1614],
+  "checks": [
+    {
+      "type": "command",
+      "name": "听写跟随和暂停、断线保留、取消、整段校对和逐项还原、忽略迟到结果",
+      "run": "bun test --conditions=browser --preload ../ui/test/solid-jsx.ts --preload ./happydom.ts ./src/phone-voice --rerun-each 10",
+      "criteria": [1611, 1612, 1613, 1614]
+    },
+    {
+      "type": "command",
+      "name": "手机草稿编辑、附件、排队和发送",
+      "run": "bun run test:e2e:built -- e2e/regression/composer.spec.ts e2e/regression/session-queue.spec.ts -g \"phone composer|touch keyboard\" --workers=4 --retries=0",
+      "timeout_sec": 420,
+      "criteria": [1613, 1614]
+    }
+  ]
+}

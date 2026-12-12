@@ -53,6 +53,7 @@ export type ComposerSelectControl = {
 
 export type ComposerEditorView = {
   draftOnly?: boolean
+  proofread?: (prompt: string, signal: AbortSignal) => Promise<string>
   placeholder?: Accessor<string>
   add?: {
     onAttach: () => void

@@ -2,6 +2,28 @@ import { describe, expect, test } from "bun:test"
 import { contextualCorrection, speechErrorMessageKey, transcript, transitionVoice, voiceText } from "./machine"
 
 describe("phone voice transcript", () => {
+  test("a network drop keeps recognized words but a cancellation discards them", () => {
+    const partial = transitionVoice(
+      { status: "listening", tokens: [], interim: "" },
+      { type: "result", tokens: transcript("请检查", [], "", false), interim: "手机端" },
+    )
+
+    const error = { type: "failed", message: "network" } as const
+    const saved = transitionVoice(partial, error)
+    expect(saved.status === "review" && voiceText(saved.tokens)).toBe("请检查手机端")
+    const cancelled = transitionVoice(partial, { type: "reset" })
+    expect(transitionVoice(cancelled, error)).toBe(cancelled)
+  })
+
+  test("reading older lines pauses following only until the speaker returns to the bottom", () => {
+    const listening = transitionVoice({ status: "connecting" }, { type: "started" })
+    const reading = transitionVoice(listening, { type: "scroll", atEnd: false })
+    const next = transitionVoice(reading, { type: "result", tokens: [], interim: "下一句" })
+    expect(next.status === "listening" && next.reading).toBe(true)
+    const end = transitionVoice(next, { type: "scroll", atEnd: true })
+    expect(end.status === "listening" && end.reading).toBe(false)
+  })
+
   test("corrects two terms in a new sentence and lets the speaker undo just one", () => {
     const raw = "请检查手机段的输入矿"
     const choices = ["请检查手机端的输入框"]
