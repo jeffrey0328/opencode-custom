@@ -1,9 +1,11 @@
-import { createEffect, createMemo, createResource, createSignal, onCleanup, untrack } from "solid-js"
+import { createEffect, createMemo, createResource, createSignal, onCleanup, Show, untrack } from "solid-js"
 import { writeClipboard } from "@opencode/session-ui/copy"
 import { useDialog } from "@opencode/ui/context/dialog"
 import { Tooltip } from "@opencode/ui/tooltip"
 import { useLanguage } from "@/runtime/i18n/language"
 import { usePlatform } from "@/runtime/platform/platform"
+import { appName, blackBean } from "@/runtime/platform/brand"
+import icon from "../../../../desktop/icons/prod/128x128.png"
 import { ExternalLink } from "@/runtime/platform/external-link"
 import { showToast } from "@/shell/notifications/toast"
 import legal from "./legal.svg"
@@ -123,6 +125,10 @@ export function SettingsAbout(props: { active: boolean }) {
   return (
     <div class="settings-about-content">
       <div class="settings-about-intro">
+        <Show when={blackBean}>
+          <img class="mx-auto" src={icon} width="64" height="64" alt="" />
+          <h2 class="text-16-medium">{appName}</h2>
+        </Show>
         <div class="settings-about-version-line">
           <Tooltip
             value={language.t(copy().copied ? "common.copied" : "ui.message.copy")}
@@ -147,7 +153,9 @@ export function SettingsAbout(props: { active: boolean }) {
         <p>{language.t("settings.about.license")}</p>
       </div>
 
-      <AnimatedWordmark active={props.active} />
+      <Show when={!blackBean}>
+        <AnimatedWordmark active={props.active} />
+      </Show>
 
       <div class="settings-about-credits">
         <p>{language.rich("settings.about.writtenByNames", { names: language.list(writerCredits()) })}</p>

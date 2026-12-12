@@ -7,6 +7,7 @@ import { NativeArch } from "../../script/native-arch"
 import { DESKTOP_NATIVE_ENGLISH } from "@opencode/app/i18n/desktop-native"
 import { CLI_BINARIES, getCurrentCli, nodePtyPackage } from "./script/utils"
 import { previewBinding, verifyPreviewBinding } from "./script/preview-binding"
+import { resolveIdentity } from "./src/main/identity"
 
 const packageDir = path.dirname(fileURLToPath(import.meta.url))
 
@@ -202,6 +203,8 @@ const getBase = (appId: string): Configuration => {
     },
     win: {
       icon: `resources/icons/icon.ico`,
+      // BrowserWindow reads the icon from process.resourcesPath, outside app.asar.
+      extraResources: [{ from: "resources/icons/icon.ico", to: "icons/icon.ico" }],
       target: ["nsis"],
       verifyUpdateCodeSignature: false,
     },
@@ -276,11 +279,16 @@ export function getConfig() {
     }
 
     case "prod": {
+      const productName = resolveIdentity("prod", true).appName
+
       return {
         ...base,
         appId,
-        productName: "OpenCode",
-        protocols: { name: "OpenCode", schemes: ["opencode"] },
+        productName,
+        // Existing taskbar pins and the updater still launch OpenCode.exe.
+        executableName: "OpenCode",
+        nsis: { ...base.nsis, shortcutName: productName },
+        protocols: { name: productName, schemes: ["opencode"] },
         // An Icon Composer package compiles to Assets.car, which macOS 26 and later draw the app icon from
         // (Dock, Finder, system dialogs and the system icon styles). Older macOS keeps using the ICNS.
         mac: { ...base.mac, icon: "resources/icons/icon.icon" },

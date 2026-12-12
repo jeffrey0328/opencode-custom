@@ -1,10 +1,20 @@
-[data-component="first-launch-splash"] path {
+[data-component="first-launch-splash"] svg:not(.first-launch-brand) path {
   /* Outline paths use a normalized length so the drawing scales with the wordmark. */
   stroke-dasharray: 1;
   animation: first-launch-wordmark-draw 1000ms ease-out both;
 }
 
-[data-component="first-launch-splash"][data-drawing="pending"] path {
+.first-launch-brand {
+  animation: first-launch-brand 650ms ease-out both;
+}
+
+@keyframes first-launch-brand {
+  from {
+    opacity: 0;
+  }
+}
+
+[data-component="first-launch-splash"][data-drawing="pending"] :is(path, .first-launch-brand) {
   animation-play-state: paused;
 }
 
@@ -18,7 +28,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  [data-component="first-launch-splash"] path {
+  [data-component="first-launch-splash"] svg:not(.first-launch-brand) path,
+  .first-launch-brand {
     animation: none;
     stroke-dasharray: none;
   }

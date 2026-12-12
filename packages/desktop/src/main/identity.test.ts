@@ -19,7 +19,7 @@ test.each([
   {
     channel: "prod",
     packaged: true,
-    appName: "OpenCode",
+    appName: "黑豆 · BlackBean",
     appID: "ai.opencode.desktop",
     appUserModelID: "ai.opencode.desktop",
   },

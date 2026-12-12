@@ -1,8 +1,11 @@
 import { Splash } from "@opencode/ui/logo"
 import { Wordmark } from "@opencode/ui/wordmark"
-import type { Platform } from "@opencode/app/desktop"
+import icon from "../../../icons/prod/128x128.png"
+import { BrandWordmark, type Platform } from "@opencode/app/desktop"
 import { onCleanup, onMount, Show } from "solid-js"
 import "./splash.css"
+
+const branded = import.meta.env.VITE_OPENCODE_CHANNEL === "prod"
 
 export function LoadingSplash(props: {
   deep: boolean
@@ -57,7 +60,9 @@ export function LoadingSplash(props: {
             "bg-v2-background-bg-base": !props.deep,
           }}
         >
-          <Splash class="w-16 h-20 opacity-50 animate-pulse" />
+          <Show when={branded} fallback={<Splash class="w-16 h-20 opacity-50 animate-pulse" />}>
+            <img src={icon} width="64" height="64" alt="" />
+          </Show>
         </div>
       }
     >
@@ -73,18 +78,24 @@ export function LoadingSplash(props: {
           "padding-inline": "32px",
         }}
         onAnimationEnd={(event) => {
-          if (event.animationName === "first-launch-wordmark-draw") props.onDrawEnd()
+          if (event.animationName === "first-launch-wordmark-draw" || event.animationName === "first-launch-brand")
+            props.onDrawEnd()
         }}
       >
         <div class="relative size-full">
           <div class="absolute inset-x-0 top-[25.375%]">
             <div class="mx-auto w-full max-w-[720px]">
-              <Wordmark
-                outline
-                fade={false}
-                muted={false}
-                class="mx-auto block h-auto w-4/5 text-v2-icon-icon-faint opacity-50"
-              />
+              <Show when={branded}>
+                <BrandWordmark class="first-launch-brand mx-auto block h-auto w-4/5 text-v2-icon-icon-base opacity-40" />
+              </Show>
+              <Show when={!branded}>
+                <Wordmark
+                  outline
+                  fade={false}
+                  muted={false}
+                  class="mx-auto block h-auto w-4/5 text-v2-icon-icon-faint opacity-50"
+                />
+              </Show>
             </div>
           </div>
         </div>

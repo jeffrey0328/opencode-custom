@@ -1,0 +1,41 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>错相 · 中英文命名</title><style>
+*{box-sizing:border-box}body{background:#f4f4f2;color:#171719;font:16px/1.5 "Segoe UI","Microsoft YaHei",sans-serif;margin:0}main{max-width:880px;margin:auto;padding:3vh 5vw}section{display:flex;gap:clamp(18px,4vw,50px);align-items:center;border-bottom:1px solid #dadad8;padding:clamp(25px,4vh,50px) 0}
+.tile{width:clamp(64px,11vw,100px);border-radius:24%;overflow:hidden;box-shadow:0 1px 3px #12132016,0 8px 18px -7px #12132045;display:block;aspect-ratio:1}
+h2{font-size:clamp(23px,4vw,38px);font-weight:600;letter-spacing:-.035em;margin:0;line-height:1.25}p{margin:5px 0 0;color:#626266;font-size:clamp(15px,2.5vw,21px);letter-spacing:.08em}aside{margin-left:auto;text-align:center;font-size:12px}aside .tile{width:48px;margin:auto auto 5px;border-radius:50%}
+footer{background:#1d1e20;color:white;display:flex;justify-content:space-evenly;align-items:center;margin:28px 0 10px;padding:24px 0;border-radius:18px}footer aside{margin-left:0;min-width:27%}footer .tile{width:52px}small{display:block;color:#666;text-align:center;font-size:12px}
+</style></head><body><svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><g id="logo">
+
+  <defs>
+    <linearGradient id="pearl" x1=".06" y1=".04" x2=".76" y2="1">
+      <stop stop-color="#fdfcf9"/><stop offset=".46" stop-color="#eeedea"/><stop offset="1" stop-color="#cecfcd"/>
+    </linearGradient>
+    <linearGradient id="disk" x1=".14" y1="0" x2=".83" y2=".85">
+      <stop stop-color="#515153"/><stop offset=".44" stop-color="#252527"/><stop offset="1" stop-color="#0b0b0c"/>
+    </linearGradient>
+    <linearGradient id="disk2" x1="0" y1="0" x2=".8" y2="1">
+      <stop stop-color="#101011"/><stop offset=".57" stop-color="#272729"/><stop offset="1" stop-color="#0e0e0f"/>
+    </linearGradient>
+    <linearGradient id="cut" x1=".3" y1=".12" x2=".58" y2=".87">
+      <stop stop-color="#858587"/><stop offset=".34" stop-color="#49494b"/><stop offset="1" stop-color="#181819"/>
+    </linearGradient>
+    <filter id="shade" x="-50%" y="-50%" width="200%" height="210%" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="2.3"/>
+    </filter>
+    <filter id="surface">
+      <feTurbulence type="fractalNoise" baseFrequency="1.42" numOctaves="3" stitchTiles="stitch"/>
+      <feColorMatrix type="saturate" values="0"/>
+    </filter>
+  </defs>
+  <path fill="url(#pearl)" d="M0 0H100V100H0Z"/>
+  <g transform="rotate(35 50 50)">
+    <g transform="translate(1.7 2)" filter="url(#shade)" opacity=".34">
+      <path d="M46.5 14A31 31 0 0 0 46.5 76ZM53.5 24A31 31 0 0 1 53.5 86Z"/>
+    </g>
+    <path fill="url(#cut)" d="M46 14L47.8 15V77L46 76ZM53.5 24L53.5 86L54.5 87A31 31 0 0 0 54.5 25Z"/>
+    <path fill="url(#disk)" d="M46.5 14A31 31 0 0 0 46.5 76Z"/>
+    <path fill="url(#disk2)" d="M53.5 24A31 31 0 0 1 53.5 86Z"/>
+    <path stroke="#777" stroke-width=".43" fill="none" d="M46.5 14V76M53.5 24V86"/>
+  </g>
+  <path fill="#aaa" opacity=".061" filter="url(#surface)" d="M0 0H100V100H0Z"/>
+</g></defs></svg>
+<main><section><svg class="tile" viewBox="0 0 100 100"><use href="#logo"/></svg><div><h2>HalfHalf</h2><p>半半</p></div><aside><svg class="tile" viewBox="0 0 100 100"><use href="#logo"/></svg>半半</aside></section><section><svg class="tile" viewBox="0 0 100 100"><use href="#logo"/></svg><div><h2>BlackBean</h2><p>黑豆</p></div><aside><svg class="tile" viewBox="0 0 100 100"><use href="#logo"/></svg>黑豆</aside></section><section><svg class="tile" viewBox="0 0 100 100"><use href="#logo"/></svg><div><h2>Inky</h2><p>小墨</p></div><aside><svg class="tile" viewBox="0 0 100 100"><use href="#logo"/></svg>小墨</aside></section><footer><aside><svg class="tile" viewBox="0 0 100 100"><use href="#logo"/></svg>HalfHalf</aside><aside><svg class="tile" viewBox="0 0 100 100"><use href="#logo"/></svg>BlackBean</aside><aside><svg class="tile" viewBox="0 0 100 100"><use href="#logo"/></svg>Inky</aside></footer><small>主屏名称 · 中文与英文</small></main></body></html>

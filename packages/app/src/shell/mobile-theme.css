@@ -5,9 +5,9 @@
 
 :root {
   --phone-font-size: 15px;
-  --phone-primary: var(--phone-light-primary, #ffffff);
-  --phone-bg: var(--phone-light-bg, #f4edd8);
-  --phone-accent: var(--phone-light-accent, #2f855a);
+  --phone-primary: var(--phone-light-primary, #f2f2f2);
+  --phone-bg: var(--phone-light-bg, #ffffff);
+  --phone-accent: var(--phone-light-accent, #3b3b3b);
   --phone-warn: var(--phone-light-warn, #c85a00);
   --phone-fg: #1b1c1e;
   --phone-on-accent: #ffffff;

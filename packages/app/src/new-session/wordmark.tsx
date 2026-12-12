@@ -1,6 +1,8 @@
 import { Logo } from "@opencode/ui/logo"
 import { prefersReducedMotion } from "@opencode/ui/motion"
 import { type Accessor, createEffect, For, onCleanup, onMount, Show } from "solid-js"
+import { blackBean } from "@/runtime/platform/brand"
+import { BrandWordmark } from "@/runtime/platform/brand-wordmark"
 import { PinSound } from "./pin-sound"
 import {
   LODGER_POP,
@@ -233,30 +235,40 @@ function WordmarkLodger(props: {
   return (
     <div ref={stage} class="absolute">
       <div ref={flat} data-slot="wordmark-flat" class="absolute inset-0">
-        <svg viewBox="0 0 234 42" fill="none" class="block size-full overflow-visible">
-          <For each={LETTERS}>
-            {(item, i) => (
-              <g ref={(el) => (letters[i()] = el)}>
-                <g class="opacity-[0.16]">
-                  <path d={item.weak} fill="var(--icon-weak-base)" />
-                  <path d={item.stem} fill={item.fill} />
+        <Show when={blackBean}>
+          <BrandWordmark
+            class="block size-full overflow-visible text-v2-icon-icon-base opacity-40"
+            label={(el) => (letters[3] = el)}
+            mark={(el) => (letters[7] = el)}
+            notch={(el) => (notch = el)}
+          />
+        </Show>
+        <Show when={!blackBean}>
+          <svg viewBox="0 0 234 42" fill="none" class="block size-full overflow-visible">
+            <For each={LETTERS}>
+              {(item, i) => (
+                <g ref={(el) => (letters[i()] = el)}>
+                  <g class="opacity-[0.16]">
+                    <path d={item.weak} fill="var(--icon-weak-base)" />
+                    <path d={item.stem} fill={item.fill} />
+                  </g>
+                  <Show when={i() === 7}>
+                    <rect
+                      ref={notch}
+                      x="224.6"
+                      y="8.6"
+                      width="3.8"
+                      height="3.8"
+                      fill="var(--v2-background-bg-base)"
+                      style={{ opacity: 0 }}
+                    />
+                  </Show>
                 </g>
-                <Show when={i() === 7}>
-                  <rect
-                    ref={notch}
-                    x="224.6"
-                    y="8.6"
-                    width="3.8"
-                    height="3.8"
-                    fill="var(--v2-background-bg-base)"
-                    style={{ opacity: 0 }}
-                  />
-                </Show>
-              </g>
-            )}
-          </For>
-        </svg>
-        <Logo class="wordmark-shimmer absolute inset-0 size-full" />
+              )}
+            </For>
+          </svg>
+          <Logo class="wordmark-shimmer absolute inset-0 size-full" />
+        </Show>
       </div>
       <svg
         ref={svg}
