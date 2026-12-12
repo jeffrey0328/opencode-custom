@@ -64,6 +64,7 @@ test("the phone relay uses the release identity under its base path even without
       return new Uint8Array(Buffer.from(file.source))
     },
     "/opencode/",
+    true,
   )
 })
 
@@ -98,7 +99,7 @@ test.each(["dev", "beta", "prod"])("serves %s app icons", async (channel) => {
   }
 })
 
-async function check(channel: string, read: (path: string) => Promise<Uint8Array>, base = "/") {
+async function check(channel: string, read: (path: string) => Promise<Uint8Array>, base = "/", phone = false) {
   const html = new TextDecoder().decode(await read("/index.html"))
   const actual: typeof manifest = JSON.parse(new TextDecoder().decode(await read("/site.webmanifest")))
   const name = channel === "prod" ? "黑豆 · BlackBean" : "OpenCode"
@@ -113,25 +114,37 @@ async function check(channel: string, read: (path: string) => Promise<Uint8Array
     id: base,
     start_url: base,
     scope: base,
-    icons: manifest.icons.map((icon) => ({ ...icon, src: `${base}icons/${channel}${icon.src}` })),
+    icons: manifest.icons.map((icon) => ({
+      ...icon,
+      src: phone
+        ? `${base}icons/prod/phone/${icon.purpose}-${icon.sizes}.png`
+        : `${base}icons/${channel}${icon.src}`,
+    })),
   })
   expect(html).toContain(`href="${base}icons/${channel}/favicon.ico"`)
-  expect(html).toContain(`href="${base}icons/${channel}/apple-touch-icon.png"`)
+  const touch = phone ? "phone/apple-touch-icon.png" : "apple-touch-icon.png"
+  expect(html).toContain(`href="${base}icons/${channel}/${touch}"`)
   expect(html).toContain(`href="${base}site.webmanifest"`)
   expect(html).not.toContain("%OPENCODE_")
 
+  const paths = actual.icons.map((icon) => icon.src.slice(`${base}icons/${channel}/`.length))
+  expect(new Set(paths).size).toBe(phone ? 4 : 2)
+
+  const assets = phone
+    ? Object.fromEntries([touch, ...paths].map((name) => [name, name]))
+    : {
+        "apple-touch-icon.png": "ios/AppIcon-60x60@3x.png",
+        "web-app-manifest-192x192.png": "android/mipmap-xxxhdpi/ic_launcher.png",
+        "web-app-manifest-512x512.png": "icon.png",
+      }
+
   await Promise.all(
-    Object.entries({
-      "favicon.ico": "icon.ico",
-      "apple-touch-icon.png": "ios/AppIcon-60x60@3x.png",
-      "web-app-manifest-192x192.png": "android/mipmap-xxxhdpi/ic_launcher.png",
-      "web-app-manifest-512x512.png": "icon.png",
-    }).map(async ([name, source]) => {
+    Object.entries({ "favicon.ico": "icon.ico", ...assets }).map(async ([name, source]) => {
       const bytes = await read(`/icons/${channel}/${name}`)
       expect(bytes).toEqual(await Bun.file(new URL(`../desktop/icons/${channel}/${source}`, import.meta.url)).bytes())
 
       if (!name.endsWith(".png")) return
-      const size = name === "apple-touch-icon.png" ? 180 : Number(name.match(/(192|512)/)?.[0])
+      const size = name === touch ? 180 : Number(name.match(/(192|512)/)?.[0])
       expect(new DataView(bytes.buffer, bytes.byteOffset).getUint32(16)).toBe(size)
       expect(new DataView(bytes.buffer, bytes.byteOffset).getUint32(20)).toBe(size)
     }),
