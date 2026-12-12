@@ -1227,6 +1227,98 @@ test("shows the dropzone and attaches a dropped file", async ({ page }) => {
   await expect(page.locator('[data-component="composer-attachments"]')).toContainText("dropzone.txt")
 })
 
+test.describe("phone composer", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+
+  test("selects, removes, and sends a file attachment from the touch composer", async ({ page }) => {
+    const writes: { path: string; directory: string; body: string }[] = []
+    const prompts: Parameters<NonNullable<MockServerConfig["onPrompt"]>>[0]["body"][] = []
+
+    const { editor } = await openDraft(page, {
+      name: "PhoneComposerAttachment",
+      provider: provider(
+        { id: "test", name: "Test" },
+        { id: "thinker", name: "Thinker", variants: { minimal: {}, low: {}, medium: {}, high: {} } },
+      ),
+      onFileWrite: (write) => void writes.push(write),
+      onPrompt: (input) => void prompts.push(input.body),
+    })
+
+    const composer = page.locator('[data-component="composer"]')
+    const touchBar = page.locator('[data-slot="composer-touch-bar"]')
+    const attach = touchBar.locator('[data-action="composer-attach-file"]')
+    const fileInput = page.locator('input[type="file"]')
+    const attachments = composer.locator('[data-component="composer-attachments"]')
+
+    await expect(attach).toBeVisible()
+    const model = touchBar.locator('[data-action="composer-model"]')
+    const voice = touchBar.locator('[data-action="composer-voice"]')
+    await expect(model).toBeVisible()
+    await expect(voice).toBeVisible()
+    await expect(
+      touchBar.locator(
+        '[data-action="composer-commands"], [data-action="composer-context"], [data-action="composer-shell"]',
+      ),
+    ).toHaveCount(0)
+    await expect
+      .poll(async () => {
+        const modelBox = await model.boundingBox()
+        const voiceBox = await voice.boundingBox()
+
+        return !!modelBox && !!voiceBox && modelBox.x + modelBox.width <= voiceBox.x
+      })
+      .toBe(true)
+    await model.click()
+    const picker = page.locator('[data-slot="model-selector-drawer"]')
+    await expect(picker.getByRole("button", { name: "OpenCode", exact: true })).toBeVisible()
+    await picker.getByRole("button", { name: "OpenCode", exact: true }).click()
+    await expect(picker.getByRole("button", { name: /^Thinker/ })).toBeVisible()
+    await expect(picker.locator('[data-slot="model-thinking-controls"]')).toHaveCount(0)
+    await picker.getByRole("button", { name: /^Thinker/ }).click()
+    await expect(picker).toBeHidden()
+    await model.click()
+    await picker.getByRole("button", { name: "OpenCode", exact: true }).click()
+    const thinking = picker.locator('[data-slot="model-thinking-controls"]')
+    await expect(thinking).toBeVisible()
+    const customStrength = thinking.getByRole("switch", { name: /Custom thinking strength/ })
+    await expect(customStrength).toHaveAttribute("aria-checked", "false")
+    await customStrength.click()
+    await expect(customStrength).toHaveAttribute("aria-checked", "true")
+    await expect(thinking.getByRole("button", { name: "medium", exact: true })).toHaveAttribute("aria-pressed", "true")
+    await thinking.getByRole("button", { name: "high", exact: true }).click()
+    await customStrength.click()
+    await expect(customStrength).toHaveAttribute("aria-checked", "false")
+    await customStrength.click()
+    await expect(thinking.getByRole("button", { name: "medium", exact: true })).toHaveAttribute("aria-pressed", "true")
+    await thinking.getByRole("button", { name: "high", exact: true }).click()
+    await page.keyboard.press("Escape")
+    await expect(picker).toBeHidden()
+    await attach.click()
+    await fileInput.setInputFiles({
+      name: "phone-note.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("phone attachment"),
+    })
+    await expect(attachments).toContainText("phone-note.txt")
+    await expect.poll(() => writes.length).toBe(1)
+
+    await attachments.getByRole("button", { name: "Remove attachment", exact: true }).click()
+    await expect(attachments).toHaveCount(0)
+    await attach.click()
+    await fileInput.setInputFiles({
+      name: "phone-note.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("phone attachment"),
+    })
+    await expect(attachments).toContainText("phone-note.txt")
+    await editor.fill("Review the attached note")
+    await touchBar.locator('[data-action="composer-submit"]').click()
+    await expect.poll(() => prompts.length).toBe(1)
+    expect(prompts[0]?.text).toContain("Review the attached note")
+    expect(prompts[0]?.text).toContain("phone-note.txt")
+  })
+})
+
 test("an attachment pasted mid-sentence leaves the text and the caret where they were", async ({ page }) => {
   const { editor } = await openDraft(page, {
     name: "ComposerDraft",

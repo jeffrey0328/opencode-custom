@@ -29,11 +29,13 @@ export function Composer(props: {
   model: ComposerModel
   borderUnderlay?: boolean
   readOnly?: boolean
+  voiceContext?: () => string
   suggestionBoundary?: () => HTMLElement | undefined
 }) {
   const dialog = useDialog()
   const command = useCommand()
   const language = useLanguage()
+  const mobile = createMediaQuery("(max-width: 767px)")
 
   const modelName = () => {
     const preview = props.model.model.preview
@@ -62,8 +64,14 @@ export function Composer(props: {
 
   return (
     <div class="flex flex-col gap-3">
+      <Show when={mobile() && !props.model.model.loading && !props.model.model.selection.list().length}>
+        <p role="status" class="text-[color:var(--phone-warn)]">
+          {language.t("model.phone.empty")}
+        </p>
+      </Show>
       <ComposerEditor
         controller={props.model}
+        voiceContext={props.voiceContext}
         borderUnderlay={props.borderUnderlay}
         readOnly={props.readOnly}
         class={props.class}
@@ -180,8 +188,8 @@ function ComposerModelControl(props: {
 
   const content = () => (
     <>
-      <span class="flex min-w-0 whitespace-nowrap leading-4">
-        <Show when={props.label.provider}>
+      <span class="flex min-w-0 flex-1 whitespace-nowrap leading-4">
+        <Show when={props.label.provider && !mobile()}>
           {(name) => (
             <>
               <bdi class="min-w-0 shrink-[2] truncate text-v2-text-text-faint">{name()}</bdi>
@@ -190,7 +198,7 @@ function ComposerModelControl(props: {
             </>
           )}
         </Show>
-        <bdi class="min-w-0 truncate">{props.label.model}</bdi>
+        <bdi class="min-w-0 flex-1 truncate">{props.label.model}</bdi>
       </span>
       <Show when={badge()}>
         {(item) => (
@@ -228,7 +236,7 @@ function ComposerModelControl(props: {
               variant="ghost-muted"
               size="normal"
               class="min-w-0 max-w-[60cqw] justify-start ![font-weight:440]"
-              classList={{ "animate-in fade-in": shouldAnimate() }}
+              classList={{ "animate-in fade-in": shouldAnimate(), "flex-1 max-w-none": mobile() }}
               style={{ height: "28px" }}
               aria-busy={pending() || undefined}
               onMouseDown={(event: MouseEvent) => event.preventDefault()}
@@ -255,7 +263,7 @@ function ComposerModelControl(props: {
                 size="normal"
                 style={{ height: "28px" }}
                 class="min-w-0 max-w-[60cqw] justify-start ![font-weight:440]"
-                classList={{ "animate-in fade-in": shouldAnimate() }}
+                classList={{ "animate-in fade-in": shouldAnimate(), "flex-1 max-w-none": mobile() }}
                 data-action="composer-model"
                 data-control-type="drawer"
               >

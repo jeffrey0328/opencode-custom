@@ -14,6 +14,8 @@ import zh from "@/runtime/i18n/zh"
 import { authFromToken } from "@/runtime/server/api"
 import pkg from "../package.json"
 import { ServerConnection } from "@/runtime/server/registry"
+import { HubGate } from "@/phone-hub"
+import { phoneHub } from "@/runtime/platform/phone-hub"
 
 const getLocale = () => {
   if (typeof navigator === "undefined") return "en" as const
@@ -99,17 +101,21 @@ if (root instanceof HTMLElement && root.dataset.opencodeMounted === undefined) {
         }
       : undefined
 
+    const app = (servers: ServerConnection.Http[]) => (
+      <AppInterface
+        canonicalLocalServer={!phoneHub && server ? ServerConnection.key(server) : undefined}
+        servers={servers}
+      >
+        <KeyboardInsets />
+        {standalone && <PwaRoutePersistence />}
+      </AppInterface>
+    )
+
     render(
       () => (
         <PlatformProvider value={web.platform}>
           <AppBaseProviders locale={locale}>
-            <AppInterface
-              canonicalLocalServer={server ? ServerConnection.key(server) : undefined}
-              servers={server ? [server] : []}
-            >
-              <KeyboardInsets />
-              {standalone && <PwaRoutePersistence />}
-            </AppInterface>
+            {phoneHub ? <HubGate>{app}</HubGate> : app(server ? [server] : [])}
           </AppBaseProviders>
         </PlatformProvider>
       ),

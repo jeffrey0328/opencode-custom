@@ -83,14 +83,14 @@ export function HomeSessions(props: {
               props.sessions.session.newSessionProject() ?? global.serverCtx(server())?.projects.list()[0]
 
             return (
-              <Show when={data()}>
+              <Show keyed when={data()}>
                 {(ctx) => (
                   <HomeMobileSessions
                     records={props.sessions.data.records()}
                     listView={props.sessions.data.listView()}
                     server={server()}
                     device={device() ? servers.label(device()!) : ""}
-                    data={ctx()}
+                    data={ctx}
                     online={global.servers.health[server()]?.type === "healthy"}
                     // A phone has no project picker on the list: the device's first project is the fallback.
                     canCreate={!!project()}

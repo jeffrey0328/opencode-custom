@@ -1098,6 +1098,18 @@ export function createModel(ctx: SetupContext<typeof definition>) {
     /** The browser could not open and has no tabs to show: the pane says so and offers `retry`. */
     unavailable: (session: Session) => sessionUnavailable(machine(), session.key),
     retry: (session: Session) => dispatch({ type: "session.retry", sessionKey: session.key }),
+    transfer(from: SessionRef, to?: SessionRef) {
+      const inventory = sessionBrowser(unwrap(machine()), from.key)
+
+      if (to && inventory?.tabs.length) {
+        // The new session may have already registered an empty pane while its first prompt was being admitted.
+        attach(to)
+        dispatch({ type: "session.rebind", sessionKey: to.key, restore: inventory })
+        save(to.key)
+      }
+
+      dispatch({ type: "session.removed", sessionKeys: [from.key] })
+    },
     /**
      * Tab IDs to list in the side panel: the desktop's inventory, limited to tabs stored in the strip. Until the first
      * inventory arrives, the stored tabs, so a restored selection holds; that inventory then prunes the ones it lacks.

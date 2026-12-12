@@ -1,15 +1,14 @@
 /*
- * The phone shell's colours, as the approved prototype defines them (design/mobile-prototype/app.html): four
- * colours per mode — primary (cards and selected states), background, highlight (buttons and emphasis) and
- * warning — with text, line and muted tones mixed from them. The appearance settings write these same
- * variables when the reader changes a colour.
+ * Phone colour tokens use the approved prototype's four-colour palette; the appearance settings persist one palette
+ * for each mode and apply it at the document root.
  */
 
 :root {
-  --phone-primary: #ffffff;
-  --phone-bg: #f4edd8;
-  --phone-accent: #2f855a;
-  --phone-warn: #c85a00;
+  --phone-font-size: 15px;
+  --phone-primary: var(--phone-light-primary, #ffffff);
+  --phone-bg: var(--phone-light-bg, #f4edd8);
+  --phone-accent: var(--phone-light-accent, #2f855a);
+  --phone-warn: var(--phone-light-warn, #c85a00);
   --phone-fg: #1b1c1e;
   --phone-on-accent: #ffffff;
   --phone-on-warn: #ffffff;
@@ -19,10 +18,10 @@
 }
 
 [data-color-scheme="dark"] {
-  --phone-primary: #23211b;
-  --phone-bg: #15140f;
-  --phone-accent: #5fbf8a;
-  --phone-warn: #f0933a;
+  --phone-primary: var(--phone-dark-primary, #23211b);
+  --phone-bg: var(--phone-dark-bg, #15140f);
+  --phone-accent: var(--phone-dark-accent, #5fbf8a);
+  --phone-warn: var(--phone-dark-warn, #f0933a);
   --phone-fg: #ececea;
   --phone-on-accent: #141414;
   --phone-on-warn: #ffffff;
@@ -42,4 +41,52 @@
   border-radius: 0;
   background: var(--phone-bg);
   box-shadow: none;
+  font-family: var(--font-family-sans);
+  font-size: var(--font-size-base);
+}
+
+@media (max-width: 767px) {
+  :root[data-color-scheme] {
+    --background-base: var(--phone-bg);
+    --background-weak: color-mix(in srgb, var(--phone-bg) 92%, var(--phone-fg));
+    --background-strong: var(--phone-primary);
+    --background-stronger: var(--phone-primary);
+    --surface-strong: var(--phone-primary);
+    --surface-raised-strong: var(--phone-primary);
+    --surface-raised-stronger: var(--phone-primary);
+    --surface-raised-stronger-non-alpha: var(--phone-primary);
+    --surface-interactive-base: color-mix(in srgb, var(--phone-accent) 15%, var(--phone-primary));
+    --surface-interactive-hover: color-mix(in srgb, var(--phone-accent) 22%, var(--phone-primary));
+    --surface-warning-base: color-mix(in srgb, var(--phone-warn) 20%, var(--phone-primary));
+    --surface-warning-weak: color-mix(in srgb, var(--phone-warn) 10%, var(--phone-primary));
+    --surface-warning-strong: var(--phone-warn);
+    --text-strong: var(--phone-fg);
+    --text-interactive-base: var(--phone-accent);
+    --border-base: var(--phone-line);
+    --border-weak-base: var(--phone-line);
+    --border-strong: var(--phone-line);
+    --border-selected: var(--phone-accent);
+    --border-weak-selected: color-mix(in srgb, var(--phone-accent) 30%, transparent);
+    --v2-background-bg-base: var(--phone-bg);
+    --v2-background-bg-deep: var(--phone-bg);
+    --v2-background-bg-layer-01: var(--phone-primary);
+    --v2-background-bg-layer-02: var(--phone-surface-2);
+    --v2-background-bg-layer-03: var(--phone-line);
+    --v2-background-bg-button-neutral: var(--phone-primary);
+    --v2-background-bg-accent: var(--phone-accent);
+    --v2-text-text-base: var(--phone-fg);
+    --v2-text-text-muted: var(--phone-muted);
+    --v2-text-text-faint: var(--phone-muted);
+    --v2-text-text-accent: var(--phone-accent);
+    --v2-text-text-accent-hover: var(--phone-accent);
+    --v2-icon-icon-base: var(--phone-fg);
+    --v2-icon-icon-muted: var(--phone-muted);
+    --v2-icon-icon-faint: var(--phone-muted);
+    --v2-icon-icon-accent: var(--phone-accent);
+    --v2-icon-icon-accent-hover: var(--phone-accent);
+    --v2-border-border-muted: var(--phone-line);
+    --v2-border-border-base: var(--phone-line);
+    --v2-border-border-strong: var(--phone-line);
+    --v2-border-border-focus: var(--phone-accent);
+  }
 }

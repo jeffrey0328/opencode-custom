@@ -1,6 +1,6 @@
 import { Show, createEffect, createMemo, createRenderEffect, createSignal, onCleanup, type Accessor } from "solid-js"
 import { createMediaQuery } from "@solid-primitives/media"
-import type { MountedSession, SessionRef, SessionScreen } from "@opencode/plugin/gui"
+import type { MountedSession, SessionScreen } from "@opencode/plugin/gui"
 import { BuiltinPanel } from "@opencode/plugin/gui/builtin"
 import { SessionHeaderActions } from "@/session/header/session-header-actions"
 import { useCommand } from "@/shell/commands/command"
@@ -8,7 +8,12 @@ import { createPanelMotion, guardClosingFocus, holdLandingWidth, panelOpacity } 
 import { useLanguage } from "@/runtime/i18n/language"
 import { useTabs } from "@/shell/tabs/tabs"
 import { createClosedTabs } from "@/runtime/plugin/closed-tabs"
-import { createDraftLayout, createDraftStripState, type DraftStripState } from "@/runtime/plugin/draft-strip"
+import {
+  createDraftLayout,
+  createDraftStripState,
+  draftStripCarry,
+  type DraftStripState,
+} from "@/runtime/plugin/draft-strip"
 import { usePluginHost } from "@/runtime/plugin/host"
 import { usePluginAttachment } from "@/runtime/plugin/host-apis"
 import { panelKey } from "@/runtime/plugin/panel-keys"
@@ -54,7 +59,13 @@ export function createDraftRegion(input: { draftID: string; view: Accessor<Mount
 
     // The draft's tab memory goes when the draft is discarded or its promotion completes. The panels move their
     // draft-keyed state to the promoted session then, or clean it up; the host carries the strip's keys itself.
-    onCleanup(() => attachment.transferDraft(from, tabs.stateValue<SessionRef>(draftTab, "draft-promoted")))
+    onCleanup(() =>
+      attachment.transferDraft(
+        from,
+        tabs.takePromotedDraftID(input.draftID),
+        draftStripCarry(state[0]()),
+      ),
+    )
 
     return state
   })

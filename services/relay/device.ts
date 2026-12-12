@@ -1,0 +1,231 @@
+import { renderUnicodeCompact } from "../../packages/util/src/qr"
+import { createInterface } from "node:readline"
+
+const MAX_CHUNK = 48 * 1024
+
+type RequestMessage = {
+  type: "request"
+  id: string
+  method: string
+  path: string
+  headers: Record<string, string>
+  body: string
+}
+
+type DeviceMessage = RequestMessage | { type: "cancel"; id: string } | { type: "pair"; url: string } | { type: "pair" }
+
+export type ConnectOptions = {
+  entry: string
+  accessCode: string
+  server: string
+  username?: string
+  password?: string
+  signal?: AbortSignal
+}
+
+export type DeviceConnection = {
+  disconnect(): void
+  pair(): void
+  done: Promise<void>
+}
+
+/** Connects this device to the hub and proxies only /api/ requests to one explicit loopback server. */
+export function connect(options: ConnectOptions): DeviceConnection {
+  const entry = parseEntry(options.entry)
+  const server = parseLoopbackServer(options.server)
+  const username = options.username ?? process.env.OPENCODE_SERVER_USERNAME ?? "opencode"
+  const password = options.password ?? process.env.OPENCODE_SERVER_PASSWORD ?? process.env.OPENCODE_PASSWORD
+  const socketUrl = new URL("hub/connect", entry)
+  socketUrl.protocol = socketUrl.protocol === "https:" ? "wss:" : "ws:"
+  const controllers = new Map<string, AbortController>()
+  let stopped = false
+  let socket: WebSocket | undefined
+  let retry = 0
+  let retryTimer: ReturnType<typeof setTimeout> | undefined
+  let finish!: () => void
+  const done = new Promise<void>((resolve) => (finish = resolve))
+
+  const disconnect = () => {
+    if (stopped) return
+    stopped = true
+    options.signal?.removeEventListener("abort", disconnect)
+    if (retryTimer) clearTimeout(retryTimer)
+    controllers.forEach((controller) => controller.abort())
+    controllers.clear()
+    socket?.close(1000, "device disconnected")
+    finish()
+  }
+
+  options.signal?.addEventListener("abort", disconnect, { once: true })
+  if (options.signal?.aborted) disconnect()
+  if (!stopped) open()
+  return {
+    disconnect,
+    pair: () => send({ type: "pair" }),
+    done,
+  }
+
+  function open() {
+    if (stopped) return
+    const current = new WebSocket(socketUrl, {
+      headers: { Authorization: `Bearer ${options.accessCode}` },
+    })
+    socket = current
+    current.addEventListener("open", () => {
+      if (socket !== current || stopped) return current.close()
+      retry = 0
+      console.log("已连接到入口")
+    })
+    current.addEventListener("message", (event) => {
+      if (socket !== current || stopped || typeof event.data !== "string") return
+      void receive(event.data)
+    })
+    current.addEventListener("close", () => {
+      if (socket !== current || stopped) return
+      socket = undefined
+      controllers.forEach((controller) => controller.abort())
+      controllers.clear()
+      retryTimer = setTimeout(open, Math.min(30_000, 500 * 2 ** Math.min(retry++, 6)))
+      console.log("入口连接已断开，正在重连…")
+    })
+    current.addEventListener("error", () => current.close())
+  }
+
+  async function receive(text: string) {
+    let message: DeviceMessage
+    try {
+      message = JSON.parse(text) as DeviceMessage
+    } catch {
+      return
+    }
+    if (message.type === "pair" && "url" in message && typeof message.url === "string") {
+      console.log(`配对链接：${message.url}`)
+      console.log(renderUnicodeCompact(message.url))
+      return
+    }
+    if (message.type === "pair") return
+    if (message.type === "cancel") {
+      controllers.get(message.id)?.abort()
+      return
+    }
+    if (message.type !== "request" || !message.id) return
+    const controller = new AbortController()
+    controllers.set(message.id, controller)
+    try {
+      const url = new URL(message.path, server)
+      if (url.origin !== server.origin || !url.pathname.startsWith("/api/")) throw new Error("request path rejected")
+
+      const headers = new Headers()
+      for (const [name, value] of Object.entries(message.headers)) {
+        const key = name.toLowerCase()
+        if (
+          key === "authorization" ||
+          key === "cookie" ||
+          key === "host" ||
+          key === "content-length" ||
+          key.startsWith("sec-")
+        )
+          continue
+        headers.set(name, value)
+      }
+      if (password) headers.set("authorization", `Basic ${Buffer.from(`${username}:${password}`).toString("base64")}`)
+
+      const response = await fetch(url, {
+        method: message.method,
+        headers,
+        body: ["GET", "HEAD"].includes(message.method.toUpperCase()) ? undefined : Buffer.from(message.body, "base64"),
+        redirect: "manual",
+        signal: controller.signal,
+      })
+      send({
+        type: "head",
+        id: message.id,
+        status: response.status,
+        headers: Object.fromEntries([...response.headers].filter(([name]) => name.toLowerCase() !== "set-cookie")),
+      })
+      if (response.status >= 300 && response.status < 400) {
+        await response.body?.cancel()
+        send({ type: "end", id: message.id })
+        return
+      }
+      if (response.body) {
+        const reader = response.body.getReader()
+        while (true) {
+          const { done, value } = await reader.read()
+          if (done) break
+          for (let offset = 0; offset < value.length; offset += MAX_CHUNK) {
+            send({
+              type: "chunk",
+              id: message.id,
+              data: Buffer.from(value.subarray(offset, offset + MAX_CHUNK)).toString("base64"),
+            })
+          }
+        }
+      }
+      send({ type: "end", id: message.id })
+    } catch {
+      if (!controller.signal.aborted) send({ type: "error", id: message.id })
+    } finally {
+      controllers.delete(message.id)
+    }
+  }
+
+  function send(message: object) {
+    if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message))
+  }
+}
+
+async function main() {
+  const entry = process.env.OPENCODE_RELAY_ENTRY
+  const accessCode = process.env.OPENCODE_RELAY_ACCESS_CODE
+  const server = process.env.OPENCODE_RELAY_SERVER
+  if (!entry || !accessCode || !server) {
+    throw new Error("请设置 OPENCODE_RELAY_ENTRY、OPENCODE_RELAY_ACCESS_CODE 和 OPENCODE_RELAY_SERVER")
+  }
+
+  const controller = new AbortController()
+  const connection = connect({ entry, accessCode, server, signal: controller.signal })
+  const input = createInterface({ input: process.stdin, output: process.stdout, terminal: true })
+  console.log("输入 pair 发起配对，输入 disconnect 或按 Ctrl+C 断开。")
+  input.on("line", (line) => {
+    if (line.trim() === "disconnect") {
+      input.close()
+      controller.abort()
+      return
+    }
+    if (line.trim() === "pair") connection.pair()
+  })
+  process.once("SIGINT", () => {
+    input.close()
+    controller.abort()
+  })
+  await connection.done
+  input.close()
+}
+
+function parseEntry(value: string) {
+  const url = new URL(value)
+  if (!["https:", "http:"].includes(url.protocol) || url.username || url.password || url.search || url.hash)
+    throw new Error("入口必须是 HTTPS URL（本机测试可用 HTTP），且不能带账号、查询串或片段")
+  if (url.protocol === "http:" && !isLoopback(url.hostname)) throw new Error("非本机入口必须使用 HTTPS")
+  url.pathname = `${url.pathname.replace(/\/+$/, "")}/`
+  return url
+}
+
+function parseLoopbackServer(value: string) {
+  const url = new URL(value)
+  if (!["http:", "https:"].includes(url.protocol) || !isLoopback(url.hostname) || url.username || url.password)
+    throw new Error("本地服务必须是明确指定的 loopback HTTP(S) origin")
+  if (url.pathname !== "/" || url.search || url.hash) throw new Error("本地服务只接受 origin，不接受路径、查询串或片段")
+  return url
+}
+
+function isLoopback(hostname: string) {
+  return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]" || hostname === "::1"
+}
+
+if (import.meta.main)
+  void main().catch((error) => {
+    console.error(error instanceof Error ? error.message : error)
+    process.exitCode = 1
+  })

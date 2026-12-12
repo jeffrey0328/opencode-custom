@@ -75,6 +75,10 @@ export function createTerminalModel(input: {
     initial: { servers: {} },
   })
 
+  const [groups, setGroups] = input.storage.memory<{ sessions: Record<string, string> }>("draft-groups", {
+    initial: { sessions: {} },
+  })
+
   const [focus, setFocus] = createSignal(initialFocusState)
 
   const sessions = new Map<string, SessionRef>()
@@ -184,7 +188,21 @@ export function createTerminalModel(input: {
       return request(
         server,
         command.attempt,
-        (signal) => server.client.experimental.persistentPty.list({ sessionID: command.sessionID }, { signal }),
+        async (signal) => {
+          const target = [...sessions.values()].find(
+            (session) => session.server.id === server.id && session.id === command.sessionID,
+          )
+
+          const group = target ? groups.sessions[target.key] : undefined
+
+          return (
+            await Promise.all(
+              [...new Set([command.sessionID, group].filter((id): id is string => !!id))].map((sessionID) =>
+                server.client.experimental.persistentPty.list({ sessionID }, { signal }),
+              ),
+            )
+          ).flat()
+        },
         {
           ok: (items) => ({ type: "list.loaded", sessionID: command.sessionID, attempt: command.attempt, items }),
           failed: (error) => {
@@ -311,7 +329,9 @@ export function createTerminalModel(input: {
     command: Extract<Command, { type: "create-terminal" }>,
     signal: AbortSignal,
   ) => {
-    const target = sessions.get(`${server.id}\n${command.sessionID}`)
+    const target = [...sessions.values()].find(
+      (session) => session.server.id === server.id && session.id === command.sessionID,
+    )
 
     if (!target) throw new Error(input.t("create.failed"))
     await settled(target, signal)
@@ -319,7 +339,14 @@ export function createTerminalModel(input: {
     // The next default title counts the terminals the server already has.
     const known =
       command.known ??
-      (await server.client.experimental.persistentPty.list({ sessionID: target.id }, { signal }).catch(() => []))
+      (
+        await Promise.all(
+          [...new Set([target.id, groups.sessions[target.key]].filter((id): id is string => !!id))].map((sessionID) =>
+            server.client.experimental.persistentPty.list({ sessionID }, { signal }).catch(() => []),
+          ),
+        )
+      )
+        .flat()
 
     const used = new Set(known.flatMap((info) => titleNumber(info.title) ?? []))
     const number = Array.from({ length: used.size + 1 }, (_, index) => index + 1).find((n) => !used.has(n)) ?? 1
@@ -377,12 +404,13 @@ export function createTerminalModel(input: {
 
   const settleCreate = (server: ServerRef, command: Extract<Command, { type: "settle-create" }>) => {
     const key = `${server.id}\n${command.sessionID}`
-    const waiting = creates.get(key)
-    creates.delete(key)
+    const target = sessions.get(key)
+    const waitKey = target?.key ?? key
+    const waiting = creates.get(waitKey)
+    creates.delete(waitKey)
 
     if (command.outcome.ok) {
       const id = command.outcome.terminal.id
-      const target = sessions.get(key)
 
       if (target) selection(target).set({ id })
 
@@ -579,19 +607,50 @@ export function createTerminalModel(input: {
     available,
     /** The session's terminals; the first load lists them from its server. */
     load(session: SessionRef) {
-      sessions.set(session.key, session)
+      const id = session.id || draftGroup(session.key) || ""
+      const target = id === session.id ? session : { ...session, id }
+      sessions.set(session.key, target)
+      sessions.set(`${session.server.id}\n${id}`, target)
       watch(session.server)
-      dispatch(session.server, { type: "session.loaded", sessionID: session.id })
+      dispatch(session.server, { type: "session.loaded", sessionID: id })
 
       const existing = handles.get(session.key)
 
       if (existing) return existing
 
-      const created = handle(session)
+      const created = handle(target)
 
       handles.set(session.key, created)
 
       return created
+    },
+    transfer(from: SessionRef, to: SessionRef) {
+      const group = draftGroup(from.key)
+
+      if (group) {
+        setGroups((draft) => void (draft.sessions[to.key] = group))
+        dispatch(to.server, { type: "session.refresh", sessionID: to.id })
+      }
+
+      sessions.delete(from.key)
+      sessions.delete(`${from.server.id}\n${group}`)
+      handles.delete(from.key)
+      selected.delete(from.key)
+    },
+    discard(session: SessionRef) {
+      const group = draftGroup(session.key)
+
+      if (!group) return
+      sessions.delete(session.key)
+      sessions.delete(`${session.server.id}\n${group}`)
+      handles.delete(session.key)
+      selected.delete(session.key)
+      void session.server.client.experimental.persistentPty
+        .list({ sessionID: group })
+        .then((items) =>
+          Promise.all(items.map((item) => session.server.client.experimental.persistentPty.remove({ ptyID: item.id }))),
+        )
+        .catch((error) => input.toast.show({ variant: "error", title: input.t("close.failed"), description: String(error) }))
     },
     ghostty() {
       if (ghostty.shared) return ghostty.shared
@@ -607,12 +666,13 @@ export function createTerminalModel(input: {
     remove(value: { readonly server: string; readonly directory: string }) {
       input.storage.remove(LEGACY.key, { scope: value, from: LEGACY.from })
 
-      const removed = [...sessions.values()].filter(
+      const removed = [...new Set(sessions.values())].filter(
         (session) => session.server.id === value.server && session.location?.directory === value.directory,
       )
 
       removed.forEach((session) => {
         sessions.delete(session.key)
+        sessions.delete(`${session.server.id}\n${session.id}`)
         handles.delete(session.key)
         selected.delete(session.key)
         dispatchFocus({ type: "cancelled", session: session.key })
@@ -644,6 +704,14 @@ export function createTerminalModel(input: {
     cleared.add(id)
     input.storage.remove(LEGACY.key, { scope: { server: session.server.id, directory }, from: LEGACY.from })
   }
+}
+
+function draftGroup(key: string) {
+  const token = key.split("\n").at(-1)
+
+  if (!token?.startsWith("draft:")) return undefined
+
+  return `ses_draft_${token.slice("draft:".length)}`
 }
 
 function inOverlay(node: EventTarget | null) {

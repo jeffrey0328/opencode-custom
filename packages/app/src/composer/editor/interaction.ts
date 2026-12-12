@@ -727,6 +727,16 @@ export function createComposerEditor(input: {
       if (input.view.draftOnly) return
       dispatch({ type: "input.changed", value, persist: !prompt })
     },
+    insertText(value: string) {
+      const prompt = draft.state.prompt
+      const start = promptLength(prompt)
+      const content = `${start ? " " : ""}${value}`
+      draft.setPrompt(
+        [...prompt, { type: "text", content, start, end: start + content.length }],
+        start + content.length,
+      )
+      dispatch(DRAFT_EDITED)
+    },
     onCursor(cursor: number) {
       draft.setCursor(cursor)
     },

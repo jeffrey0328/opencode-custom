@@ -1,4 +1,5 @@
 import { ImagePreview } from "@opencode/ui/image-preview"
+import { createMediaQuery } from "@solid-primitives/media"
 import { useDialog } from "@opencode/ui/context/dialog"
 import type { ReferenceInfo, SessionInfo } from "@opencode/client/promise"
 import type { Links, MountedSession } from "@opencode/plugin/gui"
@@ -52,6 +53,10 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
   const sdk = useWorkspaceLocation()
   const data = useData()
   const server = useServer()
+  const mobile = createMediaQuery("(max-width: 767px)")
+
+  const missingModel = () =>
+    mobile() && adapter.kind !== "active-session" && !adapter.controls().model.selection.list().length
 
   const available = () =>
     server.conn.type !== "plugin" || !server.conn.managed || server.ctx.sdk.connection.status() === "connected"
@@ -564,7 +569,7 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
         stopping,
         held: () => submitView().held,
         busy: () => submitView().busy,
-        canSubmit: () => submitView().canSubmit,
+        canSubmit: () => submitView().canSubmit && !missingModel(),
         working: adapter.working,
         queue: options?.queue,
         quote:
@@ -585,7 +590,7 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
               }
             : undefined,
         onSubmit: (submitOptions) => {
-          if (!available()) return
+          if (!available() || missingModel()) return
           const queue = options?.queue
 
           if (queue?.undoing()) return

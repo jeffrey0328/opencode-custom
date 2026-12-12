@@ -598,6 +598,10 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
     id: "main",
     region: "side",
     newSession: true,
+    transfer(input) {
+      model()?.transfer(input.from, input.to)
+      tabs.delete(input.from.key)
+    },
     list(input) {
       // On a draft the browser lists only while the parity is on and its local pane can open; a remote server's
       // draft has no session to attach a tunnel to.

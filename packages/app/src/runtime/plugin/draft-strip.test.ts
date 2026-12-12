@@ -3,6 +3,7 @@ import {
   closeDraftTab,
   createDraftLayout,
   createDraftStripState,
+  draftStripCarry,
   draftTabState,
   openDraftTab,
   toggleDraftRegion,
@@ -93,6 +94,36 @@ test("a closed region keeps its tabs, which Layout reports as active rather than
   expect(closed.opened).toBe(false)
   expect(closed.tabs.tabs.all).toEqual([BROWSER, REVIEW])
   expect(draftTabState(closed, BROWSER)).toBe("active")
+})
+
+test("promotion carries user-opened tabs, placement, selection, preview and scroll without sharing draft state", () => {
+  const state = openDraftTab(createDraftStripState(), README, { tab: "preview" }, panels)
+
+  const carry = draftStripCarry({
+    ...state,
+    tabs: {
+      ...state.tabs,
+      tabs: {
+        ...state.tabs.tabs,
+        panes: { [README]: "bottom" },
+        selected: { bottom: README },
+      },
+    },
+    scroll: { [README]: { x: 2, y: 80 } },
+  })
+
+  expect(carry.opened).toBe(true)
+  expect(carry.tabs.tabs).toEqual({
+    all: [README],
+    active: README,
+    panes: { [README]: "bottom" },
+    selected: { bottom: README },
+  })
+  expect(carry.tabs.preview).toBe(README)
+  expect(carry.scroll).toEqual({ [README]: { x: 2, y: 80 } })
+  expect(carry.tabs).not.toBe(state.tabs)
+  expect(carry.tabs.tabs).not.toBe(state.tabs.tabs)
+  expect(carry.scroll).not.toBe(state.scroll)
 })
 
 test("the layout a plugin acts on changes the strip, and keeps its scroll offsets", () => {

@@ -165,6 +165,16 @@ export function createAppearanceSettingsController() {
       current: theme.colorScheme,
       select: (value: ColorScheme) => theme.setColorScheme(value),
     },
+    phoneColors: {
+      current: () => settings.appearance.phoneColors()[theme.mode()],
+      select: (key: "primary" | "background" | "accent" | "warning", value: string) =>
+        settings.appearance.setPhoneColor(theme.mode(), key, value),
+      reset: settings.appearance.resetPhoneColors,
+    },
+    fontSize: {
+      current: settings.appearance.fontSize,
+      select: settings.appearance.setFontSize,
+    },
     theme: {
       options: themes,
       ids: theme.ids,

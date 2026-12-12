@@ -669,6 +669,21 @@ export function ActiveSessionComposerRegion(props: {
                     borderUnderlay
                     readOnly={props.model.queue.undoing()}
                     suggestionBoundary={props.suggestionBoundary}
+                    voiceContext={() =>
+                      props.session.history
+                        .messages()
+                        .slice(-6)
+                        .flatMap((message) =>
+                          Match.value(message).pipe(
+                            Match.when({ type: "user" }, (item) => [item.text]),
+                            Match.when({ type: "assistant" }, (item) =>
+                              item.content.flatMap((part) => (part.type === "text" ? [part.text] : [])),
+                            ),
+                            Match.orElse(() => []),
+                          ),
+                        )
+                        .join("\n")
+                    }
                   />
                 </VoiceComposer>
               </Show>

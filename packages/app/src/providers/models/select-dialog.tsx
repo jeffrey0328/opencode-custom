@@ -317,14 +317,21 @@ const ModelList: Component<{
             when={models().length > 0}
             fallback={<div class="settings-models-status">{language.t("dialog.model.empty")}</div>}
           >
-            <ProviderModelSections
-              groups={modelGroups()}
-              managed={managed()}
-              expanded={expanded}
-              disabled={store.search.length > 0}
-              onExpandedChange={(key, value) => setStore("collapsed", key, !value)}
-              rows={(items) => <ModelRows items={items} mobile={props.mobile} />}
-            />
+            <Show
+              when={props.mobile && store.search.trim()}
+              fallback={
+                <ProviderModelSections
+                  groups={modelGroups()}
+                  managed={managed()}
+                  expanded={expanded}
+                  disabled={store.search.length > 0}
+                  onExpandedChange={(key, value) => setStore("collapsed", key, !value)}
+                  rows={(items) => <ModelRows items={items} mobile={props.mobile} />}
+                />
+              }
+            >
+              <ModelRows items={models()} mobile />
+            </Show>
           </Show>
         </div>
       </div>
@@ -388,7 +395,45 @@ function ModelDrawer(props: {
 }) {
   const language = useLanguage()
   const [drawer, setDrawer] = createSignal(createModelDrawerState())
+
+  const [providerStage, setProviderStage] = createSignal<{ type: "provider" } | { type: "models"; id: string }>({
+    type: "provider",
+  })
+
   let closeTimer: ReturnType<typeof setTimeout> | undefined
+  const selection = props.model ?? useLocal().model
+
+  const activeProvider = () => {
+    const stage = providerStage()
+
+    if (stage.type !== "models") return
+
+    return stage.id
+  }
+
+  const picker = createModelSelectorController({
+    model: selection,
+    provider: activeProvider,
+    onSelect: () => undefined,
+  })
+
+  const providers = () =>
+    picker.groups(picker.models("")).map((group) => ({
+      id: group.category,
+      label: group.items[0]?.provider.name ?? group.category,
+    }))
+
+  const selectedModel = () => selection.current()
+  const variants = () => Object.keys(selectedModel()?.variants ?? {}).filter((item) => item !== "none")
+  const thinking = () => selection.variant.current()
+  const nativeThinkingToggle = () => Object.hasOwn(selectedModel()?.variants ?? {}, "none")
+  const enabled = () => (nativeThinkingToggle() ? thinking() !== "none" : thinking() !== undefined)
+
+  const toggleThinking = () => {
+    const next = enabled() ? undefined : defaultThinkingVariant(variants())
+
+    selection.variant.set(nativeThinkingToggle() && next === undefined ? "none" : next)
+  }
 
   const dispatch = (event: ModelDrawerEvent) => {
     const next = transitionModelDrawer(untrack(drawer), event)
@@ -406,6 +451,8 @@ function ModelDrawer(props: {
       if (effect.action === "manage") return props.onManage()
 
       if (effect.action === "connect") return props.onConnect?.()
+
+      if (effect.action === "select") setProviderStage({ type: "provider" })
       queueMicrotask(props.onClose)
     })
   }
@@ -426,7 +473,10 @@ function ModelDrawer(props: {
           get "aria-expanded"() {
             return selectDrawerOpen(drawer())
           },
-          onClick: () => dispatch({ type: "opened" }),
+          onClick: () => {
+            setProviderStage({ type: "provider" })
+            dispatch({ type: "opened" })
+          },
         })}
       </div>
       <Show when={selectDrawerLoaded(drawer())}>
@@ -451,15 +501,95 @@ function ModelDrawer(props: {
               data-slot="model-selector-drawer"
               class="flex min-h-0 flex-col gap-2 outline-none"
             >
-              <div class="flex min-h-0 flex-col">
-                <ModelList
-                  mobile
-                  open={selectDrawerOpen(drawer())}
-                  model={props.model}
-                  provider={props.provider}
-                  onSelect={() => dispatch({ type: "action.selected", action: "select" })}
-                />
-              </div>
+              <Show
+                keyed
+                when={activeProvider()}
+                fallback={
+                  <div class="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
+                    <For each={providers()}>
+                      {(item) => (
+                        <Button
+                          variant="ghost"
+                          class="min-h-11 w-full !justify-start"
+                          onClick={() => setProviderStage({ type: "models", id: item.id })}
+                        >
+                          {item.label}
+                        </Button>
+                      )}
+                    </For>
+                  </div>
+                }
+              >
+                {(providerID) => (
+                  <div class="flex min-h-0 flex-1 flex-col">
+                    <Button
+                      variant="ghost"
+                      class="mb-1 min-h-10 w-full !justify-start"
+                      onClick={() => setProviderStage({ type: "provider" })}
+                    >
+                      <Icon name="chevron-left" />
+                      {providers().find((item) => item.id === providerID)?.label}
+                    </Button>
+                    <ModelList
+                      mobile
+                      open={selectDrawerOpen(drawer())}
+                      model={props.model}
+                      provider={providerID}
+                      onSelect={() => dispatch({ type: "action.selected", action: "select" })}
+                    />
+                    <Show
+                      when={
+                        selectedModel() &&
+                        selection.current()?.provider.id === providerID &&
+                        Object.keys(selectedModel()?.variants ?? {}).length
+                      }
+                    >
+                      <div data-slot="model-thinking-controls" class="flex flex-col gap-2 border-t border-v2-border-border-muted pt-2">
+                        <Show when={nativeThinkingToggle()}>
+                          <Button
+                            variant="ghost"
+                            class="min-h-10 w-full !justify-start"
+                            role="switch"
+                            aria-checked={enabled()}
+                            onClick={toggleThinking}
+                          >
+                            {language.t("model.thinking.label")}:{" "}
+                            {language.t(enabled() ? "model.thinking.on" : "model.thinking.off")}
+                          </Button>
+                        </Show>
+                        <Show when={!nativeThinkingToggle()}>
+                          <Button
+                            variant="ghost"
+                            class="min-h-10 w-full !justify-start"
+                            role="switch"
+                            aria-checked={enabled()}
+                            onClick={toggleThinking}
+                          >
+                            {language.t("model.thinking.custom")}:{" "}
+                            {language.t(enabled() ? "model.thinking.on" : "model.thinking.off")}
+                          </Button>
+                        </Show>
+                        <Show when={enabled()}>
+                          <div class="flex flex-wrap gap-1">
+                            <For each={variants()}>
+                              {(variant) => (
+                                <Button
+                                  variant={thinking() === variant ? "neutral" : "ghost"}
+                                  class="min-h-10"
+                                  aria-pressed={thinking() === variant}
+                                  onClick={() => selection.variant.set(variant)}
+                                >
+                                  {variant}
+                                </Button>
+                              )}
+                            </For>
+                          </div>
+                        </Show>
+                      </div>
+                    </Show>
+                  </div>
+                )}
+              </Show>
               <div data-slot="model-selector-actions" class="flex flex-col gap-2">
                 <Button
                   variant="ghost"

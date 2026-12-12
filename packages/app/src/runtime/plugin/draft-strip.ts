@@ -27,6 +27,30 @@ export type DraftStripState = {
   target?: SessionPaneTarget
 }
 
+/** The stored part of a draft strip that can continue in a session. */
+export type DraftStripCarry = {
+  readonly opened: boolean
+  readonly tabs: SessionTabState
+  readonly scroll: Readonly<Record<string, ScrollOffset>>
+}
+
+/** Keeps only tabs the user opened; listed defaults and the New tab view are not stored in the draft strip. */
+export function draftStripCarry(state: DraftStripState): DraftStripCarry {
+  return {
+    opened: state.opened,
+    tabs: {
+      ...state.tabs,
+      tabs: {
+        ...state.tabs.tabs,
+        all: [...state.tabs.tabs.all],
+        panes: state.tabs.tabs.panes ? { ...state.tabs.tabs.panes } : undefined,
+        selected: state.tabs.tabs.selected ? { ...state.tabs.tabs.selected } : undefined,
+      },
+    },
+    scroll: { ...state.scroll },
+  }
+}
+
 export const createDraftStripState = (): DraftStripState => ({
   opened: false,
   tabs: { tabs: { all: [] } },

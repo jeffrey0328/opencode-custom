@@ -63,6 +63,7 @@ import { QuoteCommentEditor } from "./quote-comment"
 import { selectQuoteCommentView, type QuoteCommentController } from "../quote-comment-machine"
 import "../attachments/attachments.css"
 import "./editor.css"
+import { PhoneVoice } from "@/phone-voice/phone-voice"
 import "@/shell/palette-menu.css"
 
 const MobilePanelDrawer = lazy(async () => {
@@ -87,6 +88,7 @@ const COMPOSER_SUGGESTION_CONTEXT_RESERVE = 80
 
 export type ComposerEditorProps = {
   controller: ComposerEditorModel
+  voiceContext?: () => string
   disabled?: boolean
   readOnly?: boolean
   borderUnderlay?: boolean
@@ -124,6 +126,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
   const touch = platform.platform === "desktop" ? () => false : createMediaQuery("(hover: none) and (pointer: coarse)")
   // The shell's slot at the bottom of the screen; without one (a page), the touch bar stays under the composer.
   const [dock, setDock] = createSignal<HTMLElement>()
+  const [voiceOpen, setVoiceOpen] = createSignal(false)
 
   onMount(() => setDock(document.querySelector<HTMLElement>('[data-slot="composer-touch-bar-mount"]') ?? undefined))
 
@@ -514,8 +517,8 @@ export function ComposerEditor(props: ComposerEditorProps) {
                 )}
               </Show>
               <Show when={props.modelControlsVisible ?? true}>
-                {props.modelControl}
-                <Show when={view.variant} keyed>
+                <Show when={!touch()}>{props.modelControl}</Show>
+                <Show when={!touch() && view.variant} keyed>
                   {(control) => (
                     <Show when={control.options().length > 1}>
                       <ComposerEditorConfiguredSelect
@@ -528,7 +531,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
                     </Show>
                   )}
                 </Show>
-                <Show when={view.speed} keyed>
+                <Show when={!touch() && view.speed} keyed>
                   {(control) => (
                     // Hidden at the standard speed, so it adds nothing to the composer until a speed is chosen with
                     // the speed command.
@@ -588,12 +591,64 @@ export function ComposerEditor(props: ComposerEditorProps) {
         </div>
       </form>
       <Show when={touch()}>
-        <Show when={dock()} fallback={<ComposerEditorTouchBar controller={props.controller} />}>
-          {(mount) => (
-            <Portal mount={mount()}>
-              <ComposerEditorTouchBar controller={props.controller} docked />
-            </Portal>
-          )}
+        <Show
+          when={voiceOpen()}
+          fallback={
+            <Show
+              when={dock()}
+              fallback={
+                <ComposerEditorTouchBar
+                  controller={props.controller}
+                  modelControl={props.modelControl}
+                  onVoice={() => {
+                    props.controller.restoreFocus()
+                    setVoiceOpen(true)
+                  }}
+                />
+              }
+            >
+              {(mount) => (
+                <Portal mount={mount()}>
+                  <ComposerEditorTouchBar
+                    controller={props.controller}
+                    modelControl={props.modelControl}
+                    onVoice={() => {
+                      props.controller.restoreFocus()
+                      setVoiceOpen(true)
+                    }}
+                    docked
+                  />
+                </Portal>
+              )}
+            </Show>
+          }
+        >
+          <div class="flex flex-col gap-2">
+            <Button
+              variant="ghost-muted"
+              class="self-end"
+              onClick={() => {
+                setVoiceOpen(false)
+                props.controller.restoreFocus()
+              }}
+            >
+              {i18n.t("common.close")}
+            </Button>
+            <PhoneVoice
+              onClose={() => setVoiceOpen(false)}
+              context={props.voiceContext?.() ?? ""}
+              onInsert={(text) => {
+                props.controller.insertText(text)
+                setVoiceOpen(false)
+                props.controller.restoreFocus()
+              }}
+              onSend={(text) => {
+                props.controller.insertText(text)
+                setVoiceOpen(false)
+                props.controller.submit()
+              }}
+            />
+          </div>
         </Show>
       </Show>
     </div>
@@ -1609,7 +1664,12 @@ const STOP_AFTER_SEND_MS = 400
 // The composer's actions on a touch device, where Return only adds a line: this bar is the one way to send, steer,
 // queue or stop, and every target is at least 44px. Docked, it spans the bottom of the shell, which is the top of the
 // keyboard while one is open. Buttons keep the editor focused so the keyboard stays open.
-function ComposerEditorTouchBar(props: { controller: ComposerEditorModel; docked?: boolean }) {
+function ComposerEditorTouchBar(props: {
+  controller: ComposerEditorModel
+  modelControl?: JSX.Element
+  onVoice: () => void
+  docked?: boolean
+}) {
   const i18n = useI18n()
   const view = props.controller.view
   const keep = (event: MouseEvent) => event.preventDefault()
@@ -1688,28 +1748,16 @@ function ComposerEditorTouchBar(props: { controller: ComposerEditorModel; docked
           onMouseDown={keep}
           onClick={props.controller.attach}
         />
-        <For
-          each={
-            [
-              { action: "composer-commands", glyph: "/", label: "ui.promptInput.commands", run: "openCommands" },
-              { action: "composer-context", glyph: "@", label: "ui.promptInput.context", run: "openContext" },
-              { action: "composer-shell", glyph: "!", label: "ui.promptInput.shell", run: "openShell" },
-            ] as const
-          }
-        >
-          {(key) => (
-            <IconButton
-              data-action={key.action}
-              variant="ghost-muted"
-              class="size-11 rounded-lg"
-              icon={<span class="font-mono text-[17px] leading-5">{key.glyph}</span>}
-              aria-label={i18n.t(key.label)}
-              disabled={view.draftOnly}
-              onMouseDown={keep}
-              onClick={() => props.controller[key.run]()}
-            />
-          )}
-        </For>
+        {props.modelControl}
+        <IconButton
+          data-action="composer-voice"
+          variant="ghost-muted"
+          class="size-11 rounded-lg"
+          icon={<Icon name="outline-audio" />}
+          aria-label={i18n.t("ui.promptInput.voiceInput")}
+          onMouseDown={keep}
+          onClick={props.onVoice}
+        />
       </Show>
       <div class="flex-1" />
       <Show

@@ -33,18 +33,23 @@ const setup: Plugin.Setup<typeof Terminal> = (ctx) => {
   ctx.workspaces.on("remove", model.remove)
 
   const current = () => {
-    const session = sessions.current()
+    const session = sessions.current() ?? sessions.draft()
 
     if (!session) return
 
     return { session, terminal: model.load(session) }
   }
 
+  const draftAllowed = (session: SessionRef) =>
+    !!session.location &&
+    (session.server.local || session.server.builtin) &&
+    session.server.data.location.flag("draft_side_region", session.location)
+
   // Servers without persistent terminals get no terminal commands, like the TUI.
   const enabled = createMemo(() => {
-    const session = sessions.current()
+    const session = sessions.current() ?? sessions.draft()
 
-    return !!session && model.available(session.server)
+    return !!session && (!session.id ? draftAllowed(session) : true) && model.available(session.server)
   })
 
   // Opens a terminal's tab in the session's side panel and focuses it.
@@ -70,7 +75,7 @@ const setup: Plugin.Setup<typeof Terminal> = (ctx) => {
   ctx.add(BuiltinSlot, {
     at: "session.location.branch.menu",
     render: (input) => (
-      <Show when={model.available(input.session.server)}>
+      <Show when={(!input.session.id ? draftAllowed(input.session) : true) && model.available(input.session.server)}>
         <Menu.Item onSelect={() => create(input.session, model.load(input.session))}>
           <Icon name="terminal" class="text-v2-icon-icon-muted" />
           {ctx.t("location.open")}
@@ -225,6 +230,7 @@ const setup: Plugin.Setup<typeof Terminal> = (ctx) => {
   ctx.add(Panel, {
     id: "main",
     region: "side",
+    newSession: true,
     // A tab whose terminal the server no longer lists (closed here or elsewhere, or exited) leaves the strip.
     transient: true,
     mobile: {
@@ -239,6 +245,14 @@ const setup: Plugin.Setup<typeof Terminal> = (ctx) => {
     // One tab per terminal of the session. Until the server lists them, the stored tabs stay listed (hidden while
     // loading) so restore keeps them.
     list: (input) => {
+      if (
+        !input.session.id &&
+        (!input.session.location ||
+          (!input.session.server.local && !input.session.server.builtin) ||
+          !input.session.server.data.location.flag("draft_side_region", input.session.location))
+      )
+        return []
+
       const ids = model.load(input.session).tabs(input.open)
 
       if (ids.length === 0) {
@@ -291,6 +305,10 @@ const setup: Plugin.Setup<typeof Terminal> = (ctx) => {
       const terminal = model.load(input.session)
 
       if (tabTargetable(terminal.view(), input.tab.id)) terminal.requestFocus(input.tab.id)
+    },
+    transfer: (input) => {
+      if (input.to) return model.transfer(input.from, input.to)
+      model.discard(input.from)
     },
   })
 }

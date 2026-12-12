@@ -424,6 +424,48 @@ describe("terminal model", () => {
     expect(terminal.get("pty_new1")?.title).toBe("Terminal 2")
   })
 
+  test("uses a synthetic PTY group for a draft and creates its shell in the draft directory", async () => {
+    const server = fakeServer()
+    const { model, session } = setup(server)
+    const draft = { ...session, key: `${server.ref.id}\ndraft:d_1`, id: "" }
+    const terminal = model.load(draft)
+
+    await flush()
+
+    expect(server.calls.list).toBeGreaterThan(0)
+    const created = terminal.new()
+    await flush()
+    expect(server.calls.create).toHaveLength(1)
+    expect(await created).toBe("pty_new1")
+    expect(server.calls.create).toEqual([
+      { sessionID: "ses_draft_d_1", args: [], cwd: "/repo", title: "Terminal 1", env: {} },
+    ])
+    expect(terminal.all().map((item) => item.sessionID)).toEqual(["ses_draft_d_1"])
+  })
+
+  test("carries draft terminals into the promoted session and removes them when a draft is discarded", async () => {
+    const server = fakeServer()
+    const { model, session } = setup(server)
+    const draft = { ...session, key: `${server.ref.id}\ndraft:d_1`, id: "" }
+    const draftTerminal = model.load(draft)
+
+    await flush()
+    await draftTerminal.new()
+    const promoted = model.load(session)
+
+    await flush()
+    expect(promoted.all()).toEqual([])
+    model.transfer(draft, session)
+    await flush()
+    expect(promoted.all().map((item) => item.id)).toEqual(["pty_new1"])
+
+    const discarded = { ...session, key: `${server.ref.id}\ndraft:d_2`, id: "" }
+    server.terminals.set("ses_draft_d_2", [info("pty_discarded", "Terminal", "ses_draft_d_2")])
+    model.discard(discarded)
+    await flush()
+    expect(server.calls.remove).toEqual(["pty_discarded"])
+  })
+
   test("tells the user to update a server too old for persistent terminals", async () => {
     const server = fakeServer()
     server.state.createError = new ClientError("UnexpectedStatus", { cause: { status: 404 }, detail: "404" })

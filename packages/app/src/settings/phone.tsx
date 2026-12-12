@@ -6,10 +6,15 @@ import { ServerConnection, useServers } from "@/runtime/server/registry"
 import { useGlobal } from "@/runtime/server/runtime"
 import { useServerPendingCount } from "@/session/requests/pending"
 import { PendingBadge } from "@/shell/titlebar/mobile-header"
+import { HubDevices } from "@/phone-hub"
+import { phoneHub } from "@/runtime/platform/phone-hub"
+import { VoiceSettings } from "@/phone-voice"
 import { createAppearanceSettingsController } from "@/settings/general/controllers"
+import { phoneAppearanceCopy } from "@/settings/appearance/phone-copy"
 import "@/shell/mobile-theme.css"
 
-const sectionHead = "flex min-h-6 items-center justify-between px-1.5 text-[0.87em] [font-weight:600] text-[color:var(--phone-muted)]"
+const sectionHead =
+  "flex min-h-6 items-center justify-between px-1.5 text-[0.87em] [font-weight:600] text-[color:var(--phone-muted)]"
 
 const card = "overflow-hidden rounded-[14px] border border-[color:var(--phone-line)] bg-[color:var(--phone-primary)]"
 
@@ -24,6 +29,43 @@ const segmentButton = `
   aria-pressed:bg-[color:var(--phone-primary)] aria-pressed:text-[color:var(--phone-fg)]
   aria-pressed:shadow-[0_1px_3px_rgba(0,0,0,0.18)]
 `
+
+const colorOptions = [
+  {
+    key: "primary" as const,
+    label: phoneAppearanceCopy.color.primary,
+    icon: "phone-monitor" as const,
+    previewBackground: "var(--phone-primary)",
+    previewColor: "var(--phone-fg)",
+  },
+  {
+    key: "background" as const,
+    label: phoneAppearanceCopy.color.background,
+    icon: "phone-sun" as const,
+    previewBackground: "var(--phone-bg)",
+    previewColor: "var(--phone-fg)",
+  },
+  {
+    key: "accent" as const,
+    label: phoneAppearanceCopy.color.accent,
+    icon: "phone-spark" as const,
+    previewBackground: "var(--phone-accent)",
+    previewColor: "var(--phone-on-accent)",
+  },
+  {
+    key: "warning" as const,
+    label: phoneAppearanceCopy.color.warning,
+    icon: "phone-bell" as const,
+    previewBackground: "var(--phone-warn)",
+    previewColor: "var(--phone-on-warn)",
+  },
+]
+
+const fontSizeOptions = [
+  { value: 14, label: phoneAppearanceCopy.fontSize.small },
+  { value: 15, label: phoneAppearanceCopy.fontSize.medium },
+  { value: 17, label: phoneAppearanceCopy.fontSize.large },
+]
 
 /**
  * The phone's Settings page, as the approved prototype draws it: cards with small headings. Each card's rows come from
@@ -48,54 +90,58 @@ export function PhoneSettings() {
     <div
       data-scrollable
       data-slot="phone-settings"
-      class="flex min-h-0 w-full flex-1 flex-col gap-4 overflow-y-auto px-8 pb-6 pt-6 text-[15px] leading-[1.5] text-[color:var(--phone-fg)]"
+      class="flex min-h-0 w-full flex-1 flex-col gap-4 overflow-y-auto px-8 pb-6 pt-6 text-[length:var(--phone-font-size)] leading-[1.5] text-[color:var(--phone-fg)]"
     >
       <div class={sectionHead}>{language.t("settings.phone.devices")}</div>
       <div class={card}>
-        <Show
-          when={servers.visible.length > 0}
-          fallback={<p class="px-3.5 py-4 text-[color:var(--phone-muted)]">{language.t("settings.phone.devices.empty")}</p>}
-        >
-          <For each={servers.visible}>
-            {(conn) => {
-              const key = ServerConnection.key(conn)
-              const online = () => global.servers.health[key]?.type === "healthy"
-              const pending = useServerPendingCount(() => key)
+        <Show when={!phoneHub} fallback={<HubDevices />}>
+          <Show
+            when={servers.visible.length > 0}
+            fallback={
+              <p class="px-3.5 py-4 text-[color:var(--phone-muted)]">{language.t("settings.phone.devices.empty")}</p>
+            }
+          >
+            <For each={servers.visible}>
+              {(conn) => {
+                const key = ServerConnection.key(conn)
+                const online = () => global.servers.health[key]?.type === "healthy"
+                const pending = useServerPendingCount(() => key)
 
-              const detail = () =>
-                !online()
-                  ? language.t("titlebar.mobile.device.offline")
-                  : conn.type === "http"
-                    ? (URL.parse(conn.http.url)?.host ?? conn.http.url)
-                    : conn.type === "sidecar"
-                      ? language.t("titlebar.mobile.device.local")
-                      : ""
+                const detail = () =>
+                  !online()
+                    ? language.t("titlebar.mobile.device.offline")
+                    : conn.type === "http"
+                      ? (URL.parse(conn.http.url)?.host ?? conn.http.url)
+                      : conn.type === "sidecar"
+                        ? language.t("titlebar.mobile.device.local")
+                        : ""
 
-              return (
-                <div class={row}>
-                  <span class={rowIcon}>
-                    <Icon name="phone-monitor" class="size-[22px]" classList={{ "opacity-50": !online() }} />
-                    <i
-                      class="absolute -bottom-[3px] -right-1 block size-2.5 rounded-full border-2 border-[color:var(--phone-primary)]"
-                      classList={{
-                        "bg-[color:var(--phone-accent)]": online(),
-                        "bg-[color:var(--phone-muted)]": !online(),
-                      }}
-                    />
-                  </span>
-                  <span class="min-w-0 flex-1">
-                    <b class="block truncate [font-weight:600]">{servers.label(conn)}</b>
-                    <small class="block truncate text-[0.8em] leading-[1.3] text-[color:var(--phone-muted)]">
-                      {detail()}
-                    </small>
-                  </span>
-                  <Show when={pending() > 0}>
-                    <PendingBadge count={pending()} />
-                  </Show>
-                </div>
-              )
-            }}
-          </For>
+                return (
+                  <div class={row}>
+                    <span class={rowIcon}>
+                      <Icon name="phone-monitor" class="size-[22px]" classList={{ "opacity-50": !online() }} />
+                      <i
+                        class="absolute -bottom-[3px] -right-1 block size-2.5 rounded-full border-2 border-[color:var(--phone-primary)]"
+                        classList={{
+                          "bg-[color:var(--phone-accent)]": online(),
+                          "bg-[color:var(--phone-muted)]": !online(),
+                        }}
+                      />
+                    </span>
+                    <span class="min-w-0 flex-1">
+                      <b class="block truncate [font-weight:600]">{servers.label(conn)}</b>
+                      <small class="block truncate text-[0.8em] leading-[1.3] text-[color:var(--phone-muted)]">
+                        {detail()}
+                      </small>
+                    </span>
+                    <Show when={pending() > 0}>
+                      <PendingBadge count={pending()} />
+                    </Show>
+                  </div>
+                )
+              }}
+            </For>
+          </Show>
         </Show>
       </div>
 
@@ -129,11 +175,74 @@ export function PhoneSettings() {
             </button>
           </div>
         </div>
+        <For each={colorOptions}>
+          {(option) => (
+            <div class={row}>
+              <span class={rowIcon}>
+                <Icon name={option.icon} class="size-[22px]" />
+              </span>
+              <span class="min-w-0 flex-1">{option.label}</span>
+              <input
+                type="color"
+                data-action={`phone-color-${option.key}`}
+                class="size-10 cursor-pointer rounded-full border-0 bg-transparent p-1"
+                value={appearance.phoneColors.current()[option.key]}
+                aria-label={option.label}
+                onInput={(event) => appearance.phoneColors.select(option.key, event.currentTarget.value)}
+              />
+            </div>
+          )}
+        </For>
+        <div class="flex flex-wrap gap-2 px-3.5 py-3" aria-label={phoneAppearanceCopy.color.preview}>
+          <For each={colorOptions}>
+            {(option) => (
+              <span
+                class="rounded-full border border-[color:var(--phone-line)] px-3 py-1 text-xs"
+                style={{ background: option.previewBackground, color: option.previewColor }}
+              >
+                {option.label}
+              </span>
+            )}
+          </For>
+        </div>
+        <button
+          type="button"
+          data-action="phone-colors-reset"
+          class={`${row} text-[color:var(--phone-accent)]`}
+          onClick={() => appearance.phoneColors.reset()}
+        >
+          <span class={rowIcon}>
+            <Icon name="phone-rotate" class="size-[22px]" />
+          </span>
+          <span class="flex-1 text-start">{phoneAppearanceCopy.color.reset}</span>
+        </button>
+        <div class={row}>
+          <span class={rowIcon}>
+            <Icon name="phone-sliders" class="size-[22px]" />
+          </span>
+          <span class="min-w-0 flex-1">{phoneAppearanceCopy.fontSize.title}</span>
+          <div class={segment} role="group" aria-label={phoneAppearanceCopy.fontSize.title}>
+            <For each={fontSizeOptions}>
+              {(option) => (
+                <button
+                  type="button"
+                  data-action={`phone-font-size-${option.value}`}
+                  class={segmentButton}
+                  aria-pressed={appearance.fontSize.current() === option.value}
+                  aria-label={`${option.label}字号`}
+                  onClick={() => appearance.fontSize.select(option.value)}
+                >
+                  <span style={{ "font-size": `${option.value}px` }}>A</span>
+                </button>
+              )}
+            </For>
+          </div>
+        </div>
       </div>
 
       <div class={sectionHead}>{language.t("settings.phone.voice")}</div>
       <div class={card}>
-        <p class="px-3.5 py-4 text-[color:var(--phone-muted)]">{language.t("settings.phone.voice.unavailable")}</p>
+        <VoiceSettings />
       </div>
     </div>
   )

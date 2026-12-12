@@ -46,6 +46,7 @@ export function MobileHeader(props: {
   let menu: HTMLDivElement | undefined
 
   const current = () => props.devices.find((device) => device.selected) ?? props.devices[0]
+  const pending = () => props.devices.reduce((count, device) => count + device.pending, 0)
 
   const backLabel = () =>
     props.kind === "settings" ? language.t("settings.backToApp") : language.t("titlebar.mobile.back")
@@ -96,7 +97,7 @@ export function MobileHeader(props: {
     <div
       data-slot="mobile-header"
       data-kind={props.kind}
-      class="flex size-full min-w-0 items-center gap-1 pb-1 pe-2 pt-2 text-[15px] leading-[1.5] text-[color:var(--phone-fg)]"
+      class="flex size-full min-w-0 items-center gap-1 pb-1 pe-2 pt-2 text-[length:var(--phone-font-size)] leading-[1.5] text-[color:var(--phone-fg)]"
       classList={{
         "ps-3": props.kind === "list",
         "ps-1": props.kind === "conversation" || props.kind === "page",
@@ -123,8 +124,8 @@ export function MobileHeader(props: {
                 <DeviceDot online={!!current()?.online} />
               </span>
               <span class="max-w-[9em] truncate [font-weight:600]">{current()?.label}</span>
-              <Show when={(current()?.pending ?? 0) > 0}>
-                <PendingBadge count={current()?.pending ?? 0} />
+              <Show when={pending() > 0}>
+                <PendingBadge count={pending()} />
               </Show>
               <Icon name="phone-chevron-down" class="size-4 shrink-0" />
             </button>
