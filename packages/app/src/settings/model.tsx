@@ -200,7 +200,7 @@ const appearanceSchema = Persistence.struct({
 })
 
 const defaultPhoneColors = () => ({
-  light: { primary: "#ffffff", background: "#f4edd8", accent: "#2f855a", warning: "#c85a00" },
+  light: { primary: "#f2f2f2", background: "#ffffff", accent: "#3b3b3b", warning: "#c85a00" },
   dark: { primary: "#23211b", background: "#15140f", accent: "#5fbf8a", warning: "#f0933a" },
 })
 
