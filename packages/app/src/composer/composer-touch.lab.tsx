@@ -1,6 +1,9 @@
 import { For, Show, createEffect, createMemo, on, onCleanup, onMount } from "solid-js"
 import { createStore } from "solid-js/store"
 import type { ModelSelection } from "@/providers/models/selection"
+import { useSettings } from "@/settings/model"
+import { createMediaQuery } from "@solid-primitives/media"
+import "@/shell/mobile-theme.css"
 import { LAB_MODEL } from "@opencode/session-ui/lab"
 import { Composer } from "./composer"
 import type { ComposerModel } from "./model"
@@ -95,6 +98,8 @@ const text = (content: string): ComposerPersistedState["prompt"] => [
 ]
 
 function TouchComposer(props: { state: State }) {
+  const settings = useSettings()
+  const phone = createMediaQuery("(max-width: 767px)")
   const working = ["working", "steer", "queue", "editing"].includes(props.state)
 
   const [session, setSession] = createStore<{ working: boolean; fresh: boolean; log: string[]; variant: string }>({
@@ -120,7 +125,13 @@ function TouchComposer(props: { state: State }) {
   const queue = {
     count: () => (props.state === "editing" ? 1 : 0),
     undoing: () => false,
-    delivery: () => (props.state === "queue" ? ("queue" as const) : ("steer" as const)),
+    delivery: () => {
+      if (props.state === "editing") return "queue" as const
+
+      if (phone()) return settings.general.followUpBehavior()
+
+      return props.state === "queue" ? ("queue" as const) : ("steer" as const)
+    },
     alternate: () => (props.state === "queue" ? ("steer" as const) : ("queue" as const)),
     editing: () => (props.state === "editing" ? "inb_lab_editing" : undefined),
     confirmEdit: (delivery: "steer" | "queue") => record(`Edited queued prompt, ${delivery}`),

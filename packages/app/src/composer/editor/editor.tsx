@@ -25,6 +25,7 @@ import { Loader } from "@opencode/ui/loader"
 import { ProviderModelIcon } from "@/providers/models/provider-group"
 import { usePlatform } from "@/runtime/platform/platform"
 import { useLanguage } from "@/runtime/i18n/language"
+import { useSettings } from "@/settings/model"
 import { useI18n } from "@opencode/ui/context/i18n"
 import { Button } from "@opencode/ui/button"
 import { Keybind } from "@opencode/ui/keybind"
@@ -214,6 +215,10 @@ export function ComposerEditor(props: ComposerEditorProps) {
   }
 
   const mode = createMemo(() => props.controller.mode())
+  const phoneDelivery = () => phone() && platform.platform === "web"
+
+  const showDelivery = () =>
+    phoneDelivery() && !voiceOpen() && mode() === "normal" && !view.draftOnly && !view.submit.queue?.editing()
 
   const buttons = createMemo(() => ({
     opacity: mode() === "normal" ? 1 : 0,
@@ -254,7 +259,11 @@ export function ComposerEditor(props: ComposerEditorProps) {
     <div
       data-phone-editor={phone() ? (voiceOpen() ? "voice" : "text") : undefined}
       class={`relative size-full flex flex-col gap-0 ${props.class ?? ""}`}
+      classList={{ "mt-11": showDelivery() }}
     >
+      <Show when={showDelivery()}>
+        <PhoneDelivery />
+      </Show>
       <input
         ref={props.controller.setFileInput}
         type="file"
@@ -633,6 +642,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
               fallback={
                 <ComposerEditorTouchBar
                   controller={props.controller}
+                  phoneDelivery={phoneDelivery()}
                   modelControl={props.modelControl}
                   onVoice={() => {
                     props.controller.restoreFocus()
@@ -1201,6 +1211,7 @@ function ComposerEditorConfiguredSelect(props: {
 
 function ComposerEditorSelect(props: {
   mobileDrawer?: boolean
+  itemClass?: string
   /** Size the menu to its longest option instead of the shared 160px minimum, with room before the check. */
   fitMenuToOptions?: boolean
   title: string
@@ -1275,7 +1286,7 @@ function ComposerEditorSelect(props: {
                     {(option) => (
                       <Menu.RadioItem
                         value={option.id}
-                        class={props.fitMenuToOptions ? "capitalize !gap-6" : "capitalize"}
+                        class={props.itemClass ?? (props.fitMenuToOptions ? "capitalize !gap-6" : "capitalize")}
                         closeOnSelect
                       >
                         {option.label}
@@ -1671,6 +1682,26 @@ function ComposerEditorSubmitButton(props: {
   )
 }
 
+function PhoneDelivery() {
+  const language = useLanguage()
+  const settings = useSettings()
+
+  return (
+    <ComposerEditorSelect
+      fitMenuToOptions
+      title={language.t("settings.general.row.followUpBehavior.title")}
+      class="!absolute bottom-full start-1 !h-11 !gap-1 !px-2 !text-[color:var(--phone-muted)]"
+      itemClass="!h-11 !gap-6 !px-3"
+      current={settings.general.followUpBehavior()}
+      options={[
+        { id: "queue", label: language.t("settings.general.row.followUpBehavior.queue") },
+        { id: "steer", label: language.t("session.queue.direct") },
+      ]}
+      onSelect={(id) => settings.general.setFollowUpBehavior(id === "steer" ? "steer" : "queue")}
+    />
+  )
+}
+
 // Stop takes Send's place as soon as a send leaves the composer blank, so the second click of a double click on Send
 // would stop the session it just prompted. A Stop this soon after a Send is ignored; the keyboard stop is its own
 // shortcut and is not delayed.
@@ -1681,11 +1712,13 @@ const STOP_AFTER_SEND_MS = 400
 // keyboard while one is open. Buttons keep the editor focused so the keyboard stays open.
 function ComposerEditorTouchBar(props: {
   controller: ComposerEditorModel
+  phoneDelivery?: boolean
   modelControl?: JSX.Element
   onVoice: () => void
   docked?: boolean
 }) {
   const i18n = useI18n()
+  const language = useLanguage()
   const view = props.controller.view
   const keep = (event: MouseEvent) => event.preventDefault()
 
@@ -1701,6 +1734,7 @@ function ComposerEditorTouchBar(props: {
 
   // The delivery the desktop toolbar offers on Mod+Enter.
   const alternate = createMemo(() => {
+    if (props.phoneDelivery) return
     const queue = view.submit.queue
 
     if (props.controller.mode() !== "normal" || !queue || !props.controller.canSubmit()) return undefined
@@ -1720,7 +1754,9 @@ function ComposerEditorTouchBar(props: {
 
     if (!queue.alternate()) return i18n.t("ui.promptInput.send")
 
-    return queue.delivery() === "queue" ? i18n.t("ui.promptInput.queue") : i18n.t("ui.promptInput.steer")
+    if (queue.delivery() === "queue") return i18n.t("ui.promptInput.queue")
+
+    return props.phoneDelivery ? language.t("session.queue.direct") : i18n.t("ui.promptInput.steer")
   }
 
   const busy = () => (view.submit.busy?.() ?? false) && !view.submit.stopping()

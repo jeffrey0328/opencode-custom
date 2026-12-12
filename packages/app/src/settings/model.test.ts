@@ -110,7 +110,7 @@ describe("settings schema", () => {
         questionSubmitKey: "enter",
       },
       appearance: {
-        fontSize: 14,
+        fontSize: 15,
         mono: "",
         sans: "",
         terminal: "",
@@ -160,6 +160,7 @@ describe("settings schema", () => {
         releaseNotes: undefined,
         reasoningMode: 3,
         followUpBehavior: "invalid",
+        phoneFollowUpBehavior: "queue",
         questionSubmitKey: "invalid",
         backgroundActivity: "invalid",
         timelineWidth: "invalid",
@@ -179,13 +180,14 @@ describe("settings schema", () => {
       autoSave: false,
       timelineDetail: timelinePresets[2].value,
       followUpBehavior: "steer",
+      phoneFollowUpBehavior: "queue",
       questionSubmitKey: "enter",
       backgroundActivity: "left",
       timelineWidth: "comfortable",
       sidebarOrganize: "list",
     })
     expect(settings.appearance).toEqual({
-      fontSize: 14,
+      fontSize: 15,
       mono: "Custom Mono",
       sans: "",
       terminal: "",

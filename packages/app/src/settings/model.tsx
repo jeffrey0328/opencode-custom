@@ -162,6 +162,7 @@ const generalSchema = Persistence.struct({
   // Owned by the review plugin, which copies it out once; kept so settings rewrites cannot drop it first.
   mobileDiffWrap: Persistence.optional(Schema.Boolean),
   followUpBehavior: Schema.Literals(["queue", "steer"]),
+  phoneFollowUpBehavior: Persistence.optional(Schema.Literals(["queue", "steer"])),
   // The key that moves a question dock on, or submits it on the last question. The other Enter selects an answer or
   // starts a new line in the custom answer.
   questionSubmitKey: Schema.Literals(["enter", "mod+enter"]),
@@ -471,6 +472,8 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
     )
 
     const platform = usePlatform()
+    const narrow = createMediaQuery("(max-width: 767px)")
+    const phone = () => platform.platform === "web" && narrow()
     const prototypes = recentSessionsAvailable(platform.platform, import.meta.env.VITE_OPENCODE_CHANNEL)
     const conversationSidebarAvailable = platform.platform === "desktop" && platform.os === "windows"
 
@@ -632,9 +635,13 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
         setMobileTitlebarPosition(value: "top" | "bottom") {
           setStore("general", "mobileTitlebarPosition", value)
         },
-        followUpBehavior: withFallback(() => store.general?.followUpBehavior, defaultSettings.general.followUpBehavior),
+        followUpBehavior: createMemo(() =>
+          phone()
+            ? (store.general?.phoneFollowUpBehavior ?? "queue")
+            : (store.general?.followUpBehavior ?? defaultSettings.general.followUpBehavior),
+        ),
         setFollowUpBehavior(value: FollowUpBehavior) {
-          setStore("general", "followUpBehavior", value)
+          setStore("general", phone() ? "phoneFollowUpBehavior" : "followUpBehavior", value)
         },
         questionSubmitKey: withFallback(
           () => store.general?.questionSubmitKey,
