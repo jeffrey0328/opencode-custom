@@ -11,6 +11,8 @@
 
 .phone-voice-transcript {
   min-height: 48px;
+  max-height: 32dvh;
+  overflow-y: auto;
   margin: 0;
   overflow-wrap: anywhere;
   font-size: 17px;
@@ -73,6 +75,10 @@
   color: var(--v2-background-bg-base);
 }
 
+.phone-voice-button:disabled {
+  opacity: 0.45;
+}
+
 .phone-voice-button svg {
   width: 24px;
   height: 24px;
@@ -92,6 +98,12 @@
   border-radius: 2px;
   background: var(--v2-icon-icon-accent);
   animation: phone-voice-wave 1s ease-in-out infinite;
+}
+
+.phone-voice-wave[data-live="true"] i {
+  animation: none;
+  height: calc(5px + var(--bar-height) * var(--voice-level, 0));
+  transition: height 65ms linear;
 }
 
 .phone-voice-error {
