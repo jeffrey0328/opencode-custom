@@ -228,6 +228,7 @@ export function createNewSessionComposerAdapter(props: {
                   variant: selection.variant,
                   choices: model.remembered(),
                 })
+                tabs.promotedDraft(props.draftID, effect.sessionID)
                 submission.retarget(
                   prompt.capture(
                     { dir: base64Encode(effect.directory), id: effect.sessionID },
@@ -261,6 +262,7 @@ export function createNewSessionComposerAdapter(props: {
               await data.project.sync().catch(() => undefined)
             }
 
+            tabs.clearPromotedDraft(props.draftID)
             await pending.rollback(effect.worktree?.directory)
 
             if (effect.worktree) props.mcp.remember(effect.worktree.directory, effect.worktree.mcp)

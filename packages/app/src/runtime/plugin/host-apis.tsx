@@ -3,6 +3,7 @@ import {
   createComputed,
   createEffect,
   createMemo,
+  createRoot,
   createSignal,
   getOwner,
   on,
@@ -99,7 +100,7 @@ import {
   storeName,
 } from "./stores"
 import { ui } from "./ui"
-import type { DraftLayout } from "./draft-strip"
+import type { DraftLayout, DraftStripCarry } from "./draft-strip"
 
 type Attached = {
   sessions: Accessor<readonly SessionRef[]>
@@ -1422,7 +1423,46 @@ export function createPluginAttachment(apis: HostApis) {
      * Runs `Panel.transfer` for every panel that opts into drafts, as the draft's tab memory goes: `to` is the
      * promoted session when the promotion carried the strip, undefined when the draft was discarded.
      */
-    transferDraft: (from: SessionRef, to: SessionRef | undefined) => transferDraftPanels(host, from, to),
+    transferDraft: (from: SessionRef, promotedID: string | undefined, carry: DraftStripCarry) => {
+      if (!promotedID) {
+        transferDraftPanels(host, from, undefined)
+
+        return
+      }
+
+      runWithOwner(owner, () =>
+        createRoot((dispose) => {
+          createEffect(() => {
+            const to = current()
+
+            if (!sessions().some((session) => session.id === promotedID && session.server.id === from.server.id)) {
+              transferDraftPanels(host, from, undefined)
+              dispose()
+
+              return
+            }
+
+            if (
+              !to ||
+              to.id !== promotedID ||
+              to.server.id !== from.server.id ||
+              !to.location ||
+              !layout.ready()
+            )
+              return
+
+            const key = stateKey(to)
+
+            if (!key) return
+            // Transient panels prune unknown keys. Seed their inventories before exposing the carried strip.
+            transferDraftPanels(host, from, to)
+            layout.panel.restoreDraft(key, carry.tabs, carry.scroll)
+            tabs.setRegion(shellTab(to), "side", carry.opened)
+            dispose()
+          })
+        }),
+      )
+    },
     /** Workspace files the routed session's side tabs show, in strip order, and the selected one. */
     files: {
       opened,

@@ -203,7 +203,7 @@ export type Event =
   | { readonly type: "ipc.changed"; readonly ipc: Ipc }
   | { readonly type: "session.capability.changed"; readonly sessionKey: string }
   | { readonly type: "session.presence"; readonly sessionKey: string; readonly listed: boolean }
-  | { readonly type: "session.rebind"; readonly sessionKey: string }
+  | { readonly type: "session.rebind"; readonly sessionKey: string; readonly restore?: Browser.State }
   | {
       readonly type: "session.attached"
       readonly sessionKey: string
@@ -779,7 +779,7 @@ function session(state: Open, key: string, attachment: Attachment, event: Sessio
       return put(state,key,suspend(attachment,"unlisted"),stop(key,phase))
     case "session.rebind": {
       if (phase.status === "suspended" && phase.reason === "unlisted") return {state,effects:[]}
-      const next = wake(state,key,suspend(attachment,"idle"),false,false)
+      const next = wake(state, key, suspend(attachment, "idle", event.restore), false, false)
 
       return {...next,effects:[...stop(key,phase),...next.effects]}
     }

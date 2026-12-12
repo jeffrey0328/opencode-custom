@@ -695,6 +695,25 @@ export const { use: useLayout, provider: LayoutProvider } = createSimpleContext(
             prune(selectActiveSessionKey(untrack(scopedState)) ?? to)
           })
         },
+        /** Restores tabs and scroll offsets carried by a draft after its promotion has committed. */
+        restoreDraft(session: string, tabs: SessionTabState, offsets: Readonly<Record<string, SessionScroll>>) {
+          used.set(session, Date.now())
+          batch(() => {
+            scroll.drop([session])
+            setStore("sessionTabs", session, {
+              all: [...tabs.tabs.all],
+              active: tabs.tabs.active,
+              panes: tabs.tabs.panes ? { ...tabs.tabs.panes } : undefined,
+              selected: tabs.tabs.selected ? { ...tabs.tabs.selected } : undefined,
+            })
+            setEphemeral("sessionTabPreview", session, tabs.preview)
+            setStore("sessionView", session, {
+              closed: store.sessionView[session]?.closed?.map((entry) => ({ ...entry })),
+              scroll: Object.fromEntries(Object.entries(offsets).map(([key, value]) => [key, { ...value }])),
+            })
+            prune(selectActiveSessionKey(untrack(scopedState)) ?? session)
+          })
+        },
         /** The side tabs closed in a session, newest first. Reactive. */
         closed(session: string): readonly ClosedSideTab[] {
           return store.sessionView[session]?.closed ?? []

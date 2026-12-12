@@ -128,6 +128,7 @@ export const { use: useTabs, provider: TabsProvider } = createSimpleContext({
 
     const [info, setInfo, , infoReady] = persisted(Persist.window("tabs.info"), TabStorage.Infos, {})
     const [regions, setRegions, , regionsReady] = persisted(Persist.window("tabs.panes"), TabStorage.Regions, {})
+    const promotedDrafts = new Map<string, string>()
     // Whether the side region is open in every tab while the shared side panel setting is on.
     const [sharedSide, setSharedSide] = persisted(Persist.window("tabs.panes.shared"), TabStorage.SharedSide, {})
 
@@ -1016,6 +1017,18 @@ export const { use: useTabs, provider: TabsProvider } = createSimpleContext({
       },
       stateValue<T>(tab: Tab, name: string) {
         return memory.get<T>(tabKey(tab), name)
+      },
+      promotedDraft(draftID: string, sessionID: string) {
+        promotedDrafts.set(draftID, sessionID)
+      },
+      clearPromotedDraft(draftID: string) {
+        promotedDrafts.delete(draftID)
+      },
+      takePromotedDraftID(draftID: string) {
+        const sessionID = promotedDrafts.get(draftID)
+        promotedDrafts.delete(draftID)
+
+        return sessionID
       },
       region(tab: Tab | undefined, region: TabRegion, fallback = false) {
         if (!tab) return fallback

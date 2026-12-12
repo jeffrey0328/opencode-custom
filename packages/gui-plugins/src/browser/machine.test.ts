@@ -6,6 +6,7 @@ import {
   HELD_REQUEST_TTL_MS,
   PENDING_RETRIES,
   REGISTER_TIMEOUT_MS,
+  sessionBrowser,
   sessionSupported,
   sessionError,
   sessionOpenable,
@@ -104,6 +105,16 @@ const ready = (state = replay(attach()).state) => replay([paneState(state, inven
 const types = (effects: readonly MachineEffect[]) => effects.map((effect) => effect.type)
 
 describe("browser pane machine", () => {
+  test("promotion replaces an early registration with the draft's focused pages", () => {
+    const pages = inventory(tab(tabB), tab(tabA))
+    const current = ready()
+    const next = transition(current, { type: "session.rebind", sessionKey: key, restore: pages })
+
+    expect(types(next.effects)).toContain("close-registration")
+    expect(next.effects.find((effect) => effect.type === "open-registration")).toMatchObject({ restore: pages })
+    expect(sessionBrowser(next.state, key)).toEqual(pages)
+  })
+
   // A preview of tab A for the routed session, in a window with room, with the pane closed.
   const activity = (state: State) => ({ type: "pane.activity" as const, sessionKey: key, attempt: attempt(state),
     tabID: tabA, reveal: "tab" as const, room: true, enabled: true, onScreen: true, opened: false, visible: false })
