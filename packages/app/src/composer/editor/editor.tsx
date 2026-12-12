@@ -6,6 +6,7 @@ import {
   createSignal,
   createUniqueId,
   For,
+  on,
   onCleanup,
   onMount,
   Show,
@@ -67,6 +68,8 @@ import "../attachments/attachments.css"
 import "./editor.css"
 import { PhoneVoice, VoiceCorrections, type VoiceReview } from "@/phone-voice/phone-voice"
 import { voiceText } from "@/phone-voice/machine"
+import { proofPrompt, proofTokens } from "@/phone-voice/proof"
+import { transitionProof, type ProofEvent, type ProofState } from "@/phone-voice/proof-machine"
 import "@/shell/palette-menu.css"
 
 const MobilePanelDrawer = lazy(async () => {
@@ -132,22 +135,76 @@ export function ComposerEditor(props: ComposerEditorProps) {
   const touch = () => phone() || (platform.platform !== "desktop" && coarse())
   // The shell's slot at the bottom of the screen; without one (a page), the touch bar stays under the composer.
   const [dock, setDock] = createSignal<HTMLElement>()
-  const [voiceOpen, setVoiceOpen] = createSignal(false)
+  const [recording, setRecording] = createSignal<ComposerPrompt>()
+  const voiceOpen = () => recording() !== undefined
   const [corrections, setCorrections] = createSignal<{ prompt: ComposerPrompt; result: VoiceReview }>()
+  const [proof, setProof] = createSignal<ProofState>({ status: "idle" })
 
-  function insertVoice(result: VoiceReview, previous?: ComposerPrompt) {
-    props.controller.insertText(voiceText(result.tokens).trim(), previous)
+  function openVoice() {
+    props.controller.restoreFocus()
+    setRecording(props.controller.parts())
+  }
+
+  function insertVoice(result: VoiceReview, previous?: ComposerPrompt, check = false) {
+    if (previous && previous !== props.controller.parts()) return
+    const raw = voiceText(result.tokens).trim()
+    props.controller.insertText(raw, previous)
     const prompt = props.controller.parts()
     setCorrections(result.tokens.some((token) => token.corrected && !token.reverted) ? { prompt, result } : undefined)
-    setVoiceOpen(false)
-    props.controller.restoreFocus()
+    setRecording(undefined)
+
+    if (!previous || editor === document.activeElement) props.controller.restoreFocus()
+
+    if (!previous) {
+      requestAnimationFrame(() => {
+        if (viewport && props.controller.parts() === prompt) viewport.scrollTop = viewport.scrollHeight
+      })
+    }
+
+    if (check && view.proofread)
+      dispatchProof({ type: "check", prompt, raw, context: props.voiceContext?.().slice(-2400) ?? "" })
   }
+
+  function dispatchProof(event: ProofEvent) {
+    const next = transitionProof(proof(), event)
+    setProof(next.state)
+
+    if (next.replace) insertVoice({ status: "review", tokens: next.replace.tokens }, next.replace.prompt)
+  }
+
+  createEffect(
+    on(proof, (attempt) => {
+      if (attempt.status !== "checking" || !view.proofread) return
+      const controller = new AbortController()
+      const fail = () => dispatchProof({ type: "failed", attempt })
+      const timer = setTimeout(fail, 12_000)
+      onCleanup(() => {
+        clearTimeout(timer)
+        controller.abort()
+      })
+
+      void view.proofread(proofPrompt(attempt.raw, attempt.context), controller.signal).then((response) => {
+        const tokens = proofTokens(attempt.raw, attempt.context, response)
+        dispatchProof({ type: "completed", attempt, tokens })
+      }, fail)
+    }),
+  )
+  onCleanup(() => dispatchProof({ type: "cancel" }))
 
   // Only offer undo while the dictated part is still the unedited tail of this draft.
   createEffect(() => {
     const current = corrections()
+    const pending = proof()
+
+    if (recording() && props.controller.parts() !== recording()) setRecording(undefined)
 
     if (current && props.controller.parts() !== current.prompt) setCorrections(undefined)
+
+    if (
+      pending.status === "checking" &&
+      (voiceOpen() || view.submit.busy?.() || props.controller.parts() !== pending.prompt)
+    )
+      dispatchProof({ type: "cancel" })
   })
 
   onMount(() => setDock(document.querySelector<HTMLElement>('[data-slot="composer-touch-bar-mount"]') ?? undefined))
@@ -442,6 +499,8 @@ export function ComposerEditor(props: ComposerEditorProps) {
               // with the line break Shift+Enter inserts. Only beforeinput is cancelled, so iOS still applies its
               // autocorrection and capitalization around the Return.
               onBeforeInput={(event) => {
+                if (proof().status === "checking") dispatchProof({ type: "cancel" })
+
                 if (event.inputType !== "insertParagraph") return
                 event.preventDefault()
                 document.execCommand("insertLineBreak")
@@ -626,6 +685,12 @@ export function ComposerEditor(props: ComposerEditorProps) {
         </div>
       </form>
       <Show when={touch()}>
+        <Show when={proof().status === "checking"}>
+          <div class="flex items-center gap-2 px-3 py-1 text-13-regular text-v2-text-text-muted" role="status">
+            <Loader class="size-4" />
+            {language.t("phoneVoice.settings.title")}
+          </div>
+        </Show>
         <Show when={!voiceOpen() && corrections()}>
           {(current) => (
             <VoiceCorrections result={current().result} onChange={(result) => insertVoice(result, current().prompt)} />
@@ -641,10 +706,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
                   controller={props.controller}
                   phoneDelivery={phoneDelivery()}
                   modelControl={props.modelControl}
-                  onVoice={() => {
-                    props.controller.restoreFocus()
-                    setVoiceOpen(true)
-                  }}
+                  onVoice={openVoice}
                 />
               }
             >
@@ -653,10 +715,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
                   <ComposerEditorTouchBar
                     controller={props.controller}
                     modelControl={props.modelControl}
-                    onVoice={() => {
-                      props.controller.restoreFocus()
-                      setVoiceOpen(true)
-                    }}
+                    onVoice={openVoice}
                     docked
                   />
                 </Portal>
@@ -666,9 +725,11 @@ export function ComposerEditor(props: ComposerEditorProps) {
         >
           <div class="flex flex-col gap-2">
             <PhoneVoice
-              onClose={() => setVoiceOpen(false)}
+              onClose={() => setRecording(undefined)}
               context={props.voiceContext?.() ?? ""}
-              onInsert={insertVoice}
+              onInsert={(result, check) => {
+                if (recording() === props.controller.parts()) insertVoice(result, undefined, check)
+              }}
             />
           </div>
         </Show>

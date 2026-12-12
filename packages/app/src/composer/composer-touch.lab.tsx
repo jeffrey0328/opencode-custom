@@ -19,6 +19,7 @@ import { promptLength } from "./prompt-parts"
 
 const states = [
   { id: "new-empty", name: "New session, empty" },
+  { id: "dictation", name: "Dictation with term corrections" },
   { id: "new-draft", name: "New session, draft" },
   { id: "idle-draft", name: "Idle session, draft" },
   { id: "working", name: "Working, empty (Stop)" },
@@ -35,6 +36,7 @@ type State = (typeof states)[number]["id"]
 
 const drafts: Record<State, string> = {
   "new-empty": "",
+  dictation: "",
   "new-draft": "Add a touch bar to the composer",
   "idle-draft": "Now run the focused tests",
   working: "",
@@ -123,7 +125,7 @@ function TouchComposer(props: { state: State }) {
 
   const [session, setSession] = createStore<{ working: boolean; fresh: boolean; log: string[]; variant: string }>({
     working,
-    fresh: props.state.startsWith("new"),
+    fresh: props.state.startsWith("new") || props.state === "dictation",
     log: [],
     variant: "high",
   })
@@ -213,6 +215,19 @@ function TouchComposer(props: { state: State }) {
     context: () => context,
     searchContextFiles: () => context,
     view: {
+      proofread:
+        props.state === "dictation"
+          ? async () => {
+              // Leave time to edit the raw draft before the example corrections arrive.
+              await new Promise((resolve) => setTimeout(resolve, 1500))
+
+              return JSON.stringify([
+                { raw: "手机段", text: "手机端" },
+                { raw: "输入矿", text: "输入框" },
+                { raw: "明天，不对，后天", text: "后天" },
+              ])
+            }
+          : undefined,
       placeholder: () =>
         session.working
           ? "Add follow-up, / for commands, @ for context…"
@@ -317,7 +332,7 @@ function TouchComposer(props: { state: State }) {
       </div>
       <div class="shrink-0 px-2 pb-2">
         <SessionQueuePanel queue={panel} />
-        <Composer model={model} borderUnderlay />
+        <Composer model={model} borderUnderlay voiceContext={() => props.state === "dictation" ? "调整手机端的输入框" : ""} />
       </div>
     </>
   )

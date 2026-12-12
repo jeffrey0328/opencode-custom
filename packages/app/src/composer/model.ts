@@ -15,6 +15,7 @@ import { orderedSpeeds } from "@/providers/models/speed"
 import { usePluginHost } from "@/runtime/plugin/host"
 import { usePluginAttachment } from "@/runtime/plugin/host-apis"
 import { usePlatform } from "@/runtime/platform/platform"
+import { phoneHub } from "@/runtime/platform/phone-hub"
 import { useWorkspaceLocation } from "@/workspaces/location"
 import { useData, useServer } from "@/runtime/server/current"
 import { useServerSDK } from "@/runtime/server/client"
@@ -522,6 +523,20 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
     },
     view: {
       placeholder,
+      proofread: phoneHub
+        ? async (prompt, signal) => {
+            const model = adapter.controls().model.selection.current()
+
+            if (!model || serverSDK.connection.status() !== "connected") return ""
+
+            const result = await serverSDK.api.experimental.generate.text(
+              { prompt, model: { providerID: model.provider.id, id: model.id } },
+              { signal },
+            )
+
+            return result.text
+          }
+        : undefined,
       get agent() {
         const agents = adapter.controls().agents
 
