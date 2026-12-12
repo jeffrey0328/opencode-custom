@@ -4,7 +4,6 @@ import {
   createMemo,
   createSignal,
   For,
-  on,
   onCleanup,
   onMount,
   Show,
@@ -53,7 +52,7 @@ function createHub() {
     if (list) setDevices(list)
   }
 
-  async function save(input: { code: string } | { id: string }) {
+  async function save(input: { code: string; onPaired?: () => void } | { id: string }) {
     if (mode().type === "saving") return
 
     const next = dispatch("code" in input ? { type: "pair" } : { type: "remove", id: input.id })
@@ -68,7 +67,7 @@ function createHub() {
         ? fetch(endpoint("pair"), {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(input),
+            body: JSON.stringify({ code: input.code }),
             signal,
           })
         : fetch(endpoint(`devices/${encodeURIComponent(input.id)}`), { method: "DELETE", signal })
@@ -76,13 +75,16 @@ function createHub() {
 
     if (result?.status !== 204) return dispatch({ type: "failed" })
 
+    // Refreshing the server list remounts the app, including the pairing screen.
+    if ("code" in input) input.onPaired?.()
+
     if ("id" in input) setDevices((list) => list.filter((device) => device.id !== input.id))
 
     await refresh()
     dispatch({ type: "saved" })
   }
 
-  function pair(value: string) {
+  function pair(value: string, onPaired?: () => void) {
     const url = URL.parse(value.trim())
 
     const code =
@@ -92,7 +94,7 @@ function createHub() {
 
     if (!code) return dispatch({ type: "invalid" })
 
-    void save({ code })
+    void save({ code, onPaired })
   }
 
   createEffect(() => {
@@ -173,10 +175,9 @@ export function HubGate(props: { children: (servers: ServerConnection.Http[]) =>
       <Show
         when={servers().length}
         fallback={
-          <main class="flex h-dvh items-center justify-center bg-[var(--phone-bg)] p-6 text-[var(--phone-fg)]">
-            <div class="w-full max-w-md rounded-2xl bg-[var(--phone-primary)] p-5">
-              <HubDevices initial />
-            </div>
+          <main class="flex h-dvh flex-col bg-[var(--phone-bg)] text-[var(--phone-fg)]">
+            <h1 class="px-5 py-4 font-semibold">{language.t("phoneHub.pair")}</h1>
+            <HubPairing />
           </main>
         }
       >
@@ -186,43 +187,16 @@ export function HubGate(props: { children: (servers: ServerConnection.Http[]) =>
   )
 }
 
-export function HubDevices(props: { initial?: boolean }) {
+export function HubPairing(props: { onPaired?: () => void }) {
   const hub = useContext(Hub)
   const language = useLanguage()
 
   if (!hub) return null
 
   const [link, setLink] = createSignal("")
-  const [page, setPage] = createSignal(props.initial ? "add" : "list")
   const busy = () => hub.mode().type === "saving"
 
-  createEffect(
-    on(
-      () => hub.devices().length,
-      (count, previous) => {
-        if (!props.initial && previous !== undefined && count > previous) setPage("list")
-      },
-    ),
-  )
-
-  createEffect(() => {
-    const current = page()
-
-    if (current !== "list" && current !== "add" && !hub.devices().some((device) => device.id === current))
-      setPage("list")
-  })
-
-  const error = () => {
-    const mode = hub.mode()
-
-    return mode.type === "error" && language.t(mode.key)
-  }
-
-  const confirm = (id: string) => {
-    const mode = hub.mode()
-
-    return mode.type === "confirm" && mode.id === id
-  }
+  onCleanup(() => hub.dispatch({ type: "cancel" }))
 
   const scan = (video: HTMLVideoElement) => {
     onMount(() => {
@@ -233,7 +207,9 @@ export function HubDevices(props: { initial?: boolean }) {
         .then(({ default: Scanner }) => {
           if (controller.signal.aborted) return
 
-          const scanner = new Scanner(video, (result) => hub.pair(result.data), { returnDetailedScanResult: true })
+          const scanner = new Scanner(video, (result) => hub.pair(result.data, props.onPaired), {
+            returnDetailedScanResult: true,
+          })
 
           controller.signal.addEventListener("abort", () => scanner.destroy(), { once: true })
 
@@ -246,99 +222,129 @@ export function HubDevices(props: { initial?: boolean }) {
   }
 
   return (
-    <section class="phone-hub">
+    <section class="phone-hub-pairing" data-scrollable aria-label={language.t("phoneHub.pair")}>
       <Show
-        when={page() !== "add"}
+        when={hub.mode().type === "scanning"}
         fallback={
-          <Show when={page() === "add"}>
-            <div class="phone-hub-heading">
-              <Show when={!props.initial}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    hub.dispatch({ type: "cancel" })
-                    setPage("list")
-                  }}
-                >
-                  {language.t("common.cancel")}
-                </button>
-              </Show>
-              <b>{language.t("phoneHub.pair")}</b>
-            </div>
-            <Show
-              when={hub.mode().type === "scanning"}
-              fallback={
-                <button
-                  class="phone-hub-scan"
-                  type="button"
-                  aria-label={language.t("phoneHub.scan")}
-                  disabled={busy()}
-                  onClick={() => hub.dispatch({ type: "scan" })}
-                >
-                  <Icon name="phone-scan" class="size-11" />
-                </button>
-              }
-            >
-              <div class="phone-hub-scan">
-                <video
-                  ref={scan}
-                  muted
-                  playsinline
-                  aria-label={language.t("phoneHub.scan")}
-                  class="h-full w-full object-cover"
-                />
-              </div>
-              <Button onClick={() => hub.dispatch({ type: "cancel" })}>{language.t("common.cancel")}</Button>
-            </Show>
-            <form
-              class="phone-hub-link"
-              onSubmit={(event) => {
-                event.preventDefault()
-                hub.pair(link())
-                setLink("")
-              }}
-            >
-              <Icon name="phone-link" class="size-5" />
-              <input
-                type="url"
-                required
-                aria-label={language.t("phoneHub.code")}
-                placeholder={language.t("phoneHub.code")}
-                value={link()}
-                onInput={(event) => setLink(event.currentTarget.value)}
-              />
-              <button type="submit" disabled={busy() || !link().trim()} aria-label={language.t("phoneHub.pair")}>
-                <Icon name="phone-check" class="size-[22px]" />
-              </button>
-            </form>
-          </Show>
+          <button
+            class="phone-hub-scan"
+            type="button"
+            aria-label={language.t("phoneHub.scan")}
+            disabled={busy()}
+            onClick={() => hub.dispatch({ type: "scan" })}
+          >
+            <Icon name="phone-scan" class="size-11" />
+            <ScanFrame />
+          </button>
         }
       >
-        <div class="phone-hub-heading">
-          <span>{language.t("settings.phone.devices")}</span>
-          <button type="button" aria-label={language.t("phoneHub.scan")} onClick={() => setPage("add")}>
-            <Icon name="phone-scan" class="size-6" />
-          </button>
+        <div class="phone-hub-scan">
+          <video
+            ref={scan}
+            muted
+            playsinline
+            aria-label={language.t("phoneHub.scan")}
+            class="absolute inset-0 size-full object-cover"
+          />
+          <ScanFrame />
         </div>
-        <div class="phone-hub-list" data-focus-scope>
-          <For each={hub.devices()}>
-            {(device) => (
-              <button type="button" class="phone-hub-row" onClick={() => setPage(device.id)}>
-                <span class="phone-hub-device-icon">
-                  <Icon name="phone-monitor" class="size-[22px]" />
-                  <i classList={{ online: device.online }} />
-                </span>
-                <span class="min-w-0 flex-1 truncate">
-                  <b>{device.name}</b>
-                  <small>{language.t(device.online ? "phoneHub.online" : "phoneHub.offline")}</small>
-                </span>
-                <Icon name="phone-chevron-right" class="size-[18px] text-[var(--phone-muted)] rtl:rotate-180" />
-              </button>
-            )}
-          </For>
-        </div>
+        <Button class="self-center" onClick={() => hub.dispatch({ type: "cancel" })}>
+          {language.t("common.cancel")}
+        </Button>
       </Show>
-      <Show when={hub.devices().find((device) => device.id === page())}>
+      <form
+        class="phone-hub-link"
+        onSubmit={(event) => {
+          event.preventDefault()
+          hub.pair(link(), props.onPaired)
+          setLink("")
+        }}
+      >
+        <Icon name="phone-link" class="size-5" />
+        <input
+          type="url"
+          required
+          autocomplete="off"
+          aria-label={language.t("phoneHub.code")}
+          placeholder={language.t("server.connect.link")}
+          value={link()}
+          onInput={(event) => setLink(event.currentTarget.value)}
+        />
+        <button type="submit" disabled={busy() || !link().trim()} aria-label={language.t("phoneHub.pair")}>
+          <Icon name="phone-check" class="size-[22px]" />
+        </button>
+      </form>
+      <HubError />
+      <p class="phone-hub-hint">{language.t("server.connect.description.pairing")}</p>
+    </section>
+  )
+}
+
+function ScanFrame() {
+  return (
+    <span class="phone-scan-frame" aria-hidden="true">
+      <i />
+      <i />
+      <i />
+      <i />
+    </span>
+  )
+}
+
+function HubError() {
+  const hub = useContext(Hub)
+  const language = useLanguage()
+
+  const error = () => {
+    const mode = hub?.mode()
+
+    return mode?.type === "error" && language.t(mode.key)
+  }
+
+  return <Show when={error()}>{(message) => <p role="alert">{message()}</p>}</Show>
+}
+
+export function HubDevices(props: { onAdd: () => void }) {
+  const hub = useContext(Hub)
+  const language = useLanguage()
+
+  if (!hub) return null
+
+  const [selected, setSelected] = createSignal<string>()
+  const busy = () => hub.mode().type === "saving"
+
+  const confirm = (id: string) => {
+    const mode = hub.mode()
+
+    return mode.type === "confirm" && mode.id === id
+  }
+
+  return (
+    <section class="phone-hub">
+      <div class="phone-hub-heading">
+        <span>{language.t("settings.phone.devices")}</span>
+        <button type="button" aria-label={language.t("phoneHub.scan")} onClick={props.onAdd}>
+          <Icon name="phone-scan" class="size-6" />
+        </button>
+      </div>
+      <div class="phone-hub-list" data-focus-scope>
+        <For each={hub.devices()}>
+          {(device) => (
+            <button type="button" class="phone-hub-row" onClick={() => setSelected(device.id)}>
+              <span class="phone-hub-device-icon">
+                <Icon name="phone-monitor" class="size-[22px]" />
+                <i classList={{ online: device.online }} />
+              </span>
+              <span class="min-w-0 flex-1 truncate">
+                <b>{device.name}</b>
+                <small>{language.t(device.online ? "phoneHub.online" : "phoneHub.offline")}</small>
+              </span>
+              <Icon name="phone-chevron-right" class="size-[18px] text-[var(--phone-muted)] rtl:rotate-180" />
+            </button>
+          )}
+        </For>
+      </div>
+      <Show when={hub.devices().find((device) => device.id === selected())}>
         {(device) => (
           <div class="phone-hub-overlay">
             <button
@@ -346,7 +352,7 @@ export function HubDevices(props: { initial?: boolean }) {
               aria-label={language.t("common.cancel")}
               onClick={() => {
                 hub.dispatch({ type: "cancel" })
-                setPage("list")
+                setSelected(undefined)
               }}
             />
             <div class="phone-hub-sheet" role="dialog" aria-label={device().name}>
@@ -366,7 +372,7 @@ export function HubDevices(props: { initial?: boolean }) {
           </div>
         )}
       </Show>
-      <Show when={error()}>{(message) => <p role="alert">{message()}</p>}</Show>
+      <HubError />
     </section>
   )
 }

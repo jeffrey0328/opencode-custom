@@ -223,7 +223,6 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement }; conver
       classList={{
         "shrink-0 relative flex flex-row h-9 bg-v2-background-bg-deep overflow-visible": true,
         "order-last": bottom(),
-
       }}
       style={{
         height:
@@ -234,9 +233,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement }; conver
                 ? `calc(${layout.route().type === "settings" ? 68 : 60}px + env(safe-area-inset-top, 0px))`
                 : "calc(28px + max(8px, env(safe-area-inset-top, 0px)))"
             : undefined,
-        "padding-top": bottom()
-          ? "0px"
-          : "env(safe-area-inset-top, 0px)",
+        "padding-top": bottom() ? "0px" : "env(safe-area-inset-top, 0px)",
         // A docked composer touch bar below takes over the safe area.
         "padding-bottom": bottom()
           ? "var(--shell-safe-area-bottom, var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)))"
@@ -699,6 +696,8 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement }; conver
 
               if (layout.route().type === "automations") return language.t("automations.title")
 
+              if (settingsSurface.addingDevice()) return language.t("phoneHub.scan")
+
               return layout.route().type === "settings" ? language.t("settings.phone.title") : ""
             }
 
@@ -915,7 +914,16 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement }; conver
                               state={headerState()}
                               devices={mobileDevices()}
                               onSelectDevice={selectDevice}
-                              onBack={headerKind() === "settings" ? () => settingsSurface.close() : goBackToList}
+                              backLabel={
+                                settingsSurface.addingDevice() ? language.t("settings.backToSettings") : undefined
+                              }
+                              onBack={() => {
+                                if (settingsSurface.addingDevice()) return settingsSurface.leaveDevicePage()
+
+                                if (headerKind() === "settings") return settingsSurface.close()
+
+                                goBackToList()
+                              }}
                               onSettings={headerKind() === "settings" ? undefined : () => openSettings()}
                             />
                           }
@@ -970,7 +978,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement }; conver
                             }
                           >
                             {(vertical) => (
-                               <Show when={!props.conversationSidebar && vertical().mount} keyed>
+                              <Show when={!props.conversationSidebar && vertical().mount} keyed>
                                 {(mount) => (
                                   <Portal
                                     mount={mount}

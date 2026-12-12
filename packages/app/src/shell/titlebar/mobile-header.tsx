@@ -37,6 +37,7 @@ export function MobileHeader(props: {
   devices: MobileHeaderDevice[]
   onSelectDevice: (key: string) => void
   onBack: () => void
+  backLabel?: string
   /** Absent where the page is Settings itself. */
   onSettings?: () => void
 }) {
@@ -62,7 +63,9 @@ export function MobileHeader(props: {
     if (!menuOpen()) return
 
     queueMicrotask(() =>
-      menu?.querySelector<HTMLButtonElement>('[role="menuitemradio"][aria-checked="true"]')?.focus({ preventScroll: true }),
+      menu
+        ?.querySelector<HTMLButtonElement>('[role="menuitemradio"][aria-checked="true"]')
+        ?.focus({ preventScroll: true }),
     )
 
     const onKeyDown = (event: KeyboardEvent) => {
@@ -202,7 +205,7 @@ export function MobileHeader(props: {
             type="button"
             data-action="mobile-back"
             class={iconButton}
-            aria-label={backLabel()}
+            aria-label={props.backLabel ?? backLabel()}
             onClick={props.onBack}
           >
             <Icon name="phone-arrow-left" class="size-6 rtl:-scale-x-100" />

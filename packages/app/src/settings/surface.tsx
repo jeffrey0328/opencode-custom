@@ -7,6 +7,7 @@ import { useProjectNavigation } from "@/shell/project-navigation"
 import { useServers } from "@/runtime/server/registry"
 import { useCommand } from "@/shell/commands/command"
 import { usePlatform } from "@/runtime/platform/platform"
+import { phoneHub } from "@/runtime/platform/phone-hub"
 import { flushPersisted } from "@/runtime/persistence/persist"
 import { createSettingsPages } from "@/runtime/plugin/settings-pages"
 import { useSettingsServers } from "./servers/inventory"
@@ -60,10 +61,20 @@ export const { use: useSettingsSurface, provider: SettingsSurfaceProvider } = cr
 
     const location = useLocation<{
       settings?: { route: Exclude<LayoutRoute, { type: "settings" }>; view?: SettingsTransientView }
+      fromDeviceList?: boolean
     }>()
 
     const plugins = createSettingsPages()
     const open = () => layout.route().type === "settings"
+    const addingDevice = () => phoneHub && open() && location.query.device === "add"
+
+    const leaveDevicePage = () => {
+      if (!addingDevice()) return
+
+      if (location.state?.fromDeviceList) return navigate(-1)
+
+      navigate("/settings", { replace: true, state: location.state })
+    }
 
     // While Settings is closed, the current tab is where it would open from.
     const source = () => {
@@ -205,6 +216,11 @@ export const { use: useSettingsSurface, provider: SettingsSurfaceProvider } = cr
 
     return {
       active: open,
+      addingDevice,
+      addDevice() {
+        navigate("/settings?device=add", { state: { ...location.state, fromDeviceList: true } })
+      },
+      leaveDevicePage,
       route: source,
       view,
       /** The server per-server pages show; undefined only while no server is listed. */
@@ -304,9 +320,7 @@ export const { use: useSettingsSurface, provider: SettingsSurfaceProvider } = cr
 
         // Preserve the server shown on per-server pages when moving Settings into its own window.
         const resolved =
-          current.type === "root" && !current.server && server()
-            ? { ...current, server: server()!.key }
-            : current
+          current.type === "root" && !current.server && server() ? { ...current, server: server()!.key } : current
 
         flushPersisted()
         const opened = await platform.openSettingsWindow(settingsViewUrl(resolved))
