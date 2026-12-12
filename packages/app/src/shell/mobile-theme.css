@@ -1,0 +1,45 @@
+/*
+ * The phone shell's colours, as the approved prototype defines them (design/mobile-prototype/app.html): four
+ * colours per mode — primary (cards and selected states), background, highlight (buttons and emphasis) and
+ * warning — with text, line and muted tones mixed from them. The appearance settings write these same
+ * variables when the reader changes a colour.
+ */
+
+:root {
+  --phone-primary: #ffffff;
+  --phone-bg: #f4edd8;
+  --phone-accent: #2f855a;
+  --phone-warn: #c85a00;
+  --phone-fg: #1b1c1e;
+  --phone-on-accent: #ffffff;
+  --phone-on-warn: #ffffff;
+  --phone-surface-2: color-mix(in srgb, var(--phone-bg) 93%, var(--phone-fg));
+  --phone-line: color-mix(in srgb, var(--phone-bg) 86%, var(--phone-fg));
+  --phone-muted: color-mix(in srgb, var(--phone-fg) 58%, var(--phone-bg));
+}
+
+[data-color-scheme="dark"] {
+  --phone-primary: #23211b;
+  --phone-bg: #15140f;
+  --phone-accent: #5fbf8a;
+  --phone-warn: #f0933a;
+  --phone-fg: #ececea;
+  --phone-on-accent: #141414;
+  --phone-on-warn: #ffffff;
+}
+
+/* The phone shell fills the screen edge to edge; the desktop shell's hairline inset does not apply. */
+@media (max-width: 767px) {
+  #root {
+    padding: 0;
+  }
+}
+
+/* The phone's Settings page is the screen itself, like its conversation page. */
+.settings-screen.phone-settings-screen {
+  width: 100%;
+  margin: 0;
+  border-radius: 0;
+  background: var(--phone-bg);
+  box-shadow: none;
+}

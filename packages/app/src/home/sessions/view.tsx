@@ -389,6 +389,8 @@ function HomeSessionIndicators(props: {
   isOpenTab: HomeSessionsViewProps["isOpenTab"]
   record: HomeSessionRecord
 }) {
+  const language = useLanguage()
+
   return (
     <HomeSessionStatusController
       server={props.server}
@@ -398,8 +400,22 @@ function HomeSessionIndicators(props: {
         <>
           {/* A busy session shows its activity ring instead of the unread dot. */}
           <HomeSessionLeading record={props.record} open={state.open()} unread={state.unread() && !state.loading()} />
-          <Show when={state.loading()}>
-            <ActivityRing class="order-last ms-auto" />
+          <Show
+            when={state.pending() > 0}
+            fallback={
+              <Show when={state.loading()}>
+                <ActivityRing class="order-last ms-auto" />
+              </Show>
+            }
+          >
+            <span
+              data-slot="home-session-pending"
+              role="img"
+              aria-label={language.plural("titlebar.mobile.pending", state.pending())}
+              class="order-last ms-auto inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-v2-state-fg-warning px-1 text-[11px] font-medium leading-[var(--line-height-tight)] text-v2-background-bg-deep"
+            >
+              {state.pending()}
+            </span>
           </Show>
         </>
       )}

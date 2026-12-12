@@ -638,7 +638,8 @@ test("project list menus rename, edit, add, and stay inside the scrollport", asy
   await expect(panel.getByRole("heading", { name: "rebase", exact: true })).toBeVisible()
   await settings.getByRole("button", { name: "Back to projects", exact: true }).click()
 
-  await page.setViewportSize({ width: 600, height: 720 })
+  // The narrowest desktop layout, just above the phone's own Settings page.
+  await page.setViewportSize({ width: 768, height: 720 })
   // Each project card stays fully inside every horizontal clip ancestor.
   await expect
     .poll(() =>
@@ -3039,10 +3040,7 @@ test("settings lines its sidebar and content up with Home's columns", async ({ p
   expect(content).toEqual({ x: field?.x, width: field?.width })
 })
 
-for (const viewport of [
-  { name: "desktop", width: 1280, height: 720, bottom: false },
-  { name: "mobile", width: 390, height: 844, bottom: true },
-]) {
+for (const viewport of [{ name: "desktop", width: 1280, height: 720 }]) {
   test(`settings layout (${viewport.name}): every page scrolls inside settings with room below`, async ({ page }) => {
     await page.route("https://api.github.com/repos/anomalyco/opencode/contributors?*", (route) =>
       route.fulfill({ json: [] }),
@@ -3053,12 +3051,6 @@ for (const viewport of [
     // The wide layout scrolls the whole view beside a sticky sidebar; the narrow one scrolls the page's own panel.
     const scroller = viewport.name === "desktop" ? settings.locator(":scope > .settings") : panel
     const main = page.getByRole("main")
-
-    if (viewport.bottom) {
-      const toggle = settings.locator('[data-action="settings-mobile-titlebar-bottom"]')
-      await toggle.locator('[data-slot="switch-control"]').click()
-      await expect(toggle.getByRole("switch")).toBeChecked()
-    }
 
     // Wheel over the outer gutter must not move the entire settings screen.
     await main.hover({ position: { x: 1, y: 200 } })
@@ -3111,7 +3103,7 @@ for (const viewport of [
         await last.scrollIntoViewIfNeeded()
         await expect(last).toBeInViewport()
 
-        if (!viewport.bottom) await expect(settings.getByRole("button", { name: "Back to app" })).toBeInViewport()
+        await expect(settings.getByRole("button", { name: "Back to app" })).toBeInViewport()
       }
 
       await panel.hover()
@@ -3129,7 +3121,7 @@ for (const viewport of [
             }),
           { message: `${name} bottom clearance` },
         )
-        .toBeGreaterThanOrEqual(viewport.bottom ? 119.5 : 79.5)
+        .toBeGreaterThanOrEqual(79.5)
       await expect(main).toHaveJSProperty("scrollTop", 0)
       await expect
         .poll(() => main.evaluate((element) => element.scrollWidth - element.clientWidth))

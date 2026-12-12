@@ -18,14 +18,14 @@ import { ResizeHandle } from "@opencode/ui/resize-handle"
 import type { BackgroundTask, MountedSession, SessionScreen } from "@opencode/plugin/gui"
 import { MessageTimeline } from "@/session/timeline/message-timeline"
 import { ComposerDropzone } from "@/composer/dropzone"
-import { useSettings } from "@/settings/model"
+import { createMediaQuery } from "@solid-primitives/media"
 import type { SessionModel } from "@/session/model"
 import { SESSION_PANEL_WIDTH_MIN } from "@/session/session-panel-width"
 import { useLayout } from "@/shell/state/layout"
 import { SessionPanelFrame } from "@/session/session-frame"
 import { createWebLinks, PluginLinks } from "@/runtime/plugin/render"
 import { createPanelSidebar, createRegion, MobilePanel } from "@/runtime/plugin/panels"
-import { createMobileViews, MobileViewTabs } from "@/runtime/plugin/mobile"
+import { createMobileViews } from "@/runtime/plugin/mobile"
 import { usePluginAttachment } from "@/runtime/plugin/host-apis"
 import { createMountedSession, type ScreenPrompt } from "@/runtime/plugin/mounted-session"
 import { useUsageExceededDialogs } from "./usage-exceeded-dialogs"
@@ -80,10 +80,9 @@ function SessionScreenContent(props: {
   const session = props.session
   const language = useLanguage()
   const attachment = usePluginAttachment()
-  const settings = useSettings()
   const server = useServer()
   const isDesktop = session.isDesktop
-  const bottomMobileTabs = () => settings.general.mobileTitlebarPosition() === "bottom"
+  const phone = createMediaQuery("(max-width: 767px)")
   const sidebar = createPanelSidebar()
 
   const region = createRegion({
@@ -359,23 +358,6 @@ function SessionScreenContent(props: {
     (sessionID) => server.ctx.data.session.message.list(sessionID),
   )
 
-  const mobileTabs = () => (
-    <Show when={session.identity.sessionKey()} keyed>
-      {(_key) => (
-        <MobileViewTabs
-          bottom={bottomMobileTabs()}
-          screen={props.screen}
-          views={mobile}
-          region={region}
-          current={mobileView()}
-          session={props.view()}
-          sidebar={sidebar}
-          onSelect={attachment.mobile.select}
-        />
-      )}
-    </Show>
-  )
-
   const sessionPanelContent = () => (
     <>
       <ComposerDropzone
@@ -384,9 +366,8 @@ function SessionScreenContent(props: {
         identity={session.layout.tabKey}
       />
       <TimelineQuote controller={quote} />
-      <Show when={!isDesktop() && !!session.identity.params.id && !bottomMobileTabs()}>{mobileTabs()}</Show>
       {/* Narrow screens hide the timeline header, so the session's location gets its own bar. */}
-      <Show when={!isDesktop() && !!session.identity.params.id && mobileView() === "session"}>
+      <Show when={!isDesktop() && !phone() && !!session.identity.params.id && mobileView() === "session"}>
         <div
           data-slot="session-location-bar"
           class="flex h-9 shrink-0 items-center border-b border-v2-border-border-base px-2"
@@ -472,7 +453,6 @@ function SessionScreenContent(props: {
           )}
         </Show>
       </div>
-      <Show when={!isDesktop() && !!session.identity.params.id && bottomMobileTabs()}>{mobileTabs()}</Show>
     </>
   )
 
