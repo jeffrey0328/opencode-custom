@@ -259,11 +259,8 @@ export function ComposerEditor(props: ComposerEditorProps) {
     <div
       data-phone-editor={phone() ? (voiceOpen() ? "voice" : "text") : undefined}
       class={`relative size-full flex flex-col gap-0 ${props.class ?? ""}`}
-      classList={{ "mt-11": showDelivery() }}
+      classList={{ "mb-11": showDelivery() }}
     >
-      <Show when={showDelivery()}>
-        <PhoneDelivery />
-      </Show>
       <input
         ref={props.controller.setFileInput}
         type="file"
@@ -674,6 +671,9 @@ export function ComposerEditor(props: ComposerEditorProps) {
               onInsert={insertVoice}
             />
           </div>
+        </Show>
+        <Show when={showDelivery()}>
+          <PhoneDelivery />
         </Show>
       </Show>
     </div>
@@ -1690,7 +1690,7 @@ function PhoneDelivery() {
     <ComposerEditorSelect
       fitMenuToOptions
       title={language.t("settings.general.row.followUpBehavior.title")}
-      class="!absolute bottom-full start-1 !h-11 !gap-1 !px-2 !text-[color:var(--phone-muted)]"
+      class="!absolute top-full end-1 !h-11 !gap-1 !px-2 !text-[color:var(--phone-muted)]"
       itemClass="!h-11 !gap-6 !px-3"
       current={settings.general.followUpBehavior()}
       options={[
