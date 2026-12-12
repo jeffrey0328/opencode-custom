@@ -152,13 +152,28 @@ export function PhoneVoice(props: PhoneVoiceProps) {
           {store.state.status === "listening" && `${voiceText(store.state.tokens)}${store.state.interim}`}
           <span class="phone-voice-caret" />
         </p>
+        <div class="phone-voice-wave" aria-hidden="true">
+          <For each={Array.from({ length: 28 }, (_, index) => index)}>
+            {(index) => <i style={{ "animation-delay": `${index * 0.07}s` }} />}
+          </For>
+        </div>
         <div class="phone-voice-actions">
-          <Button variant="neutral" onClick={props.onClose}>
-            {language.t("phoneVoice.cancel")}
-          </Button>
-          <Button variant="contrast" onClick={finish}>
-            {language.t("phoneVoice.finish")}
-          </Button>
+          <button
+            class="phone-voice-button"
+            type="button"
+            onClick={props.onClose}
+            aria-label={language.t("phoneVoice.cancel")}
+          >
+            <Icon name="close" />
+          </button>
+          <button
+            class="phone-voice-button phone-voice-button-primary"
+            type="button"
+            onClick={finish}
+            aria-label={language.t("phoneVoice.finish")}
+          >
+            <Icon name="check" />
+          </button>
         </div>
       </Show>
       <Show when={store.state.status === "review"}>
@@ -183,16 +198,31 @@ export function PhoneVoice(props: PhoneVoiceProps) {
           )}
         </p>
         <p class="phone-voice-help">{language.t("phoneVoice.correctionHint")}</p>
-        <div class="phone-voice-actions">
-          <Button variant="neutral" onClick={props.onClose}>
-            {language.t("phoneVoice.discard")}
-          </Button>
-          <Button variant="neutral" onClick={() => submit(false)}>
-            {language.t("phoneVoice.insert")}
-          </Button>
-          <Button variant="contrast" onClick={() => submit(true)}>
-            {language.t("phoneVoice.send")}
-          </Button>
+        <div class="phone-voice-actions phone-voice-review-actions">
+          <button
+            class="phone-voice-button"
+            type="button"
+            onClick={props.onClose}
+            aria-label={language.t("phoneVoice.discard")}
+          >
+            <Icon name="close" />
+          </button>
+          <button
+            class="phone-voice-button"
+            type="button"
+            onClick={() => submit(false)}
+            aria-label={language.t("phoneVoice.insert")}
+          >
+            <Icon name="edit" />
+          </button>
+          <button
+            class="phone-voice-button phone-voice-button-primary"
+            type="button"
+            onClick={() => submit(true)}
+            aria-label={language.t("phoneVoice.send")}
+          >
+            <Icon name="arrow-up" />
+          </button>
         </div>
       </Show>
       <Show when={store.state.status === "error"}>

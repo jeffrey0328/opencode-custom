@@ -1,7 +1,6 @@
 import { Popover } from "@kobalte/core/popover"
 import {
   batch,
-  Component,
   ComponentProps,
   createEffect,
   createMemo,
@@ -34,7 +33,6 @@ import { MenuScroll } from "@opencode/ui/menu-scroll"
 import { SearchHighlight, SearchList, type SearchListHandle, type SearchListRow } from "@opencode/ui/search-list"
 import { Tooltip } from "@opencode/ui/tooltip"
 import { TextInput } from "@opencode/ui/text-input"
-import { ModelTooltip } from "./tooltip"
 import { ModelDetails } from "./details"
 import { useLanguage } from "@/runtime/i18n/language"
 import { ExternalLink } from "@/runtime/platform/external-link"
@@ -72,7 +70,6 @@ import { formatKeybindParts } from "@/shell/commands/command"
 import { createEventListener } from "@solid-primitives/event-listener"
 import { createResizeObserver } from "@solid-primitives/resize-observer"
 import { matchesModelSearch } from "./search"
-import { SettingsList } from "@/settings/list"
 import {
   CONSOLE_GROUP_KEY,
   consoleModelGroup,
@@ -84,7 +81,7 @@ import { useIntegrations } from "@/providers/catalog/integrations"
 import { CONSOLE_INTEGRATION } from "@/providers/connect/dialog-machine"
 import { providerAccounts } from "@/settings/providers/accounts"
 import { useProviderAccountActions } from "@/settings/providers/account-actions"
-import { signInAccounts, splitFreeModels, type PickerSection } from "./picker-sections"
+import { signInAccounts, type PickerSection } from "./picker-sections"
 import { WorkspaceHeader } from "./picker-header"
 import { defaultThinkingVariant, thinkingMenu } from "./thinking-menu"
 import "@/settings/settings.css"
@@ -122,221 +119,6 @@ const sortModelGroups = (a: { category: string; items: ModelItem[] }, b: { categ
   if (aPopular && bPopular) return aIndex - bIndex
 
   return a.items[0].provider.name.localeCompare(b.items[0].provider.name)
-}
-
-const ModelList: Component<{
-  mobile?: boolean
-  open?: boolean
-  provider?: string
-  onSelect: () => void
-  model?: ModelState
-}> = (props) => {
-  const language = useLanguage()
-  const usage = createModelUsage({ refresh: true })
-
-  const controller = createModelSelectorController({
-    model: props.model,
-    provider: () => props.provider,
-    onSelect: props.onSelect,
-  })
-
-  const [store, setStore] = createStore<{
-    search: string
-    active: string
-    collapsed: Record<string, boolean>
-  }>({
-    search: "",
-    active: "",
-    collapsed: {},
-  })
-
-  const models = createMemo(() => controller.models(store.search))
-  const modelGroups = createMemo(() => controller.groups(models()))
-  const managed = createMemo(() => consoleModelGroup(controller.all()))
-  const expanded = (provider: string) => store.search.length > 0 || !store.collapsed[provider]
-  const managedIDs = createMemo(() => new Set(managed()?.providers.map((provider) => provider.id) ?? []))
-
-  // Rows in display order: ProviderModelSections nests every managed provider at the first one's position and lists
-  // the free models last.
-  const visibleModels = () => {
-    const split = splitFreeModels(modelGroups())
-    const first = split.groups.findIndex((group) => managedIDs().has(group.category))
-
-    return [
-      ...split.groups.flatMap((group, index) => {
-        if (!managedIDs().has(group.category)) return expanded(group.category) ? group.items : []
-
-        if (index !== first || !expanded(CONSOLE_GROUP_KEY)) return []
-
-        return split.groups
-          .filter((item) => managedIDs().has(item.category) && expanded(item.category))
-          .flatMap((item) => item.items)
-      }),
-      ...(split.free && expanded(split.free.category) ? split.free.items : []),
-    ]
-  }
-
-  let scrollRef: HTMLDivElement | undefined
-
-  const setSearch = (value: string) => {
-    setStore("search", value)
-    const first = visibleModels()[0]
-    setStore("active", first ? modelKey(first) : "")
-  }
-
-  createEffect(
-    on(
-      () => props.open,
-      (open) => {
-        if (!open) return
-        setSearch("")
-        scrollRef?.scrollTo(0, 0)
-      },
-    ),
-  )
-
-  const moveActive = (delta: number) => {
-    const keys = visibleModels().map(modelKey)
-
-    if (keys.length === 0) return
-    const index = keys.indexOf(store.active)
-    const start = index === -1 ? (delta > 0 ? -1 : 0) : index
-    setStore("active", keys[(start + delta + keys.length) % keys.length])
-    queueMicrotask(() => {
-      scrollRef
-        ?.querySelector<HTMLElement>(`[data-option-key="${CSS.escape(store.active)}"]`)
-        ?.scrollIntoView({ block: "nearest" })
-    })
-  }
-
-  const selectActive = () => {
-    const item = visibleModels().find((item) => modelKey(item) === store.active)
-
-    if (item) controller.select(item)
-  }
-
-  function ModelRows(props: { items: ModelItem[]; mobile?: boolean }) {
-    return (
-      <SettingsList variant="catalog">
-        <For each={props.items}>
-          {(item) => (
-            <button
-              type="button"
-              data-component="settings-row"
-              data-option-key={modelKey(item)}
-              aria-pressed={controller.current() === modelKey(item)}
-              class="-mx-4 w-[calc(100%+32px)] px-4 text-start first:rounded-t-lg last:rounded-b-lg hover:bg-v2-overlay-simple-overlay-hover focus-visible:-outline-offset-2"
-              classList={{ "bg-v2-overlay-simple-overlay-hover": store.active === modelKey(item) }}
-              onMouseEnter={() => setStore("active", modelKey(item))}
-              onMouseLeave={() => setStore("active", "")}
-              onClick={() => controller.select(item)}
-            >
-              <div data-slot="settings-row-copy">
-                <div data-slot="settings-row-title" class="flex items-center gap-2">
-                  <Tooltip
-                    inactive={props.mobile}
-                    placement="right-start"
-                    gutter={12}
-                    openDelay={0}
-                    value={<ModelTooltip model={item} latest={item.latest} free={isFreeModel(item)} v2 />}
-                  >
-                    <span class="min-w-0 truncate">{item.name}</span>
-                  </Tooltip>
-                  <Show when={isFreeModel(item)}>
-                    <Badge class="shrink-0">{language.t("model.tag.free")}</Badge>
-                  </Show>
-                  <Show when={item.latest}>
-                    <Badge class="shrink-0">{language.t("model.tag.latest")}</Badge>
-                  </Show>
-                  <Show when={usage(item)}>{(value) => <ModelUsageTag usage={value()} />}</Show>
-                </div>
-              </div>
-              <div data-slot="settings-row-control" class="size-4">
-                <Show when={controller.current() === modelKey(item)}>
-                  <Icon name="check" class="shrink-0 text-v2-icon-icon-base" />
-                </Show>
-              </div>
-            </button>
-          )}
-        </For>
-      </SettingsList>
-    )
-  }
-
-  return (
-    <div class="flex min-h-0 flex-1 flex-col">
-      <div data-slot="model-selector-search" class="shrink-0 pt-px pb-3" classList={{ "px-4": !props.mobile }}>
-        <TextInput
-          type="search"
-          appearance="base"
-          class="!w-full self-stretch"
-          placeholder={language.t("dialog.model.search.placeholder")}
-          value={store.search}
-          autofocus={!props.mobile}
-          spellcheck={false}
-          autocorrect="off"
-          autocomplete="off"
-          autocapitalize="off"
-          onInput={(event) => setSearch(event.currentTarget.value)}
-          onKeyDown={(event) => {
-            if (event.altKey || event.metaKey) return
-
-            if (event.key === "ArrowDown") {
-              event.preventDefault()
-              moveActive(1)
-
-              return
-            }
-
-            if (event.key === "ArrowUp") {
-              event.preventDefault()
-              moveActive(-1)
-
-              return
-            }
-
-            if (event.key === "Enter" && !event.isComposing) {
-              event.preventDefault()
-              selectActive()
-            }
-          }}
-          aria-label={language.t("dialog.model.search.placeholder")}
-          showClearButton={!!store.search}
-          clearIcon="close"
-          clearLabel={language.t("common.clear")}
-          onClearClick={() => setSearch("")}
-        />
-      </div>
-      <div class="relative min-h-0" classList={{ "flex-1": !props.mobile }}>
-        <div
-          ref={(element) => (scrollRef = element)}
-          class="settings-panel settings-models pt-1 pb-4"
-          classList={{ "h-full px-4": !props.mobile, "max-h-[min(360px,40dvh)]": props.mobile }}
-        >
-          <Show
-            when={models().length > 0}
-            fallback={<div class="settings-models-status">{language.t("dialog.model.empty")}</div>}
-          >
-            <Show
-              when={props.mobile && store.search.trim()}
-              fallback={
-                <ProviderModelSections
-                  groups={modelGroups()}
-                  managed={managed()}
-                  expanded={expanded}
-                  disabled={store.search.length > 0}
-                  onExpandedChange={(key, value) => setStore("collapsed", key, !value)}
-                  rows={(items) => <ModelRows items={items} mobile={props.mobile} />}
-                />
-              }
-            >
-              <ModelRows items={models()} mobile />
-            </Show>
-          </Show>
-        </div>
-      </div>
-    </div>
-  )
 }
 
 type ModelSelectorTriggerProps = Omit<ComponentProps<typeof Popover.Trigger>, "as" | "ref">
@@ -395,6 +177,7 @@ function ModelDrawer(props: {
 }) {
   const language = useLanguage()
   const [drawer, setDrawer] = createSignal(createModelDrawerState())
+  const [query, setQuery] = createSignal("")
 
   const [providerStage, setProviderStage] = createSignal<{ type: "provider" } | { type: "models"; id: string }>({
     type: "provider",
@@ -421,6 +204,7 @@ function ModelDrawer(props: {
     picker.groups(picker.models("")).map((group) => ({
       id: group.category,
       label: group.items[0]?.provider.name ?? group.category,
+      count: group.items.length,
     }))
 
   const selectedModel = () => selection.current()
@@ -474,6 +258,7 @@ function ModelDrawer(props: {
             return selectDrawerOpen(drawer())
           },
           onClick: () => {
+            setQuery("")
             setProviderStage({ type: "provider" })
             dispatch({ type: "opened" })
           },
@@ -501,128 +286,139 @@ function ModelDrawer(props: {
               data-slot="model-selector-drawer"
               class="flex min-h-0 flex-col gap-2 outline-none"
             >
-              <Show
-                keyed
-                when={activeProvider()}
-                fallback={
-                  <div class="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
-                    <For each={providers()}>
-                      {(item) => (
-                        <Button
-                          variant="ghost"
-                          class="min-h-11 w-full !justify-start"
-                          onClick={() => setProviderStage({ type: "models", id: item.id })}
-                        >
-                          {item.label}
-                        </Button>
-                      )}
-                    </For>
-                  </div>
-                }
-              >
-                {(providerID) => (
-                  <div class="flex min-h-0 flex-1 flex-col">
+              <label class="phone-model-search">
+                <Icon name="magnifying-glass" />
+                <input
+                  type="search"
+                  placeholder={language.t("dialog.model.search.placeholder")}
+                  value={query()}
+                  onInput={(event) => setQuery(event.currentTarget.value)}
+                />
+              </label>
+              <MenuScroll class="phone-model-rows" viewportClass="max-h-[30dvh]">
+                <Show keyed when={activeProvider()}>
+                  {(providerID) => (
                     <Button
                       variant="ghost"
                       class="mb-1 min-h-10 w-full !justify-start"
-                      onClick={() => setProviderStage({ type: "provider" })}
+                      onClick={() => {
+                        setQuery("")
+                        setProviderStage({ type: "provider" })
+                      }}
                     >
                       <Icon name="chevron-left" />
                       {providers().find((item) => item.id === providerID)?.label}
                     </Button>
-                    <ModelList
-                      mobile
-                      open={selectDrawerOpen(drawer())}
-                      model={props.model}
-                      provider={providerID}
-                      onSelect={() => dispatch({ type: "action.selected", action: "select" })}
-                    />
-                    <Show
-                      when={
-                        selectedModel() &&
-                        selection.current()?.provider.id === providerID &&
-                        Object.keys(selectedModel()?.variants ?? {}).length
-                      }
-                    >
-                      <div data-slot="model-thinking-controls" class="flex flex-col gap-2 border-t border-v2-border-border-muted pt-2">
-                        <Show when={nativeThinkingToggle()}>
-                          <Button
-                            variant="ghost"
-                            class="min-h-10 w-full !justify-start"
-                            role="switch"
-                            aria-checked={enabled()}
-                            onClick={toggleThinking}
-                          >
-                            {language.t("model.thinking.label")}:{" "}
-                            {language.t(enabled() ? "model.thinking.on" : "model.thinking.off")}
-                          </Button>
-                        </Show>
-                        <Show when={!nativeThinkingToggle()}>
-                          <Button
-                            variant="ghost"
-                            class="min-h-10 w-full !justify-start"
-                            role="switch"
-                            aria-checked={enabled()}
-                            onClick={toggleThinking}
-                          >
-                            {language.t("model.thinking.custom")}:{" "}
-                            {language.t(enabled() ? "model.thinking.on" : "model.thinking.off")}
-                          </Button>
-                        </Show>
-                        <Show when={enabled()}>
-                          <div class="flex flex-wrap gap-1">
-                            <For each={variants()}>
-                              {(variant) => (
-                                <Button
-                                  variant={thinking() === variant ? "neutral" : "ghost"}
-                                  class="min-h-10"
-                                  aria-pressed={thinking() === variant}
-                                  onClick={() => selection.variant.set(variant)}
-                                >
-                                  {variant}
-                                </Button>
-                              )}
-                            </For>
-                          </div>
-                        </Show>
-                      </div>
-                    </Show>
-                  </div>
-                )}
-              </Show>
-              <div data-slot="model-selector-actions" class="flex flex-col gap-2">
-                <Button
-                  variant="ghost"
-                  class="w-full !h-10 !justify-start"
-                  icon="sliders"
-                  onClick={() => dispatch({ type: "action.selected", action: "manage" })}
+                  )}
+                </Show>
+                <Show
+                  when={activeProvider() || query().trim()}
+                  fallback={
+                    <For each={providers()}>
+                      {(item) => (
+                        <button
+                          type="button"
+                          aria-label={item.label}
+                          onClick={() => setProviderStage({ type: "models", id: item.id })}
+                        >
+                          <span>
+                            {item.label}
+                            <small>{language.plural("dialog.model.provider.count", item.count)}</small>
+                          </span>
+                          <Icon name="phone-chevron-right" class="size-[18px]" />
+                        </button>
+                      )}
+                    </For>
+                  }
                 >
-                  {language.t("dialog.model.manage")}
-                </Button>
-                <Show when={props.onConnect}>
+                  <For each={picker.models(query())} fallback={<p class="p-3">{language.t("dialog.model.empty")}</p>}>
+                    {(item) => (
+                      <button
+                        type="button"
+                        aria-pressed={picker.current() === modelKey(item)}
+                        onClick={() => {
+                          dispatch({ type: "action.selected", action: "select" })
+                          picker.select(item)
+                        }}
+                      >
+                        <span>
+                          {item.name}
+                          <Show when={!activeProvider()}>
+                            <small>{item.provider.name}</small>
+                          </Show>
+                        </span>
+                        <Show when={picker.current() === modelKey(item)}>
+                          <Icon name="phone-check" class="size-5 text-[color:var(--phone-accent)]" />
+                        </Show>
+                      </button>
+                    )}
+                  </For>
+                </Show>
+              </MenuScroll>
+              <Show
+                when={variants().length && (!activeProvider() || selectedModel()?.provider.id === activeProvider())}
+              >
+                <div
+                  data-slot="model-thinking-controls"
+                  class="flex flex-col gap-2 border-t border-v2-border-border-muted pt-2"
+                >
+                  <button type="button" role="switch" aria-checked={enabled()} onClick={toggleThinking}>
+                    <Icon name="brain" />
+                    {language.t(nativeThinkingToggle() ? "model.thinking.label" : "model.thinking.custom")}
+                  </button>
+                  <Show when={enabled()}>
+                    <div class="flex flex-wrap gap-1">
+                      <For each={variants()}>
+                        {(variant) => (
+                          <Button
+                            variant={thinking() === variant ? "neutral" : "ghost"}
+                            class="min-h-10"
+                            aria-pressed={thinking() === variant}
+                            onClick={() => selection.variant.set(variant)}
+                          >
+                            {variant}
+                          </Button>
+                        )}
+                      </For>
+                    </div>
+                  </Show>
+                </div>
+              </Show>
+              <Show when={!picker.all().length}>
+                <div data-slot="model-selector-actions" class="flex flex-col gap-2">
                   <Button
                     variant="ghost"
                     class="w-full !h-10 !justify-start"
-                    icon="plus"
-                    onClick={() => dispatch({ type: "action.selected", action: "connect" })}
+                    icon="sliders"
+                    onClick={() => dispatch({ type: "action.selected", action: "manage" })}
                   >
-                    {language.t("command.provider.connect")}
+                    {language.t("dialog.model.manage")}
                   </Button>
-                </Show>
-                <Show when={props.chatgptPlan}>
-                  <div class="flex min-h-10 items-center gap-2 border-t border-v2-border-border-muted px-3 py-2 text-[13px] leading-5 text-v2-text-text-base">
-                    <ProviderModelIcon provider={{ id: "openai", name: "OpenAI" }} class="shrink-0" />
-                    <span class="min-w-0 flex-1 truncate">{language.t("dialog.model.chatgptPlan")}</span>
-                    <ExternalLink
-                      href="https://chatgpt.com/settings/usage"
-                      class="flex shrink-0 items-center gap-1 rounded-sm text-v2-text-text-muted no-underline hover:text-v2-text-text-base focus-visible:outline focus-visible:outline-2"
+                  <Show when={props.onConnect}>
+                    <Button
+                      variant="ghost"
+                      class="w-full !h-10 !justify-start"
+                      icon="plus"
+                      onClick={() => dispatch({ type: "action.selected", action: "connect" })}
                     >
-                      {language.t("dialog.model.chatgptManageUsage")}
-                      <Icon name="arrow-up-right" size="small" />
-                    </ExternalLink>
-                  </div>
-                </Show>
-              </div>
+                      {language.t("command.provider.connect")}
+                    </Button>
+                  </Show>
+                  <Show when={props.chatgptPlan}>
+                    <div class="flex min-h-10 items-center gap-2 border-t border-v2-border-border-muted px-3 py-2 text-[13px] leading-5 text-v2-text-text-base">
+                      <ProviderModelIcon provider={{ id: "openai", name: "OpenAI" }} class="shrink-0" />
+                      <span class="min-w-0 flex-1 truncate">{language.t("dialog.model.chatgptPlan")}</span>
+                      <ExternalLink
+                        href="https://chatgpt.com/settings/usage"
+                        class="flex shrink-0 items-center gap-1 rounded-sm text-v2-text-text-muted no-underline hover:text-v2-text-text-base focus-visible:outline focus-visible:outline-2"
+                      >
+                        {language.t("dialog.model.chatgptManageUsage")}
+                        <Icon name="arrow-up-right" size="small" />
+                      </ExternalLink>
+                    </div>
+                  </Show>
+                </div>
+              </Show>
             </div>
           </MobilePanelDrawer>
         </Suspense>

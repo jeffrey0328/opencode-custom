@@ -12,11 +12,13 @@ import { VoiceSettings } from "@/phone-voice"
 import { createAppearanceSettingsController } from "@/settings/general/controllers"
 import { phoneAppearanceCopy } from "@/settings/appearance/phone-copy"
 import "@/shell/mobile-theme.css"
+import "./phone-settings.css"
 
 const sectionHead =
-  "flex min-h-6 items-center justify-between px-1.5 text-[0.87em] [font-weight:600] text-[color:var(--phone-muted)]"
+  "mb-[-10px] flex min-h-6 items-center justify-between px-1.5 text-[0.87em] [font-weight:600] text-[color:var(--phone-muted)]"
 
-const card = "overflow-hidden rounded-[14px] border border-[color:var(--phone-line)] bg-[color:var(--phone-primary)]"
+const card =
+  "shrink-0 overflow-hidden rounded-[14px] border border-[color:var(--phone-line)] bg-[color:var(--phone-primary)]"
 
 const row = "flex min-h-[56px] w-full items-center gap-3 px-3.5 py-1.5 text-start"
 
@@ -34,14 +36,14 @@ const colorOptions = [
   {
     key: "primary" as const,
     label: phoneAppearanceCopy.color.primary,
-    icon: "phone-monitor" as const,
+    icon: "phone-layers" as const,
     previewBackground: "var(--phone-primary)",
     previewColor: "var(--phone-fg)",
   },
   {
     key: "background" as const,
     label: phoneAppearanceCopy.color.background,
-    icon: "phone-sun" as const,
+    icon: "phone-droplet" as const,
     previewBackground: "var(--phone-bg)",
     previewColor: "var(--phone-fg)",
   },
@@ -90,11 +92,11 @@ export function PhoneSettings() {
     <div
       data-scrollable
       data-slot="phone-settings"
-      class="flex min-h-0 w-full flex-1 flex-col gap-4 overflow-y-auto px-8 pb-6 pt-6 text-[length:var(--phone-font-size)] leading-[1.5] text-[color:var(--phone-fg)]"
+      class="phone-settings flex min-h-0 w-full flex-1 flex-col gap-4 overflow-y-auto px-4 pb-6 pt-2 text-[length:var(--phone-font-size)] leading-[1.5] text-[color:var(--phone-fg)]"
     >
-      <div class={sectionHead}>{language.t("settings.phone.devices")}</div>
-      <div class={card}>
-        <Show when={!phoneHub} fallback={<HubDevices />}>
+      <Show when={!phoneHub} fallback={<HubDevices />}>
+        <div class={sectionHead}>{language.t("settings.phone.devices")}</div>
+        <div class={card}>
           <Show
             when={servers.visible.length > 0}
             fallback={
@@ -142,8 +144,8 @@ export function PhoneSettings() {
               }}
             </For>
           </Show>
-        </Show>
-      </div>
+        </div>
+      </Show>
 
       <div class={sectionHead}>{language.t("settings.phone.appearance")}</div>
       <div class={card}>
@@ -181,15 +183,22 @@ export function PhoneSettings() {
               <span class={rowIcon}>
                 <Icon name={option.icon} class="size-[22px]" />
               </span>
-              <span class="min-w-0 flex-1">{option.label}</span>
-              <input
-                type="color"
-                data-action={`phone-color-${option.key}`}
-                class="size-10 cursor-pointer rounded-full border-0 bg-transparent p-1"
-                value={appearance.phoneColors.current()[option.key]}
-                aria-label={option.label}
-                onInput={(event) => appearance.phoneColors.select(option.key, event.currentTarget.value)}
-              />
+              <span class="min-w-0 flex-1">
+                {option.label}
+                <small class="block text-[0.8em] leading-[1.3] text-[color:var(--phone-muted)]">
+                  {appearance.phoneColors.current()[option.key].toUpperCase()}
+                </small>
+              </span>
+              <label class="phone-color-picker">
+                <span style={{ background: appearance.phoneColors.current()[option.key] }} />
+                <input
+                  type="color"
+                  data-action={`phone-color-${option.key}`}
+                  value={appearance.phoneColors.current()[option.key]}
+                  aria-label={option.label}
+                  onInput={(event) => appearance.phoneColors.select(option.key, event.currentTarget.value)}
+                />
+              </label>
             </div>
           )}
         </For>

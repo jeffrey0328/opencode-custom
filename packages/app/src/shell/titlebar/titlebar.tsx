@@ -693,6 +693,8 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement }; conver
             const headerTitle = () => {
               const kind = headerKind()
 
+              if (layout.route().type === "draft") return language.t("phone.draft.title")
+
               if (kind === "conversation") return currentTitle()
 
               if (layout.route().type === "automations") return language.t("automations.title")

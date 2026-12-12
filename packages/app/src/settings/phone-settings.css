@@ -1,0 +1,199 @@
+.phone-settings [class*="rounded-[14px]"] > div + div,
+.phone-settings [class*="rounded-[14px]"] > div + button,
+.phone-settings [class*="rounded-[14px]"] > button + div {
+  border-block-start: 1px solid var(--phone-line);
+}
+
+.phone-color-picker {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+
+.phone-color-picker span {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgb(128 128 128 / 45%);
+}
+
+.phone-color-picker input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.phone-color-picker:has(input:focus-visible) {
+  outline: 2px solid var(--v2-border-border-focus);
+  outline-offset: 2px;
+}
+
+.phone-hub {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.phone-hub-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  padding-inline: 6px;
+  color: var(--phone-muted);
+  font-size: 0.87em;
+  font-weight: 600;
+}
+
+.phone-hub-heading button,
+.phone-hub-link button {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.phone-hub-list {
+  overflow: hidden;
+  border: 1px solid var(--phone-line);
+  border-radius: 14px;
+  background: var(--phone-primary);
+}
+
+.phone-hub-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 6px 14px;
+  text-align: start;
+}
+
+.phone-hub-row + .phone-hub-row {
+  border-block-start: 1px solid var(--phone-line);
+}
+.phone-hub-row:focus-visible {
+  outline: 2px solid var(--v2-border-border-focus);
+  outline-offset: -2px;
+}
+.phone-hub-row small,
+.phone-hub-detail small {
+  display: block;
+  color: var(--phone-muted);
+  font-size: 0.8em;
+}
+.phone-hub-device-icon {
+  position: relative;
+  display: flex;
+  color: var(--phone-muted);
+}
+.phone-hub-device-icon i {
+  position: absolute;
+  inset-block-end: -3px;
+  inset-inline-end: -4px;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--phone-primary);
+  border-radius: 50%;
+  background: var(--phone-muted);
+}
+.phone-hub-device-icon i.online {
+  background: var(--phone-accent);
+}
+
+.phone-hub-scan {
+  display: grid;
+  place-items: center;
+  align-self: center;
+  width: min(240px, 70%);
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 1px solid var(--phone-line);
+  border-radius: 20px;
+  background: var(--phone-primary);
+  color: var(--phone-muted);
+}
+.phone-settings .phone-voice-setting {
+  min-height: 56px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.phone-hub-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-inline-start: 14px;
+  border: 1px solid var(--phone-line);
+  border-radius: 26px;
+  background: var(--phone-primary);
+  color: var(--phone-muted);
+}
+.phone-hub-link:focus-within {
+  border-color: var(--phone-accent);
+}
+.phone-hub-link input {
+  flex: 1;
+  min-width: 0;
+  height: 52px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--phone-fg);
+}
+.phone-hub-hint {
+  text-align: center;
+  color: var(--phone-muted);
+  font-size: 0.87em;
+}
+.phone-hub-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: end;
+}
+.phone-hub-scrim {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  background: rgb(0 0 0 / 45%);
+}
+.phone-hub-sheet {
+  position: relative;
+  width: 100%;
+  padding: 8px 16px calc(env(safe-area-inset-bottom, 0px) + 16px);
+  border-radius: 22px 22px 0 0;
+  background: var(--phone-primary);
+}
+.phone-hub-grab {
+  width: 36px;
+  height: 4px;
+  margin: 0 auto 20px;
+  border-radius: 4px;
+  background: var(--phone-line);
+}
+.phone-hub-detail {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px;
+}
+.phone-hub-remove {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 10px;
+  color: var(--phone-warn);
+  text-align: start;
+}

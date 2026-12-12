@@ -110,9 +110,10 @@ code{font-size:.87em;background:var(--surface2);padding:1px 5px;border-radius:5p
 .field #ta{order:0;flex:1 1 100%}
 .field #attach{order:1}
 .field .chipslot{order:2;margin-left:auto}
-.field #act{order:3}
-.chipslot{display:flex;flex:none}
-.chip{display:flex;align-items:center;gap:4px;flex:none;height:36px;padding:0 8px;border-radius:18px;color:var(--muted);font-size:.8em}
+.field #mic,.field #send{order:3}
+.field #send:disabled{background:var(--surface2);color:var(--muted);opacity:1}
+.chipslot{display:flex;min-width:0;max-width:calc(100% - 138px)}
+.chip{display:flex;align-items:center;gap:4px;min-width:0;height:36px;padding:0 8px;border-radius:18px;color:var(--muted);font-size:.8em}
 .chip:hover{background:var(--surface2)}
 .tfoot{margin:6px 2px 2px;padding:8px 10px;border-top:1px solid var(--line)}
 .tfoot .hd{display:flex;align-items:center;gap:12px;min-height:40px}
@@ -122,7 +123,8 @@ code{font-size:.87em;background:var(--surface2);padding:1px 5px;border-radius:5p
 .msearch{display:flex;align-items:center;gap:8px;padding:0 10px;height:44px;margin:2px 2px 6px;border-radius:22px;background:var(--surface2);color:var(--muted)}
 .msearch input{flex:1;min-width:0;border:0;background:none;font:inherit;color:var(--fg);outline:0;height:44px}
 .menu .sw{margin-left:auto}
-.chip span{white-space:nowrap}
+.chip span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip svg{flex:none}
 .field:focus-within{border-color:var(--accent)}
 .field textarea{min-width:0;border:0;background:none;resize:none;font:inherit;color:inherit;padding:10px 12px 4px;max-height:120px;outline:0;line-height:1.4}
 .field textarea::placeholder{color:var(--muted)}
@@ -232,7 +234,8 @@ button.row:hover{background:var(--surface2)}
       <button class="ib" data-act="attach" aria-label="添加附件" id="attach"></button>
       <textarea id="ta" rows="1" placeholder="说点什么" aria-label="消息"></textarea>
       <span class="chipslot" id="chipslot"></span>
-      <button class="ib" id="act" data-act="mic" aria-label="语音输入"></button>
+      <button class="ib" id="mic" data-act="mic" aria-label="语音输入"></button>
+      <button class="ib go" id="send" data-act="send" aria-label="发送" disabled></button>
     </div>
     <div class="voice" id="voice" hidden></div>
   </div>
@@ -587,12 +590,8 @@ button.row:hover{background:var(--surface2)}
     var has = $("ta").value.trim().length > 0;
     $("ta").disabled = !ok;
     $("attach").innerHTML = ic("plus", 24);
-    var a = $("act");
-    a.disabled = !ok;
-    a.dataset.act = has ? "send" : "mic";
-    a.setAttribute("aria-label", has ? "发送" : "语音输入");
-    a.className = "ib" + (has ? " go" : "");
-    a.innerHTML = ic(has ? "send" : "mic", 24);
+    $("mic").disabled = !ok;
+    $("send").disabled = !ok || !has;
     $("chipslot").innerHTML = S.view === "new" || (S.view === "chat" && cur() && !LOADING) ? modelChip() : "";
     $("field").hidden = !!S.voice;
     $("voice").hidden = !S.voice;
@@ -682,7 +681,7 @@ button.row:hover{background:var(--surface2)}
     var th = think(tgt());
     if (!th) return "";
     return '<div class="tfoot"><button class="hd" style="width:100%" role="switch" aria-checked="' + th.on + '" data-act="tthink"><span class="ric">' + ic("bulb", 22) + '</span><span class="rt"><b>思考</b></span><i class="sw' + (th.on ? " on" : "") + '"></i></button>' +
-      (th.on ? '<div class="lvs">' + th.levels.map(function (l) { return '<button class="lv" data-act="setlevel" data-v="' + l + '" aria-pressed="' + (th.level === l) + '">' + l + "</button>"; }).join("") + "</div>" : "") + "</div>";
+      '<div class="lvs"' + (th.on ? "" : " hidden") + '>' + th.levels.map(function (l) { return '<button class="lv" data-act="setlevel" data-v="' + l + '" aria-pressed="' + (th.level === l) + '">' + l + "</button>"; }).join("") + "</div></div>";
   }
 
   function modelList() {
@@ -744,8 +743,19 @@ button.row:hover{background:var(--surface2)}
     pickmodel: function (d, el) { S.pick = { kind: "model", pos: anchorTop(el), prov: null, q: "" }; S.sheet = "pick"; renderLayer(); },
     provstep: function (d) { S.pick.prov = d.v; renderLayer(); },
     provback: function () { S.pick.prov = null; renderLayer(); },
-    tthink: function () { var t = tgt(); t.think = think(t).on ? false : true; renderLayer(); },
-    setlevel: function (d) { var t = tgt(); t.level = d.v; t.think = true; renderLayer(); },
+    tthink: function (d, el) {
+      var t = tgt();
+      t.think = !think(t).on;
+      el.setAttribute("aria-checked", t.think);
+      el.querySelector(".sw").classList.toggle("on", t.think);
+      el.nextElementSibling.hidden = !t.think;
+    },
+    setlevel: function (d, el) {
+      tgt().level = d.v;
+      el.parentElement.querySelectorAll(".lv").forEach(function (level) {
+        level.setAttribute("aria-pressed", level === el);
+      });
+    },
     setproj: function (d) { S.draft.proj = d.id; S.sheet = null; render(); },
     setmodel: function (d) { var t = tgt(); t.model = d.id; delete t.think; delete t.level; S.sheet = null; render(); },
     allow: function (d) { resolvePerm(+d.m, "allow"); },
@@ -763,8 +773,8 @@ button.row:hover{background:var(--surface2)}
     vcancel: function () { stopVoice(); },
     vdone: function () { finishListening(); },
     flip: function (d) { var v = S.voice; if (v.flips[d.i]) delete v.flips[d.i]; else v.flips[d.i] = 1; renderVoice(); },
-    vedit: function () { var t = voiceText(); stopVoice(); $("ta").value = t; autosize(); renderComposer(); $("ta").focus(); },
-    vsend: function () { var t = voiceText(); stopVoice(); sendText(t); render(); },
+    vedit: function () { appendVoice(); $("ta").focus(); },
+    vsend: function () { appendVoice(); A.send(); },
     opendev: function (d) { S.sdev = d.id; S.armed = null; S.sheet = "device"; render(); },
     add: function () { S.sub = "add"; render(); },
     goback: function () {
@@ -829,6 +839,12 @@ button.row:hover{background:var(--surface2)}
   }
 
   /* ---------- voice ---------- */
+  function appendVoice() {
+    var ta = $("ta");
+    ta.value += (ta.value && !/\s$/.test(ta.value) ? " " : "") + voiceText();
+    stopVoice();
+    autosize();
+  }
   var SEG = [{ f: "重新", r: "从新" }, "设计", { f: "手机端", r: "手机段" }, "的", { f: "界面", r: "借面" }, "，用 ", { f: "opencode", r: "open 扣" }, " 的", { f: "机器链路", r: "机器连路" }];
   var RAW = SEG.map(function (s) { return typeof s === "string" ? s : s.r; }).join("");
   var vtimer = 0;
@@ -910,6 +926,8 @@ button.row:hover{background:var(--surface2)}
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") { if (S.voice) stopVoice(); else if (S.sheet) A.close(); } });
 
   /* ---------- boot ---------- */
+  $("mic").innerHTML = ic("mic", 24);
+  $("send").innerHTML = ic("send", 24);
   render();
 
   var open = q.get("open");
