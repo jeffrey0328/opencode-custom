@@ -1,6 +1,6 @@
 import { For, Show, createEffect, createMemo, createUniqueId, on, onCleanup, onMount } from "solid-js"
 import { createStore } from "solid-js/store"
-import type { ModelSelection } from "@/providers/models/selection"
+import type { ModelKey, ModelSelection } from "@/providers/models/selection"
 import { useSettings } from "@/settings/model"
 import { SessionQueuePanel } from "@/session/composer/queue-panel"
 import type { SessionQueueView } from "@/session/composer/queue"
@@ -72,6 +72,22 @@ const selectedModel = {
   provider: { id: LAB_MODEL.providerID, name: "OpenCode", source: "custom", env: [], options: {}, models: {} },
   latest: true,
 } satisfies NonNullable<ReturnType<ModelSelection["current"]>>
+
+const catalog = [
+  selectedModel,
+  ...Object.entries({ "4.1": "2025-08-05", "4.5": "2025-11-24", "4.6": "2026-02-05" }).map(([version, released]) => {
+    const id = `claude-opus-${version.replace(".", "-")}`
+
+    return {
+      ...selectedModel,
+      id,
+      name: `Claude Opus ${version}`,
+      api: { ...selectedModel.api, id },
+      release_date: released,
+      latest: false,
+    }
+  }),
+]
 
 const commands: ComposerSuggestion[] = [
   { id: "command.review", kind: "command", label: "/review", trigger: "review", title: "Review changes" },
@@ -242,16 +258,20 @@ function TouchComposer(props: { state: State }) {
     },
   })
 
+  const current = () => catalog.find((item) => item.id === draft.model?.modelID) ?? selectedModel
+
   const selection = {
     ready: Object.assign(() => true, { promise: undefined }),
-    key: () => ({ providerID: selectedModel.provider.id, modelID: selectedModel.id }),
-    current: () => selectedModel,
+    key: () => ({ providerID: current().provider.id, modelID: current().id }),
+    current,
     recent: () => [selectedModel],
     favorite: { list: () => [], toggle() {} },
-    list: () => [selectedModel],
+    list: () => catalog,
     cycle() {},
-    set() {},
-    visible: () => true,
+    set(key: ModelKey | undefined) {
+      if (key) setDraft("model", key)
+    },
+    visible: (key: ModelKey) => key.modelID === selectedModel.id,
     setVisibility() {},
     variant: {
       configured: () => "high",

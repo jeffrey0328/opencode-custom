@@ -1230,6 +1230,66 @@ test("shows the dropzone and attaches a dropped file", async ({ page }) => {
 test.describe("phone composer", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
 
+  test("lists and searches every available model before sending with the chosen provider", async ({ page }) => {
+    await page.clock.setFixedTime(T0)
+    const classic = { id: "series-v1", name: "Classic", time: { released: T0 - 365 * 86_400_000 } }
+    const sent: unknown[] = []
+
+    const view = await openSession(page, {
+      name: "PhoneCatalog",
+      sessions: [{ id: "ses_phone", agent: "build", model: { id: classic.id, providerID: "direct" } }],
+      provider: {
+        connected: ["direct", "plan"],
+        all: [
+          { id: "direct", name: "Direct", models: { [classic.id]: classic } },
+          {
+            id: "plan",
+            name: "Subscription",
+            models: {
+              [classic.id]: classic,
+              "series-v2": { id: "series-v2", name: "Plus", time: { released: T0 - 86_400_000 } },
+              "series-v3": { id: "series-v3", name: "Pro", time: { released: T0 } },
+            },
+          },
+        ],
+      },
+      integrations: [{ id: "openrouter", name: "OpenRouter", methods: [{ type: "key" }], connections: [] }],
+      onPrompt: (input) => void sent.push(input.body),
+    })
+
+    const control = page.locator('[data-action="composer-model"]')
+    await expect(control).toContainText("Classic")
+    await control.tap()
+    const drawer = page.getByRole("dialog", { name: "Select model" })
+    const plan = drawer.getByRole("button", { name: "Subscription", exact: true })
+    await expect(plan).toContainText("3 models")
+    await expect(drawer.getByRole("button", { name: "Direct" })).toContainText("1 model")
+    await expect(drawer.getByRole("button", { name: "OpenRouter" })).toHaveCount(0)
+    const search = drawer.getByRole("searchbox")
+    const rows = drawer.locator("button[aria-pressed]")
+    await search.fill("subscription")
+    await expect(rows).toHaveText([/Classic.*Subscription/, /Plus.*Subscription/, /Pro.*Subscription/])
+    await search.fill("Classic")
+    await expect(rows).toHaveCount(2)
+    await search.clear()
+    await plan.tap()
+    await expect(rows).toHaveText(["Classic", "Plus", "Pro"])
+    await search.fill("series-v1")
+    await expect(rows).toHaveText(["Classic"])
+    await rows.tap()
+    await expect(drawer).toBeHidden()
+    await view.editor.fill("Use my subscription")
+
+    const switched = page.waitForRequest(
+      (request) =>
+        request.method() === "POST" && new URL(request.url()).pathname === `/api/session/${view.session.id}/model`,
+    )
+
+    await page.locator('[data-action="composer-submit"]').tap()
+    expect((await switched).postDataJSON()).toEqual({ model: { providerID: "plan", id: classic.id } })
+    await expect.poll(() => sent).toEqual([expect.objectContaining({ text: "Use my subscription" })])
+  })
+
   test("selects, removes, and sends a file attachment from the touch composer", async ({ page }) => {
     const writes: { path: string; directory: string; body: string }[] = []
     const prompts: Parameters<NonNullable<MockServerConfig["onPrompt"]>>[0]["body"][] = []
