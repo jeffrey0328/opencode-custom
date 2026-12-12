@@ -192,7 +192,7 @@ function ComposerModelControl(props: {
         <Icon name="phone-spark" class="size-4 shrink-0" />
       </Show>
       <span class="flex min-w-0 flex-1 whitespace-nowrap leading-4">
-        <Show when={props.label.provider && !mobile()}>
+        <Show when={!mobile() && props.label.provider}>
           {(name) => (
             <>
               <bdi class="min-w-0 shrink-[2] truncate text-v2-text-text-faint">{name()}</bdi>

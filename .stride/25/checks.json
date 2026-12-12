@@ -1,0 +1,14 @@
+{
+  "task_id": 475,
+  "cwd": "../../packages/app",
+  "criteria_ids": [1647, 1648, 1649],
+  "checks": [
+    {
+      "type": "command",
+      "name": "手机完整目录、搜索、选中后发送、思考设置及电脑模型筛选",
+      "run": "bun run test:e2e:built -- e2e/regression/composer.spec.ts -g \"phone composer|free models in the model picker|a managed composer label|a catalog refresh\" --workers=4 --retries=0",
+      "timeout_sec": 420,
+      "criteria": [1647, 1648, 1649]
+    }
+  ]
+}

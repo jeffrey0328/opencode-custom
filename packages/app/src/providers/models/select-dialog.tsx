@@ -196,7 +196,8 @@ function ModelDrawer(props: {
 
   const picker = createModelSelectorController({
     model: selection,
-    provider: activeProvider,
+    provider: () => props.provider ?? activeProvider(),
+    catalog: "available",
     onSelect: () => undefined,
   })
 
@@ -430,6 +431,7 @@ function ModelDrawer(props: {
 function createModelSelectorController(input: {
   provider: () => string | undefined
   model?: ModelState
+  catalog?: "available" | "visible"
   onSelect: () => void
 }) {
   const model = input.model ?? useLocal().model
@@ -437,21 +439,23 @@ function createModelSelectorController(input: {
   const inProvider = (item: ModelItem) => !input.provider() || item.provider.id === input.provider()
   const current = () => model.standard?.() ?? model.current()
 
-  const allModels = createMemo(() =>
-    model
-      .list()
-      .filter((item) => visible(item) && inProvider(item))
-      .toSorted((a, b) => a.name.localeCompare(b.name)),
-  )
+  const all = createMemo(() => model.list().filter(inProvider))
+
+  const sorted = createMemo(() => {
+    // The phone has its own visibility preferences, not those of the connected computer.
+    const items = input.catalog === "available" ? all() : all().filter(visible)
+
+    return items.toSorted((a, b) => a.name.localeCompare(b.name))
+  })
 
   return {
-    all: () => model.list().filter(inProvider),
+    all,
     models: (search: string) => {
       const query = search.trim()
 
-      if (!query) return allModels()
+      if (!query) return sorted()
 
-      return allModels().filter((item) => matchesModelSearch(query, [item.name, item.id, item.provider.name]))
+      return sorted().filter((item) => matchesModelSearch(query, [item.name, item.id, item.provider.name]))
     },
     groups: (models: ModelItem[]) =>
       [...Map.groupBy(models, (item) => item.provider.id)]
