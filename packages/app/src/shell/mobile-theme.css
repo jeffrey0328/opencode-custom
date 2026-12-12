@@ -29,6 +29,139 @@
 
 /* The phone shell fills the screen edge to edge; the desktop shell's hairline inset does not apply. */
 @media (max-width: 767px) {
+  [data-component="new-session"]:has(.phone-draft) {
+    border-radius: 0;
+    box-shadow: none;
+    background: var(--phone-bg);
+  }
+
+  .phone-draft {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 8px 12px 10px;
+    color: var(--phone-fg);
+    font-size: var(--phone-font-size);
+    line-height: 1.5;
+  }
+
+  .phone-draft [data-action="prompt-project"],
+  .phone-projects button {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    gap: 12px;
+    min-height: 52px;
+    padding: 6px 12px;
+    border-radius: 12px;
+  }
+
+  .phone-projects {
+    position: absolute;
+    z-index: 31;
+    bottom: calc(100% + 6px);
+    width: 100%;
+    border-radius: 18px;
+    background: var(--phone-primary);
+    box-shadow: 0 12px 32px rgb(0 0 0 / 20%);
+  }
+
+  .phone-projects [aria-pressed="true"] {
+    background: var(--phone-surface-2);
+  }
+
+  [data-phone-editor="voice"] {
+    height: auto;
+
+    > form {
+      display: none;
+    }
+  }
+
+  [data-phone-editor="text"] {
+    height: auto;
+    gap: 2px;
+    padding: 4px;
+    border-radius: 22px;
+    background: var(--phone-primary);
+    border: 1px solid var(--phone-line);
+
+    &:focus-within {
+      border-color: var(--phone-accent);
+    }
+
+    > form {
+      background: transparent;
+      border: none;
+      box-shadow: none;
+    }
+
+    [data-component="composer-scroll"] {
+      max-height: 120px;
+    }
+
+    [data-component="composer-editor"],
+    [data-component="composer-editor"] + div {
+      padding: 10px 12px 4px;
+      min-height: 35px;
+      font-size: var(--phone-font-size);
+      line-height: 1.4;
+    }
+
+    [data-slot="composer-touch-bar"] {
+      gap: 2px;
+      height: auto;
+      min-height: 44px;
+      padding: 0;
+      border: 0;
+      margin: 0;
+      background: transparent;
+
+      > div.flex-1 {
+        display: none;
+      }
+
+      > [data-action="composer-attach-file"] {
+        margin-inline-end: auto;
+      }
+
+      [data-action="composer-model"] {
+        font-size: calc(var(--phone-font-size) * 0.8);
+        color: var(--phone-muted);
+        gap: 4px;
+        height: auto !important;
+        min-height: 36px;
+        max-width: 100%;
+        padding-inline: 8px;
+      }
+
+      > :where([data-action="composer-attach-file"], [data-action="composer-voice"], [data-action="composer-submit"]) {
+        flex: none;
+        width: 44px;
+        height: 44px;
+        padding: 0;
+        color: var(--phone-muted);
+        border-radius: 50%;
+      }
+
+      > [data-action="composer-submit"] {
+        border: none;
+        box-shadow: none;
+        background: var(--phone-accent);
+        color: var(--phone-on-accent);
+        font-size: 0;
+        gap: 0;
+      }
+
+      > [data-action="composer-submit"]:disabled {
+        background: var(--phone-surface-2);
+        color: var(--phone-muted);
+        opacity: 1;
+      }
+    }
+  }
+
   #root {
     padding: 0;
   }

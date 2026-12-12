@@ -53,7 +53,7 @@ bun run ship --notes-file <release-notes.md>
 
 For local development, `bun run publish:local` writes the installer and `latest.yml` to `%LOCALAPPDATA%\ai.opencode.desktop\local-updates` with a `-local.<timestamp>` version. It is never shipped.
 
-At startup the app picks its update source in this order: the site URL in `update-feed-url`, then the read-only token in `update-github-token` (reads this repository's private releases), then the local update directory. These files live in `%LOCALAPPDATA%\ai.opencode.desktop`, are kept separate, and are not shipped with the installer.
+Windows releases use the self-hosted site in the packaged `app-update.yml`. Publishing verifies that this URL matches the upload site. Only `-local.<timestamp>` development builds read `%LOCALAPPDATA%\ai.opencode.desktop\update-feed-url`, falling back to the local update directory if the file contains no valid HTTPS URL. Neither build checks GitHub for updates.
 
 Root `bun run pack` is for upstream npm packages, not how this repository ships the desktop app.
 

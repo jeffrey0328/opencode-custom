@@ -1,18 +1,22 @@
 import { Button } from "@opencode/ui/button"
 import { Icon } from "@opencode/ui/icon"
+import { Loader } from "@opencode/ui/loader"
 import { Switch } from "@opencode/ui/switch"
 import { createStore } from "solid-js/store"
-import { For, Show, onCleanup, onMount } from "solid-js"
+import { createEffect, createMemo, createSignal, For, Show, onCleanup, onMount } from "solid-js"
 import { useLanguage } from "@/runtime/i18n/language"
-import { transcript, speechErrorMessageKey, transitionVoice, voiceText, type VoiceState } from "./machine"
+import { phoneHub } from "@/runtime/platform/phone-hub"
+import { relayDictation } from "./relay"
+import { transcript, speechErrorMessageKey, transitionVoice, voiceCapture, voiceText, type VoiceState } from "./machine"
 import "./phone-voice.css"
 
 export interface PhoneVoiceProps {
   context: string
   onClose: () => void
-  onInsert: (text: string) => void
-  onSend: (text: string) => void
+  onInsert: (result: VoiceReview) => void
 }
+
+export type VoiceReview = Extract<VoiceState, { status: "review" }>
 
 type SpeechAlternative = { transcript: string }
 
@@ -41,22 +45,73 @@ type SpeechWindow = Window & {
 
 export function PhoneVoice(props: PhoneVoiceProps) {
   const language = useLanguage()
-  const [store, setStore] = createStore<{ state: VoiceState }>({ state: { status: "idle" } })
-  let recognition: SpeechRecognitionLike | undefined
+  const [state, setState] = createSignal<VoiceState>({ status: "idle" })
+  const status = createMemo(() => state().status)
+  const capture = createMemo(() => voiceCapture(state()))
 
-  function dispatch(event: Parameters<typeof transitionVoice>[1]) {
-    setStore("state", transitionVoice(store.state, event))
+  const error = () => {
+    const current = state()
+
+    return current.status === "error" && current.message
   }
 
-  function stop() {
+  let recognition: Pick<SpeechRecognitionLike, "stop" | "abort"> | undefined
+  let wave: HTMLDivElement | undefined
+
+  function dispatch(event: Parameters<typeof transitionVoice>[1]) {
+    const next = setState((current) => transitionVoice(current, event))
+
+    if (event.type === "finished" && next.status === "review") props.onInsert(next)
+  }
+
+  function release() {
     const current = recognition
 
     recognition = undefined
     current?.abort()
-    dispatch({ type: "reset" })
+  }
+
+  function failed(reason: string) {
+    release()
+    dispatch({ type: "failed", message: language.t(speechErrorMessageKey(reason)) })
+  }
+
+  function complete(empty = language.t("phoneVoice.error.noSpeech")) {
+    release()
+    dispatch({ type: "finished", empty })
   }
 
   function start() {
+    dispatch({ type: "connect" })
+
+    if (phoneHub) {
+      if (!navigator.mediaDevices?.getUserMedia || !window.AudioContext) return failed("audio-capture")
+
+      try {
+        recognition = relayDictation({
+          ready: () => dispatch({ type: "started" }),
+          level: (value) => wave?.style.setProperty("--voice-level", String(value)),
+          result: (text, final) => {
+            if (!final) return dispatch({ type: "result", tokens: [], interim: text })
+
+            if (text) {
+              const previous = capture()?.interim
+              const choices = previous && previous.length === text.length ? [previous] : []
+              const tokens = transcript(text, choices, props.context, readEnabled())
+              dispatch({ type: "result", tokens, interim: "" })
+            }
+
+            complete()
+          },
+          error: failed,
+        })
+      } catch {
+        failed("audio-capture")
+      }
+
+      return
+    }
+
     // SAFETY: Chromium exposes these optional browser-native constructors on the window object.
     const Speech = (window as SpeechWindow).SpeechRecognition ?? (window as SpeechWindow).webkitSpeechRecognition
 
@@ -101,18 +156,13 @@ export function PhoneVoice(props: PhoneVoiceProps) {
     instance.onerror = (event) => {
       if (recognition !== instance) return
 
-      dispatch({ type: "failed", message: language.t(speechErrorMessageKey(event.error)) })
+      failed(event.error)
     }
 
     instance.onend = () => {
       if (recognition !== instance) return
 
-      if (store.state.status === "listening") {
-        if (voiceText(store.state.tokens).trim()) dispatch({ type: "finished" })
-        else dispatch({ type: "failed", message: language.t("phoneVoice.error.noSpeech") })
-      }
-
-      recognition = undefined
+      complete()
     }
 
     try {
@@ -124,79 +174,70 @@ export function PhoneVoice(props: PhoneVoiceProps) {
   }
 
   function finish() {
+    if (status() !== "listening") return
+    dispatch({ type: "finish" })
     recognition?.stop()
   }
 
-  function submit(send: boolean) {
-    if (store.state.status !== "review") return
-    const text = voiceText(store.state.tokens).trim()
+  createEffect(() => {
+    const phase = status()
 
-    if (text) (send ? props.onSend : props.onInsert)(text)
-    stop()
-  }
+    if (phase === "connecting" || phase === "listening" || phase === "finishing") {
+      const duration = { connecting: 12_000, listening: 180_000, finishing: 5_000 }
+
+      const timer = setTimeout(() => {
+        if (phase === "connecting") return failed("network")
+
+        if (phase === "listening") return finish()
+        complete(language.t("phoneVoice.error.network"))
+      }, duration[phase])
+
+      onCleanup(() => clearTimeout(timer))
+    }
+  })
 
   onMount(start)
-  onCleanup(stop)
+  onCleanup(release)
 
   return (
     <section class="phone-voice" aria-label={language.t("phoneVoice.input")}>
-      <Show when={store.state.status === "idle"}>
-        <p class="phone-voice-hint">{language.t("phoneVoice.startHint")}</p>
-        <Button onClick={start} aria-label={language.t("phoneVoice.start")}>
-          <Icon name="outline-audio" />
-          {language.t("phoneVoice.start")}
-        </Button>
-      </Show>
-      <Show when={store.state.status === "listening"}>
-        <p class="phone-voice-transcript" aria-live="polite">
-          {store.state.status === "listening" && `${voiceText(store.state.tokens)}${store.state.interim}`}
+      <Show when={status() === "connecting" || capture()}>
+        <p class="phone-voice-transcript" data-scrollable aria-live="polite">
+          {voiceText(capture()?.tokens ?? [])}
+          {capture()?.interim}
           <span class="phone-voice-caret" />
         </p>
-        <div class="phone-voice-actions">
-          <Button variant="neutral" onClick={props.onClose}>
-            {language.t("phoneVoice.cancel")}
-          </Button>
-          <Button variant="contrast" onClick={finish}>
-            {language.t("phoneVoice.finish")}
-          </Button>
-        </div>
-      </Show>
-      <Show when={store.state.status === "review"}>
-        <p class="phone-voice-transcript" aria-label={language.t("phoneVoice.result")}>
-          {store.state.status === "review" && (
-            <For each={store.state.tokens}>
-              {(token, index) =>
-                token.corrected && !token.reverted ? (
-                  <button
-                    class="phone-voice-correction"
-                    type="button"
-                    aria-label={language.t("phoneVoice.revert", { corrected: token.text, original: token.raw })}
-                    onClick={() => dispatch({ type: "revert", index: index() })}
-                  >
-                    {token.text}
-                  </button>
-                ) : (
-                  <span>{token.text}</span>
-                )
-              }
+        <Show when={status() === "listening"} fallback={<Loader class="size-6 self-center" />}>
+          <div ref={wave} class="phone-voice-wave" data-live={phoneHub} aria-hidden="true">
+            <For each={Array.from({ length: 28 }, (_, index) => index)}>
+              {(index) => (
+                <i style={{ "animation-delay": `${index * 0.07}s`, "--bar-height": `${10 + ((index * 7) % 21)}px` }} />
+              )}
             </For>
-          )}
-        </p>
-        <p class="phone-voice-help">{language.t("phoneVoice.correctionHint")}</p>
+          </div>
+        </Show>
         <div class="phone-voice-actions">
-          <Button variant="neutral" onClick={props.onClose}>
-            {language.t("phoneVoice.discard")}
-          </Button>
-          <Button variant="neutral" onClick={() => submit(false)}>
-            {language.t("phoneVoice.insert")}
-          </Button>
-          <Button variant="contrast" onClick={() => submit(true)}>
-            {language.t("phoneVoice.send")}
-          </Button>
+          <button
+            class="phone-voice-button"
+            type="button"
+            onClick={props.onClose}
+            aria-label={language.t("phoneVoice.cancel")}
+          >
+            <Icon name="close" />
+          </button>
+          <button
+            class="phone-voice-button phone-voice-button-primary"
+            type="button"
+            onClick={finish}
+            disabled={status() !== "listening"}
+            aria-label={language.t("phoneVoice.finish")}
+          >
+            <Icon name="check" />
+          </button>
         </div>
       </Show>
-      <Show when={store.state.status === "error"}>
-        <p class="phone-voice-error">{store.state.status === "error" && store.state.message}</p>
+      <Show when={error()}>
+        <p class="phone-voice-error">{error()}</p>
         <div class="phone-voice-actions">
           <Button variant="neutral" onClick={props.onClose}>
             {language.t("phoneVoice.close")}
@@ -207,6 +248,39 @@ export function PhoneVoice(props: PhoneVoiceProps) {
         </div>
       </Show>
     </section>
+  )
+}
+
+export function VoiceCorrections(props: { result: VoiceReview; onChange: (result: VoiceReview) => void }) {
+  const language = useLanguage()
+
+  return (
+    <div
+      class="phone-voice-corrections"
+      data-scrollable
+      aria-label={language.t("phoneVoice.correctionHint")}
+      role="group"
+    >
+      <For each={props.result.tokens}>
+        {(token, index) => (
+          <Show when={token.corrected && !token.reverted}>
+            <button
+              class="phone-voice-correction"
+              type="button"
+              aria-label={language.t("phoneVoice.revert", { corrected: token.text, original: token.raw })}
+              onClick={() => {
+                const next = transitionVoice(props.result, { type: "revert", index: index() })
+
+                if (next.status === "review") props.onChange(next)
+              }}
+            >
+              <Icon name="outline-undo" size="small" />
+              {token.text}
+            </button>
+          </Show>
+        )}
+      </For>
+    </div>
   )
 }
 

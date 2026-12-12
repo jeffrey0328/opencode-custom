@@ -57,7 +57,7 @@ export default {
     remoteAccess: true,
     keepScreenActive: false,
     response: "Normal",
-    codeLifetimeSeconds: 300,
+    codeLifetimeSeconds: 120,
   } satisfies Args,
   argTypes: {
     mainProcess: { control: "select", options: ["active", "pending", "inactive"] satisfies Args["mainProcess"][] },
@@ -68,16 +68,16 @@ export default {
     docs: {
       description: {
         component:
-          "Desktop Pairing settings. Change a switch or open Pair device to exercise setup, refresh, copy and retry using local fixtures.",
+          "Connect phone settings. Choose Show QR code to exercise setup, refresh, copy and retry using local fixtures.",
       },
     },
   },
 }
 
-/** Remote access is on, so Pair device shows the QR code at once. */
+/** Phone access is on, so the QR code appears at once. */
 export const RemoteOn = state()
 
-/** The first pairing turns remote access on, then shows the QR code once the tunnel connects. */
+/** The first pairing turns phone access on, then shows the QR code once the relay connects. */
 export const FirstPairing = state({ remoteAccess: false })
 
 /** Remote access cannot be turned on, so the dialog offers to try again. */

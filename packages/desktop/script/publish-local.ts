@@ -22,7 +22,7 @@ try {
     ? Number(/^version: \d+\.\d+\.\d+-local\.(\d+)\s*$/m.exec(await previous.text())?.[1] ?? 0)
     : 0
 
-  const release = await buildRelease(previousBuild)
+  const release = await buildRelease({ previousBuild })
 
   try {
     // Publish the immutable installer first. The updater only sees the new version after the manifest moves.

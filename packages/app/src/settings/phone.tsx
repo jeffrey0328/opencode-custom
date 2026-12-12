@@ -1,5 +1,5 @@
 import { createMediaQuery } from "@solid-primitives/media"
-import { For, Show } from "solid-js"
+import { createEffect, createSignal, For, onCleanup, Show } from "solid-js"
 import { Icon } from "@opencode/ui/icon"
 import { useLanguage } from "@/runtime/i18n/language"
 import { ServerConnection, useServers } from "@/runtime/server/registry"
@@ -11,12 +11,16 @@ import { phoneHub } from "@/runtime/platform/phone-hub"
 import { VoiceSettings } from "@/phone-voice"
 import { createAppearanceSettingsController } from "@/settings/general/controllers"
 import { phoneAppearanceCopy } from "@/settings/appearance/phone-copy"
+import { PhonePalette } from "@/settings/appearance/phone-palette"
+import { active, closed, preview, transition } from "@/settings/appearance/phone-palette-machine"
 import "@/shell/mobile-theme.css"
+import "./phone-settings.css"
 
 const sectionHead =
-  "flex min-h-6 items-center justify-between px-1.5 text-[0.87em] [font-weight:600] text-[color:var(--phone-muted)]"
+  "mb-[-10px] flex min-h-6 items-center justify-between px-1.5 text-[0.87em] [font-weight:600] text-[color:var(--phone-muted)]"
 
-const card = "overflow-hidden rounded-[14px] border border-[color:var(--phone-line)] bg-[color:var(--phone-primary)]"
+const card =
+  "phone-settings-card shrink-0 overflow-hidden rounded-[14px] border border-[color:var(--phone-line)] bg-[color:var(--phone-primary)]"
 
 const row = "flex min-h-[56px] w-full items-center gap-3 px-3.5 py-1.5 text-start"
 
@@ -34,29 +38,29 @@ const colorOptions = [
   {
     key: "primary" as const,
     label: phoneAppearanceCopy.color.primary,
-    icon: "phone-monitor" as const,
-    previewBackground: "var(--phone-primary)",
+    icon: "phone-layers" as const,
+    token: "--phone-primary",
     previewColor: "var(--phone-fg)",
   },
   {
     key: "background" as const,
     label: phoneAppearanceCopy.color.background,
-    icon: "phone-sun" as const,
-    previewBackground: "var(--phone-bg)",
+    icon: "phone-droplet" as const,
+    token: "--phone-bg",
     previewColor: "var(--phone-fg)",
   },
   {
     key: "accent" as const,
     label: phoneAppearanceCopy.color.accent,
     icon: "phone-spark" as const,
-    previewBackground: "var(--phone-accent)",
+    token: "--phone-accent",
     previewColor: "var(--phone-on-accent)",
   },
   {
     key: "warning" as const,
     label: phoneAppearanceCopy.color.warning,
     icon: "phone-bell" as const,
-    previewBackground: "var(--phone-warn)",
+    token: "--phone-warn",
     previewColor: "var(--phone-on-warn)",
   },
 ]
@@ -71,12 +75,25 @@ const fontSizeOptions = [
  * The phone's Settings page, as the approved prototype draws it: cards with small headings. Each card's rows come from
  * the task that owns it; a card whose feature is not built yet says so.
  */
-export function PhoneSettings() {
+export function PhoneSettings(props: { onAddDevice: () => void }) {
   const language = useLanguage()
   const servers = useServers()
   const global = useGlobal()
   const appearance = createAppearanceSettingsController()
   const prefersDark = createMediaQuery("(prefers-color-scheme: dark)")
+  const [picker, setPicker] = createSignal(closed)
+  const dispatch = (event: Parameters<typeof transition>[1]) => setPicker((state) => transition(state, event))
+
+  // Preview on the whole phone, but only write settings when the gesture finishes.
+  createEffect(() => {
+    const color = preview(picker())
+    const option = colorOptions.find((item) => item.key === active(picker()))
+
+    if (!color || !option) return
+    const style = document.documentElement.style
+    style.setProperty(option.token, color)
+    onCleanup(() => style.removeProperty(option.token))
+  })
 
   const scheme = () => {
     const current = appearance.scheme.current()
@@ -90,11 +107,11 @@ export function PhoneSettings() {
     <div
       data-scrollable
       data-slot="phone-settings"
-      class="flex min-h-0 w-full flex-1 flex-col gap-4 overflow-y-auto px-8 pb-6 pt-6 text-[length:var(--phone-font-size)] leading-[1.5] text-[color:var(--phone-fg)]"
+      class="phone-settings flex min-h-0 w-full flex-1 flex-col gap-4 overflow-y-auto px-4 pb-6 pt-2 text-[length:var(--phone-font-size)] leading-[1.5] text-[color:var(--phone-fg)]"
     >
-      <div class={sectionHead}>{language.t("settings.phone.devices")}</div>
-      <div class={card}>
-        <Show when={!phoneHub} fallback={<HubDevices />}>
+      <Show when={!phoneHub} fallback={<HubDevices onAdd={props.onAddDevice} />}>
+        <div class={sectionHead}>{language.t("settings.phone.devices")}</div>
+        <div class={card}>
           <Show
             when={servers.visible.length > 0}
             fallback={
@@ -142,8 +159,8 @@ export function PhoneSettings() {
               }}
             </For>
           </Show>
-        </Show>
-      </div>
+        </div>
+      </Show>
 
       <div class={sectionHead}>{language.t("settings.phone.appearance")}</div>
       <div class={card}>
@@ -159,7 +176,10 @@ export function PhoneSettings() {
               class={segmentButton}
               aria-pressed={scheme() === "light"}
               aria-label={language.t("theme.scheme.light")}
-              onClick={() => appearance.scheme.select("light")}
+              onClick={() => {
+                dispatch({ type: "close" })
+                appearance.scheme.select("light")
+              }}
             >
               <Icon name="phone-sun" class="size-5" />
             </button>
@@ -169,36 +189,76 @@ export function PhoneSettings() {
               class={segmentButton}
               aria-pressed={scheme() === "dark"}
               aria-label={language.t("theme.scheme.dark")}
-              onClick={() => appearance.scheme.select("dark")}
+              onClick={() => {
+                dispatch({ type: "close" })
+                appearance.scheme.select("dark")
+              }}
             >
               <Icon name="phone-moon" class="size-5" />
             </button>
           </div>
         </div>
         <For each={colorOptions}>
-          {(option) => (
-            <div class={row}>
-              <span class={rowIcon}>
-                <Icon name={option.icon} class="size-[22px]" />
-              </span>
-              <span class="min-w-0 flex-1">{option.label}</span>
-              <input
-                type="color"
-                data-action={`phone-color-${option.key}`}
-                class="size-10 cursor-pointer rounded-full border-0 bg-transparent p-1"
-                value={appearance.phoneColors.current()[option.key]}
-                aria-label={option.label}
-                onInput={(event) => appearance.phoneColors.select(option.key, event.currentTarget.value)}
-              />
-            </div>
-          )}
+          {(option) => {
+            const current = () => appearance.phoneColors.current()[option.key]
+            const expanded = () => active(picker()) === option.key
+            let button: HTMLButtonElement | undefined
+
+            return (
+              <div
+                onKeyDown={(event) => {
+                  if (event.key !== "Escape" || !expanded()) return
+                  event.preventDefault()
+                  dispatch({ type: "close" })
+                  button?.focus({ preventScroll: true })
+                }}
+              >
+                <button
+                  ref={button}
+                  type="button"
+                  class={row}
+                  data-action={`phone-color-${option.key}`}
+                  aria-expanded={expanded()}
+                  onClick={() => dispatch({ type: "toggle", key: option.key })}
+                >
+                  <span class={rowIcon}>
+                    <Icon name={option.icon} class="size-[22px]" />
+                  </span>
+                  <span class="min-w-0 flex-1">
+                    {option.label}
+                    <small class="block text-[0.8em] leading-[1.3] text-[color:var(--phone-muted)]">
+                      {((expanded() && preview(picker())) || current()).toUpperCase()}
+                    </small>
+                  </span>
+                  <span class="phone-color-picker">
+                    <span style={{ background: `var(${option.token})` }} />
+                  </span>
+                </button>
+                <Show when={expanded() && scheme()} keyed>
+                  {(mode) => (
+                    <PhonePalette
+                      color={current()}
+                      surface={option.key === "primary" || option.key === "background"}
+                      scheme={mode}
+                      onPreview={(color) => dispatch({ type: "preview", color })}
+                      onCancel={() => dispatch({ type: "finish" })}
+                      onSelect={(value) => {
+                        appearance.phoneColors.select(option.key, value)
+                        dispatch({ type: "finish" })
+                      }}
+                    />
+                  )}
+                </Show>
+              </div>
+            )
+          }}
         </For>
         <div class="flex flex-wrap gap-2 px-3.5 py-3" aria-label={phoneAppearanceCopy.color.preview}>
           <For each={colorOptions}>
             {(option) => (
               <span
                 class="rounded-full border border-[color:var(--phone-line)] px-3 py-1 text-xs"
-                style={{ background: option.previewBackground, color: option.previewColor }}
+                style={{ background: `var(${option.token})`, color: option.previewColor }}
               >
                 {option.label}
               </span>
@@ -209,7 +269,10 @@ export function PhoneSettings() {
           type="button"
           data-action="phone-colors-reset"
           class={`${row} text-[color:var(--phone-accent)]`}
-          onClick={() => appearance.phoneColors.reset()}
+          onClick={() => {
+            dispatch({ type: "close" })
+            appearance.phoneColors.reset()
+          }}
         >
           <span class={rowIcon}>
             <Icon name="phone-rotate" class="size-[22px]" />

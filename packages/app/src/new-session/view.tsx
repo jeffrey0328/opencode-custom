@@ -1,10 +1,23 @@
 import { Tooltip } from "@opencode/ui/tooltip"
+import { MenuScroll } from "@opencode/ui/menu-scroll"
 import { Icon } from "@opencode/ui/icon"
 import { Keybind } from "@opencode/ui/keybind"
 import { useCommand } from "@/shell/commands/command"
-import { Match, Show, Switch, createComputed, createMemo, createSignal, onCleanup, untrack, type JSX } from "solid-js"
+import {
+  For,
+  Match,
+  Show,
+  Switch,
+  createComputed,
+  createMemo,
+  createSignal,
+  onCleanup,
+  untrack,
+  type JSX,
+} from "solid-js"
 import { createStore } from "solid-js/store"
 import { createResizeObserver } from "@solid-primitives/resize-observer"
+import { createMediaQuery } from "@solid-primitives/media"
 import {
   displayName,
   getProjectAvatarGenerated,
@@ -68,6 +81,7 @@ export function NewSessionView(props: {
   )
 
   const settings = useSettings()
+  const phone = createMediaQuery("(max-width: 767px)")
 
   const [wordmark, setWordmark] = createSignal(createWordmarkState(false))
   const [logo, setLogo] = createSignal<HTMLDivElement>()
@@ -111,63 +125,127 @@ export function NewSessionView(props: {
             {props.reviewToggle}
           </div>
         </Show>
-        <div class="absolute inset-x-0 top-[25.375%] flex justify-center px-6">
-          <div class={NEW_SESSION_CONTENT_WIDTH}>
-            <NewSessionWordmark
-              ref={setLogo}
-              state={wordmark}
-              onEvent={dispatchWordmark}
-              play
-              sound={settings.sounds.interfaceEnabled}
-            />
-            <div class="mt-8 flex flex-col gap-3">
-              <div data-slot="new-session-composer" class="flex flex-col gap-1">
-                <div class="relative z-10">
-                  <Composer model={props.composer} />
+        <Show when={!phone()} fallback={<PhoneDraft project={props.project} composer={props.composer} />}>
+          <div class="absolute inset-x-0 top-[25.375%] flex justify-center px-6">
+            <div class={NEW_SESSION_CONTENT_WIDTH}>
+              <NewSessionWordmark
+                ref={setLogo}
+                state={wordmark}
+                onEvent={dispatchWordmark}
+                play
+                sound={settings.sounds.interfaceEnabled}
+              />
+              <div class="mt-8 flex flex-col gap-3">
+                <div data-slot="new-session-composer" class="flex flex-col gap-1">
+                  <div class="relative z-10">
+                    <Composer model={props.composer} />
+                  </div>
+                  <Show when={props.project.selected()}>
+                    {(project) => (
+                      <NewSessionLocation
+                        project={project()}
+                        workspace={props.workspace}
+                        onDone={props.composer.restoreFocus}
+                        onboarding={onboardingReady() && !onboarding.used && props.workspace.bar.visible()}
+                        onProjects={() => location()}
+                        onWorktree={project().id && project().vcs === "git" ? () => location(project()) : undefined}
+                      />
+                    )}
+                  </Show>
                 </div>
-                <Show when={props.project.selected()}>
-                  {(project) => (
-                    <NewSessionLocation
-                      project={project()}
-                      workspace={props.workspace}
-                      onDone={props.composer.restoreFocus}
-                      onboarding={onboardingReady() && !onboarding.used && props.workspace.bar.visible()}
-                      onProjects={() => location()}
-                      onWorktree={project().id && project().vcs === "git" ? () => location(project()) : undefined}
-                    />
-                  )}
+                <Show when={props.project.empty()}>
+                  <PromptProjectAddButton controller={props.project} />
                 </Show>
               </div>
-              <Show when={props.project.empty()}>
-                <PromptProjectAddButton controller={props.project} />
-              </Show>
             </div>
           </div>
-        </div>
-        <Show when={selectPinBoard(wordmark(), logo())}>
-          {(board) => (
-            <NewSessionPinBoard
-              logo={board().logo}
-              sound={settings.sounds.interfaceEnabled}
-              entrance={board().entrance}
-              closing={board().closing}
-              ref={(handle) => dispatchWordmark({ type: "board.mounted", board: handle })}
-            />
-          )}
+          <Show when={selectPinBoard(wordmark(), logo())}>
+            {(board) => (
+              <NewSessionPinBoard
+                logo={board().logo}
+                sound={settings.sounds.interfaceEnabled}
+                entrance={board().entrance}
+                closing={board().closing}
+                ref={(handle) => dispatchWordmark({ type: "board.mounted", board: handle })}
+              />
+            )}
+          </Show>
+          <Show when={selectBrickBreaker(wordmark())}>
+            {(game) => (
+              <NewSessionBrickBreaker
+                panel={panel}
+                board={game().board}
+                ball={game().ball}
+                sound={settings.sounds.interfaceEnabled}
+                onDone={() => dispatchWordmark({ type: "game.done" })}
+              />
+            )}
+          </Show>
+          <NewSessionTips selection={props.composer.model.selection} onDone={props.composer.restoreFocus} />
         </Show>
-        <Show when={selectBrickBreaker(wordmark())}>
-          {(game) => (
-            <NewSessionBrickBreaker
-              panel={panel}
-              board={game().board}
-              ball={game().ball}
-              sound={settings.sounds.interfaceEnabled}
-              onDone={() => dispatchWordmark({ type: "game.done" })}
-            />
-          )}
-        </Show>
-        <NewSessionTips selection={props.composer.model.selection} onDone={props.composer.restoreFocus} />
       </div>
+    </div>
+  )
+}
+
+function PhoneDraft(props: { project: PromptProjectController; composer: ComposerModel }) {
+  const language = useLanguage()
+  const [open, setOpen] = createSignal(false)
+
+  const project = (item: PromptProject) => (
+    <>
+      <Icon name="phone-folder" class="size-[22px] shrink-0 text-[color:var(--phone-muted)]" />
+      <span class="min-w-0 flex-1 text-start">
+        <span class="block truncate font-semibold">{displayName(item)}</span>
+        <span class="block truncate text-[0.8em] text-[color:var(--phone-muted)]">{item.worktree}</span>
+      </span>
+    </>
+  )
+
+  return (
+    <div
+      class="phone-draft"
+      onKeyDown={(event) => {
+        if (event.key === "Escape") setOpen(false)
+      }}
+    >
+      <div class="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 overflow-hidden text-[color:var(--phone-muted)]">
+        <Icon name="phone-message" class="size-10 shrink-0" />
+        <span>{language.t("phone.draft.hint")}</span>
+      </div>
+      <Show when={props.project.selected()} fallback={<PromptProjectAddButton controller={props.project} />}>
+        {(selected) => (
+          <div class="relative mb-2">
+            <button type="button" data-action="prompt-project" aria-expanded={open()} onClick={() => setOpen(!open())}>
+              {project(selected())}
+              <Icon name="phone-chevron-up" class="size-4 text-[color:var(--phone-muted)]" />
+            </button>
+            <Show when={open()}>
+              <div class="fixed inset-0 z-30 bg-black/18" onClick={() => setOpen(false)} />
+              <MenuScroll class="phone-projects" viewportClass="max-h-[45dvh] p-1.5">
+                <For each={props.project.projects().filter((item) => item.server?.key === selected().server?.key)}>
+                  {(item) => (
+                    <button
+                      type="button"
+                      aria-pressed={props.project.isSelected(item)}
+                      onClick={() => {
+                        setOpen(false)
+                        props.project.select(item)
+                      }}
+                    >
+                      {project(item)}
+                      <Show when={props.project.isSelected(item)}>
+                        <Icon name="phone-check" class="size-5 text-[color:var(--phone-accent)]" />
+                      </Show>
+                    </button>
+                  )}
+                </For>
+              </MenuScroll>
+            </Show>
+          </div>
+        )}
+      </Show>
+      <Composer model={props.composer} />
     </div>
   )
 }

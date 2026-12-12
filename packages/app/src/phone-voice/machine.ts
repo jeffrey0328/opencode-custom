@@ -7,14 +7,17 @@ export type VoiceToken = {
 
 export type VoiceState =
   | { status: "idle" }
-  | { status: "listening"; tokens: VoiceToken[]; interim: string }
+  | { status: "connecting" }
+  | { status: "listening" | "finishing"; tokens: VoiceToken[]; interim: string }
   | { status: "review"; tokens: VoiceToken[] }
   | { status: "error"; message: string }
 
 export type VoiceEvent =
+  | { type: "connect" }
   | { type: "started" }
+  | { type: "finish" }
   | { type: "result"; tokens: VoiceToken[]; interim: string }
-  | { type: "finished" }
+  | { type: "finished"; empty: string }
   | { type: "failed"; message: string }
   | { type: "revert"; index: number }
   | { type: "reset" }
@@ -22,16 +25,28 @@ export type VoiceEvent =
 export function transitionVoice(state: VoiceState, event: VoiceEvent): VoiceState {
   if (event.type === "reset") return { status: "idle" }
 
-  if (event.type === "started") return { status: "listening", tokens: [], interim: "" }
+  if (event.type === "connect" && (state.status === "idle" || state.status === "error")) return { status: "connecting" }
 
-  if (event.type === "failed") return { status: "error", message: event.message }
+  if (event.type === "started" && state.status === "connecting") return { status: "listening", tokens: [], interim: "" }
 
-  if (event.type === "result" && state.status === "listening") {
+  if (event.type === "finish" && state.status === "listening") return { ...state, status: "finishing" }
+
+  const recording = state.status === "listening" || state.status === "finishing"
+
+  if (event.type === "failed" && (recording || state.status === "connecting"))
+    return { status: "error", message: event.message }
+
+  if (event.type === "result" && recording) {
     return { ...state, tokens: event.tokens, interim: event.interim }
   }
 
-  if (event.type === "finished" && state.status === "listening") {
-    return { status: "review", tokens: state.tokens }
+  if (event.type === "finished" && recording) {
+    // Some recognizers stop after the last partial result, without ever marking it final.
+    const tokens = state.interim.trim() ? [...state.tokens, ...transcript(state.interim, [], "", false)] : state.tokens
+
+    if (!voiceText(tokens).trim()) return { status: "error", message: event.empty }
+
+    return { status: "review", tokens }
   }
 
   if (event.type === "revert" && state.status === "review") {
@@ -46,6 +61,10 @@ export function transitionVoice(state: VoiceState, event: VoiceEvent): VoiceStat
   }
 
   return state
+}
+
+export function voiceCapture(state: VoiceState) {
+  if (state.status === "listening" || state.status === "finishing") return state
 }
 
 export function contextualCorrection(raw: string, alternatives: string[], context: string, enabled: boolean) {

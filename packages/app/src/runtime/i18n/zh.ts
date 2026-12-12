@@ -11,6 +11,9 @@ export const dict = {
   "model.thinking.custom": "自定义思考强度",
   "model.thinking.label": "思考",
   "model.phone.empty": "这台设备还没有可用模型，请先连接提供商再发送消息。",
+  "phone.draft.title": "新对话",
+  "phone.draft.hint": "在下面输入第一条消息",
+  "phone.composer.placeholder": "说点什么",
   "model.thinking.on": "开启",
   "model.thinking.off": "关闭",
   "titlebar.mobile.back": "返回会话列表",
@@ -226,6 +229,8 @@ export const dict = {
 
   "dialog.model.select.title": "选择模型",
   "dialog.model.search.placeholder": "搜索模型",
+  "dialog.model.provider.count.one": "{{count}} 个模型",
+  "dialog.model.provider.count.other": "{{count}} 个模型",
   "dialog.model.empty": "未找到模型",
   "dialog.model.manage": "管理模型",
   "dialog.model.manage.description": "自定义模型选择器中显示的模型。",

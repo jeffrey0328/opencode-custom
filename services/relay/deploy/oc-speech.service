@@ -1,0 +1,24 @@
+[Unit]
+Description=OpenCode phone speech recognition
+After=oc-relay.service
+
+[Service]
+DynamicUser=yes
+WorkingDirectory=/opt/oc-relay/speech
+Environment=PHONE_ORIGIN=https://agent.jeffrey-hub-private.com
+Environment=OPENBLAS_NUM_THREADS=1
+ExecStart=/opt/oc-relay/speech/venv/bin/python -B server.py
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+RestrictAddressFamilies=AF_INET AF_UNIX
+IPAddressDeny=any
+IPAddressAllow=localhost
+MemoryMax=1G
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target

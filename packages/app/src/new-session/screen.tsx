@@ -1,4 +1,5 @@
 import { createPromptProjectController } from "@/new-session/project/selector"
+import { createMediaQuery } from "@solid-primitives/media"
 import { useNewSessionLocationDialog } from "@/new-session/location/dialog"
 import { useTabs, type DraftTab } from "@/shell/tabs/tabs"
 import { useLayout } from "@/shell/state/layout"
@@ -19,6 +20,7 @@ export default function NewSessionPage(props: { draftId: string }) {
   const [search, setSearch] = useSearchParams<{ draftId?: string; prompt?: string }>()
   const tabs = useTabs()
   const layout = useLayout()
+  const phone = createMediaQuery("(max-width: 767px)")
 
   const draftTab = createMemo(() =>
     tabs.store.find((tab): tab is DraftTab => tab.type === "draft" && tab.draftID === search.draftId),
@@ -102,7 +104,7 @@ export default function NewSessionPage(props: { draftId: string }) {
         return
       }
 
-      model.restoreFocus()
+      if (!phone()) model.restoreFocus()
     }),
   )
   createEffect(() => {

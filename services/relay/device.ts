@@ -20,12 +20,17 @@ export type ConnectOptions = {
   server: string
   username?: string
   password?: string
+  onPair?: (url: string) => void
+  onStatus?: (online: boolean) => void
+  onRequest?: () => void
+  endpoint?: () => { url: string; headers: Readonly<Record<string, string>> } | undefined
   signal?: AbortSignal
 }
 
 export type DeviceConnection = {
   disconnect(): void
   pair(): void
+  online(): boolean
   done: Promise<void>
 }
 
@@ -62,18 +67,24 @@ export function connect(options: ConnectOptions): DeviceConnection {
   return {
     disconnect,
     pair: () => send({ type: "pair" }),
+    online: () => socket?.readyState === WebSocket.OPEN,
     done,
   }
 
   function open() {
     if (stopped) return
-    const current = new WebSocket(socketUrl, {
+    // Bun and Electron's Node runtime support handshake headers beyond the DOM constructor.
+    const Socket = WebSocket as typeof WebSocket & {
+      new (url: URL, init: { headers: { Authorization: string } }): WebSocket
+    }
+    const current = new Socket(socketUrl, {
       headers: { Authorization: `Bearer ${options.accessCode}` },
     })
     socket = current
     current.addEventListener("open", () => {
       if (socket !== current || stopped) return current.close()
       retry = 0
+      if (options.onStatus) return options.onStatus(true)
       console.log("已连接到入口")
     })
     current.addEventListener("message", (event) => {
@@ -86,6 +97,7 @@ export function connect(options: ConnectOptions): DeviceConnection {
       controllers.forEach((controller) => controller.abort())
       controllers.clear()
       retryTimer = setTimeout(open, Math.min(30_000, 500 * 2 ** Math.min(retry++, 6)))
+      if (options.onStatus) return options.onStatus(false)
       console.log("入口连接已断开，正在重连…")
     })
     current.addEventListener("error", () => current.close())
@@ -99,6 +111,7 @@ export function connect(options: ConnectOptions): DeviceConnection {
       return
     }
     if (message.type === "pair" && "url" in message && typeof message.url === "string") {
+      if (options.onPair) return options.onPair(message.url)
       console.log(`配对链接：${message.url}`)
       console.log(renderUnicodeCompact(message.url))
       return
@@ -112,8 +125,11 @@ export function connect(options: ConnectOptions): DeviceConnection {
     const controller = new AbortController()
     controllers.set(message.id, controller)
     try {
-      const url = new URL(message.path, server)
-      if (url.origin !== server.origin || !url.pathname.startsWith("/api/")) throw new Error("request path rejected")
+      const endpoint = options.endpoint?.()
+      if (options.endpoint && !endpoint) throw new Error("local server unavailable")
+      const target = endpoint ? parseLoopbackServer(endpoint.url) : server
+      const url = new URL(message.path, target)
+      if (url.origin !== target.origin || !url.pathname.startsWith("/api/")) throw new Error("request path rejected")
 
       const headers = new Headers()
       for (const [name, value] of Object.entries(message.headers)) {
@@ -128,7 +144,11 @@ export function connect(options: ConnectOptions): DeviceConnection {
           continue
         headers.set(name, value)
       }
-      if (password) headers.set("authorization", `Basic ${Buffer.from(`${username}:${password}`).toString("base64")}`)
+      if (endpoint) {
+        for (const [name, value] of Object.entries(endpoint.headers)) headers.set(name, value)
+      } else if (password)
+        headers.set("authorization", `Basic ${Buffer.from(`${username}:${password}`).toString("base64")}`)
+      headers.set("accept-encoding", "identity")
 
       const response = await fetch(url, {
         method: message.method,
@@ -137,6 +157,7 @@ export function connect(options: ConnectOptions): DeviceConnection {
         redirect: "manual",
         signal: controller.signal,
       })
+      if (response.ok) options.onRequest?.()
       send({
         type: "head",
         id: message.id,

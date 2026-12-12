@@ -24,6 +24,7 @@ import { IconButton } from "@opencode/ui/icon-button"
 import { Loader } from "@opencode/ui/loader"
 import { ProviderModelIcon } from "@/providers/models/provider-group"
 import { usePlatform } from "@/runtime/platform/platform"
+import { useLanguage } from "@/runtime/i18n/language"
 import { useI18n } from "@opencode/ui/context/i18n"
 import { Button } from "@opencode/ui/button"
 import { Keybind } from "@opencode/ui/keybind"
@@ -63,7 +64,8 @@ import { QuoteCommentEditor } from "./quote-comment"
 import { selectQuoteCommentView, type QuoteCommentController } from "../quote-comment-machine"
 import "../attachments/attachments.css"
 import "./editor.css"
-import { PhoneVoice } from "@/phone-voice/phone-voice"
+import { PhoneVoice, VoiceCorrections, type VoiceReview } from "@/phone-voice/phone-voice"
+import { voiceText } from "@/phone-voice/machine"
 import "@/shell/palette-menu.css"
 
 const MobilePanelDrawer = lazy(async () => {
@@ -123,10 +125,29 @@ export function ComposerEditor(props: ComposerEditorProps) {
   // Phones and tablets in the web app, whatever their width. Electron desktop never uses the touch dock: on Windows,
   // Chromium reports (hover: none) and (pointer: coarse) over remote desktop and on touch-capable 2-in-1s or pen
   // displays even when a physical keyboard and mouse are connected.
-  const touch = platform.platform === "desktop" ? () => false : createMediaQuery("(hover: none) and (pointer: coarse)")
+  const phone = createMediaQuery("(max-width: 767px)")
+  const language = useLanguage()
+  const coarse = createMediaQuery("(hover: none) and (pointer: coarse)")
+  const touch = () => phone() || (platform.platform !== "desktop" && coarse())
   // The shell's slot at the bottom of the screen; without one (a page), the touch bar stays under the composer.
   const [dock, setDock] = createSignal<HTMLElement>()
   const [voiceOpen, setVoiceOpen] = createSignal(false)
+  const [corrections, setCorrections] = createSignal<{ prompt: ComposerPrompt; result: VoiceReview }>()
+
+  function insertVoice(result: VoiceReview, previous?: ComposerPrompt) {
+    props.controller.insertText(voiceText(result.tokens).trim(), previous)
+    const prompt = props.controller.parts()
+    setCorrections(result.tokens.some((token) => token.corrected && !token.reverted) ? { prompt, result } : undefined)
+    setVoiceOpen(false)
+    props.controller.restoreFocus()
+  }
+
+  // Only offer undo while the dictated part is still the unedited tail of this draft.
+  createEffect(() => {
+    const current = corrections()
+
+    if (current && props.controller.parts() !== current.prompt) setCorrections(undefined)
+  })
 
   onMount(() => setDock(document.querySelector<HTMLElement>('[data-slot="composer-touch-bar-mount"]') ?? undefined))
 
@@ -230,7 +251,10 @@ export function ComposerEditor(props: ComposerEditorProps) {
   }
 
   return (
-    <div class={`relative size-full flex flex-col gap-0 ${props.class ?? ""}`}>
+    <div
+      data-phone-editor={phone() ? (voiceOpen() ? "voice" : "text") : undefined}
+      class={`relative size-full flex flex-col gap-0 ${props.class ?? ""}`}
+    >
       <input
         ref={props.controller.setFileInput}
         type="file"
@@ -458,16 +482,21 @@ export function ComposerEditor(props: ComposerEditorProps) {
                 classList={{ "font-mono! tracking-[-0.04px]": mode() === "shell" }}
                 style={{ "unicode-bidi": mode() === "normal" ? "plaintext" : undefined, "text-align": "start" }}
               >
-                {view.placeholder?.() ??
-                  (mode() === "shell"
-                    ? i18n.t("ui.promptInput.placeholder.shell")
-                    : i18n.t("ui.promptInput.placeholder.normal", { slash: "/", at: "@" }))}
+                {phone() && mode() === "normal"
+                  ? language.t("phone.composer.placeholder")
+                  : (view.placeholder?.() ??
+                    (mode() === "shell"
+                      ? i18n.t("ui.promptInput.placeholder.shell")
+                      : i18n.t("ui.promptInput.placeholder.normal", { slash: "/", at: "@" })))}
               </div>
             </Show>
           </div>
         </div>
 
-        <div class="flex h-11 shrink-0 items-center px-2" classList={{ hidden: touch() && mode() === "shell" }}>
+        <div
+          class="flex h-11 shrink-0 items-center px-2"
+          classList={{ hidden: phone() || (touch() && mode() === "shell") }}
+        >
           <Show when={!touch()}>
             <div
               class="flex shrink-0 items-center"
@@ -591,11 +620,16 @@ export function ComposerEditor(props: ComposerEditorProps) {
         </div>
       </form>
       <Show when={touch()}>
+        <Show when={!voiceOpen() && corrections()}>
+          {(current) => (
+            <VoiceCorrections result={current().result} onChange={(result) => insertVoice(result, current().prompt)} />
+          )}
+        </Show>
         <Show
           when={voiceOpen()}
           fallback={
             <Show
-              when={dock()}
+              when={!phone() && dock()}
               fallback={
                 <ComposerEditorTouchBar
                   controller={props.controller}
@@ -624,29 +658,10 @@ export function ComposerEditor(props: ComposerEditorProps) {
           }
         >
           <div class="flex flex-col gap-2">
-            <Button
-              variant="ghost-muted"
-              class="self-end"
-              onClick={() => {
-                setVoiceOpen(false)
-                props.controller.restoreFocus()
-              }}
-            >
-              {i18n.t("common.close")}
-            </Button>
             <PhoneVoice
               onClose={() => setVoiceOpen(false)}
               context={props.voiceContext?.() ?? ""}
-              onInsert={(text) => {
-                props.controller.insertText(text)
-                setVoiceOpen(false)
-                props.controller.restoreFocus()
-              }}
-              onSend={(text) => {
-                props.controller.insertText(text)
-                setVoiceOpen(false)
-                props.controller.submit()
-              }}
+              onInsert={insertVoice}
             />
           </div>
         </Show>
@@ -1742,7 +1757,7 @@ function ComposerEditorTouchBar(props: {
           data-action="composer-attach-file"
           variant="ghost-muted"
           class="size-11 rounded-lg"
-          icon={<Icon name="plus" />}
+          icon={<Icon name="phone-plus" class="size-6" />}
           aria-label={i18n.t("ui.promptInput.add")}
           disabled={view.draftOnly}
           onMouseDown={keep}
@@ -1753,7 +1768,7 @@ function ComposerEditorTouchBar(props: {
           data-action="composer-voice"
           variant="ghost-muted"
           class="size-11 rounded-lg"
-          icon={<Icon name="outline-audio" />}
+          icon={<Icon name="phone-mic" class="size-6" />}
           aria-label={i18n.t("ui.promptInput.voiceInput")}
           onMouseDown={keep}
           onClick={props.onVoice}
@@ -1797,6 +1812,7 @@ function ComposerEditorTouchBar(props: {
           data-action="composer-submit"
           variant="submit"
           class="h-11 gap-1.5 rounded-xl px-4 text-[15px] leading-5"
+          aria-label={label()}
           disabled={!props.controller.canSubmit()}
           aria-busy={busy()}
           onMouseDown={keep}
@@ -1805,8 +1821,11 @@ function ComposerEditorTouchBar(props: {
             props.controller.submit()
           }}
         >
-          {label()}
-          <Show when={busy()} fallback={<Icon name={props.controller.mode() === "shell" ? "enter" : "arrow-up"} />}>
+          <span class="max-md:hidden">{label()}</span>
+          <Show
+            when={busy()}
+            fallback={<Icon name={props.controller.mode() === "shell" ? "enter" : "phone-send"} class="size-6" />}
+          >
             <Loader class="size-4" />
           </Show>
         </Button>

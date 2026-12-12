@@ -489,6 +489,23 @@ export function createHomeSessionsController(home: HomeController) {
       loading: () => selectHomeSessionsSearchLoading(load()),
       retry: () => dispatchLoad({ type: "retry" }),
       searchRecords: allRecords,
+      searchOlder: async (search: string, signal: AbortSignal) => {
+        const ctx = home.server.focusedContext()
+
+        if (!ctx) return []
+
+        const response = await ctx.sdk.api.session.list(
+          { parentID: null, archived: false, search, limit: 50 },
+          { signal },
+        )
+
+        return buildHomeSessionRecords({
+          sessions: () => ctx.data.session.apply(response.data),
+          projectDirectories,
+          projects: home.project.list,
+          resolveProject: ctx.projects.forSession,
+        })
+      },
     },
     platform: {
       desktop: platform.platform === "desktop",

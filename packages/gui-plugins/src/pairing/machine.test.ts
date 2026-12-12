@@ -20,7 +20,7 @@ import {
   type PairingState,
 } from "./machine"
 
-const TUNNEL = "https://pair.example"
+const TUNNEL = "https://pair.example/opencode/"
 
 // Folds the events in order, keeping every effect the machine asked for.
 const replay = (events: readonly PairingEvent[], state: PairingState = createPairingState()) =>
@@ -256,7 +256,11 @@ describe("transitionPairing", () => {
   })
 
   test("a failure after the code loaded replaces the QR code instead of stacking under it", () => {
-    expect(viewDialog(ready.dialog)).toMatchObject({ kind: "ready", url: `${TUNNEL}/auth/connect/abc` })
+    expect(viewDialog(ready.dialog)).toMatchObject({
+      kind: "ready",
+      url: `${TUNNEL}#pair=abc`,
+      qr: `${TUNNEL}#pair=abc`,
+    })
 
     const reading = step(ready, { type: "main.changed", main: { status: "active", generation: 2 } }).state
 
@@ -387,7 +391,7 @@ describe("transitionPairing", () => {
 
     const loaded = step(again.state, { type: "code.loaded", attempt: 6, code: "def", expiresIn: 60, now: 2_000 })
 
-    expect(dialogUrl(loaded.state.dialog)).toBe(`${TUNNEL}/auth/connect/def`)
+    expect(dialogUrl(loaded.state.dialog)).toBe(`${TUNNEL}#pair=def`)
   })
 
   test("the clock replaces a code once it expires, even after the window slept past it", () => {

@@ -12,10 +12,12 @@ import {
 } from "solid-js"
 import { Schema } from "effect"
 import { Button } from "@opencode/ui/button"
+import { Icon } from "@opencode/ui/icon"
 import { useLanguage } from "@/runtime/i18n/language"
 import type { ServerConnection } from "@/runtime/server/registry"
 import { transition, type Mode } from "./machine"
 import "@/shell/mobile-theme.css"
+import "@/settings/phone-settings.css"
 
 const Devices = Schema.Array(Schema.Struct({ id: Schema.String, name: Schema.String, online: Schema.Boolean }))
 
@@ -50,7 +52,7 @@ function createHub() {
     if (list) setDevices(list)
   }
 
-  async function save(input: { code: string } | { id: string }) {
+  async function save(input: { code: string; onPaired?: () => void } | { id: string }) {
     if (mode().type === "saving") return
 
     const next = dispatch("code" in input ? { type: "pair" } : { type: "remove", id: input.id })
@@ -65,7 +67,7 @@ function createHub() {
         ? fetch(endpoint("pair"), {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(input),
+            body: JSON.stringify({ code: input.code }),
             signal,
           })
         : fetch(endpoint(`devices/${encodeURIComponent(input.id)}`), { method: "DELETE", signal })
@@ -73,13 +75,16 @@ function createHub() {
 
     if (result?.status !== 204) return dispatch({ type: "failed" })
 
+    // Refreshing the server list remounts the app, including the pairing screen.
+    if ("code" in input) input.onPaired?.()
+
     if ("id" in input) setDevices((list) => list.filter((device) => device.id !== input.id))
 
     await refresh()
     dispatch({ type: "saved" })
   }
 
-  function pair(value: string) {
+  function pair(value: string, onPaired?: () => void) {
     const url = URL.parse(value.trim())
 
     const code =
@@ -89,7 +94,7 @@ function createHub() {
 
     if (!code) return dispatch({ type: "invalid" })
 
-    void save({ code })
+    void save({ code, onPaired })
   }
 
   createEffect(() => {
@@ -170,11 +175,9 @@ export function HubGate(props: { children: (servers: ServerConnection.Http[]) =>
       <Show
         when={servers().length}
         fallback={
-          <main class="flex h-dvh items-center justify-center bg-[var(--phone-bg)] p-6 text-[var(--phone-fg)]">
-            <div class="w-full max-w-md rounded-2xl bg-[var(--phone-primary)] p-5">
-              <h1 class="text-lg font-medium">{language.t("settings.phone.devices")}</h1>
-              <HubDevices />
-            </div>
+          <main class="flex h-dvh flex-col bg-[var(--phone-bg)] text-[var(--phone-fg)]">
+            <h1 class="px-5 py-4 font-semibold">{language.t("phoneHub.pair")}</h1>
+            <HubPairing />
           </main>
         }
       >
@@ -184,7 +187,7 @@ export function HubGate(props: { children: (servers: ServerConnection.Http[]) =>
   )
 }
 
-export function HubDevices() {
+export function HubPairing(props: { onPaired?: () => void }) {
   const hub = useContext(Hub)
   const language = useLanguage()
 
@@ -193,17 +196,7 @@ export function HubDevices() {
   const [link, setLink] = createSignal("")
   const busy = () => hub.mode().type === "saving"
 
-  const error = () => {
-    const mode = hub.mode()
-
-    return mode.type === "error" && language.t(mode.key)
-  }
-
-  const confirm = (id: string) => {
-    const mode = hub.mode()
-
-    return mode.type === "confirm" && mode.id === id
-  }
+  onCleanup(() => hub.dispatch({ type: "cancel" }))
 
   const scan = (video: HTMLVideoElement) => {
     onMount(() => {
@@ -214,7 +207,9 @@ export function HubDevices() {
         .then(({ default: Scanner }) => {
           if (controller.signal.aborted) return
 
-          const scanner = new Scanner(video, (result) => hub.pair(result.data), { returnDetailedScanResult: true })
+          const scanner = new Scanner(video, (result) => hub.pair(result.data, props.onPaired), {
+            returnDetailedScanResult: true,
+          })
 
           controller.signal.addEventListener("abort", () => scanner.destroy(), { once: true })
 
@@ -227,53 +222,157 @@ export function HubDevices() {
   }
 
   return (
-    <section class="flex flex-col gap-3 p-3">
-      <For each={hub.devices()}>
-        {(device) => (
-          <div class="flex min-h-12 items-center gap-3">
-            <span class="min-w-0 flex-1 truncate">{device.name}</span>
-            <span>{language.t(device.online ? "phoneHub.online" : "phoneHub.offline")}</span>
-            <Button variant="neutral" disabled={busy()} onClick={() => void hub.save({ id: device.id })}>
-              {language.t(confirm(device.id) ? "phoneHub.confirmRemove" : "phoneHub.remove")}
-            </Button>
-          </div>
-        )}
-      </For>
+    <section class="phone-hub-pairing" data-scrollable aria-label={language.t("phoneHub.pair")}>
       <Show
         when={hub.mode().type === "scanning"}
         fallback={
-          <form
-            class="flex flex-col gap-3"
-            onSubmit={(event) => {
-              event.preventDefault()
-              hub.pair(link())
-              setLink("")
-            }}
+          <button
+            class="phone-hub-scan"
+            type="button"
+            aria-label={language.t("phoneHub.scan")}
+            disabled={busy()}
+            onClick={() => hub.dispatch({ type: "scan" })}
           >
-            <input
-              class="min-h-11 rounded-xl border border-[var(--phone-line)] px-3"
-              type="url"
-              required
-              aria-label={language.t("phoneHub.code")}
-              placeholder={language.t("phoneHub.code")}
-              value={link()}
-              onInput={(event) => setLink(event.currentTarget.value)}
-            />
-            <div class="flex flex-wrap gap-2">
-              <Button type="submit" disabled={busy() || !link().trim()}>
-                {language.t("phoneHub.pair")}
-              </Button>
-              <Button type="button" variant="neutral" disabled={busy()} onClick={() => hub.dispatch({ type: "scan" })}>
-                {language.t("phoneHub.scan")}
-              </Button>
-            </div>
-          </form>
+            <Icon name="phone-scan" class="size-11" />
+            <ScanFrame />
+          </button>
         }
       >
-        <video ref={scan} muted playsinline aria-label={language.t("phoneHub.scan")} class="w-full rounded-xl" />
-        <Button onClick={() => hub.dispatch({ type: "cancel" })}>{language.t("common.cancel")}</Button>
+        <div class="phone-hub-scan">
+          <video
+            ref={scan}
+            muted
+            playsinline
+            aria-label={language.t("phoneHub.scan")}
+            class="absolute inset-0 size-full object-cover"
+          />
+          <ScanFrame />
+        </div>
+        <Button class="self-center" onClick={() => hub.dispatch({ type: "cancel" })}>
+          {language.t("common.cancel")}
+        </Button>
       </Show>
-      <Show when={error()}>{(message) => <p role="alert">{message()}</p>}</Show>
+      <form
+        class="phone-hub-link"
+        onSubmit={(event) => {
+          event.preventDefault()
+          hub.pair(link(), props.onPaired)
+          setLink("")
+        }}
+      >
+        <Icon name="phone-link" class="size-5" />
+        <input
+          type="url"
+          required
+          autocomplete="off"
+          aria-label={language.t("phoneHub.code")}
+          placeholder={language.t("server.connect.link")}
+          value={link()}
+          onInput={(event) => setLink(event.currentTarget.value)}
+        />
+        <button type="submit" disabled={busy() || !link().trim()} aria-label={language.t("phoneHub.pair")}>
+          <Icon name="phone-check" class="size-[22px]" />
+        </button>
+      </form>
+      <HubError />
+      <p class="phone-hub-hint">{language.t("server.connect.description.pairing")}</p>
+    </section>
+  )
+}
+
+function ScanFrame() {
+  return (
+    <span class="phone-scan-frame" aria-hidden="true">
+      <i />
+      <i />
+      <i />
+      <i />
+    </span>
+  )
+}
+
+function HubError() {
+  const hub = useContext(Hub)
+  const language = useLanguage()
+
+  const error = () => {
+    const mode = hub?.mode()
+
+    return mode?.type === "error" && language.t(mode.key)
+  }
+
+  return <Show when={error()}>{(message) => <p role="alert">{message()}</p>}</Show>
+}
+
+export function HubDevices(props: { onAdd: () => void }) {
+  const hub = useContext(Hub)
+  const language = useLanguage()
+
+  if (!hub) return null
+
+  const [selected, setSelected] = createSignal<string>()
+  const busy = () => hub.mode().type === "saving"
+
+  const confirm = (id: string) => {
+    const mode = hub.mode()
+
+    return mode.type === "confirm" && mode.id === id
+  }
+
+  return (
+    <section class="phone-hub">
+      <div class="phone-hub-heading">
+        <span>{language.t("settings.phone.devices")}</span>
+        <button type="button" aria-label={language.t("phoneHub.scan")} onClick={props.onAdd}>
+          <Icon name="phone-scan" class="size-6" />
+        </button>
+      </div>
+      <div class="phone-hub-list" data-focus-scope>
+        <For each={hub.devices()}>
+          {(device) => (
+            <button type="button" class="phone-hub-row" onClick={() => setSelected(device.id)}>
+              <span class="phone-hub-device-icon">
+                <Icon name="phone-monitor" class="size-[22px]" />
+                <i classList={{ online: device.online }} />
+              </span>
+              <span class="min-w-0 flex-1 truncate">
+                <b>{device.name}</b>
+                <small>{language.t(device.online ? "phoneHub.online" : "phoneHub.offline")}</small>
+              </span>
+              <Icon name="phone-chevron-right" class="size-[18px] text-[var(--phone-muted)] rtl:rotate-180" />
+            </button>
+          )}
+        </For>
+      </div>
+      <Show when={hub.devices().find((device) => device.id === selected())}>
+        {(device) => (
+          <div class="phone-hub-overlay">
+            <button
+              class="phone-hub-scrim"
+              aria-label={language.t("common.cancel")}
+              onClick={() => {
+                hub.dispatch({ type: "cancel" })
+                setSelected(undefined)
+              }}
+            />
+            <div class="phone-hub-sheet" role="dialog" aria-label={device().name}>
+              <div class="phone-hub-grab" />
+              <div class="phone-hub-detail">
+                <Icon name="phone-monitor" class="size-[26px]" />
+                <span>
+                  <b>{device().name}</b>
+                  <small>{language.t(device().online ? "phoneHub.online" : "phoneHub.offline")}</small>
+                </span>
+              </div>
+              <button class="phone-hub-remove" disabled={busy()} onClick={() => void hub.save({ id: device().id })}>
+                <Icon name="phone-trash" class="size-[22px]" />
+                {language.t(confirm(device().id) ? "phoneHub.confirmRemove" : "phoneHub.remove")}
+              </button>
+            </div>
+          </div>
+        )}
+      </Show>
+      <HubError />
     </section>
   )
 }

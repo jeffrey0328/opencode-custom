@@ -36,6 +36,7 @@ import { settingsViewRedirect } from "./route"
 import { pageIcons, pageLabels } from "./pages"
 import { PluginSettingsPages } from "@/runtime/plugin/settings-page-view"
 import { PhoneSettings } from "./phone"
+import { HubPairing } from "@/phone-hub"
 import "@/settings/settings.css"
 
 const rootClientTabs = [
@@ -150,12 +151,18 @@ export function SettingsScreen() {
       onKeyDown={(event) => {
         if (event.key !== "Escape" || event.defaultPrevented || dialog.active) return
         event.preventDefault()
+
+        if (mobile() && surface.addingDevice()) return surface.leaveDevicePage()
+
         surface.search.escape()
       }}
     >
       <Switch>
+        <Match when={mobile() && surface.addingDevice()}>
+          <HubPairing onPaired={surface.leaveDevicePage} />
+        </Match>
         <Match when={mobile()}>
-          <PhoneSettings />
+          <PhoneSettings onAddDevice={surface.addDevice} />
         </Match>
         <Match when={surface.view().type === "root"}>
           <RootSettings />

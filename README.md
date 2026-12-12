@@ -53,7 +53,7 @@ bun run ship --notes-file <更新说明.md>
 
 本机开发调试可用 `bun run publish:local`：它把安装包和 `latest.yml` 写入 `%LOCALAPPDATA%\ai.opencode.desktop\local-updates`，版本号带 `-local.<时间戳>`，不上线。
 
-应用启动时按以下顺序选更新源：`update-feed-url` 文件里的更新站地址，其次 `update-github-token` 文件里的只读令牌（读取本仓库私有发布页），最后是本机更新目录。这些文件都在 `%LOCALAPPDATA%\ai.opencode.desktop`，单独保存，不随安装包分发。
+Windows 正式版从安装包内的 `app-update.yml` 读取自建更新站地址。发布前会核对这个地址和实际上传地址。只有带 `-local.<时间戳>` 的开发版读取 `%LOCALAPPDATA%\ai.opencode.desktop\update-feed-url`，没有有效的 HTTPS 地址时使用本机更新目录。两种版本都不从 GitHub 检查更新。
 
 根目录的 `bun run pack` 是给上游 npm 包用的，不是本仓库电脑端的发布方式。
 

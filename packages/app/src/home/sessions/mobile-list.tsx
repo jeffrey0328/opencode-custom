@@ -1,7 +1,10 @@
 import type { SessionInfo } from "@opencode/client/promise"
 import type { Data } from "@opencode/client/solid"
-import { For, Match, Show, Switch, createMemo } from "solid-js"
+import { For, Match, Show, Switch, createEffect, createMemo, createSignal, onCleanup } from "solid-js"
+import { useQuery } from "@tanstack/solid-query"
+import { looksLikeSessionID } from "@/session/search"
 import { Icon } from "@opencode/ui/icon"
+import { Loader } from "@opencode/ui/loader"
 import { useLanguage } from "@/runtime/i18n/language"
 import type { ServerConnection } from "@/runtime/server/registry"
 import { useSessionTabAvatarState } from "@/shell/layout/project-avatar-state"
@@ -19,6 +22,9 @@ const skeletonRow = "mx-1 my-2.5 h-[52px] animate-pulse rounded-[14px] bg-[color
 /** The phone's conversation list, as the approved prototype draws it. */
 export function HomeMobileSessions(props: {
   records: readonly HomeSessionRecord[]
+  searchRecords: readonly HomeSessionRecord[]
+  searchOlder: (search: string, signal: AbortSignal) => Promise<HomeSessionRecord[]>
+  lookup: (id: string, signal: AbortSignal) => Promise<HomeSessionRecord | undefined>
   listView: HomeSessionsListView
   server: ServerConnection.Key
   device: string
@@ -30,7 +36,64 @@ export function HomeMobileSessions(props: {
   onRetry: () => void
 }) {
   const language = useLanguage()
+  const [query, setQuery] = createSignal("")
+  let input: HTMLInputElement | undefined
+
+  // The keyed parent remounts the search with the device. Never show the last query's remote results while typing.
+  const value = createMemo(() => query().trim())
+  const [settled, setSettled] = createSignal("")
+
+  createEffect(() => {
+    const text = value()
+    const timer = setTimeout(() => setSettled(text), 250)
+
+    onCleanup(() => clearTimeout(timer))
+  })
+
+  const older = useQuery(() => {
+    const text = value()
+
+    return {
+      queryKey: ["phone-session-search", props.server, text],
+      enabled: props.online && !!text && text === settled(),
+      retry: false,
+      gcTime: 30_000,
+      queryFn: async ({ signal }) => {
+        const deadline = "any" in AbortSignal ? AbortSignal.any([signal, AbortSignal.timeout(12_000)]) : signal
+
+        if (!looksLikeSessionID(text)) return props.searchOlder(text, deadline)
+        const match = await props.lookup(text, deadline)
+
+        return match ? [match] : []
+      },
+      select: (records) => () => records,
+    }
+  })
+
+  const searching = () => !!value() && (value() !== settled() || older.isFetching)
+
   const ids = createMemo(() => props.records.map((record) => record.session.id))
+
+  const filtered = createMemo(() => {
+    const term = value().toLowerCase()
+
+    if (!term) return props.records
+    const matches = new Map<string, HomeSessionRecord>()
+
+    for (const record of [...props.records, ...props.searchRecords]) {
+      const fields = [sessionLabel(record.session), record.projectName, record.session.id]
+
+      if (fields.some((text) => text.toLowerCase().includes(term))) matches.set(record.session.id, record)
+    }
+
+    if (!older.isPending && older.data) {
+      for (const record of older.data()) {
+        if (!matches.has(record.session.id)) matches.set(record.session.id, record)
+      }
+    }
+
+    return [...matches.values()]
+  })
 
   const previews = createPreviewLoader({ data: props.data, ids })
   const loading = () => props.listView.status === "loading"
@@ -38,6 +101,45 @@ export function HomeMobileSessions(props: {
 
   return (
     <div data-slot="home-mobile-sessions" class="relative flex min-h-0 flex-1 flex-col bg-[color:var(--phone-bg)]">
+      <div class="px-4 pb-2 pt-2">
+        <div class="flex h-11 min-w-0 items-center gap-2 rounded-[14px] border border-transparent bg-[color:var(--phone-surface-2)] ps-3 pe-1 text-[color:var(--phone-muted)] focus-within:border-[color:var(--phone-accent)]">
+          <Icon name="magnifying-glass" class="size-4 shrink-0" />
+          <input
+            ref={input}
+            type="text"
+            enterkeyhint="search"
+            dir="auto"
+            class="min-w-0 flex-1 border-0 bg-transparent text-[16px] text-[color:var(--phone-fg)] outline-none placeholder:text-[color:var(--phone-muted)]"
+            placeholder={language.t("home.sessions.search.placeholder")}
+            aria-label={language.t("home.sessions.search.placeholder")}
+            value={query()}
+            onInput={(event) => setQuery(event.currentTarget.value)}
+            onKeyDown={(event) => {
+              if (event.isComposing) return
+
+              if (event.key === "Escape") setQuery("")
+
+              if (event.key === "Enter") event.currentTarget.blur()
+            }}
+          />
+          <Show when={searching()}>
+            <Loader class="size-4" />
+          </Show>
+          <Show when={query()}>
+            <button
+              type="button"
+              aria-label={language.t("common.clear")}
+              class="flex size-9 shrink-0 items-center justify-center rounded-full"
+              onClick={() => {
+                setQuery("")
+                input?.focus({ preventScroll: true })
+              }}
+            >
+              <Icon name="close" class="size-4" />
+            </button>
+          </Show>
+        </div>
+      </div>
       <div
         data-scrollable
         data-slot="home-mobile-list"
@@ -51,13 +153,24 @@ export function HomeMobileSessions(props: {
             <div class={skeletonRow} />
             <div class={skeletonRow} />
           </Match>
-          <Match when={props.records.length === 0}>
+          <Match when={value() && filtered().length === 0}>
+            <div role="status" class="break-words px-3 pt-6 text-center text-[14px] text-[color:var(--phone-muted)]">
+              <Show when={!searching()}>
+                {older.isError
+                  ? language.t("home.sessions.load.failed")
+                  : language.t("home.sessions.search.noResults", { query: value() })}
+              </Show>
+            </div>
+          </Match>
+          <Match when={filtered().length === 0}>
             <div class="flex h-full flex-col items-center justify-center gap-4 text-[color:var(--phone-muted)]">
               <Icon name="phone-message" class="size-11" />
             </div>
           </Match>
           <Match when={true}>
-            <For each={props.records}>{(record) => <MobileSessionRow record={record} loaded={previews.loaded} {...props} />}</For>
+            <For each={filtered()}>
+              {(record) => <MobileSessionRow record={record} loaded={previews.loaded} {...props} />}
+            </For>
           </Match>
         </Switch>
       </div>
@@ -112,7 +225,11 @@ function MobileSessionRow(props: {
     session,
   )
 
-  const pending = useSessionPendingCount({ server: () => props.server, sessionID: () => session().id, snapshot: session })
+  const pending = useSessionPendingCount({
+    server: () => props.server,
+    sessionID: () => session().id,
+    snapshot: session,
+  })
 
   const preview = createMemo(() =>
     props.loaded(session().id) ? lastMessageText(props.data.session.message.list(session().id) ?? []) : undefined,
@@ -136,15 +253,17 @@ function MobileSessionRow(props: {
       </span>
       <span class="flex shrink-0 flex-col items-end gap-1 text-[0.8em] text-[color:var(--phone-muted)]">
         <span>
-          {getRelativeTime(new Date(session().time.updated ?? session().time.created).toISOString(), language.t, language.intl())}
+          {getRelativeTime(
+            new Date(session().time.updated ?? session().time.created).toISOString(),
+            language.t,
+            language.intl(),
+          )}
         </span>
         <Show
           when={pending() > 0}
           fallback={
             <Show when={status.loading()}>
-              <i
-                class="block size-3.5 animate-spin rounded-full border-2 border-[color:var(--phone-line)] border-t-[color:var(--phone-accent)] motion-reduce:animate-none"
-              />
+              <i class="block size-3.5 animate-spin rounded-full border-2 border-[color:var(--phone-line)] border-t-[color:var(--phone-accent)] motion-reduce:animate-none" />
             </Show>
           }
         >

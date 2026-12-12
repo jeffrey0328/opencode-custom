@@ -30,7 +30,7 @@ try {
   if (!repaired) {
     requireNewer(siteVersion)
 
-    const release = await buildRelease()
+    const release = await buildRelease({ feed: config.feed })
     let verified = false
 
     try {
@@ -93,10 +93,17 @@ async function readConfig() {
   const feed = entries.UPDATE_SITE_FEED
 
   if (!host || !key || !dir || !feed) {
-    throw new Error("script/local.md must define UPDATE_SITE_HOST, UPDATE_SITE_KEY, UPDATE_SITE_DIR and UPDATE_SITE_FEED.")
+    throw new Error(
+      "script/local.md must define UPDATE_SITE_HOST, UPDATE_SITE_KEY, UPDATE_SITE_DIR and UPDATE_SITE_FEED.",
+    )
   }
 
-  return { host, key, dir, feed: feed.endsWith("/") ? feed : `${feed}/` }
+  const url = new URL(feed)
+
+  if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash)
+    throw new Error("The packaged update feed must be an HTTPS directory without credentials, query or fragment.")
+
+  return { host, key, dir, feed: url.href.endsWith("/") ? url.href : `${url.href}/` }
 }
 
 async function releaseNotes(version: string) {
@@ -131,7 +138,10 @@ async function githubHas(version: string) {
 async function githubAssets(version: string) {
   const names = await $`gh release view ${`v${version}`} --repo ${repo} --json assets --jq ${".assets[].name"}`.text()
 
-  return names.split(/\r?\n/).map((line) => line.trim()).filter(Boolean)
+  return names
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
 }
 
 async function repairIfNeeded(config: { feed: string }, version: string | undefined, manifest: string | undefined) {
@@ -164,7 +174,8 @@ async function repairFromSite(config: { feed: string }, version: string, manifes
     const assets = await githubAssets(version)
     const missing = [installerName].filter((name) => !assets.includes(name))
 
-    if (missing.length > 0) throw new Error(`Repaired GitHub release v${version} still lacks assets: ${missing.join(", ")}`)
+    if (missing.length > 0)
+      throw new Error(`Repaired GitHub release v${version} still lacks assets: ${missing.join(", ")}`)
   } finally {
     await rm(scratch, { recursive: true, force: true })
   }

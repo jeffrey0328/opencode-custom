@@ -1,0 +1,88 @@
+import { connect, type DeviceConnection } from "../../../../services/relay/device"
+import type { ServerEndpoint } from "@opencode/plugin/gui/main"
+
+type Invitation = { code: string; expires_in: number }
+
+type Connection = {
+  device: DeviceConnection
+  pending: ReturnType<typeof Promise.withResolvers<Invitation>>[]
+}
+
+/** This desktop owns a single outgoing connection across all of its windows. */
+export function phoneRelay(options: { entry: string; key: () => string; endpoint: () => ServerEndpoint | undefined }) {
+  let current: Connection | undefined
+
+  function endpoint() {
+    const server = options.endpoint()
+
+    return server?.sameMachine ? server : undefined
+  }
+
+  function disconnect() {
+    const connection = current
+    current = undefined
+    connection?.device.disconnect()
+    connection?.pending.forEach((request) => request.reject(new Error("Disconnected")))
+  }
+
+  function start() {
+    if (current?.device.online()) return true
+    disconnect()
+    const pending: Connection["pending"] = []
+
+    try {
+      const accessCode = options.key()
+
+      if (!/^[a-zA-Z0-9_-]{43}$/.test(accessCode)) return false
+
+      const device = connect({
+        entry: options.entry,
+        accessCode,
+        // Main can start before the sidecar. Resolve its current port and headers on every phone request.
+        server: "http://127.0.0.1",
+        endpoint,
+        onStatus(online) {
+          if (!online) pending.splice(0).forEach((request) => request.reject(new Error("Offline")))
+        },
+        onPair(url) {
+          const request = pending.shift()
+          const link = URL.parse(url)
+
+          if (!request) return
+          const code = link && new URLSearchParams(link.hash.slice(1)).get("pair")
+
+          if (!code || url !== `${options.entry}#pair=${code}` || !/^[a-zA-Z0-9_-]{43}$/.test(code))
+            return request.reject(new Error("Invalid invitation"))
+          request.resolve({ code, expires_in: 120 })
+        },
+      })
+
+      current = { device, pending }
+
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  return {
+    start,
+    disconnect,
+    address: () => (current?.device.online() && endpoint() ? options.entry : ""),
+    async invite(signal: AbortSignal) {
+      signal.throwIfAborted()
+
+      if (!current?.device.online() || !endpoint()) throw new Error("Offline")
+      const request = Promise.withResolvers<Invitation>()
+      const cancel = () => request.reject(new Error("Invitation cancelled"))
+
+      // Replies are ordered. Keep a cancelled slot until its response or disconnection, so a late code cannot
+      // replace a newer invitation in another window.
+      current.pending.push(request)
+      signal.addEventListener("abort", cancel, { once: true })
+      current.device.pair()
+
+      return request.promise.finally(() => signal.removeEventListener("abort", cancel))
+    },
+  }
+}

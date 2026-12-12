@@ -10,6 +10,7 @@ import { ConversationSidebar } from "@/shell/conversation-sidebar"
 import { usePlatform } from "@/runtime/platform/platform"
 import { ToastRegion } from "@/shell/notifications/toast"
 import { createTipToasts } from "@/tips/model"
+import { phoneHub } from "@/runtime/platform/phone-hub"
 import { useDeepLinks } from "@/shell/deep-links/deep-links"
 import { UploadToastHost } from "@/composer/attachments/uploads"
 import { useSettingsSurface } from "@/settings/surface"
@@ -138,7 +139,8 @@ function MainShell(props: ParentProps) {
   const dialog = useDialog()
   const mobile = createMediaQuery("(max-width: 767px)")
 
-  createTipToasts()
+  // The browser extension and Hex are desktop tools, including for phones with a paired mouse.
+  if (!phoneHub) createTipToasts()
 
   useDeepLinks()
 

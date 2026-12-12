@@ -188,6 +188,9 @@ function ComposerModelControl(props: {
 
   const content = () => (
     <>
+      <Show when={mobile()}>
+        <Icon name="phone-spark" class="size-4 shrink-0" />
+      </Show>
       <span class="flex min-w-0 flex-1 whitespace-nowrap leading-4">
         <Show when={props.label.provider && !mobile()}>
           {(name) => (
@@ -200,7 +203,7 @@ function ComposerModelControl(props: {
         </Show>
         <bdi class="min-w-0 flex-1 truncate">{props.label.model}</bdi>
       </span>
-      <Show when={badge()}>
+      <Show when={!mobile() && badge()}>
         {(item) => (
           <Badge class="shrink-0" variant={item().danger ? "danger" : "neutral"}>
             {item().label}
@@ -208,7 +211,7 @@ function ComposerModelControl(props: {
         )}
       </Show>
       <span class="-ml-0.5 -mr-1 flex shrink-0">
-        <Icon name="chevron-down" />
+        <Icon name={mobile() ? "phone-chevron-up" : "chevron-down"} />
       </span>
     </>
   )

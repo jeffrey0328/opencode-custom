@@ -1,23 +1,24 @@
 .phone-voice {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
+  min-height: 210px;
   padding: 16px;
   border: 0.5px solid var(--v2-border-border-base);
-  border-radius: 14px;
+  border-radius: 22px;
   background: var(--v2-background-bg-base);
 }
 
 .phone-voice-transcript {
   min-height: 48px;
+  max-height: 32dvh;
+  overflow-y: auto;
   margin: 0;
   overflow-wrap: anywhere;
-  font-size: 16px;
-  line-height: var(--line-height-base);
+  font-size: 17px;
+  line-height: 1.5;
 }
 
-.phone-voice-hint,
-.phone-voice-help,
 .phone-voice-setting p {
   margin: 0;
   color: var(--v2-text-text-muted);
@@ -35,20 +36,79 @@
   animation: phone-voice-blink 1s steps(2) infinite;
 }
 
+.phone-voice-corrections {
+  display: flex;
+  overflow-x: auto;
+  gap: 6px;
+  padding: 4px 12px;
+}
+
 .phone-voice-correction {
-  padding: 0 2px;
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--v2-icon-icon-accent) 22%, transparent);
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 4px;
+  padding: 6px 10px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--v2-icon-icon-accent) 24%, transparent);
   color: inherit;
-  text-decoration: underline dotted;
-  text-underline-offset: 3px;
 }
 
 .phone-voice-actions {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-block-start: auto;
+}
+
+.phone-voice-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--v2-background-bg-layer-03);
+  color: var(--v2-text-text-base);
+}
+
+.phone-voice-button-primary {
+  background: var(--v2-icon-icon-accent);
+  color: var(--v2-background-bg-base);
+}
+
+.phone-voice-button:disabled {
+  opacity: 0.45;
+}
+
+.phone-voice-button svg {
+  width: 24px;
+  height: 24px;
+}
+
+.phone-voice-wave {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 36px;
+}
+
+.phone-voice-wave i {
+  width: 3px;
+  height: 6px;
+  border-radius: 2px;
+  background: var(--v2-icon-icon-accent);
+  animation: phone-voice-wave 1s ease-in-out infinite;
+}
+
+.phone-voice-wave[data-live="true"] i {
+  animation: none;
+  height: calc(5px + var(--bar-height) * var(--voice-level, 0));
+  transition: height 65ms linear;
 }
 
 .phone-voice-error {
@@ -82,8 +142,15 @@
   }
 }
 
+@keyframes phone-voice-wave {
+  50% {
+    height: 30px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .phone-voice-caret {
+  .phone-voice-caret,
+  .phone-voice-wave i {
     animation: none;
   }
 }

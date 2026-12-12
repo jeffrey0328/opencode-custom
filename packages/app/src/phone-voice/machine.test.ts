@@ -55,7 +55,32 @@ describe("phone voice transcript", () => {
 
   test("ignores results outside the listening phase", () => {
     const idle = { status: "idle" } as const
-    expect(transitionVoice(idle, { type: "finished" })).toBe(idle)
+    expect(transitionVoice(idle, { type: "finished", empty: "empty" })).toBe(idle)
+  })
+
+  test("a stalled finish keeps the last partial text for review and ignores a late error", () => {
+    const connecting = transitionVoice({ status: "idle" }, { type: "connect" })
+    const listening = transitionVoice(connecting, { type: "started" })
+    const partial = transitionVoice(listening, { type: "result", tokens: [], interim: "明天下午三点开会" })
+    const pending = transitionVoice(partial, { type: "finish" })
+    expect(pending.status).toBe("finishing")
+    expect(transitionVoice(pending, { type: "finish" })).toBe(pending)
+    const review = transitionVoice(pending, { type: "finished", empty: "timeout" })
+    expect(review.status === "review" && voiceText(review.tokens)).toBe("明天下午三点开会")
+    expect(transitionVoice(review, { type: "failed", message: "late" })).toBe(review)
+  })
+
+  test("a silent recognizer can time out, retry and deliver its final words after the checkmark", () => {
+    const pending = transitionVoice({ status: "listening", tokens: [], interim: "" }, { type: "finish" })
+    const error = transitionVoice(pending, { type: "finished", empty: "timeout" })
+    expect(error).toEqual({ status: "error", message: "timeout" })
+    const retry = transitionVoice(error, { type: "connect" })
+    const next = transitionVoice(transitionVoice(retry, { type: "started" }), { type: "finish" })
+    const tokens = transcript("会议", [], "", false)
+    const final = transitionVoice(next, { type: "result", tokens, interim: "" })
+    expect(transitionVoice(final, { type: "finished", empty: "empty" })).toEqual({ status: "review", tokens })
+    const cancelled = transitionVoice(next, { type: "reset" })
+    expect(transitionVoice(cancelled, { type: "result", tokens, interim: "" })).toBe(cancelled)
   })
 
   test("maps browser recognition failures to actionable messages", () => {
