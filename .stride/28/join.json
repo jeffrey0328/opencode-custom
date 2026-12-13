@@ -1,0 +1,19 @@
+[
+ {"action":"click","selector":"[data-do=more]"},
+ {"action":"click","selector":"[data-do=settings]"},
+ {"action":"click","selector":"[data-section=devices]"},
+ {"action":"wait","ms":1100},
+ {"action":"click","selector":"[data-do='revoke:0']"},
+ {"action":"wait","ms":650},
+ {"action":"click","selector":"[data-do='revokeGrant:0']"},
+ {"action":"wait","ms":900},
+ {"action":"click","selector":"[data-do=pair]"},
+ {"action":"click","selector":"[data-do=example]"},
+ {"action":"click","selector":"[data-do=connect]"},
+ {"action":"wait","ms":600},
+ {"action":"click","selector":"[data-do=more]"},
+ {"action":"click","selector":"[data-do=settings]"},
+ {"action":"click","selector":"[data-section=devices]"},
+ {"action":"click","selector":"[data-do='remove:3']"},
+ {"action":"click","selector":"[data-do='confirm:3']"}
+]

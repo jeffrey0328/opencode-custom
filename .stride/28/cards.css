@@ -1,0 +1,42 @@
+footer .barbtn[aria-pressed=true]{background:#fff;border-color:#babcc1;color:#242528}
+.requestCard{width:100%;max-width:698px;margin:0 auto 14px;border-radius:23px;padding:14px 20px 16px;background:white;border:1px solid #dedfe3;box-shadow:0 4px 20px #191b2209;max-height:55%;flex:none;overflow:auto}
+.requestHead{height:30px;color:#51535b;font-size:14px}
+.requestHead .line{gap:8px}
+.requestHead b{font-weight:550}
+.requestHead .line span{padding-left:10px;margin-left:3px;border-left:1px solid #dcdde1;color:var(--muted);font-size:13px;line-height:16px}
+.requestHead .ico{margin-right:-8px}
+.requestHead .ico[aria-expanded=false] svg{transform:rotate(180deg)}
+.requestCard h3{font-size:18px;line-height:26px;font-weight:610;letter-spacing:-.02em;margin:10px 0 13px}
+.requestCard.collapsed h3{margin:5px 0 0;font-size:15px;line-height:22px}
+.requestCard.permission .requestHead .line{color:#a15217}
+.requestOptions{display:grid;gap:4px}
+.requestOption,.ownAnswer,.resource{display:flex;align-items:center;gap:11px;min-height:42px;padding:8px 12px;border-radius:12px;font-size:15px}
+.requestOption{cursor:pointer}
+.requestOption:hover{background:#f7f7f8}
+.requestOption:has(:checked){background:#eff0f2}
+.requestOption:has(:checked) span{font-weight:550}
+.requestOption input{width:17px;height:17px;accent-color:#28292c;margin:0;flex:none}
+.requestOption small,.requestFoot small{color:var(--muted);font-size:13px}
+.requestOption small{margin-left:auto;text-align:right}
+.resource,.ownAnswer{background:#f5f5f6;color:#54565d;font-size:14px}
+.resource{margin-bottom:6px}
+.resource code{overflow-wrap:anywhere}
+.resource svg,.ownAnswer svg{width:17px;height:17px}
+.ownAnswer{margin-top:4px}
+.ownAnswer input{background:none;border:none;outline:none;flex:1;min-width:0;color:#25262a;font-size:14px}
+.ownAnswer:focus-within{box-shadow:inset 0 0 0 1px #878992}
+.requestFoot{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}
+.requestFoot button{padding:0 14px}
+.requestFoot .dark{min-width:86px}
+.requestFoot button:not(.dark){color:#62646b}
+.requestFoot button:first-child{margin-left:-8px}
+@container (max-width:470px){
+ .requestCard{padding:12px 14px}
+ .requestOption{display:grid;grid-template-columns:17px 1fr;gap:1px 9px;padding:5px 8px}
+ .requestOption small{grid-column:2;margin:0;text-align:left}
+ .requestFoot{gap:2px}
+ .requestFoot button{padding:0 9px}
+}
+@media(max-width:520px){
+ footer .line button{padding:0 8px;font-size:13px}
+}

@@ -1,0 +1,20 @@
+[
+ {"action":"click","selector":"[data-do='preview:question']"},
+ {"action":"wait","ms":1200},
+ {"action":"click","selector":".requestOption:nth-child(1)"},
+ {"action":"click","selector":"[data-do='card:submit']"},
+ {"action":"click","selector":".requestOption:nth-child(1)"},
+ {"action":"click","selector":".requestOption:nth-child(3)"},
+ {"action":"fill","selector":".ownAnswer input","value":"加上每段的时长"},
+ {"action":"wait","ms":900},
+ {"action":"click","selector":"[data-do='card:fold']"},
+ {"action":"wait","ms":550},
+ {"action":"click","selector":"[data-do='card:fold']"},
+ {"action":"click","selector":"[data-do='card:submit']"},
+ {"action":"wait","ms":1150},
+ {"action":"click","selector":"[data-do='preview:permission']"},
+ {"action":"wait","ms":1250},
+ {"action":"click","selector":".requestOption input[value='0']"},
+ {"action":"wait","ms":900},
+ {"action":"click","selector":"[data-do='card:submit']"}
+]

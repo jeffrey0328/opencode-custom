@@ -1,0 +1,17 @@
+[
+ {"action":"click","selector":"[data-view=pair]"},
+ {"action":"wait","ms":1350},
+ {"action":"click","selector":"[data-view=next]"},
+ {"action":"click","selector":".device"},
+ {"action":"wait","ms":700},
+ {"action":"click","selector":"[data-do='switch:1']"},
+ {"action":"fill","selector":"textarea","value":"先保留这条草稿"},
+ {"action":"click","selector":"footer [data-do=simulate]"},
+ {"action":"wait","ms":700},
+ {"action":"click","selector":".device"},
+ {"action":"click","selector":"[data-do='switch:0']"},
+ {"action":"click","selector":".device"},
+ {"action":"click","selector":"[data-do='switch:1']"},
+ {"action":"click","selector":"footer [data-do=simulate]"},
+ {"action":"wait","ms":600}
+]

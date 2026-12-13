@@ -1,0 +1,5 @@
+[
+ {"action":"click","selector":"[data-do=more]"},
+ {"action":"click","selector":"[data-do=settings]"},
+ {"action":"click","selector":"[aria-label='后续消息行为'].picker"}
+]

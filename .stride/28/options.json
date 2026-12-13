@@ -1,0 +1,22 @@
+[
+ {"action":"click","selector":"[data-do=more]"},
+ {"action":"wait","ms":700},
+ {"action":"click","selector":".popover [data-do=customize]"},
+ {"action":"wait","ms":800},
+ {"action":"click","selector":"[data-do='customTab:1']"},
+ {"action":"click","selector":"[data-do='customTab:2']"},
+ {"action":"wait","ms":500},
+ {"action":"click","selector":"[data-do=close]"},
+ {"action":"click","selector":"[data-do=more]"},
+ {"action":"click","selector":".popover [data-do=automation]"},
+ {"action":"wait","ms":700},
+ {"action":"click","selector":"[data-do=close]"},
+ {"action":"click","selector":"[data-do=more]"},
+ {"action":"click","selector":".popover [data-do=settings]"},
+ {"action":"wait","ms":650},
+ {"action":"click","selector":"[data-section=extensions]"},
+ {"action":"click","selector":"[data-do='togglePage:notes']"},
+ {"action":"click","selector":"[data-do=close]"},
+ {"action":"click","selector":"[data-do=more]"},
+ {"action":"click","selector":".popover [data-do=updates]"}
+]

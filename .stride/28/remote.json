@@ -1,0 +1,1 @@
+[{"action":"click","selector":".device"},{"action":"click","selector":"[data-do='switch:1']"},{"action":"click","selector":"[data-do='tools']"}]

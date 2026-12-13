@@ -1,0 +1,7 @@
+[
+ {"action":"click","selector":"[data-do=tools]"},
+ {"action":"click","selector":"[data-do='panel:web']"},
+ {"action":"click","selector":"[data-do=inspect]"},
+ {"action":"click","selector":"[data-do=browse]"},
+ {"action":"fill","selector":".annotation input","value":"这个按钮改成浅灰色"}
+]

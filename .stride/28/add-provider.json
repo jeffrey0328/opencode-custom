@@ -1,0 +1,23 @@
+[
+ {"action":"click","selector":"[data-do=more]"},
+ {"action":"click","selector":"[data-do=settings]"},
+ {"action":"click","selector":"[data-section=providers]"},
+ {"action":"click","selector":"[data-do=addProvider]"},
+ {"action":"wait","ms":650},
+ {"action":"click","selector":"[data-do='preset:0']"},
+ {"action":"wait","ms":900},
+ {"action":"click","selector":".backProject"},
+ {"action":"click","selector":"[data-do=addProvider]"},
+ {"action":"click","selector":"[data-do='addProvider:custom']"},
+ {"action":"fill","selector":"#providerName","value":"工作室模型"},
+ {"action":"fill","selector":"#providerURL","value":"https://studio.example/v1"},
+ {"action":"fill","selector":"#providerModels","value":"studio-pro, studio-lite"},
+ {"action":"click","selector":"#customProvider [type=submit]"},
+ {"action":"wait","ms":650},
+ {"action":"click","selector":"[aria-label='studio-lite']"},
+ {"action":"click","selector":"[data-do=close]"},
+ {"action":"click","selector":"[data-do=model]"},
+ {"action":"click","selector":"[data-do='pickProvider:3']"},
+ {"action":"wait","ms":850},
+ {"action":"click","selector":"[data-do='setModel:5']"}
+]
