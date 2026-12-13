@@ -58,9 +58,15 @@ export function createPermissionAutoApprover(input: { sdk: ServerSDK; data: Data
   // on, so sweep on every connect while the setting is on. A newer connect or
   // a change of the setting replaces the sweep and its scheduled retries.
   createEffect(() => {
-    const on = enabled() && input.sdk.connection.status() === "connected"
+    const connected = input.sdk.connection.status() === "connected"
+    const on = enabled() && connected
 
     untrack(() => dispatchSweep(on ? { type: "sweep.start", runId: uuid() } : { type: "sweep.cancel" }))
+
+    if (!on)
+      untrack(() =>
+        Object.keys(requests).forEach((id) => dispatch(id, { type: connected ? "cancel" : "disconnect" })),
+      )
   })
 
   // Approves pending requests that reach the local store, which is how a
@@ -265,7 +271,7 @@ export function createPermissionAutoApprover(input: { sdk: ServerSDK; data: Data
   }
 
   function approve(permission: PermissionRequest, projectID = input.data.session.get(permission.sessionID)?.projectID) {
-    if (permission.metadata?.required === true || !covers(projectID)) return
+    if (input.sdk.connection.status() !== "connected" || permission.metadata?.required === true || !covers(projectID)) return
     dispatch(permission.id, { type: "approve", sessionID: permission.sessionID, projectID, runId: uuid() })
   }
 

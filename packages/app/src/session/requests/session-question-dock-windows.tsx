@@ -110,7 +110,7 @@ export function SessionQuestionDockWindows(props: { request: FormInfo; onSubmit:
         }
         footer={
           <Show when={!store.minimized}>
-            <Button variant="ghost" size="normal" disabled={disabled()} onClick={form.dismiss}>
+            <Button variant="ghost" size="normal" disabled={disabled()} onClick={() => !disabled() && form.dismiss()}>
               {language.t("provider.connect.form.skip")}
             </Button>
             <div data-slot="question-footer-actions">
@@ -196,7 +196,7 @@ export function SessionQuestionDockWindows(props: { request: FormInfo; onSubmit:
                   if (!action) return
                   event.preventDefault()
 
-                  if (event.repeat || form.busy()) return
+                  if (event.repeat || disabled()) return
 
                   if (action === "select") return event.target.click()
 

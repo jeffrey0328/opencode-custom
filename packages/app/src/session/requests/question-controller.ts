@@ -26,7 +26,7 @@ export function createQuestionDock(
     request: () => FormInfo
     onSubmit: () => void
   } & (
-    | { sdk: Pick<ServerSDK, "scope" | "api" | "event">; respond?: never }
+    | { sdk: Pick<ServerSDK, "scope" | "api" | "event"> & Partial<Pick<ServerSDK, "connection">>; respond?: never }
     | { sdk?: never; respond: (action: QuestionSendAction) => void }
   ),
 ) {
@@ -133,10 +133,13 @@ export function createQuestionDock(
     reply() {
       const current = untrack(dockState)
 
-      if (current.status !== "answering") return
+      if (current.status !== "answering" || (serverSDK?.connection && serverSDK.connection.status() !== "connected")) return
       dispatch({ type: "send", action: { type: "reply", answer: buildFormAnswer(questions(), current.drafts) } })
     },
-    dismiss: () => dispatch({ type: "send", action: { type: "dismiss" } }),
+    dismiss: () => {
+      if (serverSDK?.connection && serverSDK.connection.status() !== "connected") return
+      dispatch({ type: "send", action: { type: "dismiss" } })
+    },
   }
 }
 

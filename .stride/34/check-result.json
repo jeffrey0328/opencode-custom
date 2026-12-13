@@ -1,0 +1,81 @@
+{
+  "task_id": 494,
+  "cwd": "../../packages/app",
+  "summary": {
+    "all_checks_passed": true,
+    "passed_criteria": [
+      1735,
+      1736,
+      1737
+    ],
+    "failed_criteria": [],
+    "uncovered_criteria": [],
+    "unknown_criteria": []
+  },
+  "checks": [
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 1.5,
+      "output_tail": "8 pass\n0 fail\n65 expect() calls",
+      "name": "中转一次性邀请、旧配对、断线恢复、按访问双方撤销与既有连接终止",
+      "type": "command",
+      "criteria": [
+        1735,
+        1736,
+        1737
+      ]
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 0.3,
+      "output_tail": "37 pass\n0 fail\n191 expect() calls",
+      "name": "原手机邀请和电脑配对流程",
+      "type": "command",
+      "criteria": [
+        1735,
+        1737
+      ]
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 0.5,
+      "output_tail": "33 pass\n0 fail\n117 expect() calls",
+      "name": "原服务器列表、按设备保存的项目和断线时停止授权重试",
+      "type": "command",
+      "criteria": [
+        1735,
+        1736
+      ]
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 30.2,
+      "output_tail": "5 passed (29.6s)",
+      "name": "桌面切换、同名项目与草稿隔离",
+      "type": "command",
+      "criteria": [
+        1735,
+        1736
+      ]
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "name": "真实配对、切换和撤销录像",
+      "type": "file_exists",
+      "criteria": [
+        1735,
+        1736,
+        1737
+      ]
+    }
+  ]
+}

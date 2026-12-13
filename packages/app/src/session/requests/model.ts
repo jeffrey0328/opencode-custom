@@ -147,7 +147,7 @@ export function createSessionRequestModel() {
       projectSettingsKey(serverSDK.scope, id ? data.session.get(id)?.projectID : undefined),
     )
 
-    return sessionPermissionRequest(
+    const next = sessionPermissionRequest(
       data.session.list(),
       data.session.permission.list,
       id,
@@ -156,6 +156,13 @@ export function createSessionRequestModel() {
         !isPermissionReplied(replyState(item.id)),
       shown?.id,
     )
+
+    // A reconnect reloads the pending list as new objects. The dock is keyed by object identity;
+    // preserve its choice only when the entire request, including the scope, is unchanged.
+    if (shown && next && shown !== next && shown.id === next.id && JSON.stringify(shown) === JSON.stringify(next))
+      return shown
+
+    return next
   })
 
   const blocked = createMemo(() => {

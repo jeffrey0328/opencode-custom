@@ -1,10 +1,10 @@
 {
   "task_id":494,"cwd":"../../packages/app","criteria_ids":[1735,1736,1737],
   "checks":[
-    {"name":"中转一次性邀请、旧配对、断线恢复、按访问双方撤销与既有连接终止","run":"bun test --cwd ../../services/relay ./hub.test.ts ./device.test.ts","criteria":[1735,1736,1737],"timeout_sec":420},
+    {"name":"中转一次性邀请、旧配对、断线恢复、按访问双方撤销与既有连接终止","run":"bun test --cwd ../../services/relay ./hub.test.ts ./device.test.ts ./management.test.ts ./store.test.ts ./computers.test.ts","criteria":[1735,1736,1737],"timeout_sec":420},
     {"name":"原手机邀请和电脑配对流程","run":"bun run --cwd ../gui-plugins test ./src/pairing","criteria":[1735,1737]},
-    {"name":"原服务器列表和按设备保存的项目","run":"bun test ./src/runtime/server/registry.test.ts ./src/phone-hub/paths.test.ts","criteria":[1735,1736]},
-    {"name":"桌面切换、草稿隔离、断线禁发与单台撤销","run":"bun run test:e2e regression/desktop-devices.spec.ts --workers=1","criteria":[1735,1736,1737],"timeout_sec":900},
+    {"name":"原服务器列表、按设备保存的项目和断线时停止授权重试","run":"bun test --conditions=browser --only-failures --isolate --preload ../ui/test/solid-jsx.ts --preload ./happydom.ts ./src/runtime/server/registry.test.ts ./src/phone-hub/paths.test.ts ./src/session/requests/auto-approve-machine.test.ts","criteria":[1735,1736]},
+    {"name":"桌面切换、同名项目与草稿隔离","run":"bun run test:e2e regression/desktop-devices.spec.ts --workers=1","criteria":[1735,1736],"timeout_sec":900},
     {"name":"真实配对、切换和撤销录像","type":"file_exists","path":"../../.stride/34/devices.mp4","criteria":[1735,1736,1737]}
   ]
 }

@@ -39,7 +39,7 @@ export const elicitationCache = {
 // The fields, answers and reply of one MCP elicitation dock. The data layer sends the reply: it addresses Location
 // elicitations by directory, counts a form already settled elsewhere as sent, and drops the answered form from the list.
 export function createElicitationDock(input: {
-  sdk: Pick<ServerSDK, "scope" | "event">
+  sdk: Pick<ServerSDK, "scope" | "event"> & Partial<Pick<ServerSDK, "connection">>
   forms: Pick<Data["session"]["form"], "reply" | "cancel">
   language: { t: (key: "common.requestFailed") => string }
   request: () => FormInfo & { location?: LocationRef }
@@ -113,6 +113,7 @@ export function createElicitationDock(input: {
   return {
     fields,
     busy: () => isElicitationBusy(dockState()),
+    offline: () => !!serverSDK.connection && serverSDK.connection.status() !== "connected",
     draft: () => selectElicitationDraft(dockState()),
     setText: (key: string, value: string) => dispatch({ type: "text.set", key, value }),
     setNumber: (key: string, value: string) => dispatch({ type: "number.set", key, value }),
@@ -121,9 +122,12 @@ export function createElicitationDock(input: {
     reply() {
       const current = untrack(dockState)
 
-      if (current.status !== "answering") return
+      if (current.status !== "answering" || (serverSDK.connection && serverSDK.connection.status() !== "connected")) return
       dispatch({ type: "send", action: { type: "reply", answer: buildElicitationAnswer(fields(), current.draft) } })
     },
-    dismiss: () => dispatch({ type: "send", action: { type: "cancel" } }),
+    dismiss: () => {
+      if (serverSDK.connection && serverSDK.connection.status() !== "connected") return
+      dispatch({ type: "send", action: { type: "cancel" } })
+    },
   }
 }

@@ -13,7 +13,13 @@ type RequestMessage = {
   body: string
 }
 
-type DeviceMessage = RequestMessage | { type: "cancel"; id: string } | { type: "pair"; url: string } | { type: "pair" }
+type DeviceMessage =
+  | RequestMessage
+  | { type: "cancel"; id: string }
+  | { type: "pair"; url: string }
+  | { type: "pair" }
+  | { type: "visitors"; id: string; visitors: readonly { id: string; name?: string; kind?: string }[] }
+  | { type: "revoke-visitor"; id: string; removed: boolean }
 
 export type ConnectOptions = {
   entry: string
@@ -32,6 +38,8 @@ export type DeviceConnection = {
   disconnect(): void
   pair(): void
   online(): boolean
+  visitors(): Promise<readonly { id: string; name?: string; kind?: string }[]>
+  revokeVisitor(id: string): Promise<boolean>
   done: Promise<void>
 }
 
@@ -44,6 +52,7 @@ export function connect(options: ConnectOptions): DeviceConnection {
   const socketUrl = new URL("hub/connect", entry)
   socketUrl.protocol = socketUrl.protocol === "https:" ? "wss:" : "ws:"
   const controllers = new Map<string, AbortController>()
+  const management = new Map<string, { resolve: (value: DeviceMessage) => void; reject: (error: Error) => void }>()
   let stopped = false
   let socket: WebSocket | undefined
   let retry = 0
@@ -60,6 +69,7 @@ export function connect(options: ConnectOptions): DeviceConnection {
     clearInterval(heartbeat)
     controllers.forEach((controller) => controller.abort())
     controllers.clear()
+    failManagement()
     socket?.close(1000, "device disconnected")
     finish()
   }
@@ -71,6 +81,16 @@ export function connect(options: ConnectOptions): DeviceConnection {
     disconnect,
     pair: () => send({ type: "pair" }),
     online: () => socket?.readyState === WebSocket.OPEN,
+    visitors: async () => {
+      const result = await manage({ type: "visitors" })
+      if (result.type !== "visitors") throw new Error("Invalid relay response")
+      return result.visitors
+    },
+    revokeVisitor: async (visitor) => {
+      const result = await manage({ type: "revoke-visitor", visitor })
+      if (result.type !== "revoke-visitor") throw new Error("Invalid relay response")
+      return result.removed
+    },
     done,
   }
 
@@ -114,6 +134,7 @@ export function connect(options: ConnectOptions): DeviceConnection {
       socket = undefined
       controllers.forEach((controller) => controller.abort())
       controllers.clear()
+      failManagement()
       retryTimer = setTimeout(open, Math.min(30_000, 500 * 2 ** Math.min(retry++, 6)))
       if (options.onStatus) return options.onStatus(false)
       console.log("入口连接已断开，正在重连…")
@@ -134,6 +155,10 @@ export function connect(options: ConnectOptions): DeviceConnection {
       return
     }
     if (message.type === "pair") return
+    if (message.type === "visitors" || message.type === "revoke-visitor") {
+      management.get(message.id)?.resolve(message)
+      return
+    }
     if (message.type === "cancel") {
       controllers.get(message.id)?.abort()
       return
@@ -210,6 +235,34 @@ export function connect(options: ConnectOptions): DeviceConnection {
 
   function send(message: object) {
     if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message))
+  }
+
+  function failManagement() {
+    for (const request of management.values()) request.reject(new Error("Relay disconnected"))
+    management.clear()
+  }
+
+  function manage(message: object): Promise<DeviceMessage> {
+    if (socket?.readyState !== WebSocket.OPEN) return Promise.reject(new Error("Relay disconnected"))
+    const id = crypto.randomUUID()
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        management.delete(id)
+        reject(new Error("Relay management timed out"))
+      }, 10_000)
+      management.set(id, {
+        resolve: (value) => {
+          clearTimeout(timer)
+          management.delete(id)
+          resolve(value)
+        },
+        reject: (error) => {
+          clearTimeout(timer)
+          reject(error)
+        },
+      })
+      send({ ...message, id })
+    })
   }
 }
 

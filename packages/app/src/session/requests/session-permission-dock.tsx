@@ -78,7 +78,7 @@ export function SessionPermissionDock(props: {
                   variant="submit"
                   size="normal"
                   onClick={() => store.choice && props.onDecide(store.choice)}
-                  disabled={props.responding || !store.choice}
+                  disabled={props.responding || props.connected === false || !store.choice}
                 >
                   {language.t("ui.common.confirm")}
                 </Button>

@@ -59,6 +59,20 @@ function replay(events: AutoApproveEvent[], from = INITIAL_AUTO_APPROVE_STATE) {
 }
 
 describe("transitionAutoApprove", () => {
+  test("disconnect stops retries and leaves the decision to the user after reconnecting", () => {
+    const steps = replay([
+      approve("r1"),
+      { type: "reply.failed", runId: "r1", attempt: 0 },
+      { type: "disconnect" },
+      { type: "retry.due", runId: "r1", attempt: 1 },
+      approve("r2"),
+    ])
+
+    expect(steps[2]).toEqual({ state: gaveUp, effects: [{ type: "cancel-retry" }] })
+    expect(steps[3].state).toEqual(gaveUp)
+    expect(steps[4]).toEqual({ state: gaveUp, effects: [] })
+  })
+
   test("approves once and settles on a successful reply", () => {
     const steps = replay([approve("r1"), { type: "reply.succeeded", runId: "r1", attempt: 0 }])
 

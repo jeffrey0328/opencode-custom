@@ -120,7 +120,10 @@ export function hub(options: { base: URL; db: ReturnType<typeof directory>; port
         const input = await req.json().catch(() => null)
         if (!input || typeof input !== "object" || !("code" in input) || typeof input.code !== "string")
           return failure(403)
-        const key = db.redeem(input.code, phone)
+        const key = db.redeem(input.code, phone, {
+          name: "name" in input && typeof input.name === "string" ? input.name : undefined,
+          kind: "kind" in input && typeof input.kind === "string" ? input.kind : undefined,
+        })
         if (!key) return failure(403)
         return new Response(null, {
           status: 204,
@@ -173,6 +176,21 @@ export function hub(options: { base: URL; db: ReturnType<typeof directory>; port
             const url = new URL(base)
             url.hash = `pair=${db.invite(socket.data.device)}`
             socket.send(JSON.stringify({ type: "pair", url: url.href }))
+            return
+          }
+          if (frame.type === "visitors" && typeof frame.id === "string") {
+            socket.send(JSON.stringify({ type: "visitors", id: frame.id, visitors: db.visitors(socket.data.device) }))
+            return
+          }
+          if (frame.type === "revoke-visitor" && typeof frame.id === "string" && typeof frame.visitor === "string") {
+            const device = socket.data.device
+            const removed = db.revokeVisitor(device, frame.visitor)
+            if (removed) {
+              for (const job of pending.values()) {
+                if (job.socket.data.device === device && db.visitorID(job.phone) === frame.visitor) job.stop(403)
+              }
+            }
+            socket.send(JSON.stringify({ type: "revoke-visitor", id: frame.id, removed }))
             return
           }
           const job = pending.get(frame.id)

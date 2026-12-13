@@ -74,6 +74,16 @@ export function phoneRelay(options: { entry: string; key: () => string; endpoint
     start,
     disconnect,
     address: () => (current?.device.online() && endpoint() ? page.href : ""),
+    visitors() {
+      if (!current?.device.online()) throw new Error("Offline")
+
+      return current.device.visitors()
+    },
+    revokeVisitor(id: string) {
+      if (!current?.device.online()) throw new Error("Offline")
+
+      return current.device.revokeVisitor(id)
+    },
     async invite(signal: AbortSignal) {
       signal.throwIfAborted()
 
