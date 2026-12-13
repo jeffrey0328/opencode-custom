@@ -22,7 +22,7 @@ const sentry =
       })
     : false
 
-// The app is built for the root by default; `vite build --base=/opencode/` serves it under that path. A base without
+// The app is built for the root by default; the phone relay has a dedicated public path. A base without
 // its trailing slash would reach `import.meta.env.BASE_URL` and `%BASE_URL%` as is and glue paths onto it.
 const basePath: Plugin = {
   name: "opencode-app:base-path",
@@ -44,6 +44,7 @@ const build: UserConfig["build"] = { assetsDir: "_assets", target: "esnext", sou
 if (process.env.VITE_OPENCODE_TEST_FIXTURES === "1") build.rolldownOptions = { input: testFixtureInput }
 
 export default defineConfig({
+  base: process.env.VITE_OPENCODE_SERVER_MODE === "relay" ? "/blackbean/" : "/",
   // SAFETY: the plugins are typed against the different Vite versions their packages depend on, but all of them only
   // use hooks this Vite runs.
   plugins: [

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs"
 import type { Plugin } from "vite"
 import manifest from "./manifest.json" with { type: "json" }
+import { relayBase } from "./src/phone-hub/paths"
 
 export function icons(channel: string, mode?: string): Plugin {
   const selected = mode === "relay" || channel === "prod" ? "prod" : channel === "beta" ? "beta" : "dev"
@@ -27,7 +28,7 @@ export function icons(channel: string, mode?: string): Plugin {
     fileName: "site.webmanifest",
     source: JSON.stringify({
       ...identity,
-      id: base,
+      id: mode === "relay" ? relayBase(base) : base,
       start_url: base,
       scope: base,
       icons: manifest.icons.map((icon) => ({ ...icon, src: `${base}${prefix}${icon.src}` })),

@@ -18,6 +18,7 @@ import { appName } from "@/runtime/platform/brand"
 import icon from "../../../desktop/icons/prod/64x64.png"
 import type { ServerConnection } from "@/runtime/server/registry"
 import { transition, type Mode } from "./machine"
+import { pairCode, relayBase } from "./paths"
 import "@/shell/mobile-theme.css"
 import "@/settings/phone-settings.css"
 
@@ -25,7 +26,7 @@ const Devices = Schema.Array(Schema.Struct({ id: Schema.String, name: Schema.Str
 
 const base = () => new URL(import.meta.env.BASE_URL, document.baseURI)
 
-const endpoint = (path: string) => new URL(`hub/${path}`, base())
+const endpoint = (path: string) => new URL(`${relayBase(import.meta.env.BASE_URL)}hub/${path}`, document.baseURI)
 
 const Hub = createContext<ReturnType<typeof createHub>>()
 
@@ -87,12 +88,7 @@ function createHub() {
   }
 
   function pair(value: string, onPaired?: () => void) {
-    const url = URL.parse(value.trim())
-
-    const code =
-      url?.origin === base().origin && url.pathname === base().pathname
-        ? new URLSearchParams(url.hash.slice(1)).get("pair")
-        : undefined
+    const code = pairCode(value, base())
 
     if (!code) return dispatch({ type: "invalid" })
 
