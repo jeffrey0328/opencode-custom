@@ -1,0 +1,9 @@
+{
+  "task_id":492,"cwd":"../../packages/app","criteria_ids":[1729,1730,1731],
+  "checks":[
+    {"name":"分隔线、收起重开、面板和草稿到对话的切换","run":"bun run test:e2e regression/panel-edges.spec.ts regression/side-panels.spec.ts regression/new-session.spec.ts --workers=1","criteria":[1729,1730],"timeout_sec":1200},
+    {"name":"原生浏览器选择、导航和批注数据","run":"bun run --cwd ../gui-plugins test ./src/browser","criteria":[1731],"timeout_sec":420},
+    {"name":"真实分栏和独立工具录像","type":"file_exists","path":"../../.stride/32/panels.mp4","criteria":[1729,1730]},
+    {"name":"独立和并排网页的实际元素、整页引用录像","type":"file_exists","path":"../../.stride/32/web.mp4","criteria":[1731]}
+  ]
+}

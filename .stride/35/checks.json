@@ -1,0 +1,9 @@
+{
+  "task_id":495,"cwd":".","criteria_ids":[1738,1739,1740,1741],
+  "checks":[
+    {"name":"同版安装包隔离启动、双卡分别处理、连续操作与原有项目、设置和配对恢复","run":"python -X utf8 verify.py","criteria":[1738,1739,1741],"timeout_sec":3600},
+    {"name":"完整操作录像","type":"file_exists","path":"desktop.mp4","criteria":[1738]},
+    {"name":"本次试装的版本、包摘要与恢复结果","type":"file_exists","path":"result.md","criteria":[1739]},
+    {"name":"免安装版窗口已打开，独立后台就绪，同一试用对话的两张卡均未处理","run":"python -X utf8 verify-preview.py","criteria":[1740,1741],"timeout_sec":120}
+  ]
+}

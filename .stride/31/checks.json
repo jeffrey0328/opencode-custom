@@ -1,0 +1,10 @@
+{
+  "task_id":491,"cwd":"../../packages/app","criteria_ids":[1726,1727,1728,1742],
+  "checks":[
+    {"name":"桌面输入、模型选择、思考强度和问题交互","run":"bun run test:components composer.spec.ts model-picker.spec.ts session-question-dock.spec.ts --workers=1","criteria":[1726,1727,1728],"timeout_sec":1200},
+    {"name":"选段引用和评论","run":"bun run test:e2e regression/timeline-stream.spec.ts -g \"quotes plain timeline\" --workers=1","criteria":[1726],"timeout_sec":420},
+    {"name":"问题和权限请求的提交、禁止重复和恢复","run":"bun test ./src/session/requests/ ./src/providers/models/thinking-menu.test.ts","criteria":[1727,1728]},
+    {"name":"同一对话的问题与权限同时待处理，两种处理顺序互不干扰","run":"bun run test:e2e regression/session-request-docks.spec.ts --workers=1","criteria":[1728,1742],"timeout_sec":900},
+    {"name":"真实对话和卡片录像","type":"file_exists","path":"../../.stride/31/conversation.mp4","criteria":[1726,1727,1728,1742]}
+  ]
+}
