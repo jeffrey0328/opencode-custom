@@ -1,0 +1,27 @@
+.bean-shortcut-row {
+  display: flex;
+  min-height: 52px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding-block: 10px;
+  border-block-end: 1px solid var(--v2-border-border-base);
+  font-size: 14px;
+}
+
+.bean-shortcut-fixed {
+  color: var(--v2-text-text-muted);
+  font: inherit;
+}
+
+.bean-shortcuts-more summary {
+  cursor: pointer;
+  padding-block: 10px;
+  color: var(--v2-text-text-muted);
+}
+
+.bean-shortcuts-more summary:focus-visible {
+  outline: 2px solid var(--v2-border-border-focus);
+  outline-offset: 2px;
+  border-radius: 4px;
+}

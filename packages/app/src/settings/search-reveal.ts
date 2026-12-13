@@ -16,10 +16,17 @@ export function startSettingsSearchReveal(
     const panel = root.querySelector<HTMLElement>(".settings-panel:not([hidden])")
 
     const control = panel?.querySelector<HTMLElement>(
-      view.target ? `[data-action="${CSS.escape(view.target)}"]` : ".settings-tab-header-row, .settings-about-intro",
+      view.target
+        ? `[data-action="${CSS.escape(view.target)}"]`
+        : ".bean-projects .settings-section-header, .bean-project > h2, .settings-tab-header-row, .settings-about-intro, .settings-section-title",
     )
 
-    if (!panel || !control || !control.getClientRects().length) return false
+    if (!panel || !control) return false
+    const details = control.closest("details")
+
+    if (details && view.target) details.open = true
+
+    if (!control.getClientRects().length) return false
 
     const row =
       control.closest<HTMLElement>('[data-component="settings-row"], [data-component="settings-list"] > *') ?? control

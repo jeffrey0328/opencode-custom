@@ -472,9 +472,9 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
       if (!configuredModel.ready()) return
 
       // Catalog availability must not replace a user's choice with a default on the next submission.
-      return (
+      return models.resolveSelection(
         selectChosenModel(scope(), durable(), agent.current()?.name) ??
-        firstModel(() => agent.current()?.model, fallback)
+          firstModel(() => agent.current()?.model, fallback),
       )
     })
 
@@ -700,7 +700,11 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
 
           return resolveModelVariant({
             variants: Object.keys(model?.variants ?? {}),
-            selected: same ? selectVariant(scope(), durable(), agent.current()?.name, validModel) : INHERIT_VARIANT,
+            selected: same
+              ? selectVariant(scope(), durable(), agent.current()?.name, (key) =>
+                  key.providerID === model?.provider.id && key.modelID === model.id,
+                )
+              : INHERIT_VARIANT,
             configured: configured(model),
             preferred: model ? models.variant.get({ providerID: model.provider.id, modelID: model.id }) : undefined,
           })
@@ -717,7 +721,7 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
             const item = current()
 
             if (!item) return
-            const previous = value === "none" ? last ?? model.variant.current() : undefined
+            const previous = value === "none" ? (last ?? model.variant.current()) : undefined
             choose({ providerID: item.provider.id, modelID: item.id }, durableVariantSelection(value))
             models.variant.set({ providerID: item.provider.id, modelID: item.id }, value, previous)
           })

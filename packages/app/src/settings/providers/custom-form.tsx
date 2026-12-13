@@ -28,14 +28,41 @@ import "@/settings/settings.css"
  * Adds a provider to the global configuration, or edits the one it was opened for. A typed API key is stored as a
  * credential after the provider is saved; a key the server refuses leaves the saved provider in place and says so.
  */
-export function DialogCustomProvider(props: {
+type CustomProviderFormProps = {
   directory?: string
   mode: "add" | "edit"
   providerID?: string
   definition?: CustomProviderInfo
-  /** The opener continues with the id that was saved, such as the connect dialog's key step. */
   onSaved?: (id: string) => void
-}) {
+}
+
+export function DialogCustomProvider(props: CustomProviderFormProps) {
+  const dialog = useDialog()
+  const language = useLanguage()
+
+  return (
+    <Dialog fit class="settings-custom-provider-dialog">
+      <DialogHeader>
+        <DialogTitleGroup
+          title={language.t(
+            props.mode === "add" ? "settings.providers.custom.add.title" : "settings.providers.custom.edit.title",
+          )}
+        />
+      </DialogHeader>
+      <CustomProviderForm
+        {...props}
+        legacy
+        onCancel={() => dialog.close()}
+        onSaved={(id) => {
+          dialog.close()
+          props.onSaved?.(id)
+        }}
+      />
+    </Dialog>
+  )
+}
+
+export function CustomProviderForm(props: CustomProviderFormProps & { onCancel: () => void; legacy?: boolean }) {
   const dialog = useDialog()
   const language = useLanguage()
   const serverSdk = useServerSDK()
@@ -46,10 +73,17 @@ export function DialogCustomProvider(props: {
       mode: props.mode,
       providerID: props.providerID,
       definition: props.definition,
+      compact: !props.legacy && props.mode === "add",
     }),
   )
 
   const view = createMemo(() => customProviderFormView(machine()))
+  const compact = () => !props.legacy && props.mode === "add"
+  const [advanced, setAdvanced] = createSignal(false)
+
+  createEffect(() => {
+    if (view().errors.id || view().errors.package) setAdvanced(true)
+  })
 
   const dispatch = (event: CustomProviderFormEvent) => {
     const previous = untrack(machine)
@@ -67,7 +101,6 @@ export function DialogCustomProvider(props: {
     }
 
     if (effect.type === "saved") {
-      dialog.close()
       props.onSaved?.(effect.id)
 
       return
@@ -120,41 +153,70 @@ export function DialogCustomProvider(props: {
   )
 
   return (
-    <Dialog fit class="settings-custom-provider-dialog">
-      <DialogHeader>
-        <DialogTitleGroup
-          title={language.t(
-            props.mode === "add" ? "settings.providers.custom.add.title" : "settings.providers.custom.edit.title",
-          )}
-        />
-      </DialogHeader>
-      <form
-        class="settings-custom-provider-form"
-        onSubmit={(event) => {
-          event.preventDefault()
-          dispatch({ type: "submitted" })
-        }}
-      >
-        <DialogBody>
-          <div class="settings-custom-provider-body" data-scrollable>
-            <Field invalid={view().errors.name !== undefined}>
-              <Field.Label>{language.t("settings.providers.custom.name.label")}</Field.Label>
+    <form
+      class="settings-custom-provider-form"
+      onSubmit={(event) => {
+        event.preventDefault()
+        dispatch({ type: "submitted" })
+      }}
+    >
+      <DialogBody>
+        <div class="settings-custom-provider-body" data-scrollable>
+          <Field invalid={view().errors.name !== undefined}>
+            <Field.Label>{language.t("settings.providers.custom.name.label")}</Field.Label>
+            <TextInput
+              class="!w-full"
+              appearance="large"
+              value={view().draft.name}
+              placeholder={language.t("settings.providers.custom.name.placeholder")}
+              disabled={view().disabled}
+              invalid={view().errors.name !== undefined}
+              autocomplete="off"
+              spellcheck={false}
+              onInput={(event) => dispatch({ type: "field.changed", field: "name", value: event.currentTarget.value })}
+            />
+            {error("name")}
+          </Field>
+
+          <Show when={compact()}>
+            <Field invalid={view().errors.baseURL !== undefined}>
+              <Field.Label>{language.t("settings.providers.custom.url.label")}</Field.Label>
               <TextInput
                 class="!w-full"
                 appearance="large"
-                value={view().draft.name}
-                placeholder={language.t("settings.providers.custom.name.placeholder")}
+                value={view().draft.baseURL}
+                placeholder={language.t("settings.providers.custom.url.placeholder")}
                 disabled={view().disabled}
-                invalid={view().errors.name !== undefined}
+                invalid={view().errors.baseURL !== undefined}
                 autocomplete="off"
                 spellcheck={false}
                 onInput={(event) =>
-                  dispatch({ type: "field.changed", field: "name", value: event.currentTarget.value })
+                  dispatch({ type: "field.changed", field: "baseURL", value: event.currentTarget.value })
                 }
               />
-              {error("name")}
+              {error("baseURL")}
             </Field>
+            <Field invalid={view().errors.models !== undefined}>
+              <Field.Label>{language.t("settings.providerModels.models")}</Field.Label>
+              <TextInput
+                class="!w-full"
+                appearance="large"
+                value={view().draft.modelInput}
+                placeholder={language.t("settings.providerModels.models.placeholder")}
+                disabled={view().disabled}
+                invalid={view().errors.models !== undefined}
+                autocomplete="off"
+                spellcheck={false}
+                onInput={(event) => dispatch({ type: "models.changed", value: event.currentTarget.value })}
+              />
+              {error("models")}
+            </Field>
+            <button type="button" aria-expanded={advanced()} onClick={() => setAdvanced((value) => !value)}>
+              {language.t("settings.providerModels.advanced")}
+            </button>
+          </Show>
 
+          <Show when={!compact() || advanced()}>
             <Field invalid={view().errors.id !== undefined}>
               <Field.Label>{language.t("settings.providers.custom.id.label")}</Field.Label>
               <Field.Prefix>{language.t("settings.providers.custom.id.description")}</Field.Prefix>
@@ -208,7 +270,9 @@ export function DialogCustomProvider(props: {
                 {error("package")}
               </Field>
             </Show>
+          </Show>
 
+          <Show when={!compact()}>
             <Field invalid={view().errors.baseURL !== undefined}>
               <Field.Label>{language.t("settings.providers.custom.url.label")}</Field.Label>
               <TextInput
@@ -294,7 +358,9 @@ export function DialogCustomProvider(props: {
               </Button>
               {error("models")}
             </div>
+          </Show>
 
+          <Show when={!compact() || advanced()}>
             <Field>
               <Field.Label>{language.t("settings.providers.custom.key.label")}</Field.Label>
               <Field.Prefix>{language.t("settings.providers.custom.key.description")}</Field.Prefix>
@@ -312,25 +378,25 @@ export function DialogCustomProvider(props: {
                 }
               />
             </Field>
+          </Show>
 
-            <Show when={view().requestError}>
-              {(cause) => (
-                <div role="alert" class="settings-custom-provider-error">
-                  {formatServerError(cause(), language.t)}
-                </div>
-              )}
-            </Show>
-          </div>
-        </DialogBody>
-        <DialogFooter>
-          <Button type="button" variant="neutral" disabled={view().busy} onClick={() => dialog.close()}>
-            {language.t("common.cancel")}
-          </Button>
-          <Button type="submit" variant="contrast" disabled={view().busy} aria-busy={view().busy}>
-            {language.t("common.save")}
-          </Button>
-        </DialogFooter>
-      </form>
-    </Dialog>
+          <Show when={view().requestError}>
+            {(cause) => (
+              <div role="alert" class="settings-custom-provider-error">
+                {formatServerError(cause(), language.t)}
+              </div>
+            )}
+          </Show>
+        </div>
+      </DialogBody>
+      <DialogFooter>
+        <Button type="button" variant="neutral" disabled={view().busy} onClick={props.onCancel}>
+          {language.t("common.cancel")}
+        </Button>
+        <Button type="submit" variant="contrast" disabled={view().busy} aria-busy={view().busy}>
+          {language.t(compact() ? "settings.providerModels.submit" : "common.save")}
+        </Button>
+      </DialogFooter>
+    </form>
   )
 }

@@ -1,13 +1,17 @@
 import { Component, Show } from "solid-js"
 import { Select } from "@opencode/ui/select"
+import { Switch } from "@opencode/ui/switch"
+import { createMediaQuery } from "@solid-primitives/media"
 import { TextInput } from "@opencode/ui/text-input"
 import { useLanguage } from "@/runtime/i18n/language"
 import { ExternalLink } from "@/runtime/platform/external-link"
 import { SettingsList } from "@/settings/list"
 import { SettingsRow } from "@/settings/row"
+import { useSettingsSurface } from "@/settings/surface"
 import { createAppearanceSettingsController, type AppearanceSettingsController } from "@/settings/general/controllers"
 import { ThemePicker } from "./theme-picker"
 import "@/settings/settings.css"
+import "./appearance.css"
 
 const schemeOptions: ("system" | "light" | "dark")[] = ["system", "light", "dark"]
 
@@ -73,96 +77,163 @@ const FontSetting: Component<{
 export const SettingsAppearance: Component = () => {
   const language = useLanguage()
   const appearance = createAppearanceSettingsController()
+  const surface = useSettingsSurface()
+  const reduced = createMediaQuery("(prefers-reduced-motion: reduce)")
 
   return (
-    <>
-      <div class="settings-tab-header">
-        <div class="settings-tab-header-row">
-          <div class="flex flex-col gap-1">
-            <h2 class="settings-tab-title">{language.t("settings.general.section.appearance")}</h2>
-            <span class="text-11-regular text-v2-text-text-muted">{language.t("settings.appearance.description")}</span>
+    <Show
+      when={surface.desktop()}
+      fallback={
+        <>
+          <div class="settings-tab-header">
+            <div class="settings-tab-header-row">
+              <div class="flex flex-col gap-1">
+                <h2 class="settings-tab-title">{language.t("settings.general.section.appearance")}</h2>
+                <span class="text-11-regular text-v2-text-text-muted">
+                  {language.t("settings.appearance.description")}
+                </span>
+              </div>
+            </div>
           </div>
-        </div>
-      </div>
 
-      <div class="settings-tab-body">
+          <div class="settings-tab-body">
+            <div class="settings-section">
+              <SettingsList>
+                <SettingsRow
+                  title={language.t("settings.general.row.colorScheme.title")}
+                  description={language.t("settings.general.row.colorScheme.description")}
+                >
+                  <Select
+                    data-action="settings-color-scheme"
+                    options={schemeOptions}
+                    current={schemeOptions.find((option) => option === appearance.scheme.current())}
+                    placement="bottom-end"
+                    gutter={6}
+                    label={(option) => {
+                      if (option === "system") return language.t("theme.scheme.system")
+
+                      if (option === "light") return language.t("theme.scheme.light")
+
+                      return language.t("theme.scheme.dark")
+                    }}
+                    onSelect={(option) => option && appearance.scheme.select(option)}
+                  />
+                </SettingsRow>
+
+                <SettingsRow
+                  title={language.t("settings.general.row.theme.title")}
+                  description={
+                    <>
+                      {language.t("settings.general.row.theme.description")}{" "}
+                      <ExternalLink class="settings-link" href="https://opencode.ai/docs/themes">
+                        {language.t("common.learnMore")}
+                      </ExternalLink>
+                    </>
+                  }
+                >
+                  <ThemePicker theme={appearance.theme} />
+                </SettingsRow>
+
+                <FontSetting kind="ui" fonts={appearance.fonts} />
+                <FontSetting kind="code" fonts={appearance.fonts} />
+                <FontSetting kind="terminal" fonts={appearance.fonts} />
+
+                <Show when={appearance.zoom.available()}>
+                  <SettingsRow
+                    title={language.t("settings.appearance.row.zoom.title")}
+                    description={language.t("settings.appearance.row.zoom.description")}
+                  >
+                    <Select
+                      data-action="settings-zoom"
+                      options={appearance.zoom.options}
+                      current={appearance.zoom.current()}
+                      placement="bottom-end"
+                      gutter={6}
+                      value={(level) => String(level)}
+                      label={appearance.zoom.label}
+                      onSelect={(level) => level && appearance.zoom.select(level)}
+                    />
+                  </SettingsRow>
+                </Show>
+
+                <SettingsRow
+                  title={language.t("settings.appearance.row.reduceMotion.title")}
+                  description={language.t("settings.appearance.row.reduceMotion.description")}
+                >
+                  <Select
+                    data-action="settings-reduce-motion"
+                    options={reduceMotionOptions}
+                    current={reduceMotionOptions.find((option) => option.value === appearance.reduceMotion.current())}
+                    placement="bottom-end"
+                    gutter={6}
+                    value={(option) => option.value}
+                    label={(option) => language.t(option.label)}
+                    onSelect={(option) => option && appearance.reduceMotion.select(option.value)}
+                  />
+                </SettingsRow>
+              </SettingsList>
+            </div>
+          </div>
+        </>
+      }
+    >
+      <div class="settings-tab-body settings-tab-body--sectioned bean-appearance">
         <div class="settings-section">
+          <h3 class="settings-section-title">{language.t("settings.desktop.appearance.interface")}</h3>
           <SettingsList>
-            <SettingsRow
-              title={language.t("settings.general.row.colorScheme.title")}
-              description={language.t("settings.general.row.colorScheme.description")}
-            >
+            <SettingsRow title={language.t("settings.general.row.colorScheme.title")} description="">
               <Select
                 data-action="settings-color-scheme"
                 options={schemeOptions}
                 current={schemeOptions.find((option) => option === appearance.scheme.current())}
+                label={(option) => language.t(`theme.scheme.${option}`)}
+                onSelect={(option) => option && appearance.scheme.select(option)}
                 placement="bottom-end"
                 gutter={6}
-                label={(option) => {
-                  if (option === "system") return language.t("theme.scheme.system")
-
-                  if (option === "light") return language.t("theme.scheme.light")
-
-                  return language.t("theme.scheme.dark")
-                }}
-                onSelect={(option) => option && appearance.scheme.select(option)}
               />
             </SettingsRow>
-
-            <SettingsRow
-              title={language.t("settings.general.row.theme.title")}
-              description={
-                <>
-                  {language.t("settings.general.row.theme.description")}{" "}
-                  <ExternalLink class="settings-link" href="https://opencode.ai/docs/themes">
-                    {language.t("common.learnMore")}
-                  </ExternalLink>
-                </>
-              }
-            >
+            <SettingsRow title={language.t("settings.general.row.theme.title")} description="">
               <ThemePicker theme={appearance.theme} />
             </SettingsRow>
-
-            <FontSetting kind="ui" fonts={appearance.fonts} />
-            <FontSetting kind="code" fonts={appearance.fonts} />
-            <FontSetting kind="terminal" fonts={appearance.fonts} />
-
             <Show when={appearance.zoom.available()}>
-              <SettingsRow
-                title={language.t("settings.appearance.row.zoom.title")}
-                description={language.t("settings.appearance.row.zoom.description")}
-              >
+              <SettingsRow title={language.t("settings.appearance.row.zoom.title")} description="">
                 <Select
                   data-action="settings-zoom"
                   options={appearance.zoom.options}
                   current={appearance.zoom.current()}
-                  placement="bottom-end"
-                  gutter={6}
                   value={(level) => String(level)}
                   label={appearance.zoom.label}
                   onSelect={(level) => level && appearance.zoom.select(level)}
+                  placement="bottom-end"
+                  gutter={6}
                 />
               </SettingsRow>
             </Show>
-
-            <SettingsRow
-              title={language.t("settings.appearance.row.reduceMotion.title")}
-              description={language.t("settings.appearance.row.reduceMotion.description")}
-            >
-              <Select
+            <SettingsRow title={language.t("settings.appearance.row.reduceMotion.title")} description="">
+              <Switch
+                hideLabel
                 data-action="settings-reduce-motion"
-                options={reduceMotionOptions}
-                current={reduceMotionOptions.find((option) => option.value === appearance.reduceMotion.current())}
-                placement="bottom-end"
-                gutter={6}
-                value={(option) => option.value}
-                label={(option) => language.t(option.label)}
-                onSelect={(option) => option && appearance.reduceMotion.select(option.value)}
-              />
+                checked={
+                  appearance.reduceMotion.current() === "system"
+                    ? reduced()
+                    : appearance.reduceMotion.current() === "on"
+                }
+                onChange={(checked) => appearance.reduceMotion.select(checked ? "on" : "off")}
+              >
+                {language.t("settings.appearance.row.reduceMotion.title")}
+              </Switch>
             </SettingsRow>
           </SettingsList>
         </div>
+        <div class="settings-section">
+          <h3 class="settings-section-title">{language.t("settings.desktop.appearance.fonts")}</h3>
+          <SettingsList>
+            <FontSetting kind="ui" fonts={appearance.fonts} />
+            <FontSetting kind="code" fonts={appearance.fonts} />
+            <FontSetting kind="terminal" fonts={appearance.fonts} />
+          </SettingsList>
+        </div>
       </div>
-    </>
+    </Show>
   )
 }

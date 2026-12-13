@@ -1,16 +1,18 @@
-import { Component } from "solid-js"
+import { Component, Show } from "solid-js"
 import { Select } from "@opencode/ui/select"
 import { Switch } from "@opencode/ui/switch"
 import { useLanguage } from "@/runtime/i18n/language"
-import { useSettings } from "@/settings/model"
+import { defaultSettings, useSettings } from "@/settings/model"
 import { SettingsList } from "@/settings/list"
 import { SettingsRow } from "@/settings/row"
+import { useSettingsSurface } from "@/settings/surface"
 import {
   createSoundSettingsController,
   soundOptions,
   type SoundSettingsController,
 } from "@/settings/general/controllers"
 import "@/settings/settings.css"
+import "./notifications.css"
 
 const soundSettings = {
   agent: {
@@ -38,18 +40,28 @@ const soundSettings = {
 const SoundSetting: Component<{
   kind: "agent" | "permissions" | "questions" | "errors"
   channel: SoundSettingsController["agent"]
+  primary?: boolean
 }> = (props) => {
   const language = useLanguage()
   const config = () => soundSettings[props.kind]
 
   return (
-    <SettingsRow title={language.t(config().title)} description={language.t(config().description)}>
+    <SettingsRow
+      title={language.t(props.primary ? "settings.desktop.notifications.sound" : config().title)}
+      description={language.t(config().description)}
+    >
       <Select
         data-action={config().action}
         options={soundOptions}
         current={props.channel.current()}
         value={(option) => option.id}
-        label={(option) => language.t(option.label)}
+        label={(option) => {
+          if (props.primary && option.id === defaultSettings.sounds.agent) return language.t("common.default")
+
+          if (props.primary && option.id === "none") return language.t("voice.mute")
+
+          return language.t(option.label)
+        }}
         onHighlight={props.channel.highlight}
         onSelect={props.channel.select}
         placement="bottom-end"
@@ -63,98 +75,183 @@ export const SettingsNotifications: Component = () => {
   const language = useLanguage()
   const settings = useSettings()
   const sounds = createSoundSettingsController()
+  const surface = useSettingsSurface()
 
   return (
-    <>
-      <div class="settings-tab-header">
-        <div class="settings-tab-header-row">
-          <div class="flex flex-col gap-1">
-            <h2 class="settings-tab-title">{language.t("settings.tab.notifications")}</h2>
-            <span class="text-11-regular text-v2-text-text-muted">
-              {language.t("settings.notifications.description")}
-            </span>
+    <Show
+      when={surface.desktop()}
+      fallback={
+        <>
+          <div class="settings-tab-header">
+            <div class="settings-tab-header-row">
+              <div class="flex flex-col gap-1">
+                <h2 class="settings-tab-title">{language.t("settings.tab.notifications")}</h2>
+                <span class="text-11-regular text-v2-text-text-muted">
+                  {language.t("settings.notifications.description")}
+                </span>
+              </div>
+            </div>
           </div>
-        </div>
-      </div>
 
-      <div class="settings-tab-body settings-tab-body--sectioned">
-        <div class="settings-section">
-          <h3 class="settings-section-title">{language.t("settings.general.section.notifications")}</h3>
-          <SettingsList>
-            <SettingsRow
-              title={language.t("settings.general.notifications.agent.title")}
-              description={language.t("settings.general.notifications.agent.description")}
-            >
-              <div data-action="settings-notifications-agent">
-                <Switch
-                  checked={settings.notifications.agent()}
-                  onChange={(checked) => settings.notifications.setAgent(checked)}
-                />
-              </div>
-            </SettingsRow>
-
-            <SettingsRow
-              title={language.t("settings.general.notifications.permissions.title")}
-              description={language.t("settings.general.notifications.permissions.description")}
-            >
-              <div data-action="settings-notifications-permissions">
-                <Switch
-                  checked={settings.notifications.permissions()}
-                  onChange={(checked) => settings.notifications.setPermissions(checked)}
-                />
-              </div>
-            </SettingsRow>
-
-            <SettingsRow
-              title={language.t("settings.general.notifications.questions.title")}
-              description={language.t("settings.general.notifications.questions.description")}
-            >
-              <div data-action="settings-notifications-questions">
-                <Switch
-                  hideLabel
-                  checked={settings.notifications.questions()}
-                  onChange={(checked) => settings.notifications.setQuestions(checked)}
+          <div class="settings-tab-body settings-tab-body--sectioned">
+            <div class="settings-section">
+              <h3 class="settings-section-title">{language.t("settings.general.section.notifications")}</h3>
+              <SettingsList>
+                <SettingsRow
+                  title={language.t("settings.general.notifications.agent.title")}
+                  description={language.t("settings.general.notifications.agent.description")}
                 >
-                  {language.t("settings.general.notifications.questions.title")}
+                  <div data-action="settings-notifications-agent">
+                    <Switch
+                      checked={settings.notifications.agent()}
+                      onChange={(checked) => settings.notifications.setAgent(checked)}
+                    />
+                  </div>
+                </SettingsRow>
+
+                <SettingsRow
+                  title={language.t("settings.general.notifications.permissions.title")}
+                  description={language.t("settings.general.notifications.permissions.description")}
+                >
+                  <div data-action="settings-notifications-permissions">
+                    <Switch
+                      checked={settings.notifications.permissions()}
+                      onChange={(checked) => settings.notifications.setPermissions(checked)}
+                    />
+                  </div>
+                </SettingsRow>
+
+                <SettingsRow
+                  title={language.t("settings.general.notifications.questions.title")}
+                  description={language.t("settings.general.notifications.questions.description")}
+                >
+                  <div data-action="settings-notifications-questions">
+                    <Switch
+                      hideLabel
+                      checked={settings.notifications.questions()}
+                      onChange={(checked) => settings.notifications.setQuestions(checked)}
+                    >
+                      {language.t("settings.general.notifications.questions.title")}
+                    </Switch>
+                  </div>
+                </SettingsRow>
+
+                <SettingsRow
+                  title={language.t("settings.general.notifications.errors.title")}
+                  description={language.t("settings.general.notifications.errors.description")}
+                >
+                  <div data-action="settings-notifications-errors">
+                    <Switch
+                      checked={settings.notifications.errors()}
+                      onChange={(checked) => settings.notifications.setErrors(checked)}
+                    />
+                  </div>
+                </SettingsRow>
+              </SettingsList>
+            </div>
+
+            <div class="settings-section">
+              <h3 class="settings-section-title">{language.t("settings.general.section.sounds")}</h3>
+              <SettingsList>
+                <SoundSetting kind="agent" channel={sounds.agent} />
+                <SoundSetting kind="permissions" channel={sounds.permissions} />
+                <SoundSetting kind="questions" channel={sounds.questions} />
+                <SoundSetting kind="errors" channel={sounds.errors} />
+                <SettingsRow
+                  title={language.t("settings.general.sounds.interface.title")}
+                  description={language.t("settings.general.sounds.interface.description")}
+                >
+                  <div data-action="settings-sounds-interface">
+                    <Switch
+                      checked={settings.sounds.interfaceEnabled()}
+                      onChange={(checked) => settings.sounds.setInterfaceEnabled(checked)}
+                    />
+                  </div>
+                </SettingsRow>
+              </SettingsList>
+            </div>
+          </div>
+        </>
+      }
+    >
+      <div class="settings-tab-body settings-tab-body--sectioned bean-notifications">
+        <div class="settings-section">
+          <h3 class="settings-section-title">{language.t("settings.desktop.notifications.system")}</h3>
+          <SettingsList>
+            <SettingsRow title={language.t("settings.desktop.notifications.agent")} description="">
+              <div data-action="settings-notifications-agent">
+                <Switch hideLabel checked={settings.notifications.agent()} onChange={settings.notifications.setAgent}>
+                  {language.t("settings.desktop.notifications.agent")}
                 </Switch>
               </div>
             </SettingsRow>
-
-            <SettingsRow
-              title={language.t("settings.general.notifications.errors.title")}
-              description={language.t("settings.general.notifications.errors.description")}
-            >
-              <div data-action="settings-notifications-errors">
+            <SettingsRow title={language.t("settings.desktop.notifications.permissions")} description="">
+              <div data-action="settings-notifications-permissions">
                 <Switch
-                  checked={settings.notifications.errors()}
-                  onChange={(checked) => settings.notifications.setErrors(checked)}
-                />
+                  hideLabel
+                  checked={settings.notifications.permissions()}
+                  onChange={settings.notifications.setPermissions}
+                >
+                  {language.t("settings.desktop.notifications.permissions")}
+                </Switch>
+              </div>
+            </SettingsRow>
+            <SettingsRow title={language.t("settings.desktop.notifications.errors")} description="">
+              <div data-action="settings-notifications-errors">
+                <Switch hideLabel checked={settings.notifications.errors()} onChange={settings.notifications.setErrors}>
+                  {language.t("settings.desktop.notifications.errors")}
+                </Switch>
               </div>
             </SettingsRow>
           </SettingsList>
+          <details open={surface.view().target === "settings-notifications-questions"}>
+            <summary>{language.t("common.moreOptions")}</summary>
+            <SettingsList>
+              <SettingsRow title={language.t("settings.general.notifications.questions.title")} description="">
+                <div data-action="settings-notifications-questions">
+                  <Switch
+                    hideLabel
+                    checked={settings.notifications.questions()}
+                    onChange={settings.notifications.setQuestions}
+                  >
+                    {language.t("settings.general.notifications.questions.title")}
+                  </Switch>
+                </div>
+              </SettingsRow>
+            </SettingsList>
+          </details>
         </div>
-
         <div class="settings-section">
           <h3 class="settings-section-title">{language.t("settings.general.section.sounds")}</h3>
           <SettingsList>
-            <SoundSetting kind="agent" channel={sounds.agent} />
-            <SoundSetting kind="permissions" channel={sounds.permissions} />
-            <SoundSetting kind="questions" channel={sounds.questions} />
-            <SoundSetting kind="errors" channel={sounds.errors} />
-            <SettingsRow
-              title={language.t("settings.general.sounds.interface.title")}
-              description={language.t("settings.general.sounds.interface.description")}
-            >
-              <div data-action="settings-sounds-interface">
-                <Switch
-                  checked={settings.sounds.interfaceEnabled()}
-                  onChange={(checked) => settings.sounds.setInterfaceEnabled(checked)}
-                />
-              </div>
-            </SettingsRow>
+            <SoundSetting kind="agent" channel={sounds.agent} primary />
           </SettingsList>
+          <details
+            open={
+              !!surface.view().target?.startsWith("settings-sounds-") &&
+              surface.view().target !== "settings-sounds-agent"
+            }
+          >
+            <summary>{language.t("common.moreOptions")}</summary>
+            <SettingsList>
+              <SoundSetting kind="permissions" channel={sounds.permissions} />
+              <SoundSetting kind="questions" channel={sounds.questions} />
+              <SoundSetting kind="errors" channel={sounds.errors} />
+              <SettingsRow title={language.t("settings.general.sounds.interface.title")} description="">
+                <div data-action="settings-sounds-interface">
+                  <Switch
+                    hideLabel
+                    checked={settings.sounds.interfaceEnabled()}
+                    onChange={settings.sounds.setInterfaceEnabled}
+                  >
+                    {language.t("settings.general.sounds.interface.title")}
+                  </Switch>
+                </div>
+              </SettingsRow>
+            </SettingsList>
+          </details>
         </div>
       </div>
-    </>
+    </Show>
   )
 }

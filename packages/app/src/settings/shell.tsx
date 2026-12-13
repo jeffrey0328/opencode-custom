@@ -1,10 +1,14 @@
-import { createMediaQuery } from "@solid-primitives/media"
 import { useDialog } from "@opencode/ui/context/dialog"
+import { Dialog, DialogTitle } from "@opencode/ui/dialog"
+import { Icon } from "@opencode/ui/icon"
+import { SelectContentClass } from "@opencode/ui/select"
+import { Tabs } from "@opencode/ui/tabs"
 import { createEffect, createMemo, For, on, onCleanup, onMount, Show, Switch, Match, type Accessor } from "solid-js"
 import { createStore } from "solid-js/store"
 import { useLanguage } from "@/runtime/i18n/language"
 import { usePlatform } from "@/runtime/platform/platform"
 import { useTabs } from "@/shell/tabs/tabs"
+import { useCommand } from "@/shell/commands/command"
 import { useGlobal, useServerCtx } from "@/runtime/server/runtime"
 import { ServerConnection } from "@/runtime/server/registry"
 import type { LocalProject } from "@/shell/state/layout"
@@ -16,6 +20,9 @@ import { experimentalSettingsAvailable, SettingsExperimental } from "./experimen
 import { SettingsKeybinds } from "./keybinds/keybinds"
 import { SettingsNotifications } from "./notifications/notifications"
 import { SettingsProviders } from "./providers/providers"
+import { SettingsProviderModels } from "./providers/combined"
+import { SettingsArchives } from "./archives/archives"
+import { SettingsInterfacePages } from "./interface-pages"
 import { SettingsModels } from "./models/models"
 import { SettingsServerGeneral, SettingsServerList } from "./servers/servers"
 import { SettingsServerSwitcher } from "./servers/switcher"
@@ -30,14 +37,15 @@ import { SettingsAbout } from "./about/about"
 import { SettingsServerDataScope } from "./server-scope"
 import { SettingsNavigation, SettingsPanel, type SettingsNavGroup } from "./navigation"
 import { SettingsProjectGeneral } from "./workspaces/project"
-import { ProjectSettingsExtensions } from "./workspaces/project-extensions"
+import { ProjectLanguageServers, ProjectSettingsExtensions } from "./workspaces/project-extensions"
 import { useSettingsSurface } from "./surface"
 import { settingsViewRedirect } from "./route"
 import { pageIcons, pageLabels } from "./pages"
-import { PluginSettingsPages } from "@/runtime/plugin/settings-page-view"
+import { PluginSettingsPages, PluginSettingsSections } from "@/runtime/plugin/settings-page-view"
 import { PhoneSettings } from "./phone"
 import { HubPairing } from "@/phone-hub"
 import "@/settings/settings.css"
+import "./desktop.css"
 
 const rootClientTabs = [
   { value: "general", icon: pageIcons.general, label: "settings.tab.preferences" },
@@ -56,6 +64,8 @@ const serverTabs = [
 
 // The heading of each per-server page, which its unreachable state keeps.
 const serverPages = {
+  archives: { title: pageLabels.archives, description: "settings.archives.description" },
+  interfacePages: { title: pageLabels.interfacePages, description: "settings.extensions.description" },
   providers: { title: "settings.providers.title", description: "settings.providers.description" },
   models: { title: "settings.models.title", description: "settings.models.description" },
   extensions: { title: "settings.tab.extensions", description: "settings.extensions.description" },
@@ -75,13 +85,33 @@ const nestedProjectTabs = [
   { value: "extensions", icon: pageIcons.extensions, label: "settings.tab.extensions" },
 ] as const
 
-export function SettingsScreen() {
+export function SettingsDialog() {
+  const language = useLanguage()
   const surface = useSettingsSurface()
+
+  return (
+    <Dialog size="x-large" variant="settings" containerClass="bean-settings-dialog">
+      <div class="sr-only">
+        <DialogTitle>{language.t(surface.view().tab === "extensions" ? "settings.desktop.customize" : "settings.phone.title")}</DialogTitle>
+      </div>
+      <SelectContentClass.Provider value="bean-settings-options">
+        <SettingsScreen />
+      </SelectContentClass.Provider>
+    </Dialog>
+  )
+}
+
+export function SettingsScreen() {
+  const command = useCommand()
+  const surface = useSettingsSurface()
+  const language = useLanguage()
+  const platform = usePlatform()
   const dialog = useDialog()
   const servers = useSettingsServers()
   const loaded = useSettingsServersLoaded()
   const global = useGlobal()
-  const mobile = createMediaQuery("(max-width: 767px)")
+  // Keep an open settings page (including its search and selection) when the window is resized.
+  const mobile = platform.platform === "web" && window.matchMedia("(max-width: 767px)").matches
   let root: HTMLDivElement | undefined
 
   onMount(() => {
@@ -131,8 +161,17 @@ export function SettingsScreen() {
   })
 
   createEffect(() => {
+    const view = surface.view()
+
+    if (surface.desktop()) {
+      if (view.type === "root" && view.tab === "models") return surface.replace({ ...view, tab: "providers" })
+
+      if (view.tab === "workspaces" || view.tab === "experimental")
+        return surface.replace({ ...view, tab: "general", target: undefined })
+    }
+
     const next = settingsViewRedirect({
-      view: surface.view(),
+      view,
       loaded: loaded(),
       servers: servers().map((item) => ({ key: item.key, availability: item.availability.status })),
     })
@@ -144,28 +183,42 @@ export function SettingsScreen() {
     <div
       ref={root}
       data-testid="settings-screen"
+      data-bean-settings={surface.desktop() || undefined}
       data-focus-scope
       class="settings-screen"
-      classList={{ "phone-settings-screen": mobile() }}
+      classList={{ "phone-settings-screen": mobile }}
       tabIndex={-1}
       onKeyDown={(event) => {
+        // App-wide keybindings are suspended inside a modal.
+        if (surface.overlay() && !event.defaultPrevented && command.matches("settings.search.focus", event)) {
+          event.preventDefault()
+          command.trigger("settings.search.focus")
+
+          return
+        }
+
         if (event.key !== "Escape" || event.defaultPrevented || dialog.active) return
         event.preventDefault()
 
-        if (mobile() && surface.addingDevice()) return surface.leaveDevicePage()
+        if (mobile && surface.addingDevice()) return surface.leaveDevicePage()
 
         surface.search.escape()
       }}
     >
+      <Show when={surface.desktop() && !platform.settingsWindow}>
+        <button class="bean-settings-close" type="button" aria-label={language.t("common.close")} onClick={surface.close}>
+          <Icon name="close" />
+        </button>
+      </Show>
       <Switch>
-        <Match when={mobile() && surface.addingDevice()}>
+        <Match when={mobile && surface.addingDevice()}>
           <HubPairing onPaired={surface.leaveDevicePage} />
         </Match>
-        <Match when={mobile()}>
+        <Match when={mobile}>
           <PhoneSettings onAddDevice={surface.addDevice} />
         </Match>
-        <Match when={surface.view().type === "root"}>
-          <RootSettings />
+        <Match when={surface.desktop() || surface.view().type === "root"}>
+          <RootSettings project={targetProject()} />
         </Match>
         <Match when={surface.view().type === "project"}>
           <Show when={targetServer()} keyed>
@@ -179,7 +232,7 @@ export function SettingsScreen() {
   )
 }
 
-function RootSettings() {
+function RootSettings(props: { project?: LocalProject }) {
   const language = useLanguage()
   const platform = usePlatform()
   const dialog = useDialog()
@@ -220,9 +273,36 @@ function RootSettings() {
       .filter((item) => include(item.value))
       .map((item) => ({ value: item.value.id, icon: item.value.icon ?? pageIcons.extensions, label: item.value.title }))
 
-  const groups = createMemo<SettingsNavGroup[]>(() =>
-    [
-      { items: rootClientTabs.map((item) => ({ ...item, label: language.t(item.label) })) },
+  const customize = createMemo(() => surface.view().type === "root" && surface.view().tab === "extensions")
+
+  const groups = createMemo<SettingsNavGroup[]>(() => {
+    const client = rootClientTabs.map((item) => ({ ...item, label: language.t(item.label) }))
+
+    if (surface.desktop()) {
+      if (customize())
+        return [{ items: [{ value: "extensions", icon: pageIcons.extensions, label: language.t("settings.desktop.customize") }] }]
+
+      return [
+        { items: [...client, { value: "archives", icon: pageIcons.archives, label: language.t(pageLabels.archives) }] },
+        {
+          items: [
+            { value: "providers", icon: pageIcons.providers, label: language.t("settings.providerModels.title") },
+            { value: "interfacePages", icon: pageIcons.interfacePages, label: language.t(pageLabels.interfacePages) },
+            { value: "projects", icon: pageIcons.projects, label: language.t(pageLabels.projects) },
+          ],
+        },
+        {
+          items: [
+            { value: "servers", icon: "monitor", label: language.t("settings.desktop.devices") },
+            ...pluginTabs(() => true),
+            { value: "about", icon: pageIcons.about, label: language.t(pageLabels.about) },
+          ],
+        },
+      ]
+    }
+
+    return [
+      { items: client },
       {
         items: [
           ...serverTabs.map((item) => ({
@@ -249,8 +329,8 @@ function RootSettings() {
           ...aboutTab.map((item) => ({ ...item, label: language.t(item.label) })),
         ],
       },
-    ].filter((group) => group.items.length > 0),
-  )
+    ].filter((group) => group.items.length > 0)
+  })
 
   const change = (value: string) => {
     if (value === "workspaces") setState("worktreeFilterReset", (current) => current + 1)
@@ -259,7 +339,7 @@ function RootSettings() {
 
   return (
     <SettingsNavigation
-      value={surface.view().tab}
+      value={surface.view().type === "project" ? "projects" : surface.view().tab}
       groups={groups()}
       backLabel={language.t("settings.backToApp")}
       hideBack={platform.settingsWindow}
@@ -283,7 +363,7 @@ function RootSettings() {
         <SettingsExperimental />
       </SettingsPanel>
       <SettingsPanel value="about" class="settings-about">
-        <SettingsAbout active={surface.view().tab === "about"} />
+        <SettingsAbout active={surface.view().tab === "about"} desktop={surface.desktop()} />
       </SettingsPanel>
       <Show
         when={reachable()}
@@ -291,7 +371,7 @@ function RootSettings() {
         fallback={
           <Show when={surface.server()}>
             {(entry) => (
-              <For each={serverTabs}>
+              <For each={surface.desktop() ? [...serverTabs, { value: "archives" as const }, { value: "interfacePages" as const }] : serverTabs}>
                 {(item) => (
                   <SettingsPanel value={item.value}>
                     <SettingsServerUnavailable
@@ -311,7 +391,16 @@ function RootSettings() {
       >
         {(server) => (
           <SettingsServerDataScope server={server}>
+            <SettingsPanel value="archives">
+              <SettingsArchives headerAction={<SettingsServerSwitcher />} />
+            </SettingsPanel>
+            <SettingsPanel value="interfacePages">
+              <SettingsInterfacePages headerAction={<SettingsServerSwitcher />} />
+            </SettingsPanel>
             <SettingsPanel value="providers">
+              <Show when={!surface.desktop()} fallback={
+                <SettingsProviderModels directory={activeDirectory()} headerAction={<SettingsServerSwitcher />} />
+              }>
               <SettingsProviders
                 directory={undefined}
                 headerAction={<SettingsServerSwitcher />}
@@ -320,6 +409,7 @@ function RootSettings() {
                   surface.select("models")
                 }}
               />
+              </Show>
             </SettingsPanel>
             <SettingsPanel value="models">
               <SettingsModels
@@ -332,6 +422,7 @@ function RootSettings() {
             </SettingsPanel>
             <SettingsPanel value="extensions">
               <SettingsExtensions
+                customize={surface.desktop()}
                 directory={activeDirectory()}
                 subtab={surface.view().subtab}
                 headerAction={<SettingsServerSwitcher />}
@@ -339,6 +430,7 @@ function RootSettings() {
               />
             </SettingsPanel>
             <SettingsPanel value="projects">
+              <Show when={props.project} keyed fallback={
               <SettingsProjects
                 server={server}
                 active={surface.view().tab === "projects"}
@@ -350,6 +442,9 @@ function RootSettings() {
                   })
                 }
               />
+              }>
+                {(project) => <ProjectSettings server={server} project={project} />}
+              </Show>
             </SettingsPanel>
             <SettingsPanel value="workspaces">
               <SettingsWorkspaces
@@ -363,9 +458,10 @@ function RootSettings() {
       </Show>
       <SettingsPanel value="servers">
         <Show
-          when={multiple() ? undefined : inventory()[0]}
+          when={multiple() || surface.desktop() ? undefined : inventory()[0]}
           fallback={
             <SettingsServerList
+              title={surface.desktop() ? language.t("settings.desktop.devices") : undefined}
               servers={inventory()}
               selected={surface.server()?.key}
               onAddServer={addServer}
@@ -374,6 +470,9 @@ function RootSettings() {
           }
         >
           {(entry) => <SettingsServerGeneral entry={entry()} onAddServer={addServer} />}
+        </Show>
+        <Show when={surface.desktop()}>
+          <PluginSettingsSections page="servers" />
         </Show>
       </SettingsPanel>
     </SettingsNavigation>
@@ -403,6 +502,40 @@ function ProjectSettings(props: { server: ServerConnection.Any; project: LocalPr
   return (
     <SettingsServerDataScope server={props.server} directory={props.project.worktree}>
       <LocationProvider directory={props.project.worktree}>
+        <Show when={!surface.desktop()} fallback={
+          <div class="bean-project" data-scrollable>
+            <button type="button" class="settings-back" onClick={surface.back}>
+              <Icon name="arrow-left" />{language.t("settings.backToProjects")}
+            </button>
+            <h2 class="settings-tab-title">{props.project.name ?? props.project.worktree}</h2>
+            <Tabs
+              variant="pill"
+              value={surface.view().tab !== "extensions" ? "general" : surface.view().subtab === "lsps" ? "lsps" : "interfacePages"}
+              onChange={(tab) => surface.replace({
+                type: "project",
+                project: props.project.worktree,
+                server: ServerConnection.key(props.server),
+                tab: tab === "general" ? "general" : "extensions",
+                subtab: tab === "lsps" ? "lsps" : undefined,
+              })}
+            >
+              <Tabs.List>
+                <Tabs.Trigger value="general">{language.t("settings.general.section.general")}</Tabs.Trigger>
+                <Tabs.Trigger value="interfacePages">{language.t(pageLabels.interfacePages)}</Tabs.Trigger>
+                <Tabs.Trigger value="lsps">{language.t("settings.desktop.languages")}</Tabs.Trigger>
+              </Tabs.List>
+              <Tabs.Content value="general">
+                <SettingsProjectGeneral
+                  server={props.server}
+                  project={props.project}
+                  onOpenServer={() => surface.openServers(ServerConnection.key(props.server))}
+                />
+              </Tabs.Content>
+              <Tabs.Content value="interfacePages"><SettingsInterfacePages project /></Tabs.Content>
+              <Tabs.Content value="lsps"><ProjectLanguageServers /></Tabs.Content>
+            </Tabs>
+          </div>
+        }>
         <SettingsNavigation
           value={surface.view().tab}
           groups={groups}
@@ -424,6 +557,7 @@ function ProjectSettings(props: { server: ServerConnection.Any; project: LocalPr
             <ProjectSettingsExtensions subtab={surface.view().subtab} onSubtab={(value) => surface.subtab(value)} />
           </SettingsPanel>
         </SettingsNavigation>
+        </Show>
       </LocationProvider>
     </SettingsServerDataScope>
   )

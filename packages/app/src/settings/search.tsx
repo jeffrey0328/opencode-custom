@@ -122,7 +122,7 @@ export function SettingsSearch() {
   }
 
   return (
-    <div ref={root} class="settings-search" data-empty={!search.active()}>
+    <div ref={root} class="settings-search" data-empty={!search.active()} data-owns-escape={search.query() || undefined}>
       <SearchList
         query={search.query()}
         onQuery={(query) => search.input(query)}
@@ -279,6 +279,7 @@ export function createSettingsSearchCatalog() {
       linux: platform.platform === "desktop" && platform.os === "linux",
       browser: platform.platform === "desktop",
       mobile: mobile(),
+      conversationSidebar: surface.desktop(),
       classicQuestions: !settings.general.questionComposer(),
       translate: language.t,
       plugins: surface.plugins.items(),

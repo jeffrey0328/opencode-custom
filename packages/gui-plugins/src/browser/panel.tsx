@@ -18,15 +18,18 @@ import {
   For,
   getOwner,
   Index,
+  lazy,
   onCleanup,
   onMount,
   runWithOwner,
   Show,
+  Suspense,
   untrack,
   type Accessor,
   type JSX,
   type ParentProps,
 } from "solid-js"
+import { builtinContext } from "@opencode/plugin/gui/builtin"
 import type { Browser } from "@opencode/plugin-browser/rpc"
 import {
   createKeyed,
@@ -87,6 +90,8 @@ import {
 
 const RECENT = 5
 
+const BrowserManagementDialog = lazy(() => import("./settings").then((module) => ({ default: module.BrowserManagementDialog })))
+
 /** How long a notice about a command that did not work stays before it goes by itself. */
 const FAILURE_NOTICE_MS = 8_000
 
@@ -107,6 +112,13 @@ export default function SessionBrowserPane(props: {
   model: Model
 }) {
   const plugin = usePlugin<typeof definition>()
+
+  const manageBrowser = () => {
+    if (!builtinContext(plugin).conversationSidebar?.()) return plugin.layout.settings("browser")
+
+    plugin.dialogs.open(() => <Suspense><BrowserManagementDialog /></Suspense>)
+  }
+
   const keybinds = plugin.keybinds
   const desktop = plugin.desktop
   const embeds = plugin.embeds
@@ -954,7 +966,7 @@ export default function SessionBrowserPane(props: {
                     )}
                   </Index>
                   <Menu.Separator />
-                  <Menu.Item onSelect={() => plugin.layout.settings("browser")}>
+                  <Menu.Item onSelect={manageBrowser}>
                     {plugin.t("extensions.manage")}
                   </Menu.Item>
                 </Menu.Content>
@@ -1070,7 +1082,9 @@ export default function SessionBrowserPane(props: {
                     </Menu.Portal>
                   </Menu.Sub>
                   <Menu.Separator />
-                  <Menu.Item onSelect={() => plugin.layout.settings("browser")}>{plugin.t("settings.open")}</Menu.Item>
+                  <Menu.Item onSelect={manageBrowser}>
+                    {builtinContext(plugin).conversationSidebar?.() ? plugin.t("settings.manage") : plugin.t("settings.open")}
+                  </Menu.Item>
                 </Menu.Content>
               </Menu.Portal>
             </Menu>

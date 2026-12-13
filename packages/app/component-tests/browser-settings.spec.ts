@@ -17,6 +17,8 @@ async function open(
   page: Page,
   options?: {
     target?: string
+    modern?: boolean
+    management?: boolean
     extensions?: boolean
     installed?: boolean
     historyKept?: boolean
@@ -38,6 +40,8 @@ async function open(
         host: { Confirm: PluginConfirmDialog, LanguageProvider },
         clearFails: input.options?.clearFails,
         target: input.options?.target,
+        modern: input.options?.modern,
+        management: input.options?.management,
         extensions: input.options?.extensions,
         installed: input.options?.installed,
         historyKept: input.options?.historyKept,
@@ -65,6 +69,31 @@ async function open(
 
 test.beforeEach(async ({ mount }) => {
   await mount("ui-line-comment--editor")
+})
+
+test("the new browser preferences only choose where links open and keep the stored choice", async ({ page }) => {
+  const view = await open(page, { modern: true })
+  const choice = view.root.locator('[data-component="select-v2"][aria-label="Open links with"]')
+
+  await expect(choice).toContainText("OpenCode browser")
+  await expect(view.root.getByRole("switch")).toHaveCount(0)
+  await expect(view.root.getByRole("region", { name: "Import from another browser" })).toHaveCount(0)
+  await choice.click()
+  await page.getByRole("option", { name: "System default browser" }).click()
+  await expect(choice).toContainText("System default browser")
+  await expect(view.stored).toContainText('"links":false')
+  await choice.click()
+  await page.getByRole("option", { name: "OpenCode browser" }).click()
+  await expect(view.stored).toContainText('"links":true')
+})
+
+test("browser management retains imports, extensions and advanced controls without repeating link preferences", async ({ page }) => {
+  const view = await open(page, { management: true, extensions: true, target: "settings-browser-sites" })
+
+  await expect(view.root.getByRole("region", { name: "Import from another browser" })).toBeVisible()
+  await expect(view.root.getByRole("region", { name: "Extensions", exact: true })).toBeVisible()
+  await expect(view.root.getByRole("region", { name: "Site permissions" })).toBeVisible()
+  await expect(view.root.locator('[data-action="settings-browser-links"]')).toHaveCount(0)
 })
 
 test("a search that lands inside Advanced opens it once, and the person's toggle wins after that", async ({ page }) => {

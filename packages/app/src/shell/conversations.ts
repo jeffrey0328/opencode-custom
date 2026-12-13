@@ -114,7 +114,13 @@ export function createConversations() {
     return groupKey(key, ctx()?.projects.forDirectory(directory)?.worktree ?? directory)
   })
 
-  const workspace = createConversationWorkspace(workspaceKey, settings.appearance.sidebarOpen, platform)
+  const workspace = createConversationWorkspace(
+    workspaceKey,
+    settings.appearance.sidebarOpen,
+    platform,
+    settings.appearance.workspaceRightOpen,
+  )
+
   tabs.bindWorkspace(() => (!narrow() && workspace.ready() && workspace.key() ? workspace : undefined))
   const sidebarOpen = () => (narrow() ? drawer.open : workspace.leftOpen())
 

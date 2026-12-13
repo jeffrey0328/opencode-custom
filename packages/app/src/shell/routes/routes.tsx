@@ -1,5 +1,6 @@
 import { Route, useParams } from "@solidjs/router"
-import { createMemo, lazy, Show, Suspense, type ParentProps } from "solid-js"
+import { createEffect, createMemo, lazy, on, Show, Suspense, type ParentProps } from "solid-js"
+import { useDialog } from "@opencode/ui/context/dialog"
 import { AutomationSourceProvider } from "@/automations/source"
 import { Home } from "@/home/route"
 import { ServerProvider } from "@/runtime/server/current"
@@ -10,7 +11,7 @@ import { SessionPanelFrame, SessionRouteFrame } from "@/session/session-frame"
 import { ServerSignedOutPanel } from "@/session/server-unavailable-panel"
 import { sessionKeyOpen } from "@/shell/state/helpers"
 import { LayoutProvider } from "@/shell/state/layout"
-import { SettingsSurfaceProvider } from "@/settings/surface"
+import { SettingsSurfaceProvider, useSettingsSurface } from "@/settings/surface"
 import Shell from "@/shell/shell"
 import { useTabs } from "@/shell/tabs/tabs"
 import { requireServerKey } from "./session"
@@ -23,6 +24,22 @@ const loadSessionRoute = () => Promise.all([import("@/session/route"), File.prel
 const DraftRoute = lazy(() => import("@/new-session/route").then((module) => ({ default: module.DraftRoute })))
 
 const SettingsScreen = lazy(() => import("@/settings/shell").then((module) => ({ default: module.SettingsScreen })))
+
+const SettingsDialog = lazy(() => import("@/settings/shell").then((module) => ({ default: module.SettingsDialog })))
+
+function SettingsOverlay() {
+  const surface = useSettingsSurface()
+  const dialog = useDialog()
+
+  // Keep the actual project and its draft mounted beneath desktop settings.
+  createEffect(
+    on(surface.overlay, (open) => {
+      if (open) void dialog.show(() => <SettingsDialog />, surface.dismissOverlay, "conversation-settings")
+    }),
+  )
+
+  return null
+}
 
 const AutomationsScreen = lazy(() =>
   import("@/automations/route").then((module) => ({ default: module.AutomationsScreen })),
@@ -158,6 +175,7 @@ function AppLayout(props: ParentProps) {
         <SettingsSurfaceProvider>
           <PluginAttachment>
             <AutomationSourceProvider>
+              <SettingsOverlay />
               <Shell>{props.children}</Shell>
             </AutomationSourceProvider>
           </PluginAttachment>

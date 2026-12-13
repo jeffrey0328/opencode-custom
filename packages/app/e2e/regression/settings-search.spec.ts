@@ -1,13 +1,39 @@
 import { expect, test, type Page } from "@playwright/test"
 import en from "../../src/runtime/i18n/en"
 import { clientSettings } from "../../src/settings/search-catalog"
-import { NO_PROVIDER, REMOTE_SERVER, holdRoute, project, type SeedInput } from "../utils/app"
+import { NO_PROVIDER, REMOTE_SERVER, SERVER, holdRoute, project, type SeedInput } from "../utils/app"
 import { mockOpenCodeServer } from "../utils/mock-server"
-import { openSettings } from "../utils/workspace"
+import { mockWorkspace, openSettings } from "../utils/workspace"
 
 const directory = "/projects/opencode"
 
 test.use({ viewport: { width: 1280, height: 900 }, serviceWorkers: "block" })
+
+test("prototype desktop search finds navigation without obsolete pages", async ({ page }) => {
+  await page.setViewportSize({ width: 1286, height: 852 })
+  await mockWorkspace(page, { name: "Search demo", sessions: [], seed: { tabs: [] } })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+  await expect(page.locator('[data-component="composer-editor"]')).toBeEditable()
+  await page.keyboard.press("Control+,")
+  const settings = page.getByTestId("settings-screen")
+  await expect(settings.getByRole("tab", { name: "Projects", exact: true })).toBeVisible()
+  await page.keyboard.press("Control+f")
+  const search = settings.getByRole("combobox", { name: "Search", exact: true })
+  const results = settings.getByRole("listbox", { name: "Settings results", exact: true })
+  await expect(search).toBeFocused()
+  await search.fill("Projects")
+  const projects = results.getByRole("option", { name: /^Projects,/ })
+  await expect(projects).toBeVisible()
+  await projects.click()
+  await expect(settings.getByRole("heading", { name: "Projects", exact: true })).toBeVisible()
+  await page.keyboard.press("Control+f")
+  await expect(search).toBeFocused()
+
+  for (const old of ["Worktrees", "Experimental", "Models"]) {
+    await search.fill(old)
+    await expect(results.getByRole("option", { name: new RegExp(`^${old}(,|$)`) })).toHaveCount(0)
+  }
+})
 
 // `count` replaces the single "OpenCode" project with "OpenCode 00".."OpenCode NN".
 async function open(page: Page, input: { count?: number; seed?: SeedInput } = {}) {

@@ -1,0 +1,6 @@
+[
+  {"action":"wait_for","selector":"#vertical-tabs-sidebar button:has-text('手机和电脑的启动画面')"},
+  {"action":"click","selector":"button:has-text('更多')"},
+  {"action":"click","selector":"[role=menuitem]:has-text('设置')"},
+  {"action":"click","selector":"[role=tab]:has-text('设备与连接')"}
+]

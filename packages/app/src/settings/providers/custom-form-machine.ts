@@ -25,6 +25,7 @@ export type CustomProviderDraft = {
   readonly package: string
   readonly baseURL: string
   readonly models: readonly CustomProviderModelRow[]
+  readonly modelInput: string
   readonly apiKey: string
 }
 
@@ -36,6 +37,8 @@ export type CustomProviderFormErrorKey =
   | "settings.providers.custom.error.urlInvalid"
   | "settings.providers.custom.error.modelRequired"
   | "settings.providers.custom.error.modelDuplicate"
+  | "settings.providerModels.urlRequired"
+  | "settings.providerModels.modelsRequired"
 
 export type CustomProviderFormErrors = {
   readonly name?: CustomProviderFormErrorKey
@@ -51,6 +54,7 @@ export type CustomProviderFormIssue =
 
 type Base = {
   readonly mode: "add" | "edit"
+  readonly compact: boolean
   readonly attempt: number
   readonly draft: CustomProviderDraft
   /** The saved entry an edit started from; a save keeps every field the form does not ask about. */
@@ -77,6 +81,7 @@ export type CustomProviderFormEvent =
       readonly value: string
     }
   | { readonly type: "protocol.changed"; readonly protocol: CustomProviderProtocol }
+  | { readonly type: "models.changed"; readonly value: string }
   | { readonly type: "model.added" }
   | { readonly type: "model.removed"; readonly index: number }
   | {
@@ -118,6 +123,7 @@ export type CustomProviderFormInput = {
   readonly mode: "add" | "edit"
   readonly providerID?: string
   readonly definition?: CustomProviderInfo
+  readonly compact?: boolean
 }
 
 const PROVIDER_ID = /^[a-z0-9][a-z0-9._-]*$/
@@ -130,6 +136,7 @@ export function createCustomProviderFormState(input: CustomProviderFormInput): C
   return {
     status: "editing",
     mode: input.mode,
+    compact: input.compact ?? false,
     attempt: 0,
     original: definition,
     draft: {
@@ -140,6 +147,7 @@ export function createCustomProviderFormState(input: CustomProviderFormInput): C
       package: definition?.package ?? CUSTOM_PROVIDER_PACKAGES[protocol === "custom" ? "openai-compatible" : protocol],
       baseURL: Predicate.isString(baseURL) ? baseURL : "",
       models: Object.entries(definition?.models ?? {}).map(([id, model]) => ({ id, name: model.name ?? "" })),
+      modelInput: "",
       apiKey: "",
     },
   }
@@ -202,6 +210,18 @@ export function transitionCustomProviderForm(
     })
   }
 
+  if (event.type === "models.changed") {
+    return changed(state, {
+      ...state.draft,
+      modelInput: event.value,
+      models: event.value
+        .split(/[,，]/)
+        .map((id) => id.trim())
+        .filter(Boolean)
+        .map((id) => ({ id, name: "" })),
+    })
+  }
+
   if (event.type === "model.added")
     return changed(state, { ...state.draft, models: [...state.draft.models, { id: "", name: "" }] })
 
@@ -241,7 +261,7 @@ export function transitionCustomProviderForm(
     const draft = {
       ...state.draft,
       name: event.value,
-      id: state.draft.idEdited ? state.draft.id : slugify(event.value),
+      id: state.draft.idEdited ? state.draft.id : slugify(event.value, state.compact),
     }
 
     if (draft.name === state.draft.name && draft.id === state.draft.id && !state.issue) return same
@@ -325,7 +345,12 @@ export function customProviderEntry(draft: CustomProviderDraft, original?: Custo
 }
 
 function submit(state: Extract<CustomProviderFormState, { status: "editing" }>): CustomProviderFormTransition {
-  const errors = customProviderFormErrors(state.draft)
+  const errors: { -readonly [Field in keyof CustomProviderFormErrors]?: CustomProviderFormErrorKey } =
+    customProviderFormErrors(state.draft)
+
+  if (state.compact && !state.draft.baseURL.trim()) errors.baseURL = "settings.providerModels.urlRequired"
+
+  if (state.compact && !state.draft.models.length) errors.models = "settings.providerModels.modelsRequired"
 
   if (Object.keys(errors).length > 0)
     return { state: { ...base(state), status: "editing", issue: { kind: "validation", errors } }, effects: [] }
@@ -355,7 +380,13 @@ function changed(
 }
 
 function base(state: Base): Base {
-  return { mode: state.mode, attempt: state.attempt, draft: state.draft, original: state.original }
+  return {
+    mode: state.mode,
+    compact: state.compact,
+    attempt: state.attempt,
+    draft: state.draft,
+    original: state.original,
+  }
 }
 
 function protocolOf(pkg: string | undefined): CustomProviderProtocol {
@@ -368,11 +399,16 @@ function protocolOf(pkg: string | undefined): CustomProviderProtocol {
   return pkg ? "custom" : "openai-compatible"
 }
 
-function slugify(value: string) {
-  return value
+function slugify(value: string, compact: boolean) {
+  const slug = value
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
+
+  if (!compact || slug || !value.trim()) return slug
+
+  // The compact form hides the id, including when the whole name is in Chinese.
+  return `provider-${Array.from(value.trim(), (char) => char.codePointAt(0)?.toString(16)).join("-")}`
 }
 
 function isRequestURL(value: string) {

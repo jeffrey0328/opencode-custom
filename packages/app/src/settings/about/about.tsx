@@ -5,6 +5,9 @@ import { Tooltip } from "@opencode/ui/tooltip"
 import { useLanguage } from "@/runtime/i18n/language"
 import { usePlatform } from "@/runtime/platform/platform"
 import { appName, blackBean } from "@/runtime/platform/brand"
+import { BeanMark } from "@/runtime/platform/brand-splash"
+import manifest from "../../../manifest.json" with { type: "json" }
+import { SettingsRow } from "@/settings/row"
 import icon from "../../../../desktop/icons/prod/128x128.png"
 import { ExternalLink } from "@/runtime/platform/external-link"
 import { showToast } from "@/shell/notifications/toast"
@@ -41,7 +44,7 @@ const writers = [
 
 const illustrators = ["usrnk1", "ludvigrask_", "arvsrn", "iamdavidhill"] as const
 
-export function SettingsAbout(props: { active: boolean }) {
+export function SettingsAbout(props: { active: boolean; desktop?: boolean }) {
   const language = useLanguage()
   const platform = usePlatform()
   const dialog = useDialog()
@@ -52,7 +55,7 @@ export function SettingsAbout(props: { active: boolean }) {
   let copyTimer: ReturnType<typeof setTimeout> | undefined
 
   const [otherContributors] = createResource(
-    () => props.active || undefined,
+    () => (props.active && !props.desktop) || undefined,
     () => loadOtherContributorCount(platform.fetch ?? fetch),
     { initialValue: FALLBACK_OTHER_CONTRIBUTORS },
   )
@@ -82,7 +85,9 @@ export function SettingsAbout(props: { active: boolean }) {
     const attempt = effect.attempt
     // Plain-HTTP LAN origins have no `navigator.clipboard`; `writeClipboard` falls back to a selected textarea there.
     void Promise.try(() =>
-      platform.writeClipboardText ? platform.writeClipboardText(effect.text).then(() => true) : writeClipboard(effect.text),
+      platform.writeClipboardText
+        ? platform.writeClipboardText(effect.text).then(() => true)
+        : writeClipboard(effect.text),
     ).then(
       (written) => dispatchCopy({ type: written ? "copy.succeeded" : "copy.failed", attempt }),
       () => dispatchCopy({ type: "copy.failed", attempt }),
@@ -119,8 +124,53 @@ export function SettingsAbout(props: { active: boolean }) {
       return
     }
 
-    void dialog.show(() => <loaded.default />)
+    void dialog.push(() => <loaded.default />)
   }
+
+  const versionButton = () => (
+    <div class="settings-about-version-line">
+      <Tooltip
+        value={language.t(copy().copied ? "common.copied" : "ui.message.copy")}
+        placement="top"
+        forceOpen={copy().forceOpen}
+      >
+        <button
+          type="button"
+          class="settings-about-version"
+          disabled={copy().disabled}
+          aria-label={language.t(copy().copied ? "common.copied" : "ui.message.copy")}
+          onClick={() => dispatchCopy({ type: "copy.requested", text: versionLabel() })}
+        >
+          <span>
+            {language.rich("settings.about.version", {
+              version: <bdi dir="ltr">{version()}</bdi>,
+            })}
+          </span>
+        </button>
+      </Tooltip>
+    </div>
+  )
+
+  const notices = () => (
+    <button type="button" class="settings-about-link" onClick={() => void showNotices()}>
+      {language.t("settings.about.notices.title")}
+    </button>
+  )
+
+  if (props.desktop)
+    return (
+      <div class="bean-about">
+        <div class="settings-about-intro">
+          <BeanMark />
+          <b>{manifest.short_name}</b>
+          {versionButton()}
+        </div>
+        <SettingsRow title={language.t("settings.desktop.appName")} description="">
+          <bdi dir="ltr">{manifest.name.split(" · ")[1]}</bdi>
+        </SettingsRow>
+        {notices()}
+      </div>
+    )
 
   return (
     <div class="settings-about-content">
@@ -129,27 +179,7 @@ export function SettingsAbout(props: { active: boolean }) {
           <img class="mx-auto" src={icon} width="64" height="64" alt="" />
           <h2 class="text-16-medium">{appName}</h2>
         </Show>
-        <div class="settings-about-version-line">
-          <Tooltip
-            value={language.t(copy().copied ? "common.copied" : "ui.message.copy")}
-            placement="top"
-            forceOpen={copy().forceOpen}
-          >
-            <button
-              type="button"
-              class="settings-about-version"
-              disabled={copy().disabled}
-              aria-label={language.t(copy().copied ? "common.copied" : "ui.message.copy")}
-              onClick={() => dispatchCopy({ type: "copy.requested", text: versionLabel() })}
-            >
-              <span>
-                {language.rich("settings.about.version", {
-                  version: <bdi dir="ltr">{version()}</bdi>,
-                })}
-              </span>
-            </button>
-          </Tooltip>
-        </div>
+        {versionButton()}
         <p>{language.t("settings.about.license")}</p>
       </div>
 
@@ -181,11 +211,7 @@ export function SettingsAbout(props: { active: boolean }) {
         <p>{language.t("settings.about.description")}</p>
         <p>{language.t("settings.about.trademark")}</p>
         <p>{language.t("settings.about.typeset")}</p>
-        <p>
-          <button type="button" class="settings-about-link" onClick={() => void showNotices()}>
-            {language.t("settings.about.notices.title")}
-          </button>
-        </p>
+        <p>{notices()}</p>
       </div>
 
       <p>{language.t("settings.about.tagline")}</p>

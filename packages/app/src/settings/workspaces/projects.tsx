@@ -14,6 +14,7 @@ import { addProjects } from "@/home/projects/add"
 import { SettingsSearchEmpty } from "../search-empty"
 import { SettingsSearchField } from "../search-field"
 import { SettingsProjectRow } from "./project-row"
+import { useSettingsSurface } from "../surface"
 import "@/settings/search.css"
 import "@/settings/settings.css"
 import "./project.css"
@@ -28,7 +29,8 @@ export const SettingsProjects: Component<{
   // The server provider mounts this page again for a new controller.
   const context = useServer().ctx
   const pickDirectory = useDirectoryPicker()
-  const [store, setStore] = createStore({ filter: "", others: false })
+  const surface = useSettingsSurface()
+  const [store, setStore] = createStore({ filter: "", others: false, manage: false })
 
   let focus: string | undefined
 
@@ -68,7 +70,33 @@ export const SettingsProjects: Component<{
     })
 
   return (
-    <>
+    <Show when={!surface.desktop() || store.manage} fallback={
+      <div class="settings-tab-body bean-projects">
+        <div class="settings-section">
+          <div class="settings-section-header">
+            <h3 class="settings-section-title">{language.t("settings.desktop.projects")}</h3>
+            {props.headerAction}
+          </div>
+          <Key each={added()} by="worktree" fallback={<p>{language.t("settings.projects.empty")}</p>}>
+            {(project) => (
+              <button type="button" title={project().worktree} onClick={() => props.onOpenProject(project())}>
+                <Icon name="folder" />
+                <bdi class="min-w-0 flex-1 truncate text-start">{displayName(project())}</bdi>
+                <Icon name="chevron-right" />
+              </button>
+            )}
+          </Key>
+        </div>
+        <Button variant="neutral" class="self-end" onClick={() => setStore("manage", true)}>
+          {language.t("sidebar.conversations.projects.manage")}
+        </Button>
+      </div>
+    }>
+      <Show when={surface.desktop()}>
+        <button type="button" class="settings-back" onClick={() => setStore("manage", false)}>
+          <Icon name="chevron-left" />{language.t("settings.backToProjects")}
+        </button>
+      </Show>
       <div class="settings-tab-header" classList={{ "settings-tab-header--stacked": searchable() }}>
         <div class="settings-tab-header-row">
           <div class="flex min-w-0 flex-col gap-1">
@@ -194,6 +222,6 @@ export const SettingsProjects: Component<{
           </div>
         </Show>
       </div>
-    </>
+    </Show>
   )
 }

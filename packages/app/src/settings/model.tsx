@@ -4,7 +4,7 @@ import { createMediaQuery } from "@solid-primitives/media"
 import { Effect, Option, Predicate, Schema, SchemaGetter } from "effect"
 import { createSimpleContext } from "@opencode/ui/context"
 import { timelinePresets, type TimelineCategory, type TimelineDetail } from "@opencode/session-ui/timeline/detail"
-import { persisted } from "@/runtime/persistence/storage"
+import { Persist, persisted } from "@/runtime/persistence/storage"
 import { Persistence } from "@/runtime/persistence/schema"
 import { usePlatform } from "@/runtime/platform/platform"
 import { ScopedKey, type ServerScope } from "@/runtime/server/scope"
@@ -472,6 +472,14 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
     )
 
     const platform = usePlatform()
+
+    const [workspaceDefaults, setWorkspaceDefaults] = persisted(
+      Persist.global("conversation-workspace-defaults"),
+      Persistence.struct({ rightOpen: Schema.Boolean }),
+      { rightOpen: false },
+      platform,
+    )
+
     const narrow = createMediaQuery("(max-width: 767px)")
     const phone = () => platform.platform === "web" && narrow()
     const prototypes = recentSessionsAvailable(platform.platform, import.meta.env.VITE_OPENCODE_CHANNEL)
@@ -667,6 +675,10 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
         },
       },
       appearance: {
+        workspaceRightOpen: () => workspaceDefaults.rightOpen,
+        setWorkspaceRightOpen(value: boolean) {
+          setWorkspaceDefaults("rightOpen", value)
+        },
         fontSize: withFallback(() => store.appearance?.fontSize, defaultSettings.appearance.fontSize),
         setFontSize(value: number) {
           setStore("appearance", "fontSize", value)

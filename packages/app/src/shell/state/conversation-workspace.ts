@@ -19,6 +19,7 @@ export function createConversationWorkspace(
   key: Accessor<string | undefined>,
   defaultLeftOpen: Accessor<boolean>,
   platform: Platform,
+  defaultRightOpen: Accessor<boolean> = () => false,
 ) {
   const [store, setStore, , ready] = persisted(
     Persist.global("conversation-workspace"),
@@ -50,7 +51,7 @@ export function createConversationWorkspace(
     left: () => width(entry()?.left ?? 278, 240, 388),
     right: () => width(entry()?.right ?? 404, 304, 556),
     leftOpen: () => entry()?.leftOpen ?? defaultLeftOpen(),
-    rightOpen: () => entry()?.rightOpen,
+    rightOpen: () => entry()?.rightOpen ?? defaultRightOpen(),
     tool: () => entry()?.tool,
     tabs: () => entry()?.tabs ?? [],
     setLeft: (value: number) => {

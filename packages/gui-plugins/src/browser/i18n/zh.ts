@@ -1,4 +1,9 @@
 export default {
+  "settings.title": "浏览器",
+  "settings.links.mode": "链接打开方式",
+  "settings.links.builtin": "黑豆内置浏览器",
+  "settings.links.system": "系统默认浏览器",
+  "settings.manage": "管理浏览器",
   "command.open": "打开浏览器",
   "command.reload": "重新加载浏览器页面",
   "tab.title": "网页",

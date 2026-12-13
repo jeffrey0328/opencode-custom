@@ -680,7 +680,7 @@ export default setup
 ```tsx
 import { lazy, onCleanup, Suspense } from "solid-js"
 import { Command, SettingsPage, type Plugin } from "@opencode/plugin/gui"
-import { onIdle } from "@opencode/plugin/gui/builtin"
+import { builtinContext, onIdle } from "@opencode/plugin/gui/builtin"
 import { Pairing } from "./contract"
 import type definition from "./index"
 
@@ -702,6 +702,9 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
 
   ctx.add(SettingsPage, {
     id: "pairing",
+    get page() {
+      return builtinContext(ctx).conversationSidebar?.() ? "servers" as const : undefined
+    },
     icon: ctx.icons.pair,
     get title() {
       return ctx.t("title")
@@ -743,7 +746,7 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
     id: "open",
     title: ctx.t("command.title"),
     group: ctx.t("command.category.server"),
-    run: () => layout.settings("pairing"),
+    run: () => layout.settings(builtinContext(ctx).conversationSidebar?.() ? "servers" : "pairing"),
   }))
 }
 

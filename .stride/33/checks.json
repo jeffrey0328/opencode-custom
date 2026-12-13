@@ -1,8 +1,10 @@
 {
   "task_id":493,"cwd":"../../packages/app","criteria_ids":[1732,1733,1734],
   "checks":[
-    {"name":"设置导航、搜索、提供商与归档实际操作","run":"bun run test:e2e regression/settings.spec.ts regression/settings-search.spec.ts --workers=1","criteria":[1732,1733,1734],"timeout_sec":1200},
-    {"name":"浏览器打开方式和模型可选范围","run":"bun run test:components browser-settings.spec.ts model-picker.spec.ts --workers=1","criteria":[1732,1733],"timeout_sec":900},
+    {"name":"设置导航、搜索、偏好、自定义与项目二级页","run":"bun run test:e2e regression/settings.spec.ts regression/settings-search.spec.ts regression/bean-preferences.spec.ts --workers=1","criteria":[1732,1734],"timeout_sec":1200},
+    {"name":"按来源管理模型、添加提供商、搜索恢复归档和确认删除","run":"bun run test:e2e regression/bean-providers.spec.ts regression/bean-archives.spec.ts --workers=1","criteria":[1733,1734],"timeout_sec":900},
+    {"name":"浏览器打开方式、拓展菜单同步和模型可选范围","run":"bun run test:components browser-settings.spec.ts plugin-pages.spec.ts model-picker.spec.ts --workers=1","criteria":[1732,1733,1734],"timeout_sec":900},
+    {"name":"旧设置地址、搜索结果、归档操作和表单状态","run":"bun test --conditions=browser --only-failures --isolate --preload ../ui/test/solid-jsx.ts --preload ./happydom.ts ./src/settings/ ./src/shell/state/conversation-workspace.test.ts","criteria":[1732,1733,1734],"timeout_sec":300},
     {"name":"提供商和归档演示","type":"file_exists","path":"../../.stride/33/settings.mp4","criteria":[1732,1733,1734]}
   ]
 }

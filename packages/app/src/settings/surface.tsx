@@ -1,4 +1,6 @@
 import { useLocation, useNavigate } from "@solidjs/router"
+import { createMediaQuery } from "@solid-primitives/media"
+import { useDialog } from "@opencode/ui/context/dialog"
 import { batch, createEffect, createMemo, createSignal, on, onCleanup, untrack } from "solid-js"
 import { createSimpleContext } from "@opencode/ui/context"
 import { useLayout, type LayoutRoute } from "@/shell/state/layout"
@@ -11,6 +13,7 @@ import { phoneHub } from "@/runtime/platform/phone-hub"
 import { flushPersisted } from "@/runtime/persistence/persist"
 import { createSettingsPages } from "@/runtime/plugin/settings-pages"
 import { useSettingsServers } from "./servers/inventory"
+import { useSettings } from "./model"
 import {
   canReturnToSearchOrigin,
   createSettingsSearchState,
@@ -54,6 +57,11 @@ export const { use: useSettingsSurface, provider: SettingsSurfaceProvider } = cr
     const layout = useLayout()
     const command = useCommand()
     const platform = usePlatform()
+    const settings = useSettings()
+    const dialog = useDialog()
+    const wide = createMediaQuery("(min-width: 768px)")
+    const [overlay, setOverlay] = createSignal<SettingsView>()
+    const desktop = () => settings.appearance.conversationSidebar() && (wide() || !!overlay())
     const servers = useSettingsServers()
     const registry = useServers()
     const tabs = useTabs()
@@ -65,7 +73,7 @@ export const { use: useSettingsSurface, provider: SettingsSurfaceProvider } = cr
     }>()
 
     const plugins = createSettingsPages()
-    const open = () => layout.route().type === "settings"
+    const open = () => !!overlay() || layout.route().type === "settings"
     const addingDevice = () => phoneHub && open() && location.query.device === "add"
 
     const leaveDevicePage = () => {
@@ -85,7 +93,7 @@ export const { use: useSettingsSurface, provider: SettingsSurfaceProvider } = cr
       return location.state?.settings?.route ?? { type: "home" as const }
     }
 
-    const view = () => parseSettingsView(location.search, location.state?.settings?.view, plugins.tabs())
+    const view = () => overlay() ?? parseSettingsView(location.search, location.state?.settings?.view, plugins.tabs())
 
     // The server of the tab settings opened from, which per-server pages show until another is selected.
     const sourceServer = createMemo(() => {
@@ -122,6 +130,12 @@ export const { use: useSettingsSurface, provider: SettingsSurfaceProvider } = cr
     const show = (view: SettingsView) => {
       const route = layout.route()
 
+      if (desktop() && !platform.settingsWindow && route.type !== "settings") {
+        setOverlay(view)
+
+        return
+      }
+
       if (route.type !== "settings" && document.activeElement instanceof HTMLElement) focus = document.activeElement
       navigate(settingsViewUrl(view), {
         replace: route.type === "settings",
@@ -138,6 +152,8 @@ export const { use: useSettingsSurface, provider: SettingsSurfaceProvider } = cr
       const current = view()
 
       if (current.type === "root") {
+        if (overlay()) return dialog.close("conversation-settings")
+
         if (!platform.settingsWindow) command.trigger("common.goBack")
 
         return
@@ -147,6 +163,8 @@ export const { use: useSettingsSurface, provider: SettingsSurfaceProvider } = cr
     }
 
     const close = () => {
+      if (overlay()) return dialog.close("conversation-settings")
+
       if (open() && !platform.settingsWindow) command.trigger("common.goBack")
     }
 
@@ -216,6 +234,9 @@ export const { use: useSettingsSurface, provider: SettingsSurfaceProvider } = cr
 
     return {
       active: open,
+      desktop,
+      overlay: createMemo(() => !!overlay()),
+      dismissOverlay: () => setOverlay(undefined),
       addingDevice,
       addDevice() {
         navigate("/settings?device=add", { state: { ...location.state, fromDeviceList: true } })
@@ -298,6 +319,9 @@ export const { use: useSettingsSurface, provider: SettingsSurfaceProvider } = cr
       },
       select(tab: string) {
         const current = view()
+
+        if (desktop() && current.type === "project" && (isRootTab(tab) || isPluginTab(tab, plugins.tabs())))
+          return show({ type: "root", tab, server: current.server })
 
         const next: SettingsView =
           current.type === "root" && (isRootTab(tab) || isPluginTab(tab, plugins.tabs()))

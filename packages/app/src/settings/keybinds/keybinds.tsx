@@ -22,6 +22,8 @@ import { useSettings } from "@/settings/model"
 import { SettingsList } from "@/settings/list"
 import { SettingsSearchEmpty } from "@/settings/search-empty"
 import { SettingsSearchField } from "@/settings/search-field"
+import { useSettingsSurface } from "@/settings/surface"
+import "./keybinds.css"
 import {
   INITIAL_KEYBIND_CAPTURE_STATE,
   MAX_CHORD_STROKES,
@@ -291,7 +293,15 @@ export function createKeybindSettingsController(
   const list = createMemo(() => {
     language.locale()
 
-    return listFor(input.command, overrides(), language.t("command.palette"), input.plugins?.())
+    const items = listFor(input.command, overrides(), language.t("command.palette"), input.plugins?.())
+
+    if (!input.conversationSidebar?.()) return items
+
+    // The title bar hides the new-tab command from the palette, but it owns the new conversation shortcut.
+    items.set("tab.new", { group: "Session", title: language.t("phone.draft.title") })
+    items.set("sessions.search", { group: "Session", title: language.t("desktop.search") })
+
+    return items
   })
 
   const grouped = createMemo(() => groupedFor(list()))
@@ -500,7 +510,7 @@ export function SettingsKeybinds(props: { active?: boolean }) {
   )
 }
 
-function SettingsKeybindsView(props: {
+type KeybindViewProps = {
   visible?: boolean
   groups: KeybindGroup[]
   filtered: (query: string) => Map<KeybindGroup, string[]>
@@ -514,24 +524,186 @@ function SettingsKeybindsView(props: {
   onUnbind: (id: string) => void
   hasOverrides: boolean
   onReset: () => void
-}) {
+}
+
+function SettingsKeybindsView(props: KeybindViewProps) {
   const language = useLanguage()
+  const surface = useSettingsSurface()
   const [store, setStore] = createStore({ filter: "" })
   const filtered = createMemo(() => props.filtered(store.filter))
   const hasResults = createMemo(() => props.groups.some((group) => (filtered().get(group)?.length ?? 0) > 0))
 
   return (
-    <>
-      <div class="settings-tab-header settings-tab-header--stacked">
-        <div class="settings-tab-header-row">
-          <div class="flex flex-col gap-1">
-            <h2 class="settings-tab-title">{language.t("settings.shortcuts.title")}</h2>
-            <span class="text-11-regular text-v2-text-text-muted">{language.t("settings.shortcuts.description")}</span>
+    <Show
+      when={surface.desktop()}
+      fallback={
+        <>
+          <div class="settings-tab-header settings-tab-header--stacked">
+            <div class="settings-tab-header-row">
+              <div class="flex flex-col gap-1">
+                <h2 class="settings-tab-title">{language.t("settings.shortcuts.title")}</h2>
+                <span class="text-11-regular text-v2-text-text-muted">
+                  {language.t("settings.shortcuts.description")}
+                </span>
+              </div>
+              <Button variant="ghost" onClick={props.onReset} disabled={!props.hasOverrides}>
+                {language.t("settings.shortcuts.reset.button")}
+              </Button>
+            </div>
+            <SettingsSearchField
+              value={store.filter}
+              active={props.visible ?? true}
+              onInput={(value) => setStore("filter", value)}
+              placeholder={language.t("settings.shortcuts.search.placeholder")}
+            />
           </div>
-          <Button variant="ghost" onClick={props.onReset} disabled={!props.hasOverrides}>
+          <div class="settings-tab-body">
+            <div class="settings-shortcuts settings-section-stack">
+              <For each={props.groups}>
+                {(group) => (
+                  <Show when={(filtered().get(group) ?? []).length > 0}>
+                    <div class="settings-section">
+                      <h3 class="settings-section-title">{language.t(groupKey[group])}</h3>
+                      <SettingsList>
+                        <For each={filtered().get(group) ?? []}>
+                          {(id) => (
+                            <div class="flex items-center justify-between gap-4 py-3 border-b border-v2-border-border-base last:border-none">
+                              <span>{props.title(id)}</span>
+                              <div class="flex items-center gap-1">
+                                <ShortcutButton
+                                  id={id}
+                                  binding={props.keybind(id)}
+                                  active={props.active}
+                                  prefix={props.prefix}
+                                  onCapture={props.onCapture}
+                                  onUnbind={props.onUnbind}
+                                />
+                                <Show when={props.extendable(id)}>
+                                  <IconButton
+                                    type="button"
+                                    size="small"
+                                    variant="ghost-muted"
+                                    icon={<Icon name="plus" />}
+                                    aria-label={language.t("settings.shortcuts.addKey")}
+                                    data-action="settings-shortcut-add-key"
+                                    onClick={() => props.onExtend(id)}
+                                  />
+                                </Show>
+                              </div>
+                            </div>
+                          )}
+                        </For>
+                      </SettingsList>
+                    </div>
+                  </Show>
+                )}
+              </For>
+              <Show when={store.filter && !hasResults()}>
+                <div class="settings-tab-search-empty">
+                  <SettingsSearchEmpty query={store.filter} />
+                </div>
+              </Show>
+            </div>
+          </div>
+        </>
+      }
+    >
+      <DesktopKeybinds {...props} />
+    </Show>
+  )
+}
+
+function DesktopKeybinds(props: KeybindViewProps) {
+  const language = useLanguage()
+  const [store, setStore] = createStore({ filter: "" })
+  const filtered = createMemo(() => props.filtered(store.filter))
+  const all = createMemo(() => props.groups.flatMap((group) => filtered().get(group) ?? []))
+  const featured = ["sessions.search", "tab.new"]
+  const primary = () => featured.filter((id) => all().includes(id))
+  const remaining = (group: KeybindGroup) => (filtered().get(group) ?? []).filter((id) => !featured.includes(id))
+
+  const fixed = [
+    { title: "settings.shortcuts.desktop.send", binding: "Enter", group: "session" },
+    { title: "settings.shortcuts.desktop.newline", binding: "Shift Enter", group: "session" },
+    { title: "settings.shortcuts.desktop.close", binding: "Esc", group: "page" },
+  ] as const
+
+  const fixedFor = (group: "session" | "page") =>
+    fixed.filter((item) => {
+      if (item.group !== group) return false
+
+      const query = store.filter.trim().toLowerCase()
+
+      return !query || `${language.t(item.title)} ${item.binding}`.toLowerCase().includes(query)
+    })
+
+  const hasResults = () => all().length > 0 || fixedFor("session").length > 0 || fixedFor("page").length > 0
+
+  const rows = (ids: string[]) => (
+    <SettingsList>
+      <For each={ids}>
+        {(id) => (
+          <div class="bean-shortcut-row">
+            <span>{props.title(id)}</span>
+            <div class="flex items-center gap-1">
+              <ShortcutButton
+                id={id}
+                binding={props.keybind(id)}
+                active={props.active}
+                prefix={props.prefix}
+                onCapture={props.onCapture}
+                onUnbind={props.onUnbind}
+              />
+              <Show when={props.extendable(id)}>
+                <IconButton
+                  type="button"
+                  size="small"
+                  variant="ghost-muted"
+                  icon={<Icon name="plus" />}
+                  aria-label={language.t("settings.shortcuts.addKey")}
+                  data-action="settings-shortcut-add-key"
+                  onClick={() => props.onExtend(id)}
+                />
+              </Show>
+            </div>
+          </div>
+        )}
+      </For>
+    </SettingsList>
+  )
+
+  const fixedRows = (group: "session" | "page") => (
+    <For each={fixedFor(group)}>
+      {(item) => (
+        <div class="bean-shortcut-row">
+          <span>{language.t(item.title)}</span>
+          <kbd class="bean-shortcut-fixed">{item.binding}</kbd>
+        </div>
+      )}
+    </For>
+  )
+
+  const extra = () => (
+    <For each={props.groups}>
+      {(group) => (
+        <Show when={remaining(group).length > 0}>
+          <div class="settings-section">
+            <h3 class="settings-section-title">{language.t(groupKey[group])}</h3>
+            {rows(remaining(group))}
+          </div>
+        </Show>
+      )}
+    </For>
+  )
+
+  return (
+    <>
+      <div class="bean-shortcut-search" data-empty={!store.filter && !props.hasOverrides}>
+        <Show when={props.hasOverrides}>
+          <Button variant="ghost" onClick={props.onReset}>
             {language.t("settings.shortcuts.reset.button")}
           </Button>
-        </div>
+        </Show>
         <SettingsSearchField
           value={store.filter}
           active={props.visible ?? true}
@@ -540,46 +712,33 @@ function SettingsKeybindsView(props: {
         />
       </div>
       <div class="settings-tab-body">
-        <div class="settings-shortcuts settings-section-stack">
-          <For each={props.groups}>
-            {(group) => (
-              <Show when={(filtered().get(group) ?? []).length > 0}>
-                <div class="settings-section">
-                  <h3 class="settings-section-title">{language.t(groupKey[group])}</h3>
-                  <SettingsList>
-                    <For each={filtered().get(group) ?? []}>
-                      {(id) => (
-                        <div class="flex items-center justify-between gap-4 py-3 border-b border-v2-border-border-base last:border-none">
-                          <span>{props.title(id)}</span>
-                          <div class="flex items-center gap-1">
-                            <ShortcutButton
-                              id={id}
-                              binding={props.keybind(id)}
-                              active={props.active}
-                              prefix={props.prefix}
-                              onCapture={props.onCapture}
-                              onUnbind={props.onUnbind}
-                            />
-                            <Show when={props.extendable(id)}>
-                              <IconButton
-                                type="button"
-                                size="small"
-                                variant="ghost-muted"
-                                icon={<Icon name="plus" />}
-                                aria-label={language.t("settings.shortcuts.addKey")}
-                                data-action="settings-shortcut-add-key"
-                                onClick={() => props.onExtend(id)}
-                              />
-                            </Show>
-                          </div>
-                        </div>
-                      )}
-                    </For>
-                  </SettingsList>
-                </div>
-              </Show>
-            )}
-          </For>
+        <div class="bean-shortcuts settings-section-stack">
+          <Show when={primary().length > 0 || fixedFor("session").length > 0}>
+            <div class="settings-section">
+              <h3 class="settings-section-title">{language.t("workspace.conversation")}</h3>
+              {rows(primary())}
+              {fixedRows("session")}
+            </div>
+          </Show>
+          <Show when={fixedFor("page").length > 0}>
+            <div class="settings-section">
+              <h3 class="settings-section-title">{language.t("settings.shortcuts.desktop.page")}</h3>
+              {fixedRows("page")}
+            </div>
+          </Show>
+          <Show when={props.groups.some((group) => remaining(group).length > 0)}>
+            <Show
+              when={store.filter.trim()}
+              fallback={
+                <details class="bean-shortcuts-more">
+                  <summary>{language.t("common.moreOptions")}</summary>
+                  <div class="settings-section-stack">{extra()}</div>
+                </details>
+              }
+            >
+              {extra()}
+            </Show>
+          </Show>
           <Show when={store.filter && !hasResults()}>
             <div class="settings-tab-search-empty">
               <SettingsSearchEmpty query={store.filter} />

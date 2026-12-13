@@ -28,10 +28,12 @@ export function mount(input: {
       opened: { path: string; app?: string }[]
       trafficLights?: { x: number; y: number }
       recordings: number[]
+      smoothScrolling: boolean
     }>({
       actions: [],
       opened: [],
       recordings: [],
+      smoothScrolling: true,
     })
 
     const unused = async () => {
@@ -66,6 +68,8 @@ export function mount(input: {
       notify: async () => undefined,
       restart: unused,
       plugins: bridge,
+      getSmoothScrollingEnabled: async () => store.smoothScrolling,
+      setSmoothScrollingEnabled: async (enabled) => void setStore("smoothScrolling", enabled),
       runDesktopMenuAction: (action) => setStore("actions", (actions) => [...actions, action]),
       setTrafficLightsPosition: async (position) => void setStore("trafficLights", { x: position.x, y: position.y }),
     }

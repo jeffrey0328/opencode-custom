@@ -19,6 +19,7 @@ export default function UpdatesSection(props: {
   run: () => void
   /** Web only: drop the saved copy of the app and load the server's build. */
   reset?: () => void
+  modern?: () => boolean
 }) {
   const ctx = usePlugin<typeof definition>()
   const ui = ctx.ui
@@ -27,22 +28,24 @@ export default function UpdatesSection(props: {
 
   return (
     <ui.SettingsSection title={ctx.t("section.title")}>
-      <ui.SettingsRow
-        id="settings-release-notes"
-        title={ctx.t("releaseNotes.title")}
-        description={ctx.t("releaseNotes.description")}
-      >
-        <ui.Switch
-          label={ctx.t("releaseNotes.title")}
-          hideLabel
-          checked={releaseNotes.value.enabled}
-          onChange={(checked) =>
-            releaseNotes.update((draft) => {
-              draft.enabled = checked
-            })
-          }
-        />
-      </ui.SettingsRow>
+      <Show when={!props.modern?.()}>
+        <ui.SettingsRow
+          id="settings-release-notes"
+          title={ctx.t("releaseNotes.title")}
+          description={ctx.t("releaseNotes.description")}
+        >
+          <ui.Switch
+            label={ctx.t("releaseNotes.title")}
+            hideLabel
+            checked={releaseNotes.value.enabled}
+            onChange={(checked) =>
+              releaseNotes.update((draft) => {
+                draft.enabled = checked
+              })
+            }
+          />
+        </ui.SettingsRow>
+      </Show>
 
       <Show when={preferences}>
         {(client) => (
@@ -79,15 +82,17 @@ export default function UpdatesSection(props: {
         )}
       </Show>
 
-      <ui.SettingsRow
-        id="settings-check-updates"
-        title={ctx.t("check.title")}
-        description={ctx.t(props.action().description ?? "check.description")}
-      >
-        <ui.Button disabled={!props.action().run} onClick={() => props.run()}>
-          {ctx.t(props.action().label)}
-        </ui.Button>
-      </ui.SettingsRow>
+      <Show when={!props.modern?.()}>
+        <ui.SettingsRow
+          id="settings-check-updates"
+          title={ctx.t("check.title")}
+          description={ctx.t(props.action().description ?? "check.description")}
+        >
+          <ui.Button disabled={!props.action().run} onClick={() => props.run()}>
+            {ctx.t(props.action().label)}
+          </ui.Button>
+        </ui.SettingsRow>
+      </Show>
 
       <Show when={props.reset}>
         {(reset) => (

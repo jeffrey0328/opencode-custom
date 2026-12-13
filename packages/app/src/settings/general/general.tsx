@@ -1,8 +1,9 @@
-import { Component, Show, createMemo } from "solid-js"
+﻿import { Component, Show, createMemo } from "solid-js"
 import { Select } from "@opencode/ui/select"
 import { Switch } from "@opencode/ui/switch"
 import { Icon } from "@opencode/ui/icon"
 import { TimelineDetailControl } from "@/settings/timeline-detail"
+import { timelinePreset, timelinePresets } from "@opencode/session-ui/timeline/detail"
 import { useLanguage } from "@/runtime/i18n/language"
 import { usePlatform } from "@/runtime/platform/platform"
 import { ExternalLink } from "@/runtime/platform/external-link"
@@ -19,7 +20,8 @@ import { formatKeybind } from "@/shell/commands/command"
 import { SettingsList } from "@/settings/list"
 import { SettingsRow } from "@/settings/row"
 import { createShellOptions } from "./behavior"
-import { createOptimisticSetting, type ShellSettingsController } from "./controllers"
+import { createOptimisticSetting, createServerShellController, type ShellSettingsController } from "./controllers"
+import { useSettingsSurface } from "@/settings/surface"
 import { NavigationSettingsSection } from "@/shell/navigation/settings-page"
 import { InterfaceModeSetting } from "./interface-mode"
 import "@/settings/settings.css"
@@ -261,6 +263,7 @@ export const SettingsGeneral: Component = () => {
   const language = useLanguage()
   const platform = usePlatform()
   const settings = useSettings()
+  const surface = useSettingsSurface()
   const desktop = createMemo(() => platform.platform === "desktop")
   const linux = createMemo(() => platform.platform === "desktop" && platform.os === "linux")
 
@@ -281,8 +284,8 @@ export const SettingsGeneral: Component = () => {
   })
 
   const smoothScrolling = createOptimisticSetting({
-    source: () => (linux() && "getSmoothScrollingEnabled" in platform) || undefined,
-    initial: false,
+    source: () => ((linux() || surface.desktop()) && "getSmoothScrollingEnabled" in platform) || undefined,
+    initial: surface.desktop(),
     initialMeta: undefined,
     load: async () => ({ value: (await platform.getSmoothScrollingEnabled?.()) ?? false, meta: undefined }),
     write: (checked) => platform.setSmoothScrollingEnabled?.(checked),
@@ -381,6 +384,97 @@ export const SettingsGeneral: Component = () => {
     </div>
   )
 
+  const BeanGeneral = () => {
+    const presets = timelinePresets.filter((item) => ["detailed", "compact", "text-only"].includes(item.id))
+    const selected = () => timelinePreset(settings.general.timelineDetail())
+
+    const widths = createMemo((): { value: TimelineWidth; label: string }[] => [
+      { value: "comfortable", label: language.t("settings.bean.timelineWidth.standard") },
+      { value: "wide", label: language.t("settings.bean.timelineWidth.full") },
+    ])
+
+    const width = createMemo((): { value: TimelineWidth; label: string } =>
+      widths().find((item) => item.value === settings.general.timelineWidth()) ??
+      { value: "focused", label: language.t("settings.timeline.row.width.focused") },
+    )
+
+    return (
+      <div class="settings-tab-body settings-tab-body--sectioned bean-preferences">
+        <section class="settings-section">
+          <h3 class="settings-section-title">{language.t("settings.general.section.general")}</h3>
+          <SettingsList>
+            <LanguageSetting />
+            <Show when={surface.server()?.connection} keyed>
+              {(connection) => {
+                const controller = createServerShellController(() => connection)
+
+                return <ShellSetting controller={controller} />
+              }}
+            </Show>
+            <FollowUpBehaviorSetting />
+            <SettingsRow title={language.t("settings.bean.workspaceRightOpen")} description="">
+              <Switch hideLabel data-action="settings-workspace-right-open" checked={settings.appearance.workspaceRightOpen()} onChange={settings.appearance.setWorkspaceRightOpen}>{language.t("settings.bean.workspaceRightOpen")}</Switch>
+            </SettingsRow>
+            <SettingsRow title={language.t("settings.general.row.showCustomAgents.title")} description="">
+              <Switch hideLabel data-action="settings-show-custom-agents" checked={settings.general.showCustomAgents()} onChange={settings.general.setShowCustomAgents}>{language.t("settings.general.row.showCustomAgents.title")}</Switch>
+            </SettingsRow>
+            <Show when={desktop()}>
+              <SettingsRow title={language.t("settings.general.row.pinchZoom.title")} description="">
+                <Switch hideLabel data-action="settings-pinch-zoom" checked={pinchZoom.value()} onChange={pinchZoom.select}>{language.t("settings.general.row.pinchZoom.title")}</Switch>
+              </SettingsRow>
+              <SettingsRow title={language.t("settings.general.row.spellcheck.title")} description="">
+                <Switch hideLabel data-action="settings-spellcheck" checked={spellcheck.value()} onChange={spellcheck.select}>{language.t("settings.general.row.spellcheck.title")}</Switch>
+              </SettingsRow>
+              <SettingsRow title={language.t("settings.general.row.keepServiceRunning.title")} description="">
+                <Switch hideLabel data-action="settings-keep-service-running" checked={keepServiceRunning.value()} onChange={keepServiceRunning.select}>{language.t("settings.general.row.keepServiceRunning.title")}</Switch>
+              </SettingsRow>
+            </Show>
+            <Show when={linux() || surface.desktop()}>
+              <SettingsRow title={language.t("settings.general.row.smoothScrolling.title")} description="">
+                <Switch hideLabel data-action="settings-smooth-scrolling" checked={smoothScrolling.value()} onChange={smoothScrolling.select}>{language.t("settings.general.row.smoothScrolling.title")}</Switch>
+              </SettingsRow>
+            </Show>
+            <PluginSettingsSections page="general" section="general" />
+          </SettingsList>
+        </section>
+        <section class="settings-section">
+          <h3 class="settings-section-title">{language.t("settings.timeline.title")}</h3>
+          <SettingsList>
+            <SettingsRow title={language.t("settings.timeline.detail")} description="">
+              <Select
+                data-action="settings-timeline-detail"
+                options={presets}
+                current={presets.find((item) => item.id === selected()?.id)}
+                value={(item) => item.id}
+                label={(item) => language.t(`settings.timeline.preset.${item.id}`)}
+                placement="bottom-end"
+                gutter={6}
+                onSelect={(item) => item && settings.general.setTimelineDetail(item.value)}
+              />
+            </SettingsRow>
+            <SettingsRow title={language.t("settings.timeline.row.width.title")} description="">
+              <Select
+                data-action="settings-timeline-width"
+                aria-label={language.t("settings.timeline.row.width.title")}
+                options={widths()}
+                current={width()}
+                value={(item) => item.value}
+                label={(item) => item.label}
+                placement="bottom-end"
+                gutter={6}
+                onSelect={(item) => item && settings.general.setTimelineWidth(item.value)}
+              />
+            </SettingsRow>
+            <SettingsRow title={language.t("settings.timeline.row.foldUserMessages.title")} description="">
+              <Switch hideLabel data-action="settings-fold-user-messages" checked={settings.general.foldUserMessages()} onChange={settings.general.setFoldUserMessages}>{language.t("settings.timeline.row.foldUserMessages.title")}</Switch>
+            </SettingsRow>
+          </SettingsList>
+        </section>
+        <PluginSettingsSections page="general" />
+      </div>
+    )
+  }
+
   return (
     <>
       <div class="settings-tab-header">
@@ -403,7 +497,7 @@ export const SettingsGeneral: Component = () => {
           </div>
         </div>
       </div>
-      <div class="settings-tab-body settings-tab-body--sectioned">
+      <Show when={surface.desktop()} fallback={<div class="settings-tab-body settings-tab-body--sectioned">
         <Show when={settings.general.newNavigation()}>
           <NavigationSettingsSection />
         </Show>
@@ -460,7 +554,9 @@ export const SettingsGeneral: Component = () => {
         </section>
 
         <PluginSettingsSections page="general" />
-      </div>
+      </div>}>
+        <BeanGeneral />
+      </Show>
     </>
   )
 }

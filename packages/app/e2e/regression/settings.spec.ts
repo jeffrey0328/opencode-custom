@@ -24,6 +24,66 @@ const contributors = "https://api.github.com/repos/anomalyco/opencode/contributo
 
 test.use({ serviceWorkers: "block" })
 
+test("prototype desktop settings navigation and draft return", async ({ page }) => {
+  await page.setViewportSize({ width: 1286, height: 852 })
+  await mockWorkspace(page, { name: "Settings demo", directory, sessions: [], seed: { tabs: [] } })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+  const editor = page.locator('[data-component="composer-editor"]')
+  await expect(editor).toBeEditable()
+  await editor.fill("Keep this draft")
+  const original = page.url()
+  await page.keyboard.press("Control+,")
+  const settings = page.getByTestId("settings-screen")
+  await expect(settings).toBeVisible()
+  await expect.poll(async () => {
+    const box = await settings.boundingBox()
+
+    return box && { width: box.width, height: box.height }
+  }).toEqual({ width: 928, height: 730 })
+  await expect(settings.getByRole("tab")).toHaveText([
+    "Preferences", "Appearance", "Notifications", "Shortcuts", "Archived conversations",
+    "Providers and models", "Interface extensions", "Projects", "Devices and connections", "Browser", "About",
+  ])
+
+  for (const name of ["Worktrees", "Experimental", "Models"]) {
+    await expect(settings.getByRole("tab", { name, exact: true })).toHaveCount(0)
+  }
+
+  await settings.getByRole("tab", { name: "Projects", exact: true }).click()
+  await settings.getByRole("button", { name: "Settings demo", exact: true }).click()
+  await expect(settings.getByRole("button", { name: "Back to projects", exact: true })).toBeVisible()
+  await expect(settings.locator(".bean-project").getByRole("tab")).toHaveText([
+    "General",
+    "Interface extensions",
+    "Language servers",
+  ])
+  await settings.getByRole("button", { name: "Close", exact: true }).click()
+  await expect(settings).toBeHidden()
+  await expect(page).toHaveURL(original)
+  await expect(editor).toHaveText("Keep this draft")
+})
+
+test("prototype desktop More opens only the customization sections", async ({ page }) => {
+  await page.setViewportSize({ width: 1286, height: 852 })
+  await mockWorkspace(page, {
+    name: "Customize demo",
+    sessions: [],
+    seed: { tabs: [], settings: { appearance: { conversationSidebar: true } } },
+  })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+  await expect(page.locator('[data-component="composer-editor"]')).toBeEditable()
+  await page.getByRole("button", { name: "More", exact: true }).click()
+  await page.getByRole("menuitem", { name: "Customize", exact: true }).click()
+  const settings = page.getByTestId("settings-screen")
+  await expect(settings.getByRole("heading", { name: "Customize", exact: true })).toBeVisible()
+  await expect(settings.getByRole("tab")).toHaveText(["Plugins", "Skills", "MCPs"])
+
+  for (const name of ["Plugins", "Skills", "MCPs"]) {
+    await settings.getByRole("tab", { name, exact: true }).click()
+    await expect(settings.getByRole("tab", { name, exact: true })).toHaveAttribute("aria-selected", "true")
+  }
+})
+
 // One project with 12 worktrees, each with one session, and a configured zsh shell.
 function open(page: Page, input: Partial<WorkspaceInput> = {}) {
   return openSettings(page, {

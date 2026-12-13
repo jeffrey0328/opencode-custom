@@ -77,6 +77,7 @@ import type { DraftLayout } from "../src/runtime/plugin/draft-strip"
 import { transferDraftPanels } from "../src/runtime/plugin/host-apis"
 import { createDraftRegion, DraftReviewToggle, DraftSideRegion } from "../src/new-session/draft-region"
 import { createWorkspacePages, WorkspacePageMenu, WorkspacePageSidebarMenu } from "../src/runtime/plugin/workspace-pages"
+import { SettingsInterfacePages } from "../src/settings/interface-pages"
 
 export {
   bindPlugin,
@@ -149,6 +150,7 @@ const workspaces: Workspaces = { on: () => () => undefined }
 function fakeApis(storage: (plugin: string) => Storage): HostApiFactories {
   return {
     app: () => about,
+    conversationSidebar: () => () => false,
     locale: () => locale,
     appearance: () => appearance,
     router: () => router,
@@ -403,6 +405,7 @@ const web: Platform = {
 /** A stand-in for the app interface the real host APIs attach to; each test overrides what it observes. */
 function standIn(overrides: Partial<Interface>): Interface {
   return {
+    conversationSidebar: () => false,
     sessions: () => [],
     current: () => undefined,
     tabs: { list: () => [], open() {}, focus() {}, move() {}, close() {} },
@@ -1273,6 +1276,8 @@ export function mountWorkspacePages() {
       <>
         <div data-testid="left-menu"><WorkspacePageSidebarMenu onOpen={setLeft} /></div>
         <div data-testid="right-menu"><WorkspacePageMenu onOpen={setRight} /></div>
+        <div data-testid="page-settings"><SettingsInterfacePages /></div>
+        <div data-testid="project-page-settings"><SettingsInterfacePages project /></div>
         <div data-testid="left-key">{left()}</div>
         <div data-testid="right-key">{right()}</div>
         <div data-testid="left-page"><Show when={left()} keyed>{(key) => pages.render(key, () => setLeft())}</Show></div>

@@ -89,6 +89,29 @@ test("a submit with problems stays editable and starts nothing", () => {
   })
 })
 
+test("compact add requires a URL and model IDs and saves comma-separated IDs", () => {
+  const start = createCustomProviderFormState({ mode: "add", compact: true })
+  const empty = transitionCustomProviderForm(start, { type: "submitted" })
+
+  expect(customProviderFormView(empty.state).errors).toMatchObject({
+    baseURL: "settings.providerModels.urlRequired",
+    models: "settings.providerModels.modelsRequired",
+  })
+
+  const draft = replay(
+    [
+      { type: "field.changed", field: "name", value: "Acme" },
+      { type: "field.changed", field: "baseURL", value: "https://acme.test/v1" },
+      { type: "models.changed", value: "large, small" },
+    ],
+    start,
+  )
+
+  const saved = transitionCustomProviderForm(draft, { type: "submitted" })
+
+  expect(saved.effects).toMatchObject([{ type: "save", entry: { models: { large: {}, small: {} } } }])
+})
+
 test("a submit claims the save at once, and a second submit while it runs starts nothing", () => {
   const submitted = transitionCustomProviderForm(ready, { type: "submitted" })
 

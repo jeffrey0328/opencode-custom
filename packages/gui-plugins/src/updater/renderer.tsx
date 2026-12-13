@@ -1,7 +1,7 @@
 import { showToast } from "@opencode/ui/toast"
 import { createSignal, lazy, onCleanup, Suspense, untrack } from "solid-js"
 import { Command, createKeyed, SettingsPage, TitlebarItem, type SetupContext, type Plugin } from "@opencode/plugin/gui"
-import { onIdle } from "@opencode/plugin/gui/builtin"
+import { builtinContext, onIdle } from "@opencode/plugin/gui/builtin"
 import { Updater } from "@opencode/plugin/gui/updater"
 import { updaterAction } from "./action"
 import {
@@ -97,6 +97,9 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
       return ctx.t("section.title")
     },
     get entries() {
+      if (builtinContext(ctx).conversationSidebar?.())
+        return [{ id: "settings-install-on-quit", title: ctx.t("installOnQuit.title") }]
+
       return [
         { id: "settings-release-notes", title: ctx.t("releaseNotes.title") },
         { id: "settings-install-on-quit", title: ctx.t("installOnQuit.title") },
@@ -106,6 +109,7 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
     render: () => (
       <Suspense>
         <Section
+          modern={() => !!builtinContext(ctx).conversationSidebar?.()}
           action={() => updaterAction(state(), windowState())}
           updaterDisabled={() => state()?.status === "disabled"}
           run={() => {

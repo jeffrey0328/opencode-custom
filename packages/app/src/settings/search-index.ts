@@ -25,6 +25,7 @@ export function settingsSearchIndex(input: {
   linux: boolean
   browser: boolean
   mobile: boolean
+  conversationSidebar?: boolean
   /** The New question UI is switched off, so the classic dock's settings apply. */
   classicQuestions: boolean
   translate: ReturnType<typeof useLanguage>["t"]
@@ -32,6 +33,7 @@ export function settingsSearchIndex(input: {
 }) {
   const items: SettingsSearchResult[] = []
   const multiple = input.servers.length > 1
+  const desktop = input.conversationSidebar
 
   const add = (
     entry: (typeof clientSettings)[number],
@@ -48,9 +50,13 @@ export function settingsSearchIndex(input: {
             entry.section ??
               (view.type !== "root" && view.tab === "general"
                 ? "settings.general.section.general"
-                : view.tab === "servers" && multiple
-                  ? "settings.tab.servers"
-                  : pageLabels[view.tab]),
+                : desktop && view.tab === "servers"
+                  ? "settings.desktop.devices"
+                  : desktop && view.tab === "providers"
+                    ? "settings.providerModels.title"
+                    : view.tab === "servers" && multiple
+                      ? "settings.tab.servers"
+                      : pageLabels[view.tab]),
           )
 
     items.push({
@@ -95,17 +101,33 @@ export function settingsSearchIndex(input: {
     })
 
   clientSettings.forEach((entry) => {
+    if (desktop && entry.tab === "experimental") return
+
+    if (desktop && entry.tab === "general" && entry.target && !desktopPreferences.has(entry.target)) return
+
     if (entry.available === "desktop" && !input.desktop) return
 
-    if (entry.available === "linux" && !input.linux) return
+    if (entry.available === "linux" && !input.linux && !desktop) return
 
     if (entry.available === "browser" && !input.browser) return
 
     if (entry.available === "mobile" && !input.mobile) return
 
     if (entry.available === "classic-questions" && !input.classicQuestions) return
-    add(entry, { type: "root", tab: entry.tab, target: entry.target }, "")
+    const label = desktop && entry.target ? desktopLabels.get(entry.target) : undefined
+    add(label ? { ...entry, label } : entry, { type: "root", tab: entry.tab, target: entry.target }, "")
   })
+
+  if (desktop) {
+    const target = "settings-workspace-right-open"
+    add(
+      { tab: "general", label: "settings.bean.workspaceRightOpen", target },
+      { type: "root", tab: "general", target },
+      "",
+    )
+    add({ tab: "servers", label: "settings.desktop.devices" }, { type: "root", tab: "servers" }, "")
+  }
+
   plugins.forEach((item) => {
     const setting = item.value
 
@@ -152,7 +174,30 @@ export function settingsSearchIndex(input: {
     })
 
     if (!server.connected || server.key !== input.selected) return
-    serverSettings.forEach((entry) => add(entry, view(entry.tab, entry.target, entry.subtab), server.name, server.key))
+
+    if (desktop) {
+      add({ tab: "archives", label: pageLabels.archives }, view("archives"), server.name, server.key)
+      add({ tab: "interfacePages", label: pageLabels.interfacePages }, view("interfacePages"), server.name, server.key)
+      add(
+        { tab: "providers", label: "settings.providerModels.title", keywords: "connect model visibility" },
+        view("providers"),
+        server.name,
+        server.key,
+      )
+    }
+
+    serverSettings.forEach((entry) => {
+      if (desktop && entry.target === "settings-shell")
+        return add(
+          { ...entry, tab: "general" },
+          { ...view("servers"), tab: "general", target: entry.target },
+          server.name,
+          server.key,
+        )
+
+      if (desktop && entry.tab !== "projects") return
+      add(entry, view(entry.tab, entry.target, entry.subtab), server.name, server.key)
+    })
     // Sections on the servers page render with each server's connection.
     plugins.forEach((item) => {
       if (item.value.page !== "servers") return
@@ -183,6 +228,10 @@ export function settingsSearchIndex(input: {
         view: destination,
       })
       projectSettings.forEach((entry) => {
+        if (desktop && entry.tab === "general" && entry.target !== "settings-project-name") return
+
+        if (desktop && (entry.tab === "workspaces" || (entry.tab === "extensions" && entry.subtab !== "lsps"))) return
+
         if (entry.target === "settings-project-color" && project.icon?.override) return
         add(
           entry,
@@ -198,3 +247,23 @@ export function settingsSearchIndex(input: {
 
   return items
 }
+
+const desktopLabels = new Map<string, (typeof clientSettings)[number]["label"]>([
+  ["settings-notifications-agent", "settings.desktop.notifications.agent"],
+  ["settings-notifications-permissions", "settings.desktop.notifications.permissions"],
+  ["settings-notifications-errors", "settings.desktop.notifications.errors"],
+  ["settings-sounds-agent", "settings.desktop.notifications.sound"],
+])
+
+const desktopPreferences = new Set([
+  "settings-language",
+  "settings-follow-up-behavior",
+  "settings-show-custom-agents",
+  "settings-pinch-zoom",
+  "settings-spellcheck",
+  "settings-keep-service-running",
+  "settings-smooth-scrolling",
+  "settings-timeline-detail",
+  "settings-timeline-width",
+  "settings-fold-user-messages",
+])

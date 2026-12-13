@@ -91,6 +91,8 @@ export function mountBrowserSettings(input: {
   ui: Ui
   host: SettingsHost
   target?: string
+  modern?: boolean
+  management?: boolean
   extensions?: boolean
   installed?: boolean
   historyKept?: boolean
@@ -282,7 +284,7 @@ export function mountBrowserSettings(input: {
 
     return (
       <PluginContext.Provider value={plugin}>
-        <BrowserSettings target={input.target} />
+        <BrowserSettings target={input.target} modern={input.modern} management={input.management} />
         <output data-testid="browser-settings-stored">{JSON.stringify(preferences)}</output>
         <output data-testid="browser-settings-visits">{history.visits.length}</output>
         <output data-testid="browser-settings-clears">{calls.clear}</output>
