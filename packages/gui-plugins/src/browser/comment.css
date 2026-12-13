@@ -1,4 +1,14 @@
 /* The comment editor over a picked element, floating above a still of the page. */
+[data-component="browser-comment-docked"] {
+  flex: none;
+  max-block-size: 40%;
+  overflow: auto;
+  margin: 8px 12px 12px;
+  border: 1px solid var(--v2-border-border-muted);
+  border-radius: 10px;
+  background: var(--v2-background-bg-base);
+}
+
 @keyframes browser-comment-enter {
   from {
     opacity: 0;

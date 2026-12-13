@@ -103,21 +103,23 @@ test("desktop draft keeps its workspace through the first message", async ({ pag
   const panel = page.locator("#review-panel")
   await expect(panel).toBeVisible()
   const toolbar = page.getByRole("navigation", { name: "Workspace tools" })
+  const strip = page.locator('[data-pane-strip="side"]')
+  const chooser = panel.locator(".workspace-chooser")
   const tools = ["Files", "Browser", "Terminal", "Review"]
 
-  for (const tool of tools) await expect(toolbar.getByRole("button", { name: tool, exact: true })).toBeVisible()
-  await expect(toolbar.getByTitle("Open extension beside conversation")).toBeVisible()
-  const boxes = await Promise.all(tools.map((tool) => toolbar.getByRole("button", { name: tool, exact: true }).boundingBox()))
-  expect(boxes.every((box) => box && box.y === boxes[0]?.y)).toBe(true)
-  expect(boxes.map((box) => box!.x)).toEqual([...boxes.map((box) => box!.x)].sort((a, b) => a - b))
+  // The right side opens on its New tab, which lists the tools there rather than in the tool head.
+  await expect(strip.getByRole("tab")).toHaveText(["New tab"])
 
-  await toolbar.getByRole("button", { name: "Review", exact: true }).click()
-  await expect(toolbar.getByRole("button", { name: "Review", exact: true })).toHaveAttribute("aria-pressed", "true")
+  for (const tool of tools) await expect(chooser.getByRole("button", { name: tool, exact: true })).toBeVisible()
+
+  await chooser.getByRole("button", { name: "Review", exact: true }).click()
+  const switcher = toolbar.getByRole("button", { name: "Switch workspace tool", exact: true })
+  await expect(switcher).toContainText("Review")
+  await expect(strip.getByRole("tab")).toHaveText(["Review"])
   await toolbar.getByRole("button", { name: "Open in independent tab", exact: true }).click()
-  const tabs = page.locator(".workspace-tabs")
-  await expect(tabs.getByRole("button", { name: "Review", exact: true })).toHaveAttribute("aria-pressed", "true")
+  await expect(page.getByRole("button", { name: "Back to conversation", exact: true })).toBeVisible()
   await expect(editor(page)).toBeHidden()
-  await tabs.getByRole("button", { name: "Conversation", exact: true }).click()
+  await page.getByRole("button", { name: "Back to conversation", exact: true }).click()
   await expect(editor(page)).toHaveText("Keep this draft while inspecting the workspace")
 
   await submit(page).click()
@@ -130,13 +132,10 @@ test("desktop draft keeps its workspace through the first message", async ({ pag
     "Keep this draft while inspecting the workspace",
   )
   await expect(panel).toBeVisible()
-  await expect(toolbar.getByTitle("Review", { exact: true })).toHaveAttribute("aria-pressed", "true")
-  await tabs.getByRole("button", { name: "Review", exact: true }).click()
-  await expect(tabs.getByRole("button", { name: "Review", exact: true })).toHaveAttribute("aria-pressed", "true")
-  await page.getByRole("button", { name: "Back to conversation", exact: true }).click()
-  await expect(editor(page)).toBeEditable()
-  await tabs.locator(".workspace-tab", { has: page.getByRole("button", { name: "Review", exact: true }) }).getByRole("button", { name: "Close tab", exact: true }).click()
-  await expect(tabs.getByRole("button", { name: "Review", exact: true })).toHaveCount(0)
+  await expect(switcher).toContainText("Review")
+  await expect(strip.getByRole("tab")).toHaveText(["Review"])
+  await strip.getByRole("button", { name: "Close tab", exact: true }).click()
+  await expect(strip.getByRole("tab")).toHaveCount(0)
 })
 
 test("desktop Home selects a project and sends, while New session omits recent conversations", async ({ page }) => {
@@ -156,6 +155,12 @@ test("desktop Home selects a project and sends, while New session omits recent c
   await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
   const recent = page.getByRole("region", { name: "Recent conversations", exact: true })
   await expect(recent.getByRole("button", { name: /Existing conversation/ })).toBeVisible()
+
+  // The home draft's composer carries the same agent and model row as a conversation's.
+  const homeControls = page.locator('[data-component="new-session"] [data-slot="composer-controls"]')
+  await expect(homeControls.getByRole("button", { name: "Choose agent", exact: true })).toContainText("build")
+  await expect(homeControls.locator('[data-action="composer-model"]')).toBeVisible()
+
   await newSessionLocation(page).click()
   await page.getByRole("option").filter({ hasText: "Home Beta" }).click()
   await expect(newSessionLocation(page)).toContainText("Home Beta")
@@ -889,8 +894,8 @@ test("a variant picked on a worktree draft stays with the session it starts, eve
   // The Default variant control shows only while the pointer is over the composer.
   await composer.hover()
   await variant.click()
-  await page.getByRole("menuitemradio", { name: "high", exact: true }).click()
-  await expect(variant).toHaveText("high")
+  await page.getByRole("menuitemradio", { name: "High", exact: true }).click()
+  await expect(variant).toHaveText("High")
   const pending = await submitPending(page, mock)
 
   // The session starts while another tab shows, so nothing shows the worktree when its selection is handed over.
@@ -909,10 +914,10 @@ test("a variant picked on a worktree draft stays with the session it starts, eve
   await tabLink(page, pending.sessionID).click()
   await expect(page).toHaveURL(pending.url)
   await expect(pending.message.locator('[data-slot="user-message-text"]')).toHaveText(text)
-  await expect(variant).toHaveText("high")
+  await expect(variant).toHaveText("High")
   await page.reload()
-  await expect(composer.locator('[data-action="composer-model"]')).toHaveText("Pending ModelFree")
-  await expect(variant).toHaveText("high")
+  await expect(composer.locator('[data-action="composer-model"]')).toHaveText("Pending Model HighFree")
+  await expect(variant).toHaveText("High")
 })
 
 test("a pending worktree session keeps Session as its mobile title until the generated title arrives", async ({

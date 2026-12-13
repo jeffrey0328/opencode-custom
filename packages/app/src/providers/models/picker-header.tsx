@@ -4,7 +4,8 @@ import { Icon } from "@opencode/ui/icon"
 import { Menu } from "@opencode/ui/menu"
 import { For, Show } from "solid-js"
 import { useLanguage } from "@/runtime/i18n/language"
-import type { ProviderAccount } from "@/settings/providers/accounts"
+import { useProviderNames } from "@/providers/names"
+import { providerAccountLabels, type ProviderAccount } from "@/settings/providers/accounts"
 import { GoMeter } from "@/usage/go-meter"
 
 /**
@@ -27,8 +28,10 @@ export function WorkspaceHeader(props: {
   onViewUsage: () => void
 }) {
   const language = useLanguage()
-  const provider = () => language.t("provider.connect.opencode.name")
+  const names = useProviderNames()
+  const provider = () => names.label("opencode", language.t("provider.connect.opencode.name"))
   const active = () => props.accounts[0]
+  const labels = () => providerAccountLabels(props.accounts)
 
   return (
     <span
@@ -62,9 +65,12 @@ export function WorkspaceHeader(props: {
               as="button"
               type="button"
               data-slot="model-dialog-account"
-              aria-label={language.t("dialog.model.account.title", { provider: provider(), account: current().label })}
+              aria-label={language.t("dialog.model.account.title", {
+                provider: provider(),
+                account: labels().get(current().id) ?? current().label,
+              })}
             >
-              <span class="min-w-0 truncate">{current().label}</span>
+              <span class="min-w-0 truncate">{labels().get(current().id) ?? current().label}</span>
               {/* 2px more room on each side than the trigger's gap. */}
               <PlanBadge show={props.go} class="mx-0.5" />
               <Icon name="chevron-down" size="small" />
@@ -91,13 +97,14 @@ export function WorkspaceHeader(props: {
                       {(account) => (
                         <Menu.RadioItem value={account.id} closeOnSelect>
                           <span class="flex min-w-0 items-center gap-1.5">
-                            <span class="min-w-0 truncate">{account.label}</span>
+                            <span class="min-w-0 truncate">{labels().get(account.id) ?? account.label}</span>
                             <PlanBadge show={props.go && account === active()} />
                           </span>
                         </Menu.RadioItem>
                       )}
                     </For>
                   </Menu.RadioGroup>
+                  <AccountScopeHint />
                 </Menu.Group>
                 <Menu.Separator />
                 <Menu.Item onSelect={props.onAdd}>{language.t("settings.providers.account.add")}</Menu.Item>
@@ -115,6 +122,73 @@ export function WorkspaceHeader(props: {
         )}
       </Show>
     </span>
+  )
+}
+
+export function ProviderAccountMenu(props: {
+  provider: string
+  accounts: readonly ProviderAccount[]
+  onActivate: (account: ProviderAccount) => void
+}) {
+  const language = useLanguage()
+  const active = () => props.accounts[0]
+  const labels = () => providerAccountLabels(props.accounts)
+
+  return (
+    <Show when={active() && props.accounts.length > 1}>
+      <Menu gutter={6} modal={false} placement="bottom-start">
+        <Menu.Trigger
+          as="button"
+          type="button"
+          data-slot="model-dialog-account"
+          aria-label={language.t("dialog.model.account.title", {
+            provider: props.provider,
+            account: labels().get(active()!.id) ?? active()!.label,
+          })}
+        >
+          <span class="min-w-0 truncate">{labels().get(active()!.id) ?? active()!.label}</span>
+          <Icon name="chevron-down" size="small" />
+        </Menu.Trigger>
+        <Menu.Portal>
+          <Menu.Content data-owns-escape="">
+            <Menu.Group>
+              <Menu.GroupLabel>{language.t("settings.providers.account.group")}</Menu.GroupLabel>
+              <Menu.RadioGroup
+                value={active()?.id}
+                onChange={(id) => {
+                  const account = props.accounts.find((item) => item.id === id)
+
+                  if (account && account.id !== active()?.id) props.onActivate(account)
+                }}
+              >
+                <For each={props.accounts.toSorted((a, b) => a.label.localeCompare(b.label) || a.id.localeCompare(b.id))}>
+                  {(account) => (
+                    <Menu.RadioItem value={account.id} closeOnSelect>
+                      {labels().get(account.id) ?? account.label}
+                    </Menu.RadioItem>
+                  )}
+                </For>
+              </Menu.RadioGroup>
+              <AccountScopeHint />
+            </Menu.Group>
+          </Menu.Content>
+        </Menu.Portal>
+      </Menu>
+    </Show>
+  )
+}
+
+/** Which conversations an account switch affects. Always shown, so the choice never looks like it is local to a chat. */
+function AccountScopeHint() {
+  const language = useLanguage()
+
+  return (
+    <div
+      data-slot="model-dialog-account-hint"
+      class="px-3 pb-1.5 pt-1 text-[11px] font-[440] leading-[16px] text-v2-text-text-faint"
+    >
+      {language.t("dialog.model.account.global")}
+    </div>
   )
 }
 

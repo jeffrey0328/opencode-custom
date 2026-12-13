@@ -20,6 +20,62 @@ import { APP_READY_TIMEOUT, expectAppVisible } from "../utils/waits"
 
 test.use({ serviceWorkers: "block" })
 
+test("desktop Home does not open a draft while the project list is still loading", async ({ page }) => {
+  const alpha = project({ id: "proj_home_pending", name: "Project Pending", directory: "C:/OpenCode/ProjectPending" })
+  await mockWorkspace(page, {
+    name: "ProjectPending",
+    project: alpha,
+    sessions: [{ id: "ses_pending_project", title: "Pending project conversation" }],
+    seed: {
+      tabs: [],
+      usedProjects: { local: [alpha.id] },
+      settings: { appearance: { conversationSidebar: true } },
+    },
+  })
+  // A first paint that reads the project list before it arrives must neither suspend Home nor throw.
+  const failures: string[] = []
+  page.on("pageerror", (error) => failures.push(error.message))
+  const projects = await holdRoute(page, (url) => url.pathname === "/api/project")
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+  await expect(page.getByRole("button", { name: "Home", exact: true })).toBeVisible()
+  await projects.arrived
+
+  // No project answer yet: Home still paints its own page, and no draft opens with an empty directory.
+  await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible()
+  await expect(page.locator('[data-component="new-session"]')).toHaveCount(0)
+  await expect(page.locator("[data-component=composer-editor]")).toHaveCount(0)
+
+  projects.release()
+  await expect(page.locator('[data-component="new-session"]')).toBeVisible({ timeout: APP_READY_TIMEOUT })
+  await expect(newSessionLocation(page)).toContainText("Project Pending")
+  const controls = page.locator('[data-component="new-session"] [data-slot="composer-controls"]')
+  await expect(controls.getByRole("button", { name: "Choose agent", exact: true })).toBeVisible()
+  await expect(controls.locator('[data-action="composer-model"]')).toBeVisible()
+  expect(failures).toEqual([])
+})
+
+test("desktop Home opens a usable composer when the server has no project", async ({ page }) => {
+  // A fresh server lists nothing yet: the home draft still needs an agent and a model, so it opens the directory the
+  // server runs in instead of a draft that cannot load either.
+  await mockOpenCodeServer(page, {
+    provider: provider(),
+    pageMessages: () => ({ items: [] }),
+    directory: "C:/OpenCode/NoProject",
+    project: project({ id: "proj_none", name: "NoProject", directory: "C:/OpenCode/NoProject" }),
+    projects: [],
+    sessions: [],
+  })
+  await seed(page, { usedProjects: { local: [] }, tabs: [] })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+
+  const draft = page.locator('[data-component="new-session"]')
+  await expect(draft).toBeVisible({ timeout: APP_READY_TIMEOUT })
+  await expect(draft.getByRole("button", { name: "New project" })).toBeVisible()
+  const controls = draft.locator('[data-slot="composer-controls"]')
+  await expect(controls.getByRole("button", { name: "Choose agent", exact: true })).toHaveText("build")
+  await expect(controls.locator('[data-action="composer-model"]')).toBeVisible()
+})
+
 test("desktop Home waits for a project choice before showing its conversations", async ({ page }) => {
   const sessions = ["alpha", "beta"].map((name) =>
     session({
@@ -768,10 +824,14 @@ test("Home keeps a restored remote selection while the desktop server list loads
     `/e2e/utils/settings-wsl.html?${new URLSearchParams({ server: SERVER, mode: "stopped", storage: "async", hold: "^server$", path: "/" })}`,
   )
 
-  // Until then Home shows this computer's sessions, not filtered by the remote server's directory.
-  await expect(row(page, local.title)).toBeVisible()
+  // Until the held storage loads, startup shows the brand splash rather than a blank window, and the app mounts
+  // only once the server list is known.
+  await expect(page.locator('[data-component="brand-splash"]')).toBeVisible()
+  await expect(row(page, local.title)).toHaveCount(0)
   await page.getByRole("button", { name: "Load held storage", exact: true }).click()
+  await expect(page.locator('[data-component="brand-splash"]')).toHaveCount(0, { timeout: 30_000 })
 
+  // The app mounts with the restored remote selection, without first routing through this computer's projects.
   await expect(row(page, remote.title)).toBeVisible()
   await expect(
     page.locator('[data-component="home-project-row"]').filter({ hasText: "remote-project" }),

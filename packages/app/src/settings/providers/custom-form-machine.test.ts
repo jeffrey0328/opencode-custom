@@ -3,6 +3,7 @@ import {
   createCustomProviderFormState,
   customProviderEntry,
   customProviderFormView,
+  customProviderModelRowErrors,
   transitionCustomProviderForm,
   type CustomProviderFormEvent,
   type CustomProviderFormState,
@@ -17,10 +18,9 @@ function replay(events: CustomProviderFormEvent[], state = createCustomProviderF
   )
 }
 
-// A draft that passes validation: a name, one model and a request URL.
+// A draft that passes validation: a name, a saved key, one model and a request URL. A full form starts with one row.
 const ready = replay([
   { type: "field.changed", field: "name", value: "Acme" },
-  { type: "model.added" },
   { type: "model.changed", index: 0, field: "id", value: "acme-large" },
   { type: "field.changed", field: "baseURL", value: "https://acme.test/v1" },
   { type: "field.changed", field: "apiKey", value: " sk-secret " },
@@ -42,6 +42,12 @@ test("a display name slugs into the id until the id is typed", () => {
   expect(typed).toMatchObject({ draft: { name: "Renamed", id: "acme.cloud" } })
 })
 
+test("a name written entirely in Chinese still names the provider", () => {
+  const named = replay([{ type: "field.changed", field: "name", value: "示例服务" }])
+
+  expect(named.draft.id).toMatch(/^provider-[0-9a-f-]+$/)
+})
+
 test("an edit keeps the id it started from", () => {
   const edit = createCustomProviderFormState({ mode: "edit", providerID: "acme", definition: { name: "Acme" } })
 
@@ -56,67 +62,178 @@ test("a submit with problems stays editable and starts nothing", () => {
 
   expect(empty.effects).toEqual([])
   expect(empty.state.status).toBe("editing")
-  expect(customProviderFormView(empty.state).errors).toEqual({
+  expect(customProviderFormView(empty.state).errors).toMatchObject({
     name: "settings.providers.custom.error.nameRequired",
     id: "settings.providers.custom.error.idRequired",
-  })
-
-  const row = replay([{ type: "field.changed", field: "name", value: "Acme" }, { type: "model.added" }])
-  const blank = transitionCustomProviderForm(row, { type: "submitted" })
-
-  expect(blank.effects).toEqual([])
-  expect(customProviderFormView(blank.state).errors).toEqual({
+    baseURL: "settings.providerModels.urlRequired",
     models: "settings.providers.custom.error.modelRequired",
+    apiKey: "settings.providers.custom.error.keyRequired",
   })
 
+  const invalid = replay([{ type: "field.changed", field: "baseURL", value: "acme.test" }], ready)
+
+  expect(
+    customProviderFormView(transitionCustomProviderForm(invalid, { type: "submitted" }).state).errors,
+  ).toMatchObject({ baseURL: "settings.providers.custom.error.urlInvalid" })
+})
+
+test("a repeated model ID is reported on the row that repeats it", () => {
   const duplicated = replay(
     [
       { type: "model.changed", index: 0, field: "id", value: "acme-large" },
       { type: "model.added" },
       { type: "model.changed", index: 1, field: "id", value: "acme-large" },
     ],
-    row,
+    ready,
   )
 
-  expect(customProviderFormView(transitionCustomProviderForm(duplicated, { type: "submitted" }).state).errors).toEqual({
+  expect(customProviderModelRowErrors(duplicated.draft.models)).toEqual([
+    undefined,
+    "settings.providers.custom.error.modelDuplicate",
+  ])
+
+  const submit = transitionCustomProviderForm(duplicated, { type: "submitted" })
+
+  expect(submit.effects).toEqual([])
+  expect(customProviderFormView(submit.state).errors).toMatchObject({
     models: "settings.providers.custom.error.modelDuplicate",
   })
 
-  const invalid = replay([{ type: "field.changed", field: "baseURL", value: "acme.test" }], ready)
+  const fixed = replay([{ type: "model.changed", index: 1, field: "id", value: "acme-small" }], duplicated)
 
-  expect(customProviderFormView(transitionCustomProviderForm(invalid, { type: "submitted" }).state).errors).toEqual({
-    baseURL: "settings.providers.custom.error.urlInvalid",
+  expect(transitionCustomProviderForm(fixed, { type: "submitted" }).state.status).toBe("saving")
+})
+
+test("a save writes the context and the chosen thinking strengths, with max independent of xhigh", () => {
+  const chosen = replay(
+    [
+      { type: "model.level.toggled", index: 0, level: "max" },
+      { type: "model.level.toggled", index: 0, level: "high" },
+      { type: "model.level.toggled", index: 0, level: "xhigh" },
+      { type: "model.level.toggled", index: 0, level: "low" },
+      { type: "model.level.toggled", index: 0, level: "low" },
+      { type: "model.changed", index: 0, field: "context", value: "256000" },
+      { type: "model.changed", index: 0, field: "name", value: "Acme Large" },
+    ],
+    ready,
+  )
+
+  expect(chosen.draft.models[0].levels).toEqual(["high", "xhigh", "max"])
+
+  expect(customProviderEntry(chosen.draft)).toMatchObject({
+    models: {
+      "acme-large": {
+        name: "Acme Large",
+        limit: { context: 256000 },
+        capabilities: { reasoning: { supported: true, effort: ["high", "xhigh", "max"] } },
+      },
+    },
   })
 })
 
-test("compact add requires a URL and model IDs and saves comma-separated IDs", () => {
-  const start = createCustomProviderFormState({ mode: "add", compact: true })
-  const empty = transitionCustomProviderForm(start, { type: "submitted" })
+test("choosing off writes the reasoning toggle; choosing none writes no reasoning support", () => {
+  const off = replay([{ type: "model.level.toggled", index: 0, level: "none" }], ready)
 
-  expect(customProviderFormView(empty.state).errors).toMatchObject({
-    baseURL: "settings.providerModels.urlRequired",
-    models: "settings.providerModels.modelsRequired",
+  expect(customProviderEntry(off.draft)).toMatchObject({
+    models: { "acme-large": { capabilities: { reasoning: { supported: true, toggle: true } } } },
   })
 
-  const draft = replay(
+  expect(customProviderEntry(ready.draft)).toMatchObject({
+    models: { "acme-large": { capabilities: { reasoning: { supported: false } } } },
+  })
+})
+
+test("fetching models adds the selected ones, never overwrites a hand-written row, and skips an ID already present", () => {
+  const typed = replay([{ type: "model.changed", index: 0, field: "id", value: "studio:lite" }], ready)
+
+  expect(customProviderFormView(typed).fetch).toBeUndefined()
+
+  const opened = replay([{ type: "models.fetch.opened" }], typed)
+
+  expect(customProviderFormView(opened).fetch?.models.map((model) => model.id)).toEqual([
+    "studio:lite",
+    "studio-pro",
+    "studio-max",
+  ])
+
+  const selected = replay(
     [
-      { type: "field.changed", field: "name", value: "Acme" },
-      { type: "field.changed", field: "baseURL", value: "https://acme.test/v1" },
-      { type: "models.changed", value: "large, small" },
+      { type: "models.fetch.toggled", id: "studio:lite" },
+      { type: "models.fetch.toggled", id: "studio-pro" },
     ],
-    start,
+    opened,
   )
 
-  const saved = transitionCustomProviderForm(draft, { type: "submitted" })
+  expect(customProviderFormView(selected).fetch?.selected).toEqual(["studio:lite", "studio-pro"])
 
-  expect(saved.effects).toMatchObject([{ type: "save", entry: { models: { large: {}, small: {} } } }])
+  const applied = replay([{ type: "models.fetch.applied" }], selected)
+
+  expect(applied.draft.models.map((row) => row.id)).toEqual(["studio:lite", "studio-pro"])
+  expect(applied.draft.models[0].name).toBe("")
+  expect(applied.draft.models[1]).toMatchObject({ name: "Studio Pro", context: "200000" })
+  expect(customProviderFormView(applied).fetch).toBeUndefined()
+})
+
+test("an untouched blank row makes way for fetched models", () => {
+  const blank = replay([
+    { type: "field.changed", field: "name", value: "Acme" },
+    { type: "field.changed", field: "baseURL", value: "https://acme.test/v1" },
+    { type: "field.changed", field: "apiKey", value: "sk-secret" },
+  ])
+
+  const opened = replay([{ type: "models.fetch.opened" }], blank)
+
+  const applied = replay([{ type: "models.fetch.toggled", id: "studio-max" }, { type: "models.fetch.applied" }], opened)
+
+  expect(applied.draft.models.map((row) => row.id)).toEqual(["studio-max"])
+})
+
+test("removing the last model row leaves a blank one to type in", () => {
+  const removed = replay([{ type: "model.removed", index: 0 }], ready)
+
+  expect(removed.draft.models).toHaveLength(1)
+  expect(removed.draft.models[0]).toMatchObject({ id: "", name: "", context: "128000", levels: [] })
+})
+
+test("each protocol saves the npm package its requests speak", () => {
+  const save = (protocol: "openai" | "openai-responses" | "anthropic" | "google") => {
+    const draft = replay([{ type: "protocol.changed", protocol }], ready)
+
+    return transitionCustomProviderForm(draft, { type: "submitted" }).effects[0]
+  }
+
+  expect(save("openai")).toMatchObject({ entry: { package: "@ai-sdk/openai-compatible" } })
+  expect(save("openai-responses")).toMatchObject({ entry: { package: "@ai-sdk/openai" } })
+  expect(save("anthropic")).toMatchObject({ entry: { package: "@ai-sdk/anthropic" } })
+  expect(save("google")).toMatchObject({ entry: { package: "@ai-sdk/google" } })
+})
+
+test("editing reads the protocol from a saved npm, native or aisdk package", () => {
+  const edit = (pkg: string) =>
+    createCustomProviderFormState({ mode: "edit", providerID: "acme", definition: { package: pkg } }).draft.protocol
+
+  expect(edit("@ai-sdk/openai")).toBe("openai-responses")
+  expect(edit("aisdk:@ai-sdk/anthropic")).toBe("anthropic")
+  expect(edit("@opencode/ai/providers/google")).toBe("google")
+  expect(edit("@ai-sdk/openai-compatible")).toBe("openai")
+  expect(edit("@custom/unknown")).toBe("openai")
+})
+
+test("adding or editing starts with one blank row to type in", () => {
+  for (const state of [
+    createCustomProviderFormState({ mode: "add" }),
+    createCustomProviderFormState({ mode: "edit", providerID: "acme", definition: { name: "Acme" } }),
+  ]) {
+    expect(state.draft.models).toHaveLength(1)
+    expect(state.draft.models[0]).toMatchObject({ id: "", name: "", context: "128000", levels: [] })
+  }
 })
 
 test("a submit claims the save at once, and a second submit while it runs starts nothing", () => {
   const submitted = transitionCustomProviderForm(ready, { type: "submitted" })
 
   expect(submitted.state.status).toBe("saving")
-  expect(submitted.effects).toEqual([
+  expect(submitted.effects).toMatchObject([
     {
       type: "save",
       attempt: 1,
@@ -125,7 +242,12 @@ test("a submit claims the save at once, and a second submit while it runs starts
         name: "Acme",
         package: "@ai-sdk/openai-compatible",
         settings: { baseURL: "https://acme.test/v1" },
-        models: { "acme-large": {} },
+        models: {
+          "acme-large": {
+            limit: { context: 128000 },
+            capabilities: { reasoning: { supported: false } },
+          },
+        },
       },
       apiKey: "sk-secret",
     },
@@ -217,6 +339,12 @@ test("a save keeps what the form does not ask about and drops a cleared request 
     env: ["ACME_KEY"],
     headers: { "x-team": "acme" },
     settings: { timeout: 30 },
-    models: { "acme-large": { name: "Acme XL", limit: { context: 1000 } } },
+    models: {
+      "acme-large": {
+        name: "Acme XL",
+        limit: { context: 1000 },
+        capabilities: { reasoning: { supported: false } },
+      },
+    },
   })
 })

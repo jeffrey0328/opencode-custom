@@ -9,9 +9,10 @@ export const EXPORT_TIMEOUT_MS = 30_000
 
 export type RecoveryAction = "relaunch" | "export-logs" | "keep-waiting" | "quit"
 
-/** What went wrong with the renderer. A higher-priority incident replaces a lower one: terminated > load-failed > unresponsive. */
+/** What went wrong with the renderer. A higher-priority incident replaces a lower one: terminated > load-failed > startup-failed > unresponsive. */
 export type RecoveryIncident =
   | { readonly kind: "unresponsive" }
+  | { readonly kind: "startup-failed"; readonly message: string }
   | { readonly kind: "load-failed"; readonly url: string; readonly code: number; readonly description: string }
   | { readonly kind: "terminated"; readonly reason: string; readonly exitCode: number | undefined }
 
@@ -61,6 +62,8 @@ export type RecoveryEvent =
       readonly isMainFrame: boolean
     }
   | { readonly type: "process.gone"; readonly reason: string; readonly exitCode: number | undefined }
+  /** The window's own application graph threw while it loaded, or never arrived. */
+  | { readonly type: "startup.failed"; readonly message: string }
   | { readonly type: "renderer.unresponsive"; readonly devtoolsOpen: boolean }
   | { readonly type: "renderer.responsive" }
   | { readonly type: "dialog.responded"; readonly attempt: number; readonly action: RecoveryAction | undefined }
@@ -79,7 +82,7 @@ export type RecoveryEvent =
   | { readonly type: "sample.window-elapsed"; readonly attempt: number }
   | { readonly type: "window.closed" }
 
-export type RecoveryErrorKind = "dialog" | "export" | "export-timeout" | "sample" | "command"
+export type RecoveryErrorKind = "dialog" | "export" | "export-timeout" | "sample" | "startup" | "command"
 
 export type RecoveryFailure = { readonly kind: RecoveryErrorKind; readonly error?: unknown }
 
@@ -125,7 +128,12 @@ const UNRESPONSIVE_ACTIONS: readonly RecoveryAction[] = Object.freeze(["relaunch
 
 const FATAL_ACTIONS: readonly RecoveryAction[] = Object.freeze(["relaunch", "export-logs", "quit"])
 
-const PRIORITY = { unresponsive: 1, "load-failed": 2, terminated: 3 } satisfies Record<RecoveryIncident["kind"], number>
+const PRIORITY = {
+  unresponsive: 1,
+  "startup-failed": 2,
+  "load-failed": 3,
+  terminated: 4,
+} satisfies Record<RecoveryIncident["kind"], number>
 
 export function initialRecoveryState(): RecoveryState {
   return INITIAL
@@ -149,6 +157,16 @@ export function transitionRecovery(state: RecoveryState, event: RecoveryEvent): 
 
     case "process.gone":
       return report(state, { kind: "terminated", reason: event.reason, exitCode: event.exitCode }, false)
+
+    case "startup.failed": {
+      const next = report(state, { kind: "startup-failed", message: event.message }, false)
+
+      // The reason is logged even when a higher-priority incident owns the dialog.
+      return {
+        state: next.state,
+        commands: [...next.commands, { type: "log-error", kind: "startup", error: new Error(event.message) }],
+      }
+    }
 
     case "renderer.unresponsive":
       return report(state, UNRESPONSIVE, event.devtoolsOpen)

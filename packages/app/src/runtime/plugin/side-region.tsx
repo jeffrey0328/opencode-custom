@@ -45,7 +45,7 @@ import { closedTabsModifier, type ClosedSideTab } from "./closed-tabs"
 import { ClosedTabsSection, createDeferredMenu, NewTabButton } from "./closed-tabs-view"
 import { selectDeferredMenuOpen } from "./deferred-menu-machine"
 import type { PaneDrag } from "./pane-drag"
-import { WorkspacePages, WorkspaceToolbar, type createWorkspace } from "./workspace"
+import { WorkspaceChooser, WorkspacePages, WorkspaceToolbar, type createWorkspace } from "./workspace"
 
 const PANE_HEIGHT_MIN = 120
 
@@ -137,11 +137,6 @@ export function SideRegion(props: {
             style={{ width: `var(--panel-hold-width, ${props.contentWidth()})` }}
           >
             <div class="relative min-w-0 h-full flex-1 flex flex-col overflow-hidden bg-v2-background-bg-base">
-              <Show when={props.workspace}>
-                <div class="shrink-0 pe-10">
-                  <WorkspaceToolbar model={props.workspace} />
-                </div>
-              </Show>
               <div ref={stack} class="relative flex-1 min-h-0 flex flex-col">
                 <div
                   style={{ display: props.workspace?.pageVisible() ? "none" : "contents" }}
@@ -177,6 +172,8 @@ export function SideRegion(props: {
                           </div>
                         </Show>
                         <PaneTabs
+                          workspace={props.workspace}
+                          toolbar={index() === 0 && props.workspace ? <WorkspaceToolbar model={props.workspace} /> : undefined}
                           pane={props.region.pane(pane)}
                           region={props.region}
                           view={props.view}
@@ -213,6 +210,9 @@ type StripActions = {
 }
 
 type PaneTabsProps = {
+  workspace?: ReturnType<typeof createWorkspace>
+  /** The workspace tool head, inside the tab body under the pane's tab strip. */
+  toolbar?: JSX.Element
   pane: RegionPane
   region: Region
   view: MountedSession
@@ -383,6 +383,7 @@ function PaneStrip(props: PaneTabsProps & { strip: StripActions; fixed?: boolean
         props.region.select(value)
       }}
     >
+      <Show when={!props.workspace?.independent()}>
       <div class="session-review-v2-tabs-bar sticky top-0 shrink-0 flex items-center">
         <Tabs.List
           data-pane-strip={props.pane.id}
@@ -554,17 +555,29 @@ function PaneStrip(props: PaneTabsProps & { strip: StripActions; fixed?: boolean
           </Show>
         </div>
       </div>
+      </Show>
+
+      <Show when={props.toolbar}>
+        <div class="shrink-0">{props.toolbar}</div>
+      </Show>
 
       <Show when={current()}>
         {(id) => (
-          <Tabs.Content value={id()} class="flex flex-col h-full overflow-hidden contain-strict">
-            <Launchers
-              items={launchers()}
-              onChoose={target}
-              closed={closed}
-              top={<PluginSlot at="session.panel.new" input={newTab} />}
-              list={<PluginSlot at="session.panel.new.list" input={newTab} />}
-            />
+          <Tabs.Content value={id()} class="relative flex flex-col h-full overflow-hidden contain-strict">
+            <Show
+              when={props.workspace?.choosing()}
+              fallback={
+                <Launchers
+                  items={launchers()}
+                  onChoose={target}
+                  closed={closed}
+                  top={<PluginSlot at="session.panel.new" input={newTab} />}
+                  list={<PluginSlot at="session.panel.new.list" input={newTab} />}
+                />
+              }
+            >
+              <WorkspaceChooser model={props.workspace} />
+            </Show>
           </Tabs.Content>
         )}
       </Show>

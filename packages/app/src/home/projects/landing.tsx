@@ -55,13 +55,38 @@ function DesktopLanding() {
     void tabs.newDraft({ server, directory, draftID, home: true })
   }
 
+  let openedHome = false
+
   createEffect(() => {
     const target = action.target()
 
     if (target.type === "new") untrack(() => open(target.project.worktree))
+
+    if (target.type !== "add") return
+
+    // "No projects" means the server answered with none, never that the answer has not arrived. Reading the raw project
+    // store and the query's settled state is non-suspending, so first paint cannot turn a still-loading list into a
+    // draft that cannot load anything.
+    const ctx = model.ctx()
+
+    if (!ctx?.sync.project.ready() || ctx.sync.data.project.length) return
+
+    if (openedHome || !model.server()) return
+
+    // A draft without a directory has no agent or model to show. With no project to open, ask the server for the
+    // directory it runs in and start there, so the composer is usable before the user has picked a project.
+    openedHome = true
+    untrack(() => {
+      void ctx.sdk.api.location
+        .get()
+        .then((location) => open(location.directory))
+        .catch((error) => console.error("[home] could not open the home draft", error))
+    })
   })
 
   return (
+    <>
+    <h1 class="conversation-caption self-stretch" data-tauri-drag-region>{language.t("desktop.home")}</h1>
     <div class="desktop-welcome" data-scrollable>
       <div class="desktop-draft">
         <DesktopBrand />
@@ -90,6 +115,7 @@ function DesktopLanding() {
         </Show>
       </div>
     </div>
+    </>
   )
 }
 

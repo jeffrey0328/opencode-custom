@@ -35,14 +35,25 @@ test("prototype desktop settings navigation and draft return", async ({ page }) 
   await page.keyboard.press("Control+,")
   const settings = page.getByTestId("settings-screen")
   await expect(settings).toBeVisible()
-  await expect.poll(async () => {
-    const box = await settings.boundingBox()
+  await expect
+    .poll(async () => {
+      const box = await settings.boundingBox()
 
-    return box && { width: box.width, height: box.height }
-  }).toEqual({ width: 928, height: 730 })
+      return box && { width: box.width, height: box.height }
+    })
+    .toEqual({ width: 928, height: 730 })
   await expect(settings.getByRole("tab")).toHaveText([
-    "Preferences", "Appearance", "Notifications", "Shortcuts", "Archived conversations",
-    "Providers and models", "Interface extensions", "Projects", "Devices and connections", "Browser", "About",
+    "Preferences",
+    "Appearance",
+    "Notifications",
+    "Shortcuts",
+    "Archived conversations",
+    "Providers and models",
+    "Interface extensions",
+    "Projects",
+    "Devices and connections",
+    "Browser",
+    "About",
   ])
 
   for (const name of ["Worktrees", "Experimental", "Models"]) {
@@ -2718,9 +2729,8 @@ test("providers: adding a custom provider lists it with its models", async ({ pa
 
   const dialog = page.getByRole("dialog", { name: "Add custom provider", exact: true })
   await dialog.getByLabel("Display name", { exact: true }).fill("Acme")
-  await expect(dialog.getByLabel("Provider ID", { exact: true })).toHaveValue("acme")
   await dialog.getByLabel("Request URL", { exact: true }).fill("https://acme.test/v1")
-  await dialog.getByRole("button", { name: "Add model", exact: true }).click()
+  await dialog.getByLabel("API key", { exact: true }).fill("sk-acme")
   await dialog.getByLabel("Model ID", { exact: true }).fill("acme-large")
   await dialog.getByLabel("Display name (optional)", { exact: true }).fill("Acme Large")
 
@@ -2732,7 +2742,13 @@ test("providers: adding a custom provider lists it with its models", async ({ pa
         name: "Acme",
         package: "@ai-sdk/openai-compatible",
         settings: { baseURL: "https://acme.test/v1" },
-        models: { "acme-large": { name: "Acme Large" } },
+        models: {
+          "acme-large": {
+            name: "Acme Large",
+            limit: { context: 128000 },
+            capabilities: { reasoning: { supported: false } },
+          },
+        },
       },
     },
   })
@@ -2753,7 +2769,6 @@ test("providers: editing a custom provider starts from its saved entry and updat
 
   const dialog = page.getByRole("dialog", { name: "Edit custom provider", exact: true })
   await expect(dialog.getByLabel("Display name", { exact: true })).toHaveValue("Acme")
-  await expect(dialog.getByLabel("Provider ID", { exact: true })).toHaveValue("acme")
   await expect(dialog.getByLabel("Request URL", { exact: true })).toHaveValue("https://acme.test/v1")
   await expect(dialog.getByLabel("Model ID", { exact: true })).toHaveValue("acme-large")
   await expect(dialog.getByLabel("Display name (optional)", { exact: true })).toHaveValue("Acme Large")

@@ -10,6 +10,7 @@ import { consoleProviderGroup, consoleProviderName } from "@/providers/catalog/c
 import { OpenCodeLogo } from "@/providers/opencode-logo"
 import { useLanguage } from "@/runtime/i18n/language"
 import { pickerSections, splitFreeModels, type PickerSection } from "@/providers/models/picker-sections"
+import { useProviderNames } from "@/providers/names"
 import customManagedProvider from "@/providers/custom-managed-provider.svg"
 import "@/settings/settings.css"
 
@@ -91,6 +92,7 @@ export function ProviderModelSections<T extends ModelItem>(
   }
 
   const language = useLanguage()
+  const providerNames = useProviderNames()
 
   const sections = createMemo<Section[]>(() => {
     const managed = props.managed
@@ -114,8 +116,13 @@ export function ProviderModelSections<T extends ModelItem>(
     ]
   })
 
-  const name = (section: Section, group: ModelGroup<T>) =>
-    section.free ? language.t("provider.connect.opencode.freeName") : group.items[0].provider.name
+  const name = (section: Section, group: ModelGroup<T>) => {
+    const provider = group.items[0].provider
+
+    return section.free
+      ? language.t("provider.connect.opencode.freeName")
+      : providerNames.label(provider.id, provider.name)
+  }
 
   const Header = (input: { id: string; icon: JSX.Element; title: JSX.Element; badge?: string; action?: JSX.Element }) => {
     return (
@@ -214,7 +221,7 @@ export function ProviderModelSections<T extends ModelItem>(
               <Header
                 id={CONSOLE_GROUP_KEY}
                 icon={<OpenCodeLogo class="size-4 shrink-0" />}
-                title={language.t("provider.connect.opencode.name")}
+                title={providerNames.label(managed().group.root.id, language.t("provider.connect.opencode.name"))}
                 badge={managed().group.workspace}
               />
               <Show when={props.expanded(CONSOLE_GROUP_KEY)}>
@@ -234,7 +241,10 @@ export function ProviderModelSections<T extends ModelItem>(
                       <ProviderModelGroup
                         ref={(element) => props.ref?.(group.category, element)}
                         provider={group.items[0].provider}
-                        name={consoleProviderName(managed().group, group.items[0].provider.name)}
+                        name={consoleProviderName(
+                          managed().group,
+                          providerNames.label(group.items[0].provider.id, group.items[0].provider.name),
+                        )}
                         expanded={props.expanded(group.category)}
                         disabled={props.disabled}
                         onSetVisibility={

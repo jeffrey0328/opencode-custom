@@ -355,6 +355,7 @@ export function selectProviderConnectView(state: ProviderConnectState) {
     commandOutput: signIn?.kind === "command" ? signIn.output : "",
     form: state.status === "form" ? selectProviderFormView(state.form) : undefined,
     entryError: state.status === "entering" ? state.error : undefined,
+    canName: state.status === "choosing" || state.status === "form" || (state.status === "entering" && signIn?.kind === "key"),
     paste:
       state.status === "waiting" && signIn?.kind === "browser" && signIn.paste ? pasteView(signIn.paste) : undefined,
     // A typed secret is sent and the catalogs are refreshing: the form takes no second submit.

@@ -15,7 +15,6 @@ import { NewSessionView } from "./view"
 import { createNewSessionWorkspaceController } from "./workspace/controller"
 import { useNewSessionCommands } from "./commands"
 import { createDraftMcpControls } from "./mcp"
-import { WorkspaceTabs } from "@/runtime/plugin/workspace"
 
 /** The draft-only Session page. Submitting promotes the draft into a real Session. */
 export default function NewSessionPage(props: { draftId: string }) {
@@ -155,7 +154,6 @@ export default function NewSessionPage(props: { draftId: string }) {
             <DraftReviewToggle opened={side.opened} onToggle={side.toggle} />
           </div>
         </Show>
-        <WorkspaceTabs model={side.workspace} />
         <div data-draft-row class="relative flex-1 min-h-0 flex flex-col md:flex-row gap-2">
           <div
             class="relative z-10 min-w-0 flex-1 flex flex-col min-h-0 h-full"

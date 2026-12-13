@@ -1,6 +1,7 @@
 import { $ } from "bun"
-import { spawn, spawnSync } from "node:child_process"
+import { spawn, spawnSync, type ChildProcess } from "node:child_process"
 import { mkdir, mkdtemp, rm } from "node:fs/promises"
+import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { Service } from "@opencode/client/service"
 import { Schema } from "effect"
@@ -77,7 +78,7 @@ export async function buildRelease(source: { feed: string } | { previousBuild: n
       console.log("Verified the packaged updater uses the self-hosted feed")
     }
 
-    await assertUnpackedOpens(unpacked, version, join(output, "smoke"))
+    await assertUnpackedOpens(unpacked, version)
 
     return {
       version,
@@ -92,38 +93,56 @@ export async function buildRelease(source: { feed: string } | { previousBuild: n
   }
 }
 
-async function assertUnpackedOpens(unpacked: string, version: string, scratch: string) {
+async function assertUnpackedOpens(unpacked: string, version: string) {
   const exe = join(unpacked, "OpenCode.exe")
   const cli = join(unpacked, "resources", "opencode-cli.exe")
   const stamped = (await Bun.file(join(unpacked, "resources", "opencode-cli.version")).text()).trim()
 
   if (stamped !== version) throw new Error(`Unpacked CLI stamp ${stamped} does not match ${version}`)
 
+  // Config discovery walks every parent of the launch directory, so a fresh home inside this checkout would still
+  // read its `.opencode`, `.claude`, `.agents` or `opencode.json`. Launch from a fresh directory outside it and turn
+  // project discovery off, so only the blank global directories below are visible.
+  const scratch = await mkdtemp(join(tmpdir(), "opencode-selfcheck-"))
+
   // Packaged launches with OPENCODE_DESKTOP_TEST_ROOT put XDG state at <root>/state.
   const registration = join(scratch, "state", "opencode", "service.json")
   const settings = join(scratch, "desktop", "opencode.settings")
 
+  // Inherited OPENCODE_*, ELECTRON_* and XDG_* values could point at the installed app, its service, or a real
+  // profile, and a differently cased duplicate of a path below would override it. Keep every path the app and its
+  // background service can reach inside the scratch directory.
   const env = {
-    ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^(OPENCODE_|ELECTRON_|XDG_)/i.test(key))),
+    ...Object.fromEntries(
+      Object.entries(process.env).filter(
+        ([key]) => !/^(HOME|USERPROFILE|APPDATA|LOCALAPPDATA|PROGRAMDATA|TEMP|TMP|OPENCODE_|ELECTRON_|XDG_)/i.test(key),
+      ),
+    ),
     HOME: scratch,
     USERPROFILE: scratch,
     APPDATA: join(scratch, "roaming"),
     LOCALAPPDATA: join(scratch, "local"),
+    ProgramData: join(scratch, "programdata"),
+    TEMP: join(scratch, "temp"),
+    TMP: join(scratch, "temp"),
     XDG_STATE_HOME: join(scratch, "state"),
     XDG_DATA_HOME: join(scratch, "data"),
     XDG_CONFIG_HOME: join(scratch, "config"),
     XDG_CACHE_HOME: join(scratch, "cache"),
     OPENCODE_DESKTOP_TEST_ROOT: scratch,
+    OPENCODE_DISABLE_PROJECT_CONFIG: "1",
   }
 
   await mkdir(join(scratch, "desktop"), { recursive: true })
+  await mkdir(join(scratch, "temp"), { recursive: true })
   await Bun.write(settings, JSON.stringify({ firstLaunchOnboardingComplete: true }))
 
-  const printed = parseCliVersion((await $`${cli} --version`.env(env).text()).trim())
+  const printed = parseCliVersion((await $`${cli} --version`.cwd(scratch).env(env).text()).trim())
 
   if (printed !== version) throw new Error(`Unpacked CLI --version was ${printed}, expected ${version}`)
 
   const child = spawn(exe, [], {
+    cwd: scratch,
     env,
     stdio: ["ignore", "inherit", "inherit"],
     windowsHide: true,
@@ -132,22 +151,33 @@ async function assertUnpackedOpens(unpacked: string, version: string, scratch: s
   if (!child.pid) throw new Error("The unpacked app did not start")
 
   try {
-    const deadline = Date.now() + 90_000
-
-    while (Date.now() < deadline) {
-      if (child.exitCode !== null) throw new Error(`The unpacked app exited with ${child.exitCode}`)
-
-      if (await Service.discover({ file: registration, version })) {
-        console.log(`Unpacked app started its isolated background service (${version})`)
-
-        return
-      }
-
-      await Bun.sleep(200)
-    }
-
-    throw new Error(`The unpacked app did not reach ${registration} in 90s`)
+    await waitForService(child, registration, version)
   } finally {
     if (child.exitCode === null) spawnSync("taskkill", ["/PID", String(child.pid), "/T", "/F"], { stdio: "ignore" })
   }
+
+  // The killed service can hold its staged executable for a moment. Cleanup must not turn a passed self-check into
+  // a failed release, and a leftover directory in the OS temp is harmless.
+  await rm(scratch, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch((error) =>
+    console.warn(`Could not remove the self-check directory ${scratch}`, error),
+  )
+}
+
+async function waitForService(child: ChildProcess, registration: string, version: string) {
+  const deadline = Date.now() + 90_000
+
+  while (Date.now() < deadline) {
+    if (child.exitCode !== null) throw new Error(`The unpacked app exited with ${child.exitCode}`)
+
+    if (await Service.discover({ file: registration, version })) {
+      console.log(`Unpacked app started its isolated background service (${version})`)
+
+      return
+    }
+
+    await Bun.sleep(200)
+  }
+
+  // A failed launch keeps the directory: its service log explains why the app never became ready.
+  throw new Error(`The unpacked app did not reach ${registration} in 90s`)
 }

@@ -6,6 +6,7 @@ import { ApplicationLifecycle } from "../lifecycle"
 import { Toasts } from "../notifications"
 import {
   getPinchZoomEnabled,
+  reportWindowStartupFailure,
   setPinchZoomEnabled,
   setTaskbarBadge,
   setTaskbarProgress,
@@ -44,6 +45,12 @@ export const windowHandlers = WindowRpcs.toLayer(
 
           if (!win) throw new Error("Window not found")
           setWindowThemeReady(win)
+        }),
+      WindowReportStartupFailure: ({ message }, context) =>
+        Effect.sync(() => {
+          const win = BrowserWindow.fromWebContents(sender(handoff, context))
+
+          if (win) reportWindowStartupFailure(win, message)
         }),
       WindowGetFocused: (_args, context) =>
         Effect.sync(() => BrowserWindow.fromWebContents(sender(handoff, context))?.isFocused() ?? false),

@@ -3,18 +3,49 @@ import type { ExperimentalConfigUpdateInput } from "@opencode/client/promise"
 import type { CustomProviderInfo } from "./custom"
 
 /** What a config patch writes for one provider id. */
-export type CustomProviderEntry = NonNullable<NonNullable<ExperimentalConfigUpdateInput["providers"]>[string]>
+type ProviderEntry = NonNullable<NonNullable<ExperimentalConfigUpdateInput["providers"]>[string]>
 
-export type CustomProviderProtocol = "openai-compatible" | "anthropic" | "google" | "custom"
+export type CustomProviderEntry = ProviderEntry
 
-/** The npm package each preset protocol speaks. */
+type CustomProviderModelEntry = {
+  -readonly [Key in keyof ModelConfig]: ModelConfig[Key] extends readonly (infer Item)[] ? Item[] : ModelConfig[Key]
+}
+
+/** The four request protocols a custom provider can speak. */
+export type CustomProviderProtocol = "openai" | "openai-responses" | "anthropic" | "google"
+
+/** The npm package each protocol speaks. */
 export const CUSTOM_PROVIDER_PACKAGES = {
-  "openai-compatible": "@ai-sdk/openai-compatible",
+  openai: "@ai-sdk/openai-compatible",
+  "openai-responses": "@ai-sdk/openai",
   anthropic: "@ai-sdk/anthropic",
   google: "@ai-sdk/google",
-} as const satisfies Record<Exclude<CustomProviderProtocol, "custom">, string>
+} as const satisfies Record<CustomProviderProtocol, string>
 
-export type CustomProviderModelRow = { readonly id: string; readonly name: string }
+/**
+ * Thinking strengths a model may expose, in menu order. `none` is the off switch: it writes the reasoning toggle,
+ * every other value writes one entry of `capabilities.reasoning.effort`. `xhigh` and `max` are separate strengths;
+ * `max` is not an alias for `xhigh`.
+ */
+export type CustomProviderThinkingLevel = "none" | "low" | "medium" | "high" | "xhigh" | "max"
+
+export const CUSTOM_PROVIDER_THINKING_LEVELS = [
+  "none",
+  "low",
+  "medium",
+  "high",
+  "xhigh",
+  "max",
+] as const satisfies readonly CustomProviderThinkingLevel[]
+
+export type CustomProviderModelRow = {
+  readonly id: string
+  readonly name: string
+  readonly context: string
+  readonly levels: readonly CustomProviderThinkingLevel[]
+  /** True once the row was edited, so fetching models keeps it even while its ID is empty. */
+  readonly edited: boolean
+}
 
 export type CustomProviderDraft = {
   readonly name: string
@@ -25,7 +56,6 @@ export type CustomProviderDraft = {
   readonly package: string
   readonly baseURL: string
   readonly models: readonly CustomProviderModelRow[]
-  readonly modelInput: string
   readonly apiKey: string
 }
 
@@ -35,10 +65,10 @@ export type CustomProviderFormErrorKey =
   | "settings.providers.custom.error.idInvalid"
   | "settings.providers.custom.error.packageRequired"
   | "settings.providers.custom.error.urlInvalid"
+  | "settings.providers.custom.error.keyRequired"
   | "settings.providers.custom.error.modelRequired"
   | "settings.providers.custom.error.modelDuplicate"
   | "settings.providerModels.urlRequired"
-  | "settings.providerModels.modelsRequired"
 
 export type CustomProviderFormErrors = {
   readonly name?: CustomProviderFormErrorKey
@@ -46,15 +76,18 @@ export type CustomProviderFormErrors = {
   readonly package?: CustomProviderFormErrorKey
   readonly baseURL?: CustomProviderFormErrorKey
   readonly models?: CustomProviderFormErrorKey
+  readonly apiKey?: CustomProviderFormErrorKey
 }
 
 export type CustomProviderFormIssue =
   | { readonly kind: "validation"; readonly errors: CustomProviderFormErrors }
   | { readonly kind: "request"; readonly error: unknown }
 
+/** The open "fetch models" list, with the IDs the user ticked. */
+type CustomProviderFetch = { readonly selected: readonly string[] }
+
 type Base = {
   readonly mode: "add" | "edit"
-  readonly compact: boolean
   readonly attempt: number
   readonly draft: CustomProviderDraft
   /** The saved entry an edit started from; a save keeps every field the form does not ask about. */
@@ -63,13 +96,17 @@ type Base = {
 
 /**
  * The custom provider form.
- * - `editing`: the fields are editable, with the issue of the last submit if it failed.
+ * - `editing`: the fields are editable, with the issue of the last submit if it failed. `fetch` is the open model list.
  * - `saving`: the config patch, and the API key when one was typed, are on their way.
  * - `saved`: the provider is in the configuration; the dialog closes.
  * - `disposed`: the dialog is gone; a result that still arrives only refreshes the catalogs.
  */
 export type CustomProviderFormState =
-  | (Base & { readonly status: "editing"; readonly issue?: CustomProviderFormIssue })
+  | (Base & {
+      readonly status: "editing"
+      readonly issue?: CustomProviderFormIssue
+      readonly fetch?: CustomProviderFetch
+    })
   | (Base & { readonly status: "saving" })
   | (Base & { readonly status: "saved" })
   | (Base & { readonly status: "disposed" })
@@ -81,15 +118,19 @@ export type CustomProviderFormEvent =
       readonly value: string
     }
   | { readonly type: "protocol.changed"; readonly protocol: CustomProviderProtocol }
-  | { readonly type: "models.changed"; readonly value: string }
   | { readonly type: "model.added" }
   | { readonly type: "model.removed"; readonly index: number }
   | {
       readonly type: "model.changed"
       readonly index: number
-      readonly field: "id" | "name"
+      readonly field: "id" | "name" | "context"
       readonly value: string
     }
+  | { readonly type: "model.level.toggled"; readonly index: number; readonly level: CustomProviderThinkingLevel }
+  | { readonly type: "models.fetch.opened" }
+  | { readonly type: "models.fetch.toggled"; readonly id: string }
+  | { readonly type: "models.fetch.applied" }
+  | { readonly type: "models.fetch.cancelled" }
   | { readonly type: "submitted" }
   | { readonly type: "save.succeeded"; readonly attempt: number }
   | {
@@ -123,8 +164,35 @@ export type CustomProviderFormInput = {
   readonly mode: "add" | "edit"
   readonly providerID?: string
   readonly definition?: CustomProviderInfo
-  readonly compact?: boolean
 }
+
+/**
+ * The example model list "Fetch models" offers once a request URL and key are typed. It stands in for asking the
+ * provider, the way the approved design previews it.
+ */
+export const CUSTOM_PROVIDER_EXAMPLE_MODELS: readonly CustomProviderModelRow[] = [
+  {
+    id: "studio:lite",
+    name: "Studio Lite",
+    context: "131072",
+    levels: ["low", "medium", "high"],
+    edited: false,
+  },
+  {
+    id: "studio-pro",
+    name: "Studio Pro",
+    context: "200000",
+    levels: ["low", "medium", "high", "xhigh"],
+    edited: false,
+  },
+  {
+    id: "studio-max",
+    name: "Studio Max",
+    context: "1000000",
+    levels: ["medium", "high", "xhigh", "max"],
+    edited: false,
+  },
+]
 
 const PROVIDER_ID = /^[a-z0-9][a-z0-9._-]*$/
 
@@ -133,10 +201,22 @@ export function createCustomProviderFormState(input: CustomProviderFormInput): C
   const protocol = protocolOf(definition?.package)
   const baseURL = definition?.settings?.baseURL
 
+  const models: CustomProviderModelRow[] = definition
+    ? Object.entries(definition.models ?? {}).map(([id, model]) => ({
+        id,
+        name: model.name ?? "",
+        context: model.limit?.context ? String(model.limit.context) : "128000",
+        levels: reasoningLevels(model.capabilities?.reasoning),
+        edited: true,
+      }))
+    : []
+
+  // Every add and edit starts with a row to type in.
+  if (models.length === 0) models.push(blankModelRow())
+
   return {
     status: "editing",
     mode: input.mode,
-    compact: input.compact ?? false,
     attempt: 0,
     original: definition,
     draft: {
@@ -144,10 +224,9 @@ export function createCustomProviderFormState(input: CustomProviderFormInput): C
       id: input.providerID ?? "",
       idEdited: input.mode === "edit",
       protocol,
-      package: definition?.package ?? CUSTOM_PROVIDER_PACKAGES[protocol === "custom" ? "openai-compatible" : protocol],
+      package: definition?.package ?? CUSTOM_PROVIDER_PACKAGES[protocol],
       baseURL: Predicate.isString(baseURL) ? baseURL : "",
-      models: Object.entries(definition?.models ?? {}).map(([id, model]) => ({ id, name: model.name ?? "" })),
-      modelInput: "",
+      models,
       apiKey: "",
     },
   }
@@ -206,31 +285,19 @@ export function transitionCustomProviderForm(
     return changed(state, {
       ...state.draft,
       protocol: event.protocol,
-      package: event.protocol === "custom" ? state.draft.package : CUSTOM_PROVIDER_PACKAGES[event.protocol],
-    })
-  }
-
-  if (event.type === "models.changed") {
-    return changed(state, {
-      ...state.draft,
-      modelInput: event.value,
-      models: event.value
-        .split(/[,，]/)
-        .map((id) => id.trim())
-        .filter(Boolean)
-        .map((id) => ({ id, name: "" })),
+      package: CUSTOM_PROVIDER_PACKAGES[event.protocol],
     })
   }
 
   if (event.type === "model.added")
-    return changed(state, { ...state.draft, models: [...state.draft.models, { id: "", name: "" }] })
+    return changed(state, { ...state.draft, models: [...state.draft.models, blankModelRow()] })
 
   if (event.type === "model.removed") {
     const models = state.draft.models.filter((_, index) => index !== event.index)
 
-    if (models.length === state.draft.models.length && !state.issue) return same
+    if (models.length === state.draft.models.length && !state.issue && !state.fetch) return same
 
-    return changed(state, { ...state.draft, models })
+    return changed(state, { ...state.draft, models: models.length ? models : [blankModelRow()] })
   }
 
   if (event.type === "model.changed") {
@@ -238,21 +305,85 @@ export function transitionCustomProviderForm(
 
     if (!row) return same
 
-    if (row[event.field] === event.value && !state.issue) return same
+    if (row[event.field] === event.value && !state.issue && !state.fetch) return same
 
     return changed(state, {
       ...state.draft,
       models: state.draft.models.map((item, index) =>
-        index === event.index ? { ...item, [event.field]: event.value } : item,
+        index === event.index ? { ...item, [event.field]: event.value, edited: true } : item,
       ),
     })
+  }
+
+  if (event.type === "model.level.toggled") {
+    const row = state.draft.models[event.index]
+
+    if (!row) return same
+
+    const levels = row.levels.includes(event.level)
+      ? row.levels.filter((level) => level !== event.level)
+      : CUSTOM_PROVIDER_THINKING_LEVELS.filter((level) => level === event.level || row.levels.includes(level))
+
+    return changed(state, {
+      ...state.draft,
+      models: state.draft.models.map((item, index) =>
+        index === event.index ? { ...item, levels, edited: true } : item,
+      ),
+    })
+  }
+
+  if (event.type === "models.fetch.opened") {
+    if (state.fetch) return same
+
+    return {
+      state: { ...base(state), status: "editing", draft: state.draft, issue: state.issue, fetch: { selected: [] } },
+      effects: [],
+    }
+  }
+
+  if (event.type === "models.fetch.toggled") {
+    const fetch = state.fetch
+
+    if (!fetch || !CUSTOM_PROVIDER_EXAMPLE_MODELS.some((model) => model.id === event.id)) return same
+
+    const selected = fetch.selected.includes(event.id)
+      ? fetch.selected.filter((id) => id !== event.id)
+      : [...fetch.selected, event.id]
+
+    return {
+      state: { ...base(state), status: "editing", draft: state.draft, issue: state.issue, fetch: { selected } },
+      effects: [],
+    }
+  }
+
+  if (event.type === "models.fetch.cancelled") {
+    if (!state.fetch) return same
+
+    return { state: { ...base(state), status: "editing", draft: state.draft, issue: state.issue }, effects: [] }
+  }
+
+  if (event.type === "models.fetch.applied") {
+    if (!state.fetch) return same
+
+    const selected = new Set(state.fetch.selected)
+    const present = new Set(state.draft.models.flatMap((row) => (row.id.trim() ? [row.id.trim()] : [])))
+
+    const fetched = CUSTOM_PROVIDER_EXAMPLE_MODELS.flatMap((model) =>
+      selected.has(model.id) && !present.has(model.id) ? [{ ...model }] : [],
+    )
+
+    // Only rows the user touched survive: an empty, untouched default row makes way for the fetched ones.
+    const kept = state.draft.models.filter((row) => row.edited || row.id.trim() || row.name.trim())
+    const models = [...kept, ...fetched]
+
+    return changed(state, { ...state.draft, models: models.length ? models : [blankModelRow()] })
   }
 
   if (event.field === "id") {
     // An edit keeps the id it started from: a patch replaces the entry of one id and cannot rename it.
     if (state.mode === "edit") return same
 
-    if (state.draft.id === event.value && state.draft.idEdited && !state.issue) return same
+    if (state.draft.id === event.value && state.draft.idEdited && !state.issue && !state.fetch) return same
 
     return changed(state, { ...state.draft, id: event.value, idEdited: true })
   }
@@ -261,15 +392,15 @@ export function transitionCustomProviderForm(
     const draft = {
       ...state.draft,
       name: event.value,
-      id: state.draft.idEdited ? state.draft.id : slugify(event.value, state.compact),
+      id: state.draft.idEdited ? state.draft.id : slugify(event.value),
     }
 
-    if (draft.name === state.draft.name && draft.id === state.draft.id && !state.issue) return same
+    if (draft.name === state.draft.name && draft.id === state.draft.id && !state.issue && !state.fetch) return same
 
     return changed(state, draft)
   }
 
-  if (state.draft[event.field] === event.value && !state.issue) return same
+  if (state.draft[event.field] === event.value && !state.issue && !state.fetch) return same
 
   return changed(state, { ...state.draft, [event.field]: event.value })
 }
@@ -277,6 +408,7 @@ export function transitionCustomProviderForm(
 /** What the form shows; every field the dialog reads comes from here. */
 export function customProviderFormView(state: CustomProviderFormState) {
   const issue = state.status === "editing" ? state.issue : undefined
+  const fetch = state.status === "editing" ? state.fetch : undefined
 
   return {
     draft: state.draft,
@@ -284,7 +416,36 @@ export function customProviderFormView(state: CustomProviderFormState) {
     disabled: state.status !== "editing",
     errors: issue?.kind === "validation" ? issue.errors : {},
     requestError: issue?.kind === "request" ? issue.error : undefined,
+    fetch: fetch && { selected: fetch.selected, models: CUSTOM_PROVIDER_EXAMPLE_MODELS },
+    rowErrors: issue?.kind === "validation" ? customProviderModelRowErrors(state.draft.models) : [],
   }
+}
+
+/** The example model list can be fetched once a request URL and an API key are typed. */
+export function customProviderFetchReady(draft: CustomProviderDraft) {
+  return draft.apiKey.trim() !== "" && isRequestURL(draft.baseURL.trim())
+}
+
+/**
+ * The problem each model row shows under it, by row index. A repeated ID is reported on the row that repeats it,
+ * and an empty ID on every row still missing one.
+ */
+export function customProviderModelRowErrors(
+  models: readonly CustomProviderModelRow[],
+): readonly (CustomProviderFormErrorKey | undefined)[] {
+  const seen = new Set<string>()
+
+  return models.map((row) => {
+    const id = row.id.trim()
+
+    if (!id) return "settings.providers.custom.error.modelRequired"
+
+    if (seen.has(id)) return "settings.providers.custom.error.modelDuplicate"
+
+    seen.add(id)
+
+    return undefined
+  })
 }
 
 /** Every problem with the draft, keyed by the field that shows it. */
@@ -292,6 +453,7 @@ export function customProviderFormErrors(draft: CustomProviderDraft): CustomProv
   const errors: { -readonly [Field in keyof CustomProviderFormErrors]?: CustomProviderFormErrorKey } = {}
   const id = draft.id.trim()
   const baseURL = draft.baseURL.trim()
+  const rowErrors = customProviderModelRowErrors(draft.models)
 
   if (!draft.name.trim()) errors.name = "settings.providers.custom.error.nameRequired"
 
@@ -299,14 +461,12 @@ export function customProviderFormErrors(draft: CustomProviderDraft): CustomProv
 
   if (id && !PROVIDER_ID.test(id)) errors.id = "settings.providers.custom.error.idInvalid"
 
-  if (draft.protocol === "custom" && !draft.package.trim())
-    errors.package = "settings.providers.custom.error.packageRequired"
+  if (!draft.package.trim()) errors.package = "settings.providers.custom.error.packageRequired"
 
   if (baseURL && !isRequestURL(baseURL)) errors.baseURL = "settings.providers.custom.error.urlInvalid"
 
   if (draft.models.some((row) => !row.id.trim())) errors.models = "settings.providers.custom.error.modelRequired"
-
-  if (!errors.models && new Set(draft.models.map((row) => row.id.trim())).size !== draft.models.length)
+  else if (rowErrors.includes("settings.providers.custom.error.modelDuplicate"))
     errors.models = "settings.providers.custom.error.modelDuplicate"
 
   return errors
@@ -330,8 +490,17 @@ export function customProviderEntry(draft: CustomProviderDraft, original?: Custo
       const id = row.id.trim()
       const name = row.name.trim()
       const saved = original?.models?.[id]
+      const entry: CustomProviderModelEntry = { ...saved }
 
-      return [id, name ? { ...saved, name } : { ...saved }] as const
+      if (name) entry.name = name
+
+      const context = Number(row.context)
+
+      if (Number.isInteger(context) && context > 0) entry.limit = { ...saved?.limit, context }
+
+      entry.capabilities = { ...saved?.capabilities, reasoning: reasoningConfig(row.levels) }
+
+      return [id, entry] as const
     }),
   )
 
@@ -348,9 +517,9 @@ function submit(state: Extract<CustomProviderFormState, { status: "editing" }>):
   const errors: { -readonly [Field in keyof CustomProviderFormErrors]?: CustomProviderFormErrorKey } =
     customProviderFormErrors(state.draft)
 
-  if (state.compact && !state.draft.baseURL.trim()) errors.baseURL = "settings.providerModels.urlRequired"
+  if (!state.draft.baseURL.trim()) errors.baseURL = "settings.providerModels.urlRequired"
 
-  if (state.compact && !state.draft.models.length) errors.models = "settings.providerModels.modelsRequired"
+  if (state.mode === "add" && !state.draft.apiKey.trim()) errors.apiKey = "settings.providers.custom.error.keyRequired"
 
   if (Object.keys(errors).length > 0)
     return { state: { ...base(state), status: "editing", issue: { kind: "validation", errors } }, effects: [] }
@@ -382,32 +551,102 @@ function changed(
 function base(state: Base): Base {
   return {
     mode: state.mode,
-    compact: state.compact,
     attempt: state.attempt,
     draft: state.draft,
     original: state.original,
   }
 }
 
-function protocolOf(pkg: string | undefined): CustomProviderProtocol {
-  if (pkg === CUSTOM_PROVIDER_PACKAGES.anthropic) return "anthropic"
-
-  if (pkg === CUSTOM_PROVIDER_PACKAGES.google) return "google"
-
-  if (pkg === CUSTOM_PROVIDER_PACKAGES["openai-compatible"]) return "openai-compatible"
-
-  return pkg ? "custom" : "openai-compatible"
+function blankModelRow(): CustomProviderModelRow {
+  return { id: "", name: "", context: "128000", levels: [], edited: false }
 }
 
-function slugify(value: string, compact: boolean) {
+function protocolOf(pkg: string | undefined): CustomProviderProtocol {
+  // Config may name the npm package, its native entrypoint, or either behind the `aisdk:` prefix.
+  const name = (pkg ?? "").replace(/^aisdk:/, "")
+  const protocol = PROTOCOL_PACKAGES.find((entry) => entry.packages.some((candidate) => name === candidate))
+
+  // A package the form does not preset stays as saved until the user picks a protocol.
+  return protocol?.protocol ?? "openai"
+}
+
+const PROTOCOL_PACKAGES: readonly {
+  readonly protocol: CustomProviderProtocol
+  readonly packages: readonly string[]
+}[] = [
+  {
+    protocol: "openai-responses",
+    packages: [
+      CUSTOM_PROVIDER_PACKAGES["openai-responses"],
+      "@opencode/ai/providers/openai",
+      "@opencode/ai/providers/openai/responses",
+      "@opencode/ai/providers/openai-compatible/responses",
+      "@opencode/ai/providers/openai-compatible-responses",
+    ],
+  },
+  {
+    protocol: "anthropic",
+    packages: [
+      CUSTOM_PROVIDER_PACKAGES.anthropic,
+      "@opencode/ai/providers/anthropic",
+      "@opencode/ai/providers/anthropic/messages",
+    ],
+  },
+  {
+    protocol: "google",
+    packages: [CUSTOM_PROVIDER_PACKAGES.google, "@opencode/ai/providers/google"],
+  },
+  {
+    protocol: "openai",
+    packages: [
+      CUSTOM_PROVIDER_PACKAGES.openai,
+      "@opencode/ai/providers/openai-compatible",
+      "@opencode/ai/providers/openai-compatible/chat",
+    ],
+  },
+]
+
+type ModelConfig = NonNullable<CustomProviderInfo["models"]>[string]
+
+type ModelReasoning = NonNullable<ModelConfig["capabilities"]>["reasoning"]
+
+function reasoningLevels(reasoning: ModelReasoning): readonly CustomProviderThinkingLevel[] {
+  if (!reasoning || !reasoning.supported) return []
+  const selected = new Set<string>([...(reasoning.toggle ? ["none"] : []), ...(reasoning.effort ?? [])])
+
+  return CUSTOM_PROVIDER_THINKING_LEVELS.filter((level) => selected.has(level))
+}
+
+/** The reasoning control a model's chosen strengths describe: an off switch when `none` is chosen, and one effort per strength. */
+type ReasoningEffortConfig = {
+  supported: true
+  toggle?: boolean
+  effort?: string[]
+}
+
+function reasoningConfig(levels: readonly CustomProviderThinkingLevel[]) {
+  const effort = levels.filter((level) => level !== "none")
+
+  if (levels.length === 0) return { supported: false } as const
+
+  const config: ReasoningEffortConfig = { supported: true }
+
+  if (levels.includes("none")) config.toggle = true
+
+  if (effort.length) config.effort = [...effort]
+
+  return config
+}
+
+function slugify(value: string) {
   const slug = value
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
 
-  if (!compact || slug || !value.trim()) return slug
+  if (slug || !value.trim()) return slug
 
-  // The compact form hides the id, including when the whole name is in Chinese.
+  // The name alone identifies the provider, including when it is entirely in Chinese.
   return `provider-${Array.from(value.trim(), (char) => char.codePointAt(0)?.toString(16)).join("-")}`
 }
 

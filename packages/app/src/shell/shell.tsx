@@ -4,6 +4,7 @@ import { createWindowSize } from "@solid-primitives/resize-observer"
 import { createStore } from "solid-js/store"
 import { createMediaQuery } from "@solid-primitives/media"
 import { ResizeHandle } from "@opencode/ui/resize-handle"
+import { setDeskIcons } from "@opencode/ui/icon"
 import { WorkspaceResizeHandle } from "@/shell/workspace-resize-handle"
 import { useDialog } from "@opencode/ui/context/dialog"
 import { prefersReducedMotion } from "@opencode/ui/motion"
@@ -41,6 +42,14 @@ export const sidebarToggleCommand = { id: "sidebar.toggle", keybind: "mod+shift+
 export default function Layout(props: ParentProps) {
   const platform = usePlatform()
   const settings = useSettings()
+
+  createEffect(() => {
+    const on = settings.appearance.conversationSidebar()
+
+    setDeskIcons(on)
+    // Menus, popovers and dialogs portal outside the shell, so the layout's motion rules key off the document.
+    document.documentElement.toggleAttribute("data-desk", on)
+  })
 
   if (platform.settingsWindow) return <SettingsWindowShell>{props.children}</SettingsWindowShell>
 
@@ -331,12 +340,18 @@ function MainShell(props: ParentProps) {
   const bottomTitlebar = () => mobile() && preferences.general.mobileTitlebarPosition() === "bottom"
   const dragInset = () => windowDragEnabled(platform) && !mobile()
 
+  const captions = () =>
+    conversationSidebar() && platform.platform === "desktop" && platform.os === "windows" && !platform.windowFullscreen?.()
+
   return (
     <ConversationContext.Provider value={conversations}>
       <div
         data-conversations={conversationSidebar() || undefined}
         class="relative bg-v2-background-bg-deep flex-1 min-h-0 min-w-0 flex flex-col select-none [&_input]:select-text [&_textarea]:select-text [&_[contenteditable]]:select-text"
         style={{
+          "--bean-captions": captions()
+            ? `calc(100vw - env(titlebar-area-width, calc(100vw - ${settingsWindowsControlsBaseWidth}px)))`
+            : "0px",
           // Mobile panels only need clearance for their outer border.
           "--shell-inline-inset": mobile() || conversationSidebar() ? "0px" : "8px",
           "--session-header-inset-end": verticalTabs() ? "10px" : "12px",

@@ -223,8 +223,7 @@ export function createDraftRegion(input: {
   const toggle = () => {
     if (conversations && (!hasProject() || !conversations.workspace.key())) return
 
-    if (workspace?.independent()) return workspace.toggle()
-
+    if (workspace) return workspace.toggle()
     region.toggle()
   }
 
@@ -371,7 +370,7 @@ export function DraftSideRegion(props: { region: DraftRegion }) {
           width: "0px",
           "--draft-side-width": props.region.workspace?.independent()
             ? "100%"
-            : `min(${props.region.conversations?.workspace.right() ?? 404}px, max(304px, 100% - 428px))`,
+            : `min(${props.region.conversations?.workspace.right() ?? 404}px, max(304px, 100% - ${props.region.conversations ? 434 : 428}px))`,
         }}
       >
         <Show when={props.region.conversations && shown() && !props.region.workspace?.independent()}>
@@ -381,7 +380,7 @@ export function DraftSideRegion(props: { region: DraftRegion }) {
             side="right"
             size={sideWidth() || props.region.conversations!.workspace.right()}
             min={304}
-            max={Math.max(304, Math.min(556, rowWidth() ? rowWidth() - 428 : 556))}
+            max={Math.max(304, Math.min(556, rowWidth() ? rowWidth() - 434 : 556))}
             onResize={(width) => props.region.conversations!.workspace.setRight(width)}
             reset={() => props.region.conversations!.workspace.setRight(404)}
             onDraggingChange={setPanelResizing}
@@ -409,20 +408,23 @@ export function DraftSideRegion(props: { region: DraftRegion }) {
                   class="h-full flex flex-col shrink-0 contain-strict"
                   style={{ width: "var(--panel-hold-width, 100%)" }}
                 >
-                  <Show when={props.region.workspace}>
-                    <div class="shrink-0 pe-10">
-                      <WorkspaceToolbar model={props.region.workspace} />
-                    </div>
-                  </Show>
                   <div class="relative min-h-0 flex-1 flex flex-col">
                     <div
                       data-slot="session-side-pane"
                       data-pane="side"
                       class="relative min-h-0 min-w-0 bg-v2-background-bg-base flex-1"
-                      classList={{ hidden: props.region.workspace?.pageVisible() }}
+                      classList={{
+                        hidden: props.region.workspace?.pageVisible(),
+                      }}
                       inert={props.region.workspace?.pageVisible() || undefined}
                     >
                       <DraftPaneTabs
+                        workspace={props.region.workspace}
+                        toolbar={
+                          props.region.workspace ? (
+                            <WorkspaceToolbar model={props.region.workspace} />
+                          ) : undefined
+                        }
                         pane={props.region.region.pane("side")}
                         region={props.region.region}
                         view={props.region.view()}
@@ -431,7 +433,9 @@ export function DraftSideRegion(props: { region: DraftRegion }) {
                         target={props.region.setTarget}
                         promote={props.region.promote}
                         sidebar={sidebar}
-                        shown={() => shown() && motion.present() && !props.region.workspace?.pageVisible()}
+                        shown={() =>
+                          shown() && motion.present() && !props.region.workspace?.pageVisible()
+                        }
                         present={motion.present}
                         animate={() => false}
                         placeholder

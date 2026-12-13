@@ -40,6 +40,7 @@ export type ElectronAPI = {
   getWindowID(): string
   getWindowBootstrap(): WindowBootstrap
   themeReady(): Promise<void>
+  reportStartupFailure(message: string): Promise<void>
   onMenuCommand(cb: (id: string, accelerator: boolean) => void): () => void
   onDeepLink(cb: () => void): () => void
   openDirectoryPicker(opts?: DirectoryPickerOptions): Promise<string | string[] | null>

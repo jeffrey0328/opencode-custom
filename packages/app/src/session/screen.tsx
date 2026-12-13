@@ -18,7 +18,6 @@ import { ResizeHandle } from "@opencode/ui/resize-handle"
 import type { BackgroundTask, MountedSession, SessionScreen } from "@opencode/plugin/gui"
 import { MessageTimeline } from "@/session/timeline/message-timeline"
 import { ComposerDropzone } from "@/composer/dropzone"
-import { createMediaQuery } from "@solid-primitives/media"
 import type { SessionModel } from "@/session/model"
 import { SESSION_PANEL_WIDTH_MIN } from "@/session/session-panel-width"
 import { useLayout } from "@/shell/state/layout"
@@ -43,14 +42,14 @@ import { TimelineSearchBar } from "./timeline/search-bar"
 import { createTimelineQuote, TimelineQuote } from "./timeline/quote"
 import { createTimelineQuoteHighlight } from "./timeline/quote-highlight"
 import { ActiveSessionComposerRegion, createActiveSessionRegion } from "./composer/region"
-import { SessionIdentityHeader, SessionLocation } from "./session-identity-header"
+import { SessionIdentityHeader } from "./session-identity-header"
 import { SessionHeaderDrag, windowDragEnabled } from "./header/drag-area"
 import { usePlatform } from "@/runtime/platform/platform"
 import { useServer } from "@/runtime/server/current"
 import { reviewGlyphFill, SessionReviewToggle } from "./header/session-header-actions"
 import { createTimelineCache } from "./timeline/cache"
 import { createPanelMotion, holdLandingWidth, panelOpacity, setPanelResizing } from "@/shell/panel-motion"
-import { createWorkspace, WorkspaceTabs } from "@/runtime/plugin/workspace"
+import { createWorkspace } from "@/runtime/plugin/workspace"
 import { useConversations } from "@/shell/conversations"
 import { WorkspaceResizeHandle } from "@/shell/workspace-resize-handle"
 
@@ -85,7 +84,6 @@ function SessionScreenContent(props: {
   const attachment = usePluginAttachment()
   const server = useServer()
   const isDesktop = session.isDesktop
-  const phone = createMediaQuery("(max-width: 767px)")
   const sidebar = createPanelSidebar()
 
   const region = createRegion({
@@ -159,15 +157,6 @@ function SessionScreenContent(props: {
   })
 
   const sideVisible = createMemo(() => isDesktop() && screen.side.open())
-
-  const location = {
-    directory: () => session.data.info()?.location.directory,
-    project: createMemo(() => {
-      const info = session.data.info()
-
-      return info ? server.ctx.projects.forSession(info) : undefined
-    }),
-  }
 
   // The chat keeps its open width as the far end of a close's travel.
   const chatOpenWidth = createMemo<string>((previous) => (sideVisible() ? screen.panel.width() : previous), "100%")
@@ -376,25 +365,6 @@ function SessionScreenContent(props: {
         identity={session.layout.tabKey}
       />
       <TimelineQuote controller={quote} />
-      {/* Narrow screens hide the timeline header, so the session's location gets its own bar. */}
-      <Show when={!isDesktop() && !phone() && !!session.identity.params.id && mobileView() === "session"}>
-        <div
-          data-slot="session-location-bar"
-          class="flex h-9 shrink-0 items-center border-b border-v2-border-border-base px-2"
-        >
-          <SessionLocation
-            project={location.project()}
-            directory={location.directory()}
-            compact={!!session.data.info()?.parentID}
-            context={{
-              get session() {
-                return props.view()
-              },
-              screen: props.screen,
-            }}
-          />
-        </div>
-      </Show>
       {/* Surface query errors without suspending session metadata while messages load. */}
       <Show when={timeline.resource.error}>
         {(error) => {
@@ -477,8 +447,11 @@ function SessionScreenContent(props: {
             <SessionReviewToggle highlight onToggle={() => workspace?.toggle()} />
           </div>
         </Show>
-        <WorkspaceTabs model={workspace} />
-        <div ref={screen.panel.ref} data-pane-row class="relative flex-1 min-h-0 flex flex-col md:flex-row gap-2">
+        <div
+          ref={screen.panel.ref}
+          data-pane-row
+          class={`relative flex-1 min-h-0 flex flex-col md:flex-row ${newDesktop() ? "gap-[14px]" : "gap-2"}`}
+        >
           <div
             ref={chat}
             class="relative z-10 min-w-0 shrink-0 flex flex-col min-h-0 h-full flex-1 md:flex-none"

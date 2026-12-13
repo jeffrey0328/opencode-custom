@@ -654,33 +654,15 @@ test.describe("location", () => {
   test.describe("touch", () => {
     test.use({ hasTouch: true })
 
-    test("shows the location bar under the mobile view tabs and opens path actions on tap", async ({ page }) => {
+    test("shows the conversation and its project in the phone header without the desktop path bar", async ({ page }) => {
       await page.setViewportSize({ width: 390, height: 844 })
       await openSession(page, workspace)
-      const bar = page.locator('[data-slot="session-location-bar"]')
-      await expect(bar.locator('[data-slot="session-location-worktree"]')).toHaveText("quiet-falcon")
-      await bar.locator('[data-slot="session-location-trigger"]').click()
-      await expect(page.locator('[data-slot="session-location-card"] [data-slot="session-location-path"]')).toHaveText(
-        worktree,
-      )
-      await page.getByRole("menuitem", { name: worktree, exact: true }).tap()
-      const actions = page.getByRole("menu", { name: worktree, exact: true })
-      await expect(actions.getByRole("menuitem", { name: "Copy path", exact: true })).toBeVisible()
-      await expect
-        .poll(() =>
-          actions.evaluate((element) => {
-            const bounds = element.getBoundingClientRect()
-
-            return (
-              bounds.left >= 16 &&
-              bounds.right <= innerWidth - 16 &&
-              bounds.top >= 16 &&
-              bounds.bottom <= innerHeight - 16
-            )
-          }),
-        )
-        .toBe(true)
-      await page.screenshot({ path: test.info().outputPath("path-flyout-mobile.png"), animations: "disabled" })
+      await expect(page.locator('[data-slot="mobile-tab-title"]')).toHaveText("Location session")
+      await expect(page.locator('[data-slot="mobile-tab-subtitle"]')).toHaveText("This computer · Location")
+      // The phone titlebar owns the location; the desktop bar and its path actions are not rendered there.
+      await expect(page.locator('[data-slot="session-location-bar"]')).toHaveCount(0)
+      await expect(page.locator('[data-slot="session-location-trigger"]')).toHaveCount(0)
+      await page.screenshot({ path: test.info().outputPath("phone-location-header.png"), animations: "disabled" })
     })
   })
 })

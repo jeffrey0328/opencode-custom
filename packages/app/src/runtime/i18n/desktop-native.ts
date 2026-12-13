@@ -300,10 +300,12 @@ export const DESKTOP_NATIVE_ENGLISH = {
   "desktop.recovery.action.keepWaiting": "Keep Waiting",
   "desktop.recovery.action.quit": "Quit",
   "desktop.recovery.loadFailed": "OpenCode failed to load",
+  "desktop.recovery.startupFailed": "OpenCode could not start",
   "desktop.recovery.terminated": "OpenCode window terminated unexpectedly",
   "desktop.recovery.unresponsive": "OpenCode is not responding",
   "desktop.recovery.unresponsive.detail": "You can relaunch the app, open the logs, or keep waiting.",
   "desktop.recovery.loadFailed.detail": "Window: {{window}}\nURL: {{url}}\nError: {{code}} {{description}}",
+  "desktop.recovery.startupFailed.detail": "Window: {{window}}\nError: {{error}}",
   "desktop.recovery.terminated.detail": "Window: {{window}}\nReason: {{reason}}\nCode: {{code}}",
   "desktop.recovery.unknown": "<unknown>",
 

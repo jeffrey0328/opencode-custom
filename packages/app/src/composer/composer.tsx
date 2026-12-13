@@ -10,7 +10,13 @@ import { Slash } from "@opencode/ui/slash"
 import { Tooltip } from "@opencode/ui/tooltip"
 import { ComposerEditor } from "./editor/editor"
 import { DialogSelectModel, ModelSelectorDrawer } from "@/providers/models/select-dialog"
+import { defaultThinkingVariant, thinkingLevelLabelKey } from "@/providers/models/thinking-menu"
 import { DialogSelectModelUnpaid } from "@/providers/models/unpaid"
+import { useIntegrations } from "@/providers/catalog/integrations"
+import { providerConnectionName } from "@/settings/providers/accounts"
+import { useWorkspaceLocation } from "@/workspaces/location"
+import { useProviderNames } from "@/providers/names"
+import { useSettings } from "@/settings/model"
 import { formatKeybind, useCommand } from "@/shell/commands/command"
 import { useLanguage } from "@/runtime/i18n/language"
 import { useUsageFormat } from "@/usage/format"
@@ -120,6 +126,26 @@ function ComposerModelControl(props: {
   const dialog = useDialog()
   const language = useLanguage()
   const format = useUsageFormat()
+  const location = useWorkspaceLocation()
+  const integrations = useIntegrations(() => location().directory)
+  const names = useProviderNames()
+  const settings = useSettings()
+
+  const providerName = () => {
+    const model = props.model.standard?.() ?? props.model.current()
+
+    return (model && names.alias(model.provider.id)) || props.label.provider
+  }
+
+  const connection = () => {
+    const model = props.model.standard?.() ?? props.model.current()
+
+    if (!model) return
+    const id = model.provider.integrationID ?? model.provider.id
+    const integration = integrations.list().find((item) => item.id === id)
+
+    return providerConnectionName(integration, providerName() ?? model.provider.name)
+  }
 
   const badge = () => {
     const value = props.badge
@@ -134,8 +160,23 @@ function ComposerModelControl(props: {
     }
   }
 
+  // The strength shows after the model's name, so the input button reads the way the picker's list does.
+  const thinkingLabel = () => {
+    const model = props.model.standard?.() ?? props.model.current()
+    const variants = Object.keys(model?.variants ?? {})
+    const variant = props.model.variant.current() ?? defaultThinkingVariant(variants)
+
+    // A toggle-only model has nothing to choose, and a custom variant is not one of the named strengths.
+    if (!variants.some((value) => value !== "none" && value !== "thinking")) return
+    const key = variant && thinkingLevelLabelKey(variant)
+
+    return key && language.t(key)
+  }
+
   const open = (detail: number) => {
-    if (!props.paid) return props.onUnpaidClick()
+    // The desktop layout's picker is the same for a paid and an unpaid catalog; only the layout without one of its own
+    // still needs the unpaid model sheet.
+    if (!props.paid && !settings.appearance.conversationSidebar()) return props.onUnpaidClick()
     // A pointer open keeps focus in the composer, so the dialog returns it to the caret. A keyboard open
     // (a click with no pointer presses) returns focus to this trigger instead of moving it to the editor.
     void dialog.show(() => <DialogSelectModel model={props.model} />, detail === 0 ? undefined : props.onClose)
@@ -192,7 +233,7 @@ function ComposerModelControl(props: {
         <Icon name="phone-spark" class="size-4 shrink-0" />
       </Show>
       <span class="flex min-w-0 flex-1 whitespace-nowrap leading-4">
-        <Show when={!mobile() && props.label.provider}>
+        <Show when={!mobile() && providerName()}>
           {(name) => (
             <>
               <bdi class="min-w-0 shrink-[2] truncate text-v2-text-text-faint">{name()}</bdi>
@@ -202,6 +243,17 @@ function ComposerModelControl(props: {
           )}
         </Show>
         <bdi class="min-w-0 flex-1 truncate">{props.label.model}</bdi>
+        <Show when={thinkingLabel()}>
+          {(label) => <span class="shrink-0 text-v2-text-text-faint"> {label()}</span>}
+        </Show>
+        <Show when={!mobile() && connection()}>
+          {(name) => (
+            <>
+              <Slash />
+              <bdi class="min-w-0 truncate text-v2-text-text-faint">{name()}</bdi>
+            </>
+          )}
+        </Show>
       </span>
       <Show when={!mobile() && badge()}>
         {(item) => (

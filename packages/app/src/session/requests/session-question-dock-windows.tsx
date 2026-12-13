@@ -55,6 +55,13 @@ export function SessionQuestionDockWindows(props: { request: FormInfo; onSubmit:
     )
   }
 
+  // Like the design, advancing stays unavailable until the current question has an acceptable answer.
+  const unanswered = () => {
+    const item = question()
+
+    return !!item && !!questionProblem(item, form.draft(form.tab()))
+  }
+
   const offline = () => sdk.connection.status() !== "connected"
   const disabled = () => form.busy() || offline()
   const last = () => form.tab() >= form.questions().length - 1
@@ -128,7 +135,7 @@ export function SessionQuestionDockWindows(props: { request: FormInfo; onSubmit:
                 data-slot="windows-question-advance"
                 variant="contrast"
                 size="normal"
-                disabled={disabled()}
+                disabled={disabled() || unanswered()}
                 onClick={next}
               >
                 {language.t(last() ? "ui.common.submit" : "ui.common.next")}
@@ -231,7 +238,10 @@ export function SessionQuestionDockWindows(props: { request: FormInfo; onSubmit:
                   (!form.draft(form.tab()).customSelected && !!form.draft(form.tab()).customText.trim()) || undefined
                 }
               >
-                <Show when={question()?.options.length && form.draft(form.tab()).customText.trim()}>
+                <Show
+                  when={question()?.options.length && form.draft(form.tab()).customText.trim()}
+                  fallback={<Icon name="edit" size="normal" />}
+                >
                   <button
                     type="button"
                     data-slot="windows-question-custom-toggle"

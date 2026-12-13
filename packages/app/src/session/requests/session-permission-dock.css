@@ -14,13 +14,15 @@
 
 [data-new-desktop] [data-component="dock-prompt"][data-kind="permission"] {
   max-height: 55dvh;
-  border-radius: 20px;
+  border-radius: 23px;
   border: 1px solid var(--v2-border-border-base);
   box-shadow: var(--v2-elevation-raised);
 
+  box-shadow: 0 4px 20px #191b2209;
+
   [data-slot="permission-body"] {
-    gap: 8px;
-    padding: 12px 20px 0;
+    gap: 0;
+    padding: 14px 20px 0;
   }
 
   [data-slot="permission-content"] {
@@ -31,20 +33,29 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    min-height: 24px;
-    font-size: 13px;
-    color: var(--v2-text-text-muted);
+    min-height: 30px;
+    font-size: 14px;
+    color: var(--v2-state-fg-warning);
 
     > span {
       min-width: 0;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+      margin-inline-start: 3px;
+      padding-inline-start: 10px;
+      border-inline-start: 1px solid var(--v2-border-border-base);
+      color: var(--v2-text-text-muted);
+      font-size: 13px;
+      line-height: var(--line-height-compact);
     }
 
-    strong,
-    [data-slot="icon-svg"] {
-      color: var(--icon-warning-base);
+    strong {
+      font-weight: 550;
+    }
+
+    button {
+      color: var(--v2-text-text-base);
     }
 
     button {
@@ -63,25 +74,30 @@
   [data-slot="permission-new-content"] {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 4px;
     min-width: 0;
     min-height: 0;
     flex: 1;
-    padding-bottom: 4px;
     overflow-y: auto;
   }
 
   [data-slot="permission-new-scope"] {
+    flex: none;
+    max-width: 60%;
+    margin-inline-start: auto;
     font-size: 13px;
-    line-height: var(--line-height-base);
+    line-height: var(--line-height-compact);
     color: var(--v2-text-text-muted);
+    text-align: end;
     overflow-wrap: anywhere;
-    min-width: 0;
   }
 
   [data-slot="permission-new-title"] {
-    font-size: 15px;
-    line-height: var(--line-height-base);
+    margin: 10px 0 9px;
+    font-size: 18px;
+    font-weight: 610;
+    line-height: 26px;
+    letter-spacing: -0.02em;
     color: var(--v2-text-text-base);
     overflow-wrap: anywhere;
   }
@@ -90,63 +106,72 @@
     display: flex;
     flex-direction: column;
     gap: 2px;
-    padding: 8px 10px;
-    border-radius: 10px;
+    margin-block-end: 6px;
+    padding: 8px 12px;
+    border-radius: 12px;
     background: var(--v2-background-bg-layer-01);
-    font-size: 13px;
+    color: var(--v2-text-text-muted);
+    font-size: 14px;
     line-height: var(--line-height-base);
     overflow-wrap: anywhere;
 
     > div {
       display: flex;
-      align-items: baseline;
-      flex-wrap: wrap;
-      column-gap: 8px;
+      align-items: center;
+      gap: 11px;
+      min-height: 26px;
     }
 
-    > div > span {
-      color: var(--v2-text-text-muted);
-    }
-
-    > div > div {
-      display: flex;
-      flex-direction: column;
-      min-width: 0;
+    [data-slot="icon-svg"] {
+      flex: none;
     }
   }
 
   [data-slot="permission-new-options"] {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    gap: 4px;
 
     button {
       display: flex;
+      flex: 1;
       align-items: center;
-      gap: 10px;
-      min-height: 36px;
+      gap: 11px;
+      min-width: 0;
+      min-height: 26px;
       text-align: start;
-      border-radius: 6px;
-      flex: none;
     }
 
     button:focus-visible {
       outline: 2px solid var(--v2-border-border-focus);
-      outline-offset: -2px;
+      outline-offset: 2px;
+      border-radius: 6px;
     }
   }
 
   [data-slot="permission-new-choice"] {
     display: flex;
     align-items: center;
-    flex-wrap: wrap;
-    gap: 0 12px;
+    gap: 11px;
     min-width: 0;
+    min-height: 42px;
+    padding: 8px 12px;
+    border-radius: 12px;
+    font-size: 15px;
+
+    &:hover {
+      background: var(--v2-background-bg-layer-01);
+    }
+
+    &:has([aria-checked="true"]) {
+      background: var(--v2-background-bg-layer-02);
+      font-weight: 550;
+    }
   }
 
   [data-slot="permission-new-radio"] {
-    width: 16px;
-    height: 16px;
-    border: 1px solid var(--v2-border-border-strong);
+    width: 17px;
+    height: 17px;
+    border: 1px solid var(--v2-text-text-base);
     border-radius: 50%;
     flex: none;
   }
@@ -161,8 +186,8 @@
     align-items: center;
     flex-wrap: wrap;
     gap: 8px;
-    margin: 0 20px;
-    padding: 8px 0 12px;
+    margin: 14px 20px 0;
+    padding: 12px 0 16px;
     border-top: 1px solid var(--v2-border-border-base);
     background: transparent;
     box-shadow: none;
@@ -170,8 +195,20 @@
     color: var(--v2-text-text-muted);
 
     button {
-      min-width: 84px;
-      min-height: 34px;
+      min-width: 86px;
+      min-height: 36px;
+      padding-inline: 17px;
+      border-radius: 10px;
+      background-image: none;
+      background-color: var(--v2-background-bg-contrast);
+      color: var(--v2-text-text-contrast);
+      box-shadow: none;
+      text-shadow: none;
+      font-weight: 550;
+    }
+
+    button:disabled {
+      opacity: 0.48;
     }
   }
 
@@ -181,12 +218,62 @@
 }
 
 [data-new-desktop][data-requests="both"] [data-component="dock-prompt"][data-kind="permission"] {
-  max-height: 30dvh;
+  max-height: 34dvh;
+
+  [data-slot="permission-body"] {
+    padding: 8px 16px 0;
+  }
+
+  [data-slot="permission-new-header"] {
+    min-height: 26px;
+  }
+
+  [data-slot="permission-new-title"] {
+    margin: 2px 0 4px;
+    font-size: 15px;
+    line-height: 22px;
+  }
+
+  [data-slot="permission-new-detail"] {
+    margin-block-end: 2px;
+    padding: 4px 10px;
+    font-size: 13px;
+
+    > div {
+      gap: 8px;
+    }
+  }
 
   [data-slot="permission-new-options"] {
-    flex-direction: row;
+    display: flex;
     flex-wrap: wrap;
-    column-gap: 12px;
+  }
+
+  [data-slot="permission-new-choice"] {
+    gap: 8px;
+    min-height: 32px;
+    padding: 4px 10px;
+    font-size: 14px;
+  }
+
+  [data-slot="permission-new-scope"] {
+    max-width: none;
+    margin-inline-start: 0;
+    text-align: start;
+  }
+
+  [data-slot="permission-new-radio"] {
+    width: 15px;
+    height: 15px;
+  }
+
+  [data-slot="permission-footer"] {
+    margin: 8px 16px 0;
+    padding: 6px 0 8px;
+
+    button {
+      min-height: 30px;
+    }
   }
 }
 

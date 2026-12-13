@@ -9,6 +9,16 @@
   border-block-end: 0.5px solid var(--v2-border-border-muted);
 }
 
+#browser-panel[data-modern] [data-component="browser-page-actions"] {
+  padding: 4px 12px 8px;
+  border: 0;
+
+  button[aria-pressed="true"] {
+    background: var(--v2-background-bg-inverse);
+    color: var(--v2-text-text-inverse) !important;
+  }
+}
+
 /* The browser bar's address field: the whole URL at rest, and an editable address with a focus border while the
    field has focus. */
 [data-component="browser-address"] {

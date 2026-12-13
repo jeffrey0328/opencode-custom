@@ -46,11 +46,11 @@ export function storedZoomLevel() {
   return desktopZoomLevels.find((level) => level === stored) ?? 1
 }
 
-export function titlebarOverlay(mode: "light" | "dark" = tone(), zoom = 1) {
+export function titlebarOverlay(mode: "light" | "dark" = tone(), zoom = 1, integrated = false) {
   return {
     color: "#00000000",
     symbolColor: captionSymbolColor(mode),
-    height: Math.max(titlebarHeight, Math.round(titlebarHeight * zoom)),
+    height: Math.max(titlebarHeight, Math.round((integrated ? 63 : titlebarHeight) * zoom)),
   }
 }
 

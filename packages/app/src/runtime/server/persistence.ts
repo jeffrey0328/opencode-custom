@@ -53,6 +53,7 @@ export const ServerState = Persistence.struct({
 })
 
 export const ModelState = Persistence.struct({
+  providerNames: Persistence.optional(Persistence.record(Schema.String)),
   user: Persistence.array(
     Persistence.struct({
       providerID: Schema.String,

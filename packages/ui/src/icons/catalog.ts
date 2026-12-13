@@ -1,6 +1,6 @@
 // Every icon the app draws, one entry per artwork. Consumers center the SVG viewport, so each icon must center its
 // artwork within its viewBox.
-const icons = {
+const phoneIcons = {
   // Artwork of the phone prototype (design/mobile-prototype), drawn as it was approved.
   "phone-laptop": {
     viewBox: "0 0 24 24",
@@ -146,6 +146,198 @@ const icons = {
     viewBox: "0 0 24 24",
     body: `<g stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20l5-12 5 12M5 15h6M16 10h5M18.5 7.5v5"/></g>`,
   },
+}
+
+// Fourth desktop draft artwork is a rendering variant, not a public icon name.
+const desktopIcons = {
+  "desk-screen": {
+    viewBox: "0 0 24 24",
+    body: `<path d="M4 4h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V6q0-2 2-2M12 18v3m-4 0h8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`,
+  },
+  "desk-laptop": {
+    viewBox: "0 0 24 24",
+    body: `<path d="M4 17V6q0-2 2-2h12q2 0 2 2v11M2 17h20l-2 3H4z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`,
+  },
+  "desk-down": {
+    viewBox: "0 0 24 24",
+    body: `<path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`,
+  },
+  "desk-next": {
+    viewBox: "0 0 24 24",
+    body: `<path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`,
+  },
+  "desk-panel": {
+    viewBox: "0 0 24 24",
+    body: `<path d="M4 3h16q2 0 2 2v14q0 2-2 2H4q-2 0-2-2V5q0-2 2-2M9 3v18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`,
+  },
+  "desk-side": {
+    viewBox: "0 0 24 24",
+    body: `<path d="M4 3h16q2 0 2 2v14q0 2-2 2H4q-2 0-2-2V5q0-2 2-2M15 3v18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`,
+  },
+  "desk-search": {
+    viewBox: "0 0 24 24",
+    body: `<path d="M17.5 10.5a7 7 0 1 1-14 0 7 7 0 0 1 14 0M16 16l5 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`,
+  },
+  "desk-edit": {
+    viewBox: "0 0 24 24",
+    body: `<path d="M12 4H6q-3 0-3 3v11q0 3 3 3h11q3 0 3-3v-6M9 15l4-1 8-8a2.2 2.2 0 0 0-3-3l-8 8z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`,
+  },
+  "desk-plus": {
+    viewBox: "0 0 24 24",
+    body: `<path d="M12 4v16M4 12h16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`,
+  },
+  "desk-x": {
+    viewBox: "0 0 24 24",
+    body: `<path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`,
+  },
+  "desk-up": {
+    viewBox: "0 0 24 24",
+    body: `<path d="M12 20V4m-7 7 7-7 7 7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`,
+  },
+  "desk-check": {
+    viewBox: "0 0 24 24",
+    body: `<path d="M4 12l5 5L20 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`,
+  },
+  "desk-pin": {
+    viewBox: "0 0 24 24",
+    body: `<path d="M14 3l7 7-3 1-4 5-1 4-9-9 4-1 5-4zM8.5 15.5 3 21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`,
+  },
+  "desk-folder": {
+    viewBox: "0 0 24 24",
+    body: `<path d="M2 6q0-2 2-2h5l3 3h8q2 0 2 2v9q0 2-2 2H4q-2 0-2-2z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`,
+  },
+  "desk-filter": {
+    viewBox: "0 0 24 24",
+    body: `<path d="M3 6h6m4 0h8M3 12h11m4 0h3M3 18h4m4 0h10M13 6a2 2 0 1 1-4 0 2 2 0 0 1 4 0M18 12a2 2 0 1 1-4 0 2 2 0 0 1 4 0M11 18a2 2 0 1 1-4 0 2 2 0 0 1 4 0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`,
+  },
+  "desk-bell": {
+    viewBox: "0 0 24 24",
+    body: `<path d="M5 10a7 7 0 0 1 14 0v3l2 4H3l2-4zM10 20q2 3 4 0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`,
+  },
+  "desk-clock": {
+    viewBox: "0 0 24 24",
+    body: `<path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 7v5l3 2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`,
+  },
+  "desk-cog": {
+    viewBox: "0 0 24 24",
+    body: `<path d="M9 3l.6-1h4.8L15 5l3 1 2.5-.4 2 4-2 2v2l1.7 2-2.5 4-3-.8-2 1.2-.7 2h-4l-.8-2-2-1.2-3 .8-2.5-4 1.7-2v-2l-2-2 2-4L6 6l3-1zM16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`,
+  },
+  "desk-terminal": {
+    viewBox: "0 0 24 24",
+    body: `<path d="M4 4h16q2 0 2 2v12q0 2-2 2H4q-2 0-2-2V6q0-2 2-2M6 9l3 3-3 3m6 0h5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`,
+  },
+  "desk-file": {
+    viewBox: "0 0 24 24",
+    body: `<path d="M5 3h9l5 5v13H5zM14 3v6h5M9 13h6M9 17h4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`,
+  },
+  "desk-branch": {
+    viewBox: "0 0 24 24",
+    body: `<path d="M6 4v11m0 0a3 3 0 1 0 0 6 3 3 0 0 0 0-6m2 1q10 0 10-7m0 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`,
+  },
+  "desk-model": {
+    viewBox: "0 0 24 24",
+    body: `<path d="M12 2l2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`,
+  },
+  "desk-mic": {
+    viewBox: "0 0 24 24",
+    body: `<path d="M9 5a3 3 0 1 1 6 0v7a3 3 0 0 1-6 0zM5 11v1a7 7 0 0 0 14 0v-1M12 19v3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`,
+  },
+  "desk-arrow": {
+    viewBox: "0 0 24 24",
+    body: `<path d="M4 12h16m-7-7 7 7-7 7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`,
+  },
+  "desk-copy": {
+    viewBox: "0 0 24 24",
+    body: `<path d="M9 9h12v12H9zM5 15H3V3h12v2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`,
+  },
+  "desk-link": {
+    viewBox: "0 0 24 24",
+    body: `<path d="M9 15l6-6M7 11l-2 2a4.3 4.3 0 1 0 6 6l2-2M11 7l2-2a4.3 4.3 0 1 1 6 6l-2 2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`,
+  },
+  "desk-chat": {
+    viewBox: "0 0 24 24",
+    body: `<path d="M21 12a9 9 0 0 1-13 8l-5 1 1-5a9 9 0 1 1 17-4z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`,
+  },
+  "desk-archive": {
+    viewBox: "0 0 24 24",
+    body: `<path d="M3 4h18v5H3zM5 9v11h14V9M10 13h4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`,
+  },
+  "desk-more": {
+    viewBox: "0 0 24 24",
+    body: `<path d="M5 12h.5M12 12h.5M19 12h.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`,
+  },
+  "desk-pair": {
+    viewBox: "0 0 24 24",
+    body: `<path d="M2 4h20v16H2zM12 4v16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`,
+  },
+  "desk-home": {
+    viewBox: "0 0 24 24",
+    body: `<path d="M3 10l9-7 9 7v10h-6v-7H9v7H3z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`,
+  },
+  "desk-stop": {
+    viewBox: "0 0 24 24",
+    body: `<path d="M5 5l14 14M4 10l-2 2m8-8a6 6 0 0 1 10 8l-1 1M14 20a6 6 0 0 1-10-8l1-1" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`,
+  },
+  "desk-question": {
+    viewBox: "0 0 24 24",
+    body: `<path d="M21 11.5A9 9 0 0 1 8 19.6L3 21l1.4-5A9 9 0 1 1 21 11.5ZM9.5 9a2.5 2.5 0 1 1 4 2L12 12.3V13m0 3h.01" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`,
+  },
+  "desk-shield": {
+    viewBox: "0 0 24 24",
+    body: `<path d="M12 2 3.5 5.5V11c0 5 3.7 8.8 8.5 11 4.8-2.2 8.5-6 8.5-11V5.5zM12 7.5V12m0 4h.01" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`,
+  },
+  "desk-keys": {
+    viewBox: "0 0 24 24",
+    body: `<path d="M4 5h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V7q0-2 2-2M6 9h.1M10 9h.1M14 9h.1M18 9h.1M6 12h.1M10 12h.1M14 12h.1M18 12h.1M8 15h8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`,
+  },
+  "desk-info": {
+    viewBox: "0 0 24 24",
+    body: `<path d="M22 12a10 10 0 1 0-20 0 10 10 0 0 0 20 0M12 11v6m0-10v.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`,
+  },
+  "desk-phone": {
+    viewBox: "0 0 24 24",
+    body: `<path d="M7 2h10q1 0 1 1v18q0 1-1 1H7q-1 0-1-1V3q0-1 1-1M11 18h2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`,
+  },
+  "desk-server": {
+    viewBox: "0 0 24 24",
+    body: `<path d="M3 4h18v6H3zM3 14h18v6H3zM6 7h1m-1 10h1" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`,
+  },
+  "desk-inspect": {
+    viewBox: "0 0 24 24",
+    body: `<path d="M9 3H4q-1 0-1 1v5M15 3h5q1 0 1 1v5M3 15v5q0 1 1 1h5M10 10l11 4-5 2-2 5zM16 16l5 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`,
+  },
+  "desk-add-page": {
+    viewBox: "0 0 24 24",
+    body: `<path d="M13 21H5V3h9l5 5v4M13 3v6h6M15 18h7m-3.5-3.5v7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`,
+  },
+  "desk-quote": {
+    viewBox: "0 0 24 24",
+    body: `<path d="M10 5H7a4 4 0 0 0-4 4v3h7v7H3v-7M21 5h-3a4 4 0 0 0-4 4v3h7v7h-7v-7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`,
+  },
+  "desk-grid": {
+    viewBox: "0 0 24 24",
+    body: `<path d="M3 3h7v7H3zM14 14h7v7h-7zM3 14h7v7H3zM17.5 3v7M14 6.5h7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`,
+  },
+  "desk-web": {
+    viewBox: "0 0 24 24",
+    body: `<path d="M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M2 12h20M12 2q-9 10 0 20 9-10 0-20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`,
+  },
+  "desk-update": {
+    viewBox: "0 0 24 24",
+    body: `<path d="M20 9a8.5 8.5 0 1 0 0 6M20 4v5h-5M12 7v9m-4-4 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`,
+  },
+  "desk-expand": {
+    viewBox: "0 0 24 24",
+    body: `<path d="M14 3h7v7m0-7-9 9M9 5H5q-2 0-2 2v12q0 2 2 2h12q2 0 2-2v-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`,
+  },
+  "desk-palette": {
+    viewBox: "0 0 24 24",
+    body: `<path d="M12 2a10 10 0 0 0 0 20q3 0 2-3t2-4h2c7 0 4-13-6-13M7 9h.5M12 6.5h.5M17 9h.5M6.5 14h.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`,
+  },
+}
+
+const icons = {
+  ...phoneIcons,
   "align-right": {
     viewBox: "0 0 20 20",
     body: `<path d="M12.292 6.04167L16.2503 9.99998L12.292 13.9583M2.91699 9.99998H15.6253M17.0837 3.75V16.25" stroke="currentColor" stroke-linecap="square"/>`,
@@ -749,6 +941,89 @@ const aliases = {
   "outline-arrow-left": "arrow-left",
   "outline-arrow-right": "arrow-right",
 } satisfies Record<string, keyof typeof icons>
+
+// The desktop draft redraws the shared roles with its own artwork. The desktop shell turns this set on; every other
+// surface keeps the shared artwork.
+const deskArtwork: Partial<Record<keyof typeof icons, keyof typeof desktopIcons>> = {
+  "chevron-down": "desk-down",
+  "phone-chevron-down": "desk-down",
+  "chevron-right": "desk-next",
+  "phone-chevron-right": "desk-next",
+  edit: "desk-edit",
+  "edit-small-2": "desk-edit",
+  "pencil-line": "desk-edit",
+  "phone-pencil": "desk-edit",
+  "magnifying-glass": "desk-search",
+  "phone-search": "desk-search",
+  plus: "desk-plus",
+  "phone-plus": "desk-plus",
+  close: "desk-x",
+  "phone-x": "desk-x",
+  check: "desk-check",
+  "phone-check": "desk-check",
+  pin: "desk-pin",
+  archive: "desk-archive",
+  clock: "desk-clock",
+  "settings-gear": "desk-cog",
+  "phone-bell": "desk-bell",
+  notifications: "desk-bell",
+  monitor: "desk-screen",
+  "phone-monitor": "desk-screen",
+  "phone-laptop": "desk-laptop",
+  folder: "desk-folder",
+  "phone-folder": "desk-folder",
+  sliders: "desk-filter",
+  "phone-sliders": "desk-filter",
+  "outline-dots": "desk-more",
+  help: "desk-question",
+  shield: "desk-shield",
+  "phone-shield": "desk-shield",
+  "file-document": "desk-file",
+  "phone-file": "desk-file",
+  "phone-mic": "desk-mic",
+  "arrow-up": "desk-up",
+  "arrow-right": "desk-arrow",
+  "phone-spark": "desk-model",
+  models: "desk-model",
+  providers: "desk-model",
+  sidebar: "desk-panel",
+  "layout-left": "desk-panel",
+  "layout-left-partial": "desk-panel",
+  "layout-left-full": "desk-panel",
+  "layout-right": "desk-side",
+  "layout-right-partial": "desk-side",
+  "layout-right-full": "desk-side",
+  copy: "desk-copy",
+  link: "desk-link",
+  "phone-link": "desk-link",
+  terminal: "desk-terminal",
+  branch: "desk-branch",
+  globe: "desk-web",
+  expand: "desk-expand",
+  "outline-quote": "desk-quote",
+  extensions: "desk-grid",
+  "grid-plus": "desk-grid",
+  keyboard: "desk-keys",
+  info: "desk-info",
+  appearance: "desk-palette",
+  server: "desk-server",
+  "phone-server": "desk-server",
+  "phone-message": "desk-chat",
+  "select-element": "desk-inspect",
+}
+
+/** The artwork a resolved name draws in the desktop set. */
+export function deskIconName(name: keyof typeof icons) {
+  return deskArtwork[name]
+}
+
+export function desktopIconArtwork(name: keyof typeof desktopIcons) {
+  return desktopIcons[name]
+}
+
+export function iconSpriteEntries() {
+  return [...Object.entries(icons), ...Object.entries(desktopIcons)]
+}
 
 /** Icon names derived from the shared artwork, with no UI or runtime dependencies. */
 export type IconName = keyof typeof icons | keyof typeof aliases

@@ -132,10 +132,10 @@ export function NewSessionView(props: {
         <Show when={conversations} keyed>
           {(model) => (
             <>
-              <h1 class="absolute inset-x-0 top-0 flex h-11 items-center px-6 text-14-medium text-v2-text-text-base">
+              <h1 class="conversation-caption" data-tauri-drag-region>
                 {language.t(model.home() ? "desktop.home" : "phone.draft.title")}
               </h1>
-              <div class="desktop-welcome" data-scrollable>
+              <div class="desktop-welcome" data-draft={!model.home() || undefined} data-scrollable>
                 <div class="desktop-draft" data-home={model.home()}>
                   <DesktopBrand />
                   <div data-slot="new-session-composer" class="flex flex-col gap-1">
@@ -178,7 +178,6 @@ export function NewSessionView(props: {
                   </Show>
                 </div>
               </div>
-              <NewSessionTips selection={props.composer.model.selection} onDone={props.composer.restoreFocus} />
             </>
           )}
         </Show>
@@ -420,7 +419,10 @@ function NewSessionLocation(props: {
   const fitted = createMemo(() => fitPath(path() ?? "", layout.width, layout.font))
 
   return (
-    <div class="relative flex min-h-9 min-w-0 items-center gap-3 ps-2 pe-1.5 text-[13px] font-[440] leading-[var(--line-height-compact)] tracking-[-0.04px] max-md:order-first">
+    <div
+      data-slot={props.desktop ? "desktop-draft-location" : undefined}
+      class="relative flex min-h-9 min-w-0 items-center gap-3 ps-2 pe-1.5 text-[13px] font-[440] leading-[var(--line-height-compact)] tracking-[-0.04px] max-md:order-first"
+    >
       <div class="flex min-w-0 max-w-full flex-wrap items-center gap-x-0 gap-y-1 py-1.5">
         <div class="flex min-w-0 max-w-full items-center">
           <Tooltip

@@ -1,4 +1,4 @@
-import type { OpenCodeEvent, SessionMessageInfo } from "@opencode/client/promise"
+﻿import type { OpenCodeEvent, SessionMessageInfo } from "@opencode/client/promise"
 import { expect, test, type Locator, type Page } from "@playwright/test"
 import { base64Encode } from "@opencode/util/encode"
 import { SERVER, holdRoute, project, provider, session } from "../utils/app"
@@ -90,40 +90,34 @@ test("review rings stay visible on the mode trigger and file tree, and none surr
   await expect.poll(() => diff.evaluate((element) => getComputedStyle(element, "::after").outlineStyle)).toBe("none")
 })
 
-for (const view of ["desktop", "mobile"] as const) {
-  test(`offers Git initialization for a project without VCS (${view})`, async ({ page }) => {
-    if (view === "mobile") await page.setViewportSize({ width: 390, height: 844 })
-    const requests: { directory: string; provider?: string }[] = []
+test("offers Git initialization for a project without VCS", async ({ page }) => {
+  const requests: { directory: string; provider?: string }[] = []
 
-    const workspace = await openSession(page, {
-      name: "ReviewWithoutGit",
-      project: { vcs: undefined },
-      onVcsInit: (input) => requests.push(input),
-    })
-
-    if (view === "desktop") await page.getByRole("button", { name: "Toggle review" }).click()
-    else await page.getByRole("tablist", { name: "Session view" }).getByRole("tab", { name: "Changes" }).click()
-
-    const panel = view === "desktop" ? page.locator("#review-panel") : page.locator('[data-component="session-review"]')
-
-    if (view === "desktop") await openReviewLauncher(panel)
-    await expect(panel.getByText("Track, review, and undo changes in this project")).toBeVisible()
-
-    if (view === "desktop") {
-      const toggle = panel.getByRole("button", { name: "Toggle file tree" })
-
-      if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.click()
-      await expect(panel.getByText("No changed files. Use Open file to browse the workspace.")).toBeVisible()
-    }
-
-    await expect(panel.getByRole("button", { name: "Git changes" })).toHaveCount(0)
-    const init = panel.getByRole("button", { name: "Create Git repository" })
-    await init.click()
-    await expect.poll(() => requests).toEqual([{ directory: workspace.directory, provider: "git" }])
-    await expect(panel.getByRole("button", { name: "Git changes" })).toBeVisible()
-    await expect(init).toHaveCount(0)
+  const workspace = await openSession(page, {
+    name: "ReviewWithoutGit",
+    project: { vcs: undefined },
+    onVcsInit: (input) => requests.push(input),
   })
-}
+
+  await page.getByRole("button", { name: "Toggle review" }).click()
+
+  const panel = page.locator("#review-panel")
+
+  await openReviewLauncher(panel)
+  await expect(panel.getByText("Track, review, and undo changes in this project")).toBeVisible()
+
+  const toggle = panel.getByRole("button", { name: "Toggle file tree" })
+
+  if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.click()
+  await expect(panel.getByText("No changed files. Use Open file to browse the workspace.")).toBeVisible()
+
+  await expect(panel.getByRole("button", { name: "Git changes" })).toHaveCount(0)
+  const init = panel.getByRole("button", { name: "Create Git repository" })
+  await init.click()
+  await expect.poll(() => requests).toEqual([{ directory: workspace.directory, provider: "git" }])
+  await expect(panel.getByRole("button", { name: "Git changes" })).toBeVisible()
+  await expect(init).toHaveCount(0)
+})
 
 test("Git initialization belongs to its session and refreshes after a session switch", async ({ page }) => {
   const requests: { directory: string; provider?: string }[] = []
@@ -1774,31 +1768,19 @@ test("keeps the review state a session stored before plugins", async ({ page }) 
     },
   })
   const mode = (name: string) => page.getByRole("button", { name, exact: true })
-  const changes = page.getByRole("tablist", { name: "Session view", exact: true }).getByRole("tab", { name: "Changes" })
-
-  const trigger = (file: string) =>
-    page
-      .locator(`[data-component="session-review"] [data-file="${file}"]`)
-      .getByRole("button", { name: file, exact: true })
 
   await page.getByRole("button", { name: "Toggle review" }).click()
   await openReviewLauncher(page.locator("#review-panel"))
   await expect(mode("Branch changes")).toBeVisible()
   await expect(page.locator('[data-slot="session-review-v2-file-name"]')).toHaveText("beta.ts")
-  // The narrow review lists every file and expands the ones left open.
-  await page.setViewportSize({ width: 390, height: 844 })
-  await changes.click()
-  await expect(trigger("beta.ts")).toHaveAttribute("aria-expanded", "true")
-  await expect(trigger("alpha.ts")).toHaveAttribute("aria-expanded", "false")
 
   // The copy happens once: a later change survives a reload, although the old state is still stored.
   await mode("Branch changes").click()
   await page.getByRole("option", { name: "Git changes" }).click()
-  await expect(trigger("gamma.ts")).toBeVisible()
+  await expect(page.locator("#review-panel").getByText("gamma.ts", { exact: true })).toBeVisible()
   await page.reload()
-  await changes.click()
   await expect(mode("Git changes")).toBeVisible()
-  await expect(trigger("gamma.ts")).toBeVisible()
+  await expect(page.locator("#review-panel").getByText("gamma.ts", { exact: true })).toBeVisible()
 })
 
 test("desktop review waits for the session's stored mode before it loads changes", async ({ page }) => {

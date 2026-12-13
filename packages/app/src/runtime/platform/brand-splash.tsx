@@ -1,5 +1,4 @@
 import { createUniqueId } from "solid-js"
-import { appName } from "./brand"
 import manifest from "../../../manifest.json" with { type: "json" }
 import "./brand-splash.css"
 
@@ -22,17 +21,17 @@ export function BrandSplash(props: {
         if (event.target === event.currentTarget) props.onFadeEnd?.()
       }}
     >
-      <BrandLockup name={appName} onDrawEnd={props.onDrawEnd} />
+      <BrandLockup onDrawEnd={props.onDrawEnd} />
     </div>
   )
 }
 
 export function DesktopBrand() {
-  return <BrandLockup name={manifest.name} />
+  return <BrandLockup />
 }
 
-function BrandLockup(props: { name: string; onDrawEnd?: () => void }) {
-  const [name, subtitle] = props.name.split(" · ")
+function BrandLockup(props: { onDrawEnd?: () => void }) {
+  const [name, subtitle] = manifest.name.split(" · ")
 
   return (
     <div class="brand-lockup" dir="ltr">
