@@ -1,5 +1,6 @@
 """Record only the isolated Electron window (its own HWND), never a desktop rectangle."""
 import argparse
+import ctypes
 import json
 import os
 import subprocess
@@ -8,6 +9,7 @@ from threading import Thread
 from pathlib import Path
 
 import imageio_ffmpeg
+import win32con
 import win32gui
 import win32process
 
@@ -39,12 +41,29 @@ def window(root, debug):
     return hwnd, win32gui.GetClientRect(hwnd)
 
 
+def raise_window(hwnd):
+    """Put the isolated window in front: an occluded Chromium window stops presenting, so WGC sees no frames."""
+    user32 = ctypes.windll.user32
+    kernel32 = ctypes.windll.kernel32
+    foreground = user32.GetForegroundWindow()
+    foreground_thread = win32process.GetWindowThreadProcessId(foreground)[0]
+    current = kernel32.GetCurrentThreadId()
+    user32.AttachThreadInput(current, foreground_thread, True)
+    win32gui.ShowWindow(hwnd, win32con.SW_SHOW)
+    user32.BringWindowToTop(hwnd)
+    user32.SetForegroundWindow(hwnd)
+    user32.AttachThreadInput(current, foreground_thread, False)
+    time.sleep(0.8)
+
+
 def record(args):
     here = Path(__file__).resolve().parent
     root = args.root.resolve(strict=True)
     output = Path(args.output).resolve() if args.output else here / "devices.mp4"
     target = window(root, args.debug)
-    command = ["node", str(here / "demo.cjs"), str(root), str(args.debug), "demo"]
+    command = ["node", str(here / args.script), str(root), str(args.debug)]
+    if args.mode:
+        command.append(args.mode)
     with subprocess.Popen(
         command,
         env={**os.environ, "NATIVE34_WAIT": "1"},
@@ -59,31 +78,34 @@ def record(args):
         else:
             raise RuntimeError("Demo setup did not complete")
         try:
-            if window(root, args.debug) != target:
-                raise RuntimeError("Window changed during setup")
+            raise_window(target[0])
+            print(f"window {target[0]} raised; foreground is {win32gui.GetForegroundWindow()}")
             source = f"gfxcapture=hwnd={target[0]}:capture_cursor=0:max_framerate=30,hwdownload,format=bgra,fps=30"
             cmd = [
                 os.environ.get("FFMPEG") or imageio_ffmpeg.get_ffmpeg_exe(),
-                "-hide_banner", "-loglevel", "error",
-                "-y", "-progress", "pipe:1", "-filter_complex", source,
+                "-hide_banner", "-loglevel", os.environ.get("FFMPEG_LOGLEVEL", "error"), "-y",
+                "-filter_complex", source,
                 "-t", "300", "-c:v", "libx264", "-pix_fmt", "yuv420p",
-                "-preset", "veryfast", "-movflags", "+faststart", str(output),
+                "-preset", "veryfast", "-movflags", "+frag_keyframe+empty_moov", str(output),
             ]
-            with subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as video:
-                captured = {"frames": 0}
-                try:
-                    # gfxcapture emits frames only when the window repaints, so a still first screen never
-                    # reaches a frame count. Drain progress, give capture a short head start, then drive.
-                    def drain():
-                        for line in video.stdout:
-                            if line.startswith("frame="):
-                                try:
-                                    captured["frames"] = int(line.split("=")[1])
-                                except ValueError:
-                                    pass
+            with subprocess.Popen(
+                cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True
+            ) as video:
+                stopped = {"sent": False}
 
-                    progress = Thread(target=drain, daemon=True)
-                    progress.start()
+                def stop_capture():
+                    if stopped["sent"] or video.poll() is not None:
+                        return
+                    stopped["sent"] = True
+                    try:
+                        video.stdin.write("q\n")
+                        video.stdin.flush()
+                    except (BrokenPipeError, OSError):
+                        pass
+
+                try:
+                    # gfxcapture publishes frames as the window repaints, so a still first screen never
+                    # reaches a frame count. Give capture a short head start, then drive the demo.
                     time.sleep(1.5)
                     if video.poll() is not None:
                         raise RuntimeError("Capture did not start")
@@ -92,6 +114,8 @@ def record(args):
                     done = False
                     for line in driver.stdout:
                         print(line, end="", flush=True)
+                        if line.strip() == "FINALIZING":
+                            stop_capture()
                         done = done or line.strip() == "DEMO_DONE"
                     if driver.wait() != 0:
                         raise RuntimeError("Demo failed")
@@ -100,21 +124,19 @@ def record(args):
                     if window(root, args.debug) != target:
                         raise RuntimeError("Window changed during capture")
                 finally:
-                    if video.poll() is None:
-                        video.stdin.write("q\n")
-                        video.stdin.flush()
+                    stop_capture()
                     try:
                         video.wait(timeout=15)
                     except subprocess.TimeoutExpired:
                         # A still window can leave gfxcapture without frames to finish on, so q is not read.
                         video.kill()
                         video.wait(timeout=10)
-                    progress.join(timeout=5)
                 if video.returncode:
-                    raise RuntimeError("Capture failed")
-                if captured["frames"] == 0:
+                    detail = (video.stderr.read() or "")[-900:] if video.stderr else ""
+                    raise RuntimeError(f"Capture failed: {detail}")
+                if not output.exists() or output.stat().st_size <= 1000:
                     raise RuntimeError("No frames captured")
-                print(f"frames={captured['frames']}")
+                print(f"{output.stat().st_size} bytes")
         finally:
             if driver.poll() is None:
                 driver.terminate()
@@ -127,4 +149,6 @@ if __name__ == "__main__":
     parser.add_argument("root", type=Path)
     parser.add_argument("--debug", type=int, default=6721)
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--script", default="demo.cjs")
+    parser.add_argument("--mode", default="demo")
     record(parser.parse_args())
