@@ -1,0 +1,5 @@
+[
+ {"action":"click","selector":"[data-do=model]"},
+ {"action":"click","selector":"[data-do='pickProvider:1']"},
+ {"action":"click","selector":".levelButton"}
+]

@@ -1,0 +1,17 @@
+[
+ {"action":"click","selector":"[data-do=tools]"},
+ {"action":"click","selector":"[data-do='panel:web']"},
+ {"action":"wait","ms":750},
+ {"action":"click","selector":"[data-do=inspect]"},
+ {"action":"wait","ms":450},
+ {"action":"click","selector":"[data-do=browse]"},
+ {"action":"fill","selector":".annotation input","value":"这个按钮改成浅灰色"},
+ {"action":"wait","ms":700},
+ {"action":"click","selector":"[data-do=addElement]"},
+ {"action":"wait","ms":850},
+ {"action":"click","selector":"[data-do='open:web']"},
+ {"action":"click","selector":"[data-do=addPage]"},
+ {"action":"wait","ms":850},
+ {"action":"fill","selector":".compose textarea","value":"请调整这里"},
+ {"action":"click","selector":"[data-do=send]"}
+]

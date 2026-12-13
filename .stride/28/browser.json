@@ -1,0 +1,6 @@
+[
+ {"action":"click","selector":"[data-do=more]"},
+ {"action":"click","selector":"[data-do=settings]"},
+ {"action":"click","selector":"[data-section=browser]"},
+ {"action":"click","selector":".picker"}
+]

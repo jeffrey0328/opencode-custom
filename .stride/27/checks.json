@@ -1,0 +1,10 @@
+{
+  "task_id":481,
+  "cwd":".",
+  "criteria_ids":[1669,1670,1673,1674],
+  "checks":[
+    {"name":"首轮双端对比稿的交互入口","type":"command","run":"python verify.py","criteria":[1669,1670],"timeout_sec":90},
+    {"name":"三种背景的动作一致，结束后底图一致","type":"command","run":"python check-backgrounds.py","criteria":[1673],"timeout_sec":60},
+    {"name":"定稿与选定的银灰磨砂版一致","type":"command","run":"python check-pearl.py","criteria":[1674],"timeout_sec":60}
+  ]
+}

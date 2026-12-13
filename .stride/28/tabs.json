@@ -1,0 +1,11 @@
+[
+ {"action":"click","selector":"[data-do=tools]"},
+ {"action":"click","selector":"[data-do='panel:web']"},
+ {"action":"click","selector":"[data-do='open:web']"},
+ {"action":"click","selector":"[data-do='tab:chat']"},
+ {"action":"click","selector":".side [data-do='panel:terminal']"},
+ {"action":"click","selector":"[data-do='open:terminal']"},
+ {"action":"click","selector":"[data-do='tab:chat']"},
+ {"action":"click","selector":"[data-do='panel:files']"},
+ {"action":"click","selector":"[data-do='open:files']"}
+]

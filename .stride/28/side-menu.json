@@ -1,0 +1,5 @@
+[
+ {"action":"click","selector":"[data-do=tools]"},
+ {"action":"click","selector":".side [data-do='panel:web']"},
+ {"action":"click","selector":"[data-do=sideAdd]"}
+]

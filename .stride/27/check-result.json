@@ -1,0 +1,55 @@
+{
+  "task_id": 481,
+  "cwd": "D:\\ProductDev\\opencode-custom\\.stride\\27",
+  "summary": {
+    "all_checks_passed": true,
+    "passed_criteria": [
+      1669,
+      1670,
+      1673,
+      1674
+    ],
+    "failed_criteria": [],
+    "uncovered_criteria": [],
+    "unknown_criteria": []
+  },
+  "checks": [
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 19.7,
+      "output_tail": "390 ok\n1366 ok\n2500 ok",
+      "name": "首轮双端对比稿的交互入口",
+      "type": "command",
+      "criteria": [
+        1669,
+        1670
+      ]
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 6.0,
+      "output_tail": "",
+      "name": "三种背景的动作一致，结束后底图一致",
+      "type": "command",
+      "criteria": [
+        1673
+      ]
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 12.1,
+      "output_tail": "",
+      "name": "定稿与选定的银灰磨砂版一致",
+      "type": "command",
+      "criteria": [
+        1674
+      ]
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+[
+  {"action":"click","selector":"[data-step=play]"},
+  {"action":"wait","ms":3000},
+  {"action":"click","selector":".phone .resume"},
+  {"action":"wait","ms":850},
+  {"action":"click","selector":".phone [data-home]"},
+  {"action":"click","selector":"[data-mode=a]"},
+  {"action":"wait","ms":2450},
+  {"action":"click","selector":".desktop .ask"},
+  {"action":"wait","ms":700},
+  {"action":"click","selector":"[data-mode=c]"},
+  {"action":"wait","ms":3000}
+]

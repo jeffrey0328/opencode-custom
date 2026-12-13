@@ -1,0 +1,4 @@
+[
+ {"action":"click","selector":"[data-do='preview:question']"},
+ {"action":"click","selector":".requestOption:nth-child(1)"}
+]
