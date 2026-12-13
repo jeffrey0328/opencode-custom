@@ -15,6 +15,7 @@ import { Button } from "@opencode/ui/button"
 import { Icon } from "@opencode/ui/icon"
 import { useLanguage } from "@/runtime/i18n/language"
 import { appName } from "@/runtime/platform/brand"
+import { BrandSplash } from "@/runtime/platform/brand-splash"
 import icon from "../../../desktop/icons/prod/64x64.png"
 import type { ServerConnection } from "@/runtime/server/registry"
 import { transition, type Mode } from "./machine"
@@ -162,6 +163,7 @@ export function HubGate(props: { children: (servers: ServerConnection.Http[]) =>
 
   return (
     <Hub.Provider value={hub}>
+      <PhoneSplash />
       <Show when={hub.offline()}>
         <div
           role="alert"
@@ -186,6 +188,31 @@ export function HubGate(props: { children: (servers: ServerConnection.Http[]) =>
         {props.children(servers())}
       </Show>
     </Hub.Provider>
+  )
+}
+
+// The gate outlives pairings and server changes. Never wait for the device list to reveal the page.
+function PhoneSplash() {
+  const motion = window.matchMedia("(prefers-reduced-motion: reduce)")
+  const [visible, setVisible] = createSignal(!motion.matches)
+  const dismiss = () => setVisible(false)
+
+  createEffect(() => {
+    if (!visible()) return
+    document.addEventListener("pointerdown", dismiss, true)
+    document.addEventListener("focusin", dismiss)
+    motion.addEventListener("change", dismiss)
+    onCleanup(() => {
+      document.removeEventListener("pointerdown", dismiss, true)
+      document.removeEventListener("focusin", dismiss)
+      motion.removeEventListener("change", dismiss)
+    })
+  })
+
+  return (
+    <Show when={visible()}>
+      <BrandSplash phone onFadeEnd={dismiss} />
+    </Show>
   )
 }
 

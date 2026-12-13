@@ -1,29 +1,60 @@
 import { Splash } from "@opencode/ui/logo"
 import { Wordmark } from "@opencode/ui/wordmark"
-import icon from "../../../icons/prod/128x128.png"
-import { BrandWordmark, type Platform } from "@opencode/app/desktop"
+import { BrandSplash, type Platform } from "@opencode/app/desktop"
 import { onCleanup, onMount, Show } from "solid-js"
+import {
+  selectDrawingPaused,
+  selectFirstLaunchSplash,
+  selectOverlayFading,
+  selectOverlayMounted,
+  selectSplashDeep,
+  type StartupEvent,
+  type StartupState,
+} from "./machine"
 import "./splash.css"
 
 const branded = import.meta.env.VITE_OPENCODE_CHANNEL === "prod"
 
-export function LoadingSplash(props: {
-  deep: boolean
-  firstLaunch: boolean
+type StartupOverlayProps = {
+  state: StartupState
+  dispatch: (event: StartupEvent) => void
   platform: Platform
-  drawingPaused: boolean
-  onDrawStart: () => void
-  onDrawEnd: () => void
-}) {
+}
+
+export function StartupOverlay(props: StartupOverlayProps) {
+  const fading = () => selectOverlayFading(props.state)
+
+  return (
+    <Show when={selectOverlayMounted(props.state)}>
+      <div
+        data-component="startup-overlay"
+        data-tauri-drag-region={fading() ? undefined : true}
+        class="fixed inset-0 z-[100] transition-opacity duration-300 ease-out"
+        classList={{ "pointer-events-none opacity-0": fading() }}
+        onTransitionEnd={(event) => {
+          if (event.target !== event.currentTarget) return
+          props.dispatch({ type: "overlay.transition-ended" })
+        }}
+      >
+        <LoadingSplash {...props} />
+      </div>
+    </Show>
+  )
+}
+
+function LoadingSplash(props: StartupOverlayProps) {
+  const paused = () => selectDrawingPaused(props.state)
+  const drawn = () => props.dispatch({ type: "drawing.ended" })
+
   onMount(() => {
-    if (!props.drawingPaused) return
+    if (!paused()) return
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)")
 
     const start = () => {
       if (document.visibilityState !== "visible" || !document.hasFocus()) return
-      props.onDrawStart()
+      props.dispatch({ type: "drawing.started" })
 
-      if (motion.matches) props.onDrawEnd()
+      if (motion.matches) drawn()
     }
 
     window.addEventListener("focus", start)
@@ -36,6 +67,10 @@ export function LoadingSplash(props: {
       motion.removeEventListener("change", start)
     })
   })
+
+  if (branded) return <BrandSplash paused={paused()} fading={selectOverlayFading(props.state)} onDrawEnd={drawn} />
+
+  const deep = () => selectSplashDeep(props.state)
 
   const titlebarHeight = () => {
     const zoom = props.platform.webviewZoom?.() ?? 1
@@ -50,25 +85,23 @@ export function LoadingSplash(props: {
 
   return (
     <Show
-      when={props.firstLaunch}
+      when={selectFirstLaunchSplash(props.state)}
       fallback={
         <div
           data-component="startup-splash"
           class="h-dvh w-screen flex flex-col items-center justify-center"
           classList={{
-            "bg-v2-background-bg-deep": props.deep,
-            "bg-v2-background-bg-base": !props.deep,
+            "bg-v2-background-bg-deep": deep(),
+            "bg-v2-background-bg-base": !deep(),
           }}
         >
-          <Show when={branded} fallback={<Splash class="w-16 h-20 opacity-50 animate-pulse" />}>
-            <img src={icon} width="64" height="64" alt="" />
-          </Show>
+          <Splash class="w-16 h-20 opacity-50 animate-pulse" />
         </div>
       }
     >
       <div
         data-component="first-launch-splash"
-        data-drawing={props.drawingPaused ? "pending" : "running"}
+        data-drawing={paused() ? "pending" : "running"}
         aria-hidden="true"
         class="h-dvh w-screen bg-v2-background-bg-base"
         style={{
@@ -78,24 +111,18 @@ export function LoadingSplash(props: {
           "padding-inline": "32px",
         }}
         onAnimationEnd={(event) => {
-          if (event.animationName === "first-launch-wordmark-draw" || event.animationName === "first-launch-brand")
-            props.onDrawEnd()
+          if (event.animationName === "first-launch-wordmark-draw") drawn()
         }}
       >
         <div class="relative size-full">
           <div class="absolute inset-x-0 top-[25.375%]">
             <div class="mx-auto w-full max-w-[720px]">
-              <Show when={branded}>
-                <BrandWordmark class="first-launch-brand mx-auto block h-auto w-4/5 text-v2-icon-icon-base opacity-40" />
-              </Show>
-              <Show when={!branded}>
-                <Wordmark
-                  outline
-                  fade={false}
-                  muted={false}
-                  class="mx-auto block h-auto w-4/5 text-v2-icon-icon-faint opacity-50"
-                />
-              </Show>
+              <Wordmark
+                outline
+                fade={false}
+                muted={false}
+                class="mx-auto block h-auto w-4/5 text-v2-icon-icon-faint opacity-50"
+              />
             </div>
           </div>
         </div>

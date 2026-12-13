@@ -1,5 +1,7 @@
 export { AppBaseProviders, AppInterface, preloadRoute } from "./app"
 
+export { BrandSplash } from "./runtime/platform/brand-splash"
+
 export { BrandWordmark } from "./runtime/platform/brand-wordmark"
 
 export { useCommand } from "./shell/commands/command"

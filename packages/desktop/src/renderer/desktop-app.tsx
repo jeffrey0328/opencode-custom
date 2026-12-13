@@ -29,14 +29,9 @@ import { createSidecarResolver, localServerStartupError, sidecarHttp } from "./s
 import { preloadStoredLocale } from "./startup/locale"
 import {
   createStartupState,
-  selectDrawingPaused,
   selectFirstLaunch,
-  selectFirstLaunchSplash,
   selectInterfaceMounted,
-  selectOverlayFading,
-  selectOverlayMounted,
   selectSidecar,
-  selectSplashDeep,
   selectStartupFailure,
   selectStartupLocale,
   selectStartupRevealed,
@@ -44,7 +39,7 @@ import {
   type StartupEffect,
   type StartupEvent,
 } from "./startup/machine"
-import { LoadingSplash } from "./startup/splash"
+import { StartupOverlay } from "./startup/splash"
 import { getLastActiveUrl } from "./window/route-storage"
 import { DesktopMemoryRouter } from "./window/router"
 
@@ -159,26 +154,7 @@ export function DesktopApp(props: { api: ElectronAPI; version: string }) {
         }}
       >
         <DesktopShell />
-        <Show when={selectOverlayMounted(startup.state())}>
-          <div
-            data-component="startup-overlay"
-            class="fixed inset-0 z-[100] transition-opacity duration-300 ease-out"
-            classList={{ "pointer-events-none opacity-0": selectOverlayFading(startup.state()) }}
-            onTransitionEnd={(event) => {
-              if (event.target !== event.currentTarget) return
-              startup.dispatch({ type: "overlay.transition-ended" })
-            }}
-          >
-            <LoadingSplash
-              firstLaunch={selectFirstLaunchSplash(startup.state())}
-              deep={selectSplashDeep(startup.state())}
-              platform={platform}
-              drawingPaused={selectDrawingPaused(startup.state())}
-              onDrawStart={() => startup.dispatch({ type: "drawing.started" })}
-              onDrawEnd={() => startup.dispatch({ type: "drawing.ended" })}
-            />
-          </div>
-        </Show>
+        <StartupOverlay state={startup.state()} dispatch={startup.dispatch} platform={platform} />
       </AppBaseProviders>
     </PlatformProvider>
   )

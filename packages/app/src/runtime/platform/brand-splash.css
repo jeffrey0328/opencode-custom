@@ -1,0 +1,125 @@
+[data-component="brand-splash"] {
+  --brand-ease: cubic-bezier(0.22, 0.75, 0.2, 1);
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #222225;
+  background: linear-gradient(146deg, #fdfdfc 1%, #ededee 47%, #c9cbce 100%);
+  font-family: var(--font-family-sans);
+
+  /* Tile a small grain sample instead of computing turbulence over the entire window. */
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: url("./brand-grain.svg");
+    opacity: 0.095;
+    mix-blend-mode: multiply;
+  }
+
+  .brand-lockup {
+    display: flex;
+    align-items: center;
+    gap: 21px;
+    margin-block-start: -80px;
+    font-size: 38px;
+    line-height: 1.3;
+    letter-spacing: -0.02em;
+  }
+
+  svg {
+    width: 122px;
+    height: 122px;
+    overflow: visible;
+    filter: drop-shadow(3px 7px 5px #28272829);
+  }
+
+  b {
+    font-weight: 640;
+  }
+
+  span {
+    display: block;
+    margin-block-start: 5px;
+    font-weight: 500;
+    font-size: 0.46em;
+    letter-spacing: 0.04em;
+  }
+
+  &[data-phone="true"] {
+    position: fixed;
+    z-index: 40;
+    pointer-events: none;
+    opacity: 0;
+
+    .brand-lockup {
+      flex-direction: column;
+      gap: 16px;
+      margin-block-start: max(-132px, 200px - 100dvh);
+      font-size: 28px;
+      text-align: center;
+    }
+
+    svg {
+      width: 103px;
+      height: 103px;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    --name-delay: 230ms;
+    --name-duration: 480ms;
+    --brand-draw: calc(var(--name-delay) + var(--name-duration));
+
+    g > g {
+      --offset: -14px, -30px;
+      animation: bean-join 680ms var(--brand-ease) both;
+    }
+
+    g > g:last-child {
+      --offset: 14px, 30px;
+    }
+
+    b {
+      --offset: 0, 8px;
+      animation: bean-join var(--name-duration) var(--brand-ease) var(--name-delay) both;
+    }
+
+    &[data-paused="true"] :is(g > g, b) {
+      animation-play-state: paused;
+    }
+
+    &[data-fading="true"] .brand-lockup {
+      animation: bean-lift 410ms var(--brand-ease) both;
+    }
+
+    &[data-phone="true"] {
+      animation: bean-reveal 720ms var(--brand-ease) var(--brand-draw) both;
+
+      .brand-lockup {
+        animation: bean-lift 410ms var(--brand-ease) var(--brand-draw) both;
+      }
+    }
+  }
+}
+
+@keyframes bean-reveal {
+  from {
+    opacity: 1;
+  }
+}
+
+@keyframes bean-join {
+  from {
+    transform: translate(var(--offset));
+    opacity: 0;
+  }
+}
+
+@keyframes bean-lift {
+  to {
+    transform: translateY(-32px);
+    opacity: 0;
+  }
+}
