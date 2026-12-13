@@ -1,0 +1,200 @@
+[data-new-desktop] [data-component="dock-prompt"] {
+  max-height: 55dvh;
+}
+
+[data-new-desktop][data-requests="both"] [data-component="dock-prompt"] {
+  max-height: 30dvh;
+}
+
+/* Leave room for both request headers while the preserved draft is inactive. */
+[data-new-desktop][data-requests="both"] > [inert] [data-slot="composer-content"] {
+  max-height: 80px;
+  overflow-y: auto;
+}
+
+[data-new-desktop] [data-component="dock-prompt"][data-kind="permission"] {
+  max-height: 55dvh;
+  border-radius: 20px;
+  border: 1px solid var(--v2-border-border-base);
+  box-shadow: var(--v2-elevation-raised);
+
+  [data-slot="permission-body"] {
+    gap: 8px;
+    padding: 12px 20px 0;
+  }
+
+  [data-slot="permission-content"] {
+    min-height: 0;
+  }
+
+  [data-slot="permission-new-header"] {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 24px;
+    font-size: 13px;
+    color: var(--v2-text-text-muted);
+
+    > span {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    strong,
+    [data-slot="icon-svg"] {
+      color: var(--icon-warning-base);
+    }
+
+    button {
+      margin-inline-start: auto;
+      border-radius: 4px;
+      padding: 4px;
+      flex: none;
+    }
+
+    button:focus-visible {
+      outline: 2px solid var(--v2-border-border-focus);
+      outline-offset: -2px;
+    }
+  }
+
+  [data-slot="permission-new-content"] {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+    min-height: 0;
+    flex: 1;
+    padding-bottom: 4px;
+    overflow-y: auto;
+  }
+
+  [data-slot="permission-new-scope"] {
+    font-size: 13px;
+    line-height: var(--line-height-base);
+    color: var(--v2-text-text-muted);
+    overflow-wrap: anywhere;
+    min-width: 0;
+  }
+
+  [data-slot="permission-new-title"] {
+    font-size: 15px;
+    line-height: var(--line-height-base);
+    color: var(--v2-text-text-base);
+    overflow-wrap: anywhere;
+  }
+
+  [data-slot="permission-new-detail"] {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: var(--v2-background-bg-layer-01);
+    font-size: 13px;
+    line-height: var(--line-height-base);
+    overflow-wrap: anywhere;
+
+    > div {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      column-gap: 8px;
+    }
+
+    > div > span {
+      color: var(--v2-text-text-muted);
+    }
+
+    > div > div {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+  }
+
+  [data-slot="permission-new-options"] {
+    display: flex;
+    flex-direction: column;
+
+    button {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 36px;
+      text-align: start;
+      border-radius: 6px;
+      flex: none;
+    }
+
+    button:focus-visible {
+      outline: 2px solid var(--v2-border-border-focus);
+      outline-offset: -2px;
+    }
+  }
+
+  [data-slot="permission-new-choice"] {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0 12px;
+    min-width: 0;
+  }
+
+  [data-slot="permission-new-radio"] {
+    width: 16px;
+    height: 16px;
+    border: 1px solid var(--v2-border-border-strong);
+    border-radius: 50%;
+    flex: none;
+  }
+
+  [data-slot="permission-new-radio"][data-picked="true"] {
+    border: 5px solid var(--v2-text-text-base);
+  }
+
+  [data-slot="permission-footer"] {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0 20px;
+    padding: 8px 0 12px;
+    border-top: 1px solid var(--v2-border-border-base);
+    background: transparent;
+    box-shadow: none;
+    font-size: 13px;
+    color: var(--v2-text-text-muted);
+
+    button {
+      min-width: 84px;
+      min-height: 34px;
+    }
+  }
+
+  [data-slot="permission-footer"]:empty {
+    display: none;
+  }
+}
+
+[data-new-desktop][data-requests="both"] [data-component="dock-prompt"][data-kind="permission"] {
+  max-height: 30dvh;
+
+  [data-slot="permission-new-options"] {
+    flex-direction: row;
+    flex-wrap: wrap;
+    column-gap: 12px;
+  }
+}
+
+[data-new-desktop]
+  [data-component="dock-prompt"][data-kind="permission"]:has(
+    [data-slot="permission-new-header"] button[aria-expanded="false"]
+  ) {
+  [data-slot="permission-body"] {
+    padding-bottom: 12px;
+  }
+}

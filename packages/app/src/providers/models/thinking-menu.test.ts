@@ -20,6 +20,7 @@ describe("thinking menu", () => {
       { type: "level", value: "max" },
     ])
     expect(thinkingMenu([], undefined)).toEqual([])
+    expect(thinkingMenu(["none"], undefined)).toEqual([])
   })
 
   test("chooses medium or the lower middle level", () => {

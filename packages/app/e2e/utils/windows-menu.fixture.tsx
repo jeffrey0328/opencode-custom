@@ -14,6 +14,7 @@ export function mount(input: {
   os?: "macos" | "linux"
   openApps?: boolean
   holdOpen?: boolean
+  dictation?: "success" | "failure" | "pending"
 }) {
   const root = document.getElementById("root")
 
@@ -26,9 +27,11 @@ export function mount(input: {
       actions: string[]
       opened: { path: string; app?: string }[]
       trafficLights?: { x: number; y: number }
+      recordings: number[]
     }>({
       actions: [],
       opened: [],
+      recordings: [],
     })
 
     const unused = async () => {
@@ -67,6 +70,18 @@ export function mount(input: {
       setTrafficLightsPosition: async (position) => void setStore("trafficLights", { x: position.x, y: position.y }),
     }
 
+    if (input.dictation) {
+      platform.transcribeVoice = async (pcm) => {
+        setStore("recordings", (recordings) => [...recordings, pcm.length])
+
+        if (input.dictation === "failure") throw new Error("Recognition failed")
+
+        if (input.dictation === "pending") return new Promise<string>(() => undefined)
+
+        return "Recognized speech"
+      }
+    }
+
     if (input.openApps) {
       platform.checkAppExists = async (app) => app === "Visual Studio Code" || app === "code"
       platform.openPath = (path, app) => {
@@ -87,6 +102,9 @@ export function mount(input: {
           </output>
           <output aria-label="Traffic lights" class="sr-only">
             {JSON.stringify(store.trafficLights ?? null)}
+          </output>
+          <output aria-label="Dictation recordings" class="sr-only">
+            {JSON.stringify(store.recordings)}
           </output>
           <AppInterface
             servers={[{ type: "sidecar", variant: "base", displayName: "Local Server", http: { url: input.server } }]}

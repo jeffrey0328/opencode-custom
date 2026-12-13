@@ -8,11 +8,63 @@ import { Transferable } from "effect/workers"
 import { omitUndefined } from "../shared/ipc-transport"
 import { EventRpcs, MenuCommandTriggered } from "../shared/ipc-rpc/events"
 import { FilesOpenFilePicker } from "../shared/ipc-rpc/files"
+import { WindowTranscribeVoice } from "../shared/ipc-rpc/window"
 import { emitIpcEvent } from "./ipc-events"
 import { eventHandlers } from "./ipc-handlers/events"
 import { IpcPortHandoff, IpcServerProtocolLive } from "./ipc-transport"
 
 describe("desktop RPC transport", () => {
+  test("validates voice audio sent in renderer messages", async () => {
+    const received: Uint8Array[] = []
+    const rpcs = RpcGroup.make(WindowTranscribeVoice)
+
+    const handlers = rpcs.toLayer({
+      WindowTranscribeVoice: ({ pcm }) =>
+        Effect.sync(() => {
+          received.push(pcm)
+
+          return pcm.some((byte) => byte !== 0) ? "识别文字" : ""
+        }),
+    })
+
+    const live = RpcServer.layer(rpcs).pipe(Layer.provide(handlers), Layer.provideMerge(IpcServerProtocolLive))
+    const runtime = ManagedRuntime.make(live)
+    const handoff = await runtime.runPromise(IpcPortHandoff)
+    const channel = new MessageChannel()
+    handoff.bind(sender(1), serverPort(channel.port1))
+
+    try {
+      const audio = new Uint8Array([1, 128, 255, 127])
+      expect((await call(channel.port2, 0, "WindowTranscribeVoice", { pcm: audio })).exit).toEqual(success("识别文字"))
+      expect(received[0]).toEqual(audio)
+      expect(received[0]).toBeInstanceOf(Uint8Array)
+      expect((await call(channel.port2, 1, "WindowTranscribeVoice", { pcm: new Uint8Array(32000) })).exit).toEqual(
+        success(""),
+      )
+      expect(received[1]).toEqual(new Uint8Array(32000))
+      const maximum = new Uint8Array(181 * 16000 * 2)
+      maximum[maximum.length - 1] = 1
+      expect((await call(channel.port2, 2, "WindowTranscribeVoice", { pcm: maximum })).exit).toEqual(
+        success("识别文字"),
+      )
+      expect(received[2]).toEqual(maximum)
+
+      const invalid = [{}, { pcm: [1, 2] }, { pcm: "audio" }, { pcm: new Uint8Array(1) }, {
+        pcm: new Uint8Array(181 * 16000 * 2 + 2),
+      }]
+
+      for (const [index, payload] of invalid.entries()) {
+        const response = await call(channel.port2, index + 3, "WindowTranscribeVoice", payload)
+        expect(response.exit._tag).toBe("Failure")
+      }
+
+      expect(received).toHaveLength(3)
+    } finally {
+      channel.port2.close()
+      await runtime.dispose()
+    }
+  })
+
   test("decodes renderer payloads whose optional fields are undefined", async () => {
     let received: unknown
     const rpcs = RpcGroup.make(FilesOpenFilePicker)

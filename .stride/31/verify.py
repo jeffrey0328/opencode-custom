@@ -1,0 +1,36 @@
+"""Inspect the real desktop conversation and exercise one isolated permission response."""
+from urllib.parse import urlencode
+from playwright.sync_api import sync_playwright, expect
+
+server = "http://127.0.0.1:4363"
+with sync_playwright() as p:
+    browser = p.chromium.launch(channel="msedge")
+    page = browser.new_page(viewport={"width": 1280, "height": 900}, service_workers="block")
+    page.on("pageerror", lambda error: print("PAGE ERROR", error))
+    page.on("request", lambda request: print("REQUEST", request.method, request.url) if "/api/" in request.url else None)
+    page.goto(server + "/e2e/utils/windows-menu.html?" + urlencode({"server": server}))
+    page.locator("#vertical-tabs-sidebar").get_by_role("button", name="手机和电脑的启动画面", exact=True).click()
+    question = page.locator('[data-component="dock-prompt"][data-kind="question"]')
+    permission = page.locator('[data-component="dock-prompt"][data-kind="permission"]')
+    editor = page.locator('[data-component="composer-editor"]')
+    expect(editor).to_have_attribute("contenteditable", "false", timeout=30000)
+    assert editor.evaluate("el => !!el.closest('[inert]')")
+    print(page.locator("body").aria_snapshot())
+    expect(question).to_be_visible()
+    expect(permission).to_be_visible()
+    expect(page.get_by_text("两半黑豆沿斜线合拢", exact=False)).to_be_visible()
+    print("Both cards and the assistant reply are visible in the same session.")
+    question.get_by_role("option", name="手机和电脑一起看 对比两端节奏", exact=True).click()
+    permission.get_by_role("radio", name="允许一次", exact=True).click()
+    permission.get_by_role("button", name="确认", exact=True).click()
+    expect(permission).to_have_count(0)
+    expect(question.get_by_role("option", name="手机和电脑一起看 对比两端节奏", exact=True)).to_have_attribute("aria-selected", "true")
+    question.get_by_role("button", name="下一步", exact=True).click()
+    question.get_by_role("option", name="黑豆标志", exact=True).click()
+    question.get_by_role("textbox", name="输入你自己的答案…", exact=True).fill("展示渐变")
+    question.get_by_role("button", name="提交", exact=True).click()
+    expect(question).to_have_count(0)
+    expect(editor).to_have_attribute("contenteditable", "true")
+    print("Permission and form replies each clear only their own card.")
+    print("COMPOSER", page.locator("main").aria_snapshot())
+    browser.close()

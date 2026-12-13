@@ -12,6 +12,8 @@ import { promptLength } from "./prompt-parts"
 import { SessionPreview } from "@/session/lab-model"
 import { Skill } from "@opencode/schema/skill"
 import { resolveSessionComposerSelection } from "@/session/composer/selection"
+import { PlatformProvider, usePlatform } from "@/runtime/platform/platform"
+import { SettingsProvider } from "@/settings/model"
 
 const pixel = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=="
 
@@ -393,6 +395,27 @@ type FlowArgs = {
   alternate: "none" | "queue" | "steer"
   many: boolean
   badge?: ModelBadge
+  windowsDesktop: boolean
+}
+
+function FlowEnvironment(props: { windowsDesktop: boolean; children: JSX.Element }) {
+  const platform = usePlatform()
+
+  return (
+    <Show when={props.windowsDesktop} fallback={props.children}>
+      <PlatformProvider
+        value={{
+          ...platform,
+          platform: "desktop",
+          os: "windows",
+          windowID: "composer-lab",
+          openDirectoryPickerDialog: async () => null,
+        }}
+      >
+        <SettingsProvider>{props.children}</SettingsProvider>
+      </PlatformProvider>
+    </Show>
+  )
 }
 
 export default {
@@ -409,12 +432,17 @@ export default {
     suggestions: "none",
     alternate: "none",
     many: false,
+    windowsDesktop: false,
   },
   argTypes: {
     suggestions: { control: "select", options: ["none", "command", "context"] },
     alternate: { control: "select", options: ["none", "queue", "steer"] },
   },
-  render: (args: FlowArgs) => <ComposerLab {...args} />,
+  render: (args: FlowArgs) => (
+    <FlowEnvironment windowsDesktop={args.windowsDesktop}>
+      <ComposerLab {...args} />
+    </FlowEnvironment>
+  ),
 }
 
 export const EmptyDraft = {}
@@ -580,9 +608,11 @@ export const NarrowLayout = {
 export const ToolbarOverflow = {
   args: { alternate: "queue", working: true, prompt: text("Keep all controls reachable when the toolbar overflows") },
   render: (args: FlowArgs) => (
-    <div class="w-[min(420px,calc(100vw-80px))]">
-      <ComposerLab {...args} longLabels />
-    </div>
+    <FlowEnvironment windowsDesktop={args.windowsDesktop}>
+      <div class="w-[min(420px,calc(100vw-80px))]">
+        <ComposerLab {...args} longLabels />
+      </div>
+    </FlowEnvironment>
   ),
 }
 

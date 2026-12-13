@@ -16,6 +16,7 @@
         os: os === "macos" || os === "linux" ? os : undefined,
         openApps: params.get("openApps") === "1",
         holdOpen: params.get("holdOpen") === "1",
+        dictation: ["success", "failure", "pending"].includes(params.get("dictation")) ? params.get("dictation") : undefined,
       })
     </script>
   </body>

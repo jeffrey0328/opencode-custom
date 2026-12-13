@@ -215,9 +215,14 @@ function ModelDrawer(props: {
   const enabled = () => (nativeThinkingToggle() ? thinking() !== "none" : thinking() !== undefined)
 
   const toggleThinking = () => {
-    const next = enabled() ? undefined : defaultThinkingVariant(variants())
+    const model = selectedModel()
+    const last = model && selection.variant.last?.({ providerID: model.provider.id, modelID: model.id })
+    const next = enabled() ? undefined : last && variants().includes(last) ? last : defaultThinkingVariant(variants())
 
-    selection.variant.set(nativeThinkingToggle() && next === undefined ? "none" : next)
+    selection.variant.set(
+      nativeThinkingToggle() && next === undefined ? "none" : next,
+      enabled() ? thinking() ?? defaultThinkingVariant(variants()) : undefined,
+    )
   }
 
   const dispatch = (event: ModelDrawerEvent) => {
@@ -476,13 +481,14 @@ function createModelSelectorController(input: {
         if (variant !== undefined) model.variant.set(variant ?? undefined)
       })
     },
-    setVariant: (item: ModelItem, variant: string) => {
+    setVariant: (item: ModelItem, variant: string, last?: string) => {
       batch(() => {
         if (current() !== item) model.set({ modelID: item.id, providerID: item.provider.id }, { recent: true })
-        model.variant.set(variant)
+        model.variant.set(variant, last)
       })
     },
     variant: (item: ModelItem) => model.variant.current({ providerID: item.provider.id, modelID: item.id }),
+    lastVariant: (item: ModelItem) => model.variant.last?.({ providerID: item.provider.id, modelID: item.id }),
   }
 }
 
@@ -710,7 +716,6 @@ function ModelPickerDialog(props: {
   const expanded = (section: string) => !section || !collapsed[section]
   const [flyout, setFlyout] = createSignal(createDialogFlyoutState())
   const [flyoutEl, setFlyoutEl] = createSignal<HTMLDivElement>()
-  const remembered = new Map<string, string>()
 
   let list: SearchListHandle<PickerRow> | undefined
   let flyoutRef: HTMLDivElement | undefined
@@ -752,7 +757,7 @@ function ModelPickerDialog(props: {
 
     const item = id ? rowItem(id) : undefined
 
-    return item && Object.keys(item.variants ?? {}).length > 0 ? item : undefined
+    return item && menuOptions(item).length > 0 ? item : undefined
   }
 
   const menu = createMemo(() => selectFlyoutMenu(flyout()))
@@ -789,15 +794,14 @@ function ModelPickerDialog(props: {
     const current = controller.variant(item)
 
     if (current !== "none") {
-      const previous = current ?? defaultThinkingVariant(Object.keys(item.variants ?? {}))
-
-      if (previous) remembered.set(modelKey(item), previous)
-      controller.setVariant(item, "none")
+      controller.setVariant(item, "none", current ?? defaultThinkingVariant(Object.keys(item.variants ?? {})))
 
       return
     }
 
-    const next = remembered.get(modelKey(item)) ?? defaultThinkingVariant(Object.keys(item.variants ?? {}))
+    const variants = Object.keys(item.variants ?? {})
+    const last = controller.lastVariant(item)
+    const next = last && last !== "none" && variants.includes(last) ? last : defaultThinkingVariant(variants)
 
     if (next) controller.setVariant(item, next)
   }
@@ -1338,7 +1342,7 @@ function ModelPickerDialog(props: {
             </span>
           )}
         </Show>
-        <Show when={active() && Object.keys(item().variants ?? {}).length > 0}>
+        <Show when={active() && menuOptions(item()).length > 0}>
           <span data-slot="model-dialog-variant">
             <span class="truncate capitalize">
               {variantLabel(item())}

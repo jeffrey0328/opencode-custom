@@ -45,6 +45,7 @@ export function createDesktopPlatform(api: ElectronAPI, windowState: DesktopWind
     setZoomLevel,
     windowFullscreen,
     requestMicrophone: () => api.requestMicrophone(),
+    transcribeVoice: os === "windows" ? (pcm) => api.transcribeVoice(pcm) : undefined,
     setVoiceCallActive: (active) => api.setVoiceCallActive(active),
     setTrafficLightsPosition: (position) => api.setTrafficLightsPosition(position),
     getPinchZoomEnabled: () => api.getPinchZoomEnabled(),

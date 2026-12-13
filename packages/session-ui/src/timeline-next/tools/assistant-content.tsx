@@ -1,5 +1,5 @@
 import type { SessionMessageAssistant } from "@opencode/client/promise"
-import { Match, Switch } from "solid-js"
+import { Match, Switch, type JSX } from "solid-js"
 import { AssistantTextContent } from "../../message/message-content"
 import {
   currentToolError,
@@ -32,6 +32,7 @@ export function AssistantContent(props: {
   onToolOpenChange?: (open: boolean) => void
   onContentRendered?: () => void
   flattenCodeMode?: boolean
+  mark?: () => JSX.Element
 }) {
   return (
     <Switch>
@@ -47,6 +48,7 @@ export function AssistantContent(props: {
             turnTokensPerSecond={props.turnTokensPerSecond}
             sources={props.sources}
             onOpenSources={props.onOpenSources}
+            mark={props.mark}
           />
         )}
       </Match>

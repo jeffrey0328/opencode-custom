@@ -1074,6 +1074,7 @@ export function AssistantTextContent(props: {
   /** The finished turn's web searches and fetches, shown as a chip in its footer. */
   sources?: TurnSources
   onOpenSources?: () => void
+  mark?: () => JSX.Element
 }) {
   const data = useData()
   const i18n = useI18n()
@@ -1141,6 +1142,13 @@ export function AssistantTextContent(props: {
   return (
     <Show when={props.text}>
       <div data-component="text-part" data-timeline-part-id={props.id}>
+        <Show when={props.mark} keyed>
+          {(mark) => (
+            <span data-slot="text-part-mark" aria-hidden="true">
+              {mark()}
+            </span>
+          )}
+        </Show>
         <div data-slot="text-part-body">
           <PacedMarkdown text={props.text} cacheKey={props.id} streaming={props.message.time.completed === undefined} />
         </div>

@@ -6,7 +6,9 @@ import { createStore } from "solid-js/store"
 import { createEffect, createMemo, createSignal, For, Show, onCleanup, onMount } from "solid-js"
 import { useLanguage } from "@/runtime/i18n/language"
 import { phoneHub } from "@/runtime/platform/phone-hub"
+import { usePlatform } from "@/runtime/platform/platform"
 import { relayDictation } from "./relay"
+import { localDictation } from "./local"
 import { transcript, speechErrorMessageKey, transitionVoice, voiceCapture, voiceText, type VoiceState } from "./machine"
 import "./phone-voice.css"
 
@@ -45,6 +47,9 @@ type SpeechWindow = Window & {
 
 export function PhoneVoice(props: PhoneVoiceProps) {
   const language = useLanguage()
+  const platform = usePlatform()
+  const local = platform.platform === "desktop" && platform.os === "windows"
+
   const [state, setState] = createSignal<VoiceState>({ status: "idle" })
   const status = createMemo(() => state().status)
   const capture = createMemo(() => voiceCapture(state()))
@@ -97,6 +102,26 @@ export function PhoneVoice(props: PhoneVoiceProps) {
 
   function start() {
     dispatch({ type: "connect" })
+
+    if (local) {
+      if (!platform.transcribeVoice || !navigator.mediaDevices?.getUserMedia || !window.AudioContext)
+        return failed("audio-capture")
+
+      try {
+        recognition = localDictation(platform.transcribeVoice, {
+          ready: () => dispatch({ type: "started" }),
+          result: (text) => {
+            dispatch({ type: "result", tokens: [], interim: text })
+            complete()
+          },
+          error: failed,
+        })
+      } catch {
+        failed("audio-capture")
+      }
+
+      return
+    }
 
     if (phoneHub) {
       if (!navigator.mediaDevices?.getUserMedia || !window.AudioContext) return failed("audio-capture")
@@ -190,13 +215,13 @@ export function PhoneVoice(props: PhoneVoiceProps) {
     const phase = status()
 
     if (phase === "connecting" || phase === "listening" || phase === "finishing") {
-      const duration = { connecting: 12_000, listening: 180_000, finishing: 5_000 }
+      const duration = { connecting: 12_000, listening: 180_000, finishing: local ? 50_000 : 5_000 }
 
       const timer = setTimeout(() => {
-        if (phase === "connecting") return failed("network")
+        if (phase === "connecting") return failed(local ? "generic" : "network")
 
         if (phase === "listening") return finish()
-        failed("network")
+        failed(local ? "generic" : "network")
       }, duration[phase])
 
       onCleanup(() => clearTimeout(timer))

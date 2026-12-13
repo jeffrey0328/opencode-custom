@@ -6,6 +6,15 @@ class PhoneMicrophone extends AudioWorkletProcessor {
   phase = 0
   sum = 0
   count = 0
+  constructor() {
+    super()
+    this.port.onmessage = (event) => {
+      if (event.data !== "flush") return
+      if (this.index) this.port.postMessage(this.samples.slice(0, this.index))
+      this.index = 0
+      this.port.postMessage("flushed")
+    }
+  }
 
   process(inputs) {
     const channel = inputs[0]?.[0]

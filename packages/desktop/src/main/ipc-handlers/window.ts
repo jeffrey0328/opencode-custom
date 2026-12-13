@@ -19,6 +19,7 @@ import { storedZoomLevel } from "../windows/defaults"
 import { requestAttention } from "../windows/attention"
 import { focusWindow, showWindow } from "../windows/focus"
 import { sender } from "./context"
+import { transcribeVoice } from "../voice"
 
 export const windowHandlers = WindowRpcs.toLayer(
   Effect.gen(function* () {
@@ -32,6 +33,7 @@ export const windowHandlers = WindowRpcs.toLayer(
         Effect.promise(() =>
           process.platform === "darwin" ? systemPreferences.askForMediaAccess("microphone") : Promise.resolve(true),
         ),
+      WindowTranscribeVoice: ({ pcm }) => Effect.tryPromise(() => transcribeVoice(pcm)).pipe(Effect.orDie),
       WindowSetVoiceCallActive: ({ active }, context) =>
         Effect.sync(() => {
           sender(handoff, context).setBackgroundThrottling(!active)

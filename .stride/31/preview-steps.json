@@ -1,0 +1,8 @@
+[
+  {"action":"wait_for","selector":"#vertical-tabs-sidebar button:has-text('手机和电脑的启动画面')"},
+  {"action":"click","selector":"#vertical-tabs-sidebar button:has-text('手机和电脑的启动画面')"},
+  {"action":"wait_for","selector":"[data-component='dock-prompt'][data-kind='question']"},
+  {"action":"wait_for","selector":"[data-component='dock-prompt'][data-kind='permission']"},
+  {"action":"wait_for","selector":"text=两半黑豆沿斜线合拢"},
+  {"action":"wait","ms":1000}
+]

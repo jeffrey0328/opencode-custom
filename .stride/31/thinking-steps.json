@@ -1,0 +1,19 @@
+[
+  {"action":"click","selector":"#vertical-tabs-sidebar button:has-text('手机和电脑的启动画面')"},
+  {"action":"wait_for","selector":"[data-action='composer-model']"},
+  {"action":"click","selector":"[data-action='composer-model']"},
+  {"action":"click","selector":"[role=option]:has-text('示例供应商')"},
+  {"action":"right_click","selector":"[role=option]:has-text('示例模型')"},
+  {"action":"wait_for","selector":"[role=menuitemradio]:has-text('high')"},
+  {"action":"wait","ms":1300},
+  {"action":"click","selector":"[role=menuitemradio]:has-text('high')"},
+  {"action":"click","selector":"[data-action='composer-model']"},
+  {"action":"click","selector":"[role=option]:has-text('示例供应商')"},
+  {"action":"right_click","selector":"[role=option]:has-text('示例模型')"},
+  {"action":"wait_for","selector":"[role=menuitemradio][aria-checked='true']:has-text('high')"},
+  {"action":"wait","ms":1500},
+  {"action":"press","selector":"[role=menuitemradio]:has-text('high')","key":"Escape"},
+  {"action":"click","selector":"[role=option]:has-text('另一家供应商')"},
+  {"action":"click","selector":"[role=option]:has-text('简洁模型')"},
+  {"action":"wait","ms":1500}
+]

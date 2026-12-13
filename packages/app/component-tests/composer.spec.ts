@@ -351,7 +351,7 @@ for (const direction of ["ltr", "rtl"]) {
   for (const alternate of ["none", "queue", "steer"]) {
     test(`scrolls overflowing controls beside fixed ${alternate} actions in ${direction}`, async ({ mount, page }) => {
       const component = await mount("opencode-composer-flow--toolbar-overflow", {
-        args: { alternate },
+        args: { alternate, windowsDesktop: true },
         globals: { direction },
       })
 
@@ -828,7 +828,7 @@ test.describe("mobile variant drawer", () => {
   // the page dismisses it.
   for (const moment of ["before", "as"] as const) {
     test(`closes and restores focus when dismissed ${moment} it starts opening`, async ({ mount, page }) => {
-      const component = await mount("opencode-composer-flow--model-and-variant")
+      const component = await mount("opencode-composer-flow--model-and-variant", { args: { windowsDesktop: true } })
       const variant = component.getByRole("button", { name: "Choose model variant" })
       const drawer = page.getByRole("dialog", { name: "Choose model variant", exact: true })
       const high = drawer.getByRole("button", { name: "high", exact: true })

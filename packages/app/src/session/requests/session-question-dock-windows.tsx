@@ -1,0 +1,282 @@
+import { createEffect, createMemo, For, Show } from "solid-js"
+import { createStore } from "solid-js/store"
+import type { FormInfo } from "@opencode/client/promise"
+import { DockPrompt } from "@opencode/session-ui/dock-prompt"
+import { Markdown } from "@opencode/session-ui/markdown"
+import { Button } from "@opencode/ui/button"
+import { Icon } from "@opencode/ui/icon"
+import { IconButton } from "@opencode/ui/icon-button"
+import { useLanguage } from "@/runtime/i18n/language"
+import { useServerSDK } from "@/runtime/server/client"
+import { useSettings } from "@/settings/model"
+import { createQuestionDock } from "./question-controller"
+import { questionProblem, type QuestionProblem } from "./question-machine"
+import { questionEnter } from "./question-keys"
+import { fitCustomAnswer } from "./question-submit"
+import "./session-question-dock-windows.css"
+
+export function SessionQuestionDockWindows(props: { request: FormInfo; onSubmit: () => void }) {
+  const language = useLanguage()
+  const sdk = useServerSDK()
+  const settings = useSettings()
+  const form = createQuestionDock({ sdk, language, request: () => props.request, onSubmit: props.onSubmit })
+  const [store, setStore] = createStore<{ minimized: boolean; checked?: number }>({ minimized: false })
+  const question = createMemo(() => form.questions()[form.tab()])
+  let content: HTMLDivElement | undefined
+  let customInput: HTMLTextAreaElement | undefined
+
+  createEffect(() => {
+    form.tab()
+
+    if (content) content.scrollTop = 0
+  })
+
+  createEffect(() => {
+    form.draft(form.tab()).customText
+    queueMicrotask(() => {
+      if (customInput?.isConnected) fitCustomAnswer(customInput)
+    })
+  })
+
+  const problem = createMemo(() => {
+    const item = question()
+
+    if (!item || store.checked !== form.tab()) return
+
+    return questionProblem(item, form.draft(form.tab()))
+  })
+
+  const problemText = (issue: QuestionProblem) => {
+    if (issue.type === "required") return language.t("session.question.problem.required")
+
+    return language.plural(
+      issue.type === "min" ? "session.question.problem.min" : "session.question.problem.max",
+      issue.count,
+    )
+  }
+
+  const offline = () => sdk.connection.status() !== "connected"
+  const disabled = () => form.busy() || offline()
+  const last = () => form.tab() >= form.questions().length - 1
+  const submitKey = () => (settings.general.questionComposer() ? "enter" : settings.general.questionSubmitKey())
+
+  const next = () => {
+    if (disabled()) return
+
+    const item = question()
+
+    if (item && questionProblem(item, form.draft(form.tab()))) return setStore("checked", form.tab())
+
+    if (!last()) return form.selectTab(form.tab() + 1)
+
+    const first = form.questions().findIndex((spec, index) => questionProblem(spec, form.draft(index)))
+
+    if (first >= 0) {
+      form.selectTab(first)
+
+      return setStore("checked", first)
+    }
+
+    form.reply()
+  }
+
+  return (
+    <div data-component="session-question-dock" data-variant="windows" data-minimized={store.minimized || undefined}>
+      <DockPrompt
+        kind="question"
+        header={
+          <div data-slot="question-header-top">
+            <div data-slot="question-header-title">
+              <Icon name="help" size="normal" />
+              <span>
+                {language.t("session.question.progress", { current: form.tab() + 1, total: form.questions().length })}
+              </span>
+              <Show when={question()?.options.length}>
+                <span data-slot="question-type">
+                  {language.t(question()?.multiple ? "session.question.multiple" : "session.question.single")}
+                </span>
+              </Show>
+            </div>
+            <IconButton
+              icon={<Icon name="chevron-down" size="normal" />}
+              variant="ghost"
+              size="normal"
+              style={{ transform: store.minimized ? "rotate(180deg)" : undefined }}
+              aria-expanded={!store.minimized}
+              aria-label={language.t(store.minimized ? "session.question.restore" : "session.question.minimize")}
+              onClick={() => setStore("minimized", !store.minimized)}
+            />
+          </div>
+        }
+        footer={
+          <Show when={!store.minimized}>
+            <Button variant="ghost" size="normal" disabled={disabled()} onClick={form.dismiss}>
+              {language.t("provider.connect.form.skip")}
+            </Button>
+            <div data-slot="question-footer-actions">
+              <Show when={form.tab() > 0}>
+                <Button
+                  variant="ghost"
+                  size="normal"
+                  disabled={form.busy()}
+                  onClick={() => form.selectTab(form.tab() - 1)}
+                >
+                  {language.t("ui.common.back")}
+                </Button>
+              </Show>
+              <Button
+                data-slot="windows-question-advance"
+                variant="contrast"
+                size="normal"
+                disabled={disabled()}
+                onClick={next}
+              >
+                {language.t(last() ? "ui.common.submit" : "ui.common.next")}
+              </Button>
+            </div>
+          </Show>
+        }
+      >
+        <Show when={!store.minimized}>
+          <div ref={(el) => (content = el)} data-slot="windows-question-content" data-scrollable>
+            <div data-slot="question-text">
+              <Markdown text={question()?.question ?? ""} />
+            </div>
+            <Show when={problem()}>
+              {(issue) => (
+                <div data-slot="question-problem" role="status">
+                  {problemText(issue())}
+                </div>
+              )}
+            </Show>
+            <Show when={question()?.options.length}>
+              <div
+                role="listbox"
+                aria-label={question()?.question}
+                aria-multiselectable={question()?.multiple || undefined}
+                onKeyDown={(event) => {
+                  if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return
+
+                  if (!(event.target instanceof HTMLButtonElement)) return
+
+                  const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="option"]'))
+                  const index = buttons.indexOf(event.target)
+
+                  if (
+                    !event.altKey &&
+                    !event.ctrlKey &&
+                    !event.metaKey &&
+                    ["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)
+                  ) {
+                    event.preventDefault()
+
+                    const endpoints = { Home: 0, End: buttons.length - 1 }
+                    const target = Object.entries(endpoints).find(([key]) => key === event.key)?.[1]
+
+                    const button =
+                      buttons[
+                        target ?? (index + (event.key === "ArrowDown" ? 1 : -1) + buttons.length) % buttons.length
+                      ]
+
+                    if (!button || !content) return
+                    button.focus({ preventScroll: true })
+
+                    const row = button.getBoundingClientRect()
+                    const bounds = content.getBoundingClientRect()
+
+                    if (row.top < bounds.top) content.scrollTop += row.top - bounds.top
+
+                    if (row.bottom > bounds.bottom) content.scrollTop += row.bottom - bounds.bottom
+
+                    return
+                  }
+
+                  const action = questionEnter(event, submitKey())
+
+                  if (!action) return
+                  event.preventDefault()
+
+                  if (event.repeat || form.busy()) return
+
+                  if (action === "select") return event.target.click()
+
+                  if (!question()?.multiple) event.target.click()
+                  next()
+                }}
+              >
+                <For each={question()?.options}>
+                  {(option) => (
+                    <button
+                      type="button"
+                      role="option"
+                      aria-selected={form.draft(form.tab()).selected.includes(option.value)}
+                      data-slot="windows-question-option"
+                      disabled={form.busy()}
+                      onClick={() => form.pick(option.value)}
+                    >
+                      <span data-slot="windows-question-mark" data-multiple={question()?.multiple} />
+                      <span>{option.label}</span>
+                      <Show when={option.description}>
+                        <span data-slot="windows-question-description">{option.description}</span>
+                      </Show>
+                    </button>
+                  )}
+                </For>
+              </div>
+            </Show>
+            <Show when={question()?.custom}>
+              <div
+                data-slot="windows-question-custom-row"
+                data-unchosen={
+                  (!form.draft(form.tab()).customSelected && !!form.draft(form.tab()).customText.trim()) || undefined
+                }
+              >
+                <Show when={question()?.options.length && form.draft(form.tab()).customText.trim()}>
+                  <button
+                    type="button"
+                    data-slot="windows-question-custom-toggle"
+                    role={question()?.multiple ? "checkbox" : "radio"}
+                    aria-checked={form.draft(form.tab()).customSelected}
+                    aria-label={language.t("ui.question.custom.answerPlaceholder")}
+                    disabled={form.busy()}
+                    onClick={() => {
+                      if (question()?.multiple && form.draft(form.tab()).customSelected) return form.deselectCustom()
+                      form.selectCustom()
+                    }}
+                  >
+                    <span data-slot="windows-question-mark" data-multiple={question()?.multiple} />
+                  </button>
+                </Show>
+                <textarea
+                  ref={(el) => {
+                    customInput = el
+                    queueMicrotask(() => {
+                      if (el.isConnected) fitCustomAnswer(el)
+                    })
+                  }}
+                  data-slot="windows-question-custom"
+                  rows={1}
+                  dir="auto"
+                  aria-label={language.t("ui.question.custom.answerPlaceholder")}
+                  placeholder={language.t("ui.question.custom.answerPlaceholder")}
+                  value={form.draft(form.tab()).customText}
+                  disabled={form.busy()}
+                  onClick={() => {
+                    if (form.draft(form.tab()).customText.trim()) form.selectCustom()
+                  }}
+                  onKeyDown={(event) => {
+                    if (questionEnter(event, submitKey()) !== "submit") return
+                    event.preventDefault()
+
+                    if (!event.repeat) next()
+                  }}
+                  onInput={(event) => form.input(event.currentTarget.value)}
+                />
+              </div>
+            </Show>
+          </div>
+        </Show>
+      </DockPrompt>
+    </div>
+  )
+}

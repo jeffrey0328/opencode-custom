@@ -1,0 +1,5 @@
+[
+  {"action":"click","selector":"#vertical-tabs-sidebar button:has-text('手机和电脑的启动画面')"},
+  {"action":"wait_for","selector":"[data-component='dock-prompt'][data-kind='question']"},
+  {"action":"wait","ms":1000}
+]

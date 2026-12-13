@@ -11,6 +11,159 @@ const sessionID = "ses_request_docks"
 
 const title = "Request dock regression"
 
+for (const decision of ["once", "reject"] as const) {
+  test(`keeps the question draft when permission is resolved first: ${decision}`, async ({ page }) => {
+    const replies: unknown[] = []
+    const transport = await installSseTransport(page, { server: SERVER, retry: 20 })
+    await mockWorkspace(page, {
+      name: "RequestDocks",
+      directory,
+      sessions: [{ id: sessionID, title }],
+      forms: [includeForm("frm_both_permission_first")],
+      sessionPermissions: {
+        [sessionID]: [
+          { id: "perm_both", sessionID, action: "shell", resources: ["git status"], metadata: {}, save: [] },
+        ],
+      },
+      onPermissionReply: (reply) => replies.push(reply.body),
+    })
+    await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+    await page.getByRole("button", { name: title, exact: true }).click()
+    await transport.waitForConnection()
+    await expectSessionTitle(page, title)
+
+    const question = page.locator('[data-component="dock-prompt"][data-kind="question"]')
+    const permission = page.locator('[data-component="dock-prompt"][data-kind="permission"]')
+    const editor = page.locator('[data-component="composer-editor"]')
+    await expect(question).toBeVisible()
+    await expect(permission).toBeVisible()
+    await expect(editor).toBeVisible()
+    await expect(editor.locator("xpath=ancestor::*[@inert]")).toHaveCount(1)
+    await question.getByRole("option", { name: "Changed files", exact: true }).click()
+    await question.getByRole("textbox", { name: "Type your own answer…", exact: true }).fill("Keep this answer")
+    await expect(permission.getByRole("button", { name: "Confirm", exact: true })).toBeDisabled()
+    await expect(permission.getByRole("radio", { name: "Allow always", exact: true })).toHaveCount(0)
+    await permission.getByRole("radio", { name: decision === "once" ? "Allow once" : "Deny", exact: true }).click()
+    await permission.getByRole("button", { name: "Confirm", exact: true }).dblclick()
+    await expect(permission).toHaveCount(0)
+    await expect(question.getByRole("option", { name: "Changed files", exact: true })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    )
+    await expect(question.getByRole("textbox", { name: "Type your own answer…", exact: true })).toHaveValue(
+      "Keep this answer",
+    )
+    expect(replies).toEqual([{ decision }])
+    const reply = waitForReply(page, "frm_both_permission_first")
+    await question.getByRole("button", { name: "Submit", exact: true }).click()
+    expect((await reply).postDataJSON()).toEqual({ answer: { q0: ["files", "Keep this answer"] } })
+  })
+}
+
+test("keeps permission and composer when a question is answered first", async ({ page }) => {
+  const transport = await installSseTransport(page, { server: SERVER, retry: 20 })
+  const replies: unknown[] = []
+
+  const form: Extract<OpenCodeEvent, { type: "form.created" }>["data"]["form"] = {
+    id: "frm_both_question_first",
+    sessionID,
+    title: "Questions",
+    metadata: { kind: "question" },
+    fields: [
+      { key: "q0", type: "string", title: "Direction", options: [{ value: "minimal", label: "Minimal" }], custom: true },
+      {
+        key: "q1",
+        type: "multiselect",
+        title: "Include",
+        description: "Which supporting surfaces should remain visible?",
+        options: [{ value: "files", label: "Changed files" }, { value: "terminal", label: "Terminal" }],
+        custom: true,
+      },
+    ],
+  }
+
+  const request = { id: "perm_both_scoped", sessionID, action: "shell", resources: ["git diff"], metadata: {}, save: ["git diff *"] }
+  await mockWorkspace(page, {
+    name: "RequestDocks",
+    directory,
+    sessions: [{ id: sessionID, title }],
+    forms: [],
+    sessionPermissions: { [sessionID]: [] },
+    onPermissionReply: (reply) => replies.push(reply.body),
+  })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+  await page.getByRole("button", { name: title, exact: true }).click()
+  await transport.waitForConnection()
+  await expectSessionTitle(page, title)
+  const question = page.locator('[data-component="dock-prompt"][data-kind="question"]')
+  const permission = page.locator('[data-component="dock-prompt"][data-kind="permission"]')
+  const editor = page.locator('[data-component="composer-editor"]')
+  await expect(editor).toBeEditable()
+  await editor.fill("A draft to keep")
+  await transport.send({
+    id: "evt_both_form_created",
+    created: 1700000001000,
+    type: "form.created",
+    location: { directory },
+    data: { form },
+  })
+  await transport.send({
+    id: "evt_both_permission_asked",
+    created: 1700000002000,
+    type: "permission.asked",
+    location: { directory },
+    data: request,
+  })
+  await expect(question).toBeVisible()
+  await expect(permission).toBeVisible()
+  await expect(editor).toBeVisible()
+  await expect(editor.locator("xpath=ancestor::*[@inert]")).toHaveCount(1)
+  await expect(editor).toHaveText("A draft to keep")
+  await expect(permission.getByRole("radio", { name: "Allow always", exact: true })).toBeVisible()
+  await expect(permission.getByText("git diff *", { exact: true })).toBeVisible()
+  await expect(permission.getByRole("button", { name: "Confirm", exact: true })).toBeDisabled()
+  await permission.getByRole("radio", { name: "Allow once", exact: true }).click()
+  const permissionToggle = permission.locator("button[aria-expanded]")
+  await permissionToggle.click()
+  await expect(permissionToggle).toHaveAttribute("aria-expanded", "false")
+  await permissionToggle.click()
+  await expect(permission.getByRole("radio", { name: "Allow once", exact: true })).toBeChecked()
+  await question.getByRole("option", { name: "Minimal", exact: true }).click()
+  await question.getByRole("button", { name: "Next", exact: true }).click()
+  await question.getByRole("option", { name: "Changed files", exact: true }).click()
+  await question.getByRole("textbox", { name: "Type your own answer…", exact: true }).fill("Extra context")
+  await question.getByRole("button", { name: "Back", exact: true }).click()
+  await expect(question.getByRole("option", { name: "Minimal", exact: true })).toHaveAttribute("aria-selected", "true")
+  await question.getByRole("button", { name: "Next", exact: true }).click()
+  const toggle = question.locator('button[aria-expanded]')
+  await expect(toggle).toHaveAttribute("aria-expanded", "true")
+  await toggle.click()
+  await expect(toggle).toHaveAttribute("aria-expanded", "false")
+  await toggle.click()
+  await expect(question.getByRole("textbox", { name: "Type your own answer…", exact: true })).toHaveValue("Extra context")
+  await expect(question.getByRole("option", { name: "Changed files", exact: true })).toHaveAttribute("aria-selected", "true")
+  const reply = waitForReply(page, "frm_both_question_first")
+  await question.getByRole("button", { name: "Submit", exact: true }).click()
+  expect((await reply).postDataJSON()).toEqual({ answer: { q0: "minimal", q1: ["files", "Extra context"] } })
+  await transport.send({
+    id: "evt_both_question_replied",
+    created: 1700000003000,
+    type: "form.replied",
+    location: { directory },
+    data: { sessionID, id: "frm_both_question_first", answer: { q0: "minimal", q1: ["files", "Extra context"] } },
+  })
+  await expect(question).toHaveCount(0)
+  await expect(permission.getByText("git diff", { exact: true })).toBeVisible()
+  await expect(permission.getByRole("radio", { name: "Allow once", exact: true })).toBeChecked()
+  await permission.getByRole("button", { name: "Confirm", exact: true }).dblclick()
+  await expect(permission).toHaveCount(0)
+  expect(replies).toEqual([{ decision: "once" }])
+  await expect(editor).toBeEditable()
+  await expect(editor).toHaveText("A draft to keep")
+  await editor.fill("A draft to keep and continue")
+  await expect(editor).toHaveText("A draft to keep and continue")
+})
+
 test("shows a pending question dock", async ({ page }) => {
   await mockServer(page, {
     forms: [
@@ -370,10 +523,16 @@ test.describe("question dock keys", () => {
     const input = page.getByRole("textbox", { name: "Type your answer…", exact: true })
 
     await expect(input).toBeEditable()
+    await input.evaluate((el) => el.getBoundingClientRect())
+    await page.evaluate(() => document.fonts.ready)
     await input.fill(
       "A wrapping answer with enough text to take several lines when the question dock becomes narrow. ".repeat(3),
     )
 
+    // The custom-answer mark grows into the footer after typing; measure only after its width settles.
+    const mark = page.getByRole("checkbox", { name: "Type your answer…", exact: true })
+    await expect(mark).toBeChecked()
+    await mark.hover()
     const wide = await input.evaluate((el) => el.clientHeight)
 
     await page.setViewportSize({ width: 560, height: 1000 })

@@ -7,6 +7,7 @@ export function defaultThinkingVariant(variants: readonly string[]) {
 }
 
 export function thinkingMenu(variants: readonly string[], variant: string | undefined) {
+  if (!variants.some((value) => value !== "none")) return []
   const toggle = variants.includes("none")
   const onlyToggle = toggle && variants.length === 2 && variants.includes("thinking")
 

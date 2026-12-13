@@ -69,6 +69,18 @@ export const ModelState = Persistence.struct({
       Schema.UndefinedOr(Schema.String).pipe(Schema.catchDecoding(() => Effect.succeed(Option.none()))),
     ),
   ),
+  /** Server-scoped preferences supersede the legacy device-wide model preferences. */
+  scopedVariant: Persistence.optional(
+    Schema.Record(
+      Schema.String,
+      Schema.mutableKey(
+        Persistence.struct({
+          current: Schema.optional(Schema.String),
+          last: Schema.optional(Schema.String),
+        }),
+      ),
+    ),
+  ),
   /** The speed last chosen for each model; a model without an entry runs at its standard speed. */
   speed: Persistence.optional(
     Schema.Record(
