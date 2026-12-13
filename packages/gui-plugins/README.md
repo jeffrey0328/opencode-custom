@@ -580,10 +580,38 @@ export const Pairing = Ipc.define({
     address: { output: Schema.String },
     /** One short-lived invitation for this computer. */
     invite: { output: Schema.Struct({ code: Schema.String, expires_in: Schema.Number }) },
+    /** The individual relay grants that can access this computer. */
+    visitors: {
+      output: Schema.Array(
+        Schema.Struct({
+          id: Schema.String,
+          name: Schema.optional(Schema.String),
+          kind: Schema.optional(Schema.String),
+        }),
+      ),
+    },
+    /** Revoke one grant; false means it was already absent. */
+    revokeVisitor: { input: Schema.String, output: Schema.Boolean },
     /** Whether main holds the display sleep blocker. */
     screenActive: { output: Schema.Boolean },
     /** Holds or releases the display sleep blocker, and remembers the choice. */
     setScreenActive: { input: Schema.Boolean },
+  },
+})
+
+/** Paired computers stay listed when offline. The relay grant never crosses IPC. */
+export const Computer = Schema.Struct({ id: Schema.String, name: Schema.String })
+
+export const Computers = Ipc.define({
+  id: "pairing.computers",
+  state: Schema.Struct({
+    devices: Schema.Array(Computer),
+    endpoint: Schema.optional(Schema.Struct({ url: Schema.String, password: Schema.String })),
+  }),
+  methods: {
+    join: { input: Schema.NonEmptyString },
+    remove: { input: Schema.NonEmptyString },
+    refresh: {},
   },
 })
 ```
@@ -607,13 +635,14 @@ export default Plugin.define({ icons: { pair }, i18n: builtinCatalog({ en, zh: (
 
 ```ts
 import { readFileSync } from "node:fs"
-import { homedir } from "node:os"
+import { homedir, hostname } from "node:os"
 import { join } from "node:path"
-import { powerSaveBlocker } from "electron"
+import { powerSaveBlocker, safeStorage } from "electron"
 import { Schema } from "effect"
 import { builtinMainContext } from "@opencode/plugin/gui/builtin"
 import type { Plugin } from "@opencode/plugin/gui/main"
-import { Pairing } from "./contract"
+import { Computer, Computers, Pairing } from "./contract"
+import { computerConnections } from "./computers"
 import { phoneRelay } from "./phone-relay"
 
 const setup: Plugin.MainSetup = (ctx) => {
@@ -625,11 +654,36 @@ const setup: Plugin.MainSetup = (ctx) => {
 
   const enabled = ctx.storage.store("phoneRelay", { schema: Schema.Boolean, initial: false })
 
+  const entry = "https://agent.jeffrey-hub-private.com/opencode/"
+
   const relay = phoneRelay({
-    entry: "https://agent.jeffrey-hub-private.com/opencode/",
+    entry,
     key: () => readFileSync(join(homedir(), ".local", "share", "opencode-phone", "device.key"), "utf8").trim(),
     endpoint: () => ctx.serverEndpoints.get("sidecar"),
   })
+
+  const grant = ctx.storage.store("visitor", { schema: Schema.String, initial: "" })
+  const saved = ctx.storage.store("computers", { schema: Schema.Array(Computer), initial: [] })
+
+  const connections = computerConnections({
+    entry,
+    name: hostname(),
+    signal: ctx.signal,
+    read: () => (grant.value ? safeStorage.decryptString(Buffer.from(grant.value, "base64")) : ""),
+    write: (value) => grant.set(safeStorage.encryptString(value).toString("base64")),
+    devices: () => saved.value,
+    save: (devices) => saved.set(devices),
+    changed: () => provider.changed(),
+  })
+
+  const provider = ctx.provide(Computers, {
+    state: connections.state,
+    join: (link, caller) => connections.join(link, caller.signal),
+    remove: (id, caller) => connections.remove(id, caller.signal),
+    refresh: (_, caller) => connections.refresh(caller.signal),
+  })
+
+  if (grant.value) void connections.refresh(ctx.signal).catch(() => undefined)
 
   let blocker: number | undefined
   const screenActive = () => blocker !== undefined && powerSaveBlocker.isStarted(blocker)
@@ -662,6 +716,8 @@ const setup: Plugin.MainSetup = (ctx) => {
     },
     address: relay.address,
     invite: (_, caller) => relay.invite(caller.signal),
+    visitors: relay.visitors,
+    revokeVisitor: relay.revokeVisitor,
     screenActive,
     setScreenActive: (active) => {
       screen(active)
@@ -679,9 +735,17 @@ export default setup
 
 ```tsx
 import { lazy, onCleanup, Suspense } from "solid-js"
-import { Command, SettingsPage, type Plugin } from "@opencode/plugin/gui"
+import {
+  Command,
+  createKeyed,
+  MenuItem,
+  Server,
+  SettingsPage,
+  type Plugin,
+  type ServerEntry,
+} from "@opencode/plugin/gui"
 import { builtinContext, onIdle } from "@opencode/plugin/gui/builtin"
-import { Pairing } from "./contract"
+import { Computers, Pairing } from "./contract"
 import type definition from "./index"
 
 const setup: Plugin.Setup<typeof definition> = (ctx) => {
@@ -689,9 +753,83 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
   const layout = ctx.layout
   const servers = ctx.servers
   const pairing = ctx.use(Pairing)
+  const computers = ctx.use(Computers)
+  const desktop = () => builtinContext(ctx).conversationSidebar?.() ?? false
+
+  const client = () => {
+    const live = computers()
+
+    return live.status === "active" ? live.value : undefined
+  }
+
   const Page = lazy(() => import("./page"))
+  const Join = lazy(() => import("./join"))
   // Settings rows are small; load them while idle so settings opens without a blank row.
   onCleanup(onIdle(() => void Page.preload()))
+
+  const endpoint = (id: string) => {
+    const state = client()?.state()
+
+    if (!state?.endpoint || !state.devices.some((device) => device.id === id)) return
+
+    return { url: `${state.endpoint.url}/${id}`, password: state.endpoint.password }
+  }
+
+  ctx.add(Server, () => {
+    const state = client()?.state()
+
+    return {
+      ready: state !== undefined,
+      entries: (state?.devices ?? []).map((device): ServerEntry => {
+        const http = endpoint(device.id)
+
+        return {
+          id: device.id,
+          name: device.name,
+          label: ctx.t("computers.label"),
+          state: http ? "ready" : "starting",
+          http,
+          reconnect: async (signal) => {
+            signal.throwIfAborted()
+            const current = endpoint(device.id)
+
+            if (!current) throw new Error(ctx.t("pair.unavailable"))
+
+            return current
+          },
+          remove: async () => {
+            const api = client()
+
+            if (!api) throw new Error(ctx.t("pair.unavailable"))
+            await api.remove(device.id, { signal: ctx.signal })
+          },
+        }
+      }),
+    }
+  })
+
+  // Withdraw the invitation action and its dialog with the main-process generation.
+  createKeyed(
+    () => desktop() && client(),
+    (api) => {
+      ctx.add(
+        MenuItem,
+        (): MenuItem => ({
+          menu: "server.add",
+          id: "computer",
+          title: ctx.t("computers.add"),
+          order: -1,
+          run: () => {
+            const dialog = ctx.dialogs.open(() => (
+              <Suspense>
+                <Join client={api} close={() => dialog.close()} />
+              </Suspense>
+            ))
+          },
+        }),
+      )
+    },
+  )
 
   // Only offer this computer, even when another server is selected in the window.
   const local = () =>
@@ -703,7 +841,7 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
   ctx.add(SettingsPage, {
     id: "pairing",
     get page() {
-      return builtinContext(ctx).conversationSidebar?.() ? "servers" as const : undefined
+      return desktop() ? ("servers" as const) : undefined
     },
     icon: ctx.icons.pair,
     get title() {
@@ -737,7 +875,7 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
     },
     render: () => (
       <Suspense>
-        <Page server={local} pairing={pairing} />
+        <Page server={local} pairing={pairing} desktop={desktop()} />
       </Suspense>
     ),
   })
@@ -746,7 +884,7 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
     id: "open",
     title: ctx.t("command.title"),
     group: ctx.t("command.category.server"),
-    run: () => layout.settings(builtinContext(ctx).conversationSidebar?.() ? "servers" : "pairing"),
+    run: () => layout.settings(desktop() ? "servers" : "pairing"),
   }))
 }
 

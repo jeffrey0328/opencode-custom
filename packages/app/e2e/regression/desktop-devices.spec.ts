@@ -1,0 +1,326 @@
+import { expect, test, type Page } from "@playwright/test"
+import { REMOTE_SERVER, SERVER, project, provider, session } from "../utils/app"
+import { setRemoteNetwork } from "../utils/remote-network"
+import { installSseTransport } from "../utils/sse-transport"
+import { mockRemoteServer, mockWorkspace } from "../utils/workspace"
+import { APP_READY_TIMEOUT } from "../utils/waits"
+
+test("desktop device switching keeps projects, conversations and drafts separate", async ({ page }) => {
+  const directory = "C:/OpenCode/shared"
+  const local = session({ id: "ses_device_local", directory, projectID: "proj_local", title: "Local conversation" })
+  const remote = session({ id: "ses_device_remote", directory, projectID: "proj_remote", title: "Remote conversation" })
+
+  await mockWorkspace(page, {
+    name: "shared",
+    directory,
+    project: { id: "proj_local" },
+    sessions: [local],
+    seed: { usedProjects: { local: ["proj_local"], [REMOTE_SERVER]: ["proj_remote"] }, tabs: [] },
+  })
+  await mockRemoteServer(page, {
+    name: "Remote device",
+    directory,
+    project: project({ id: "proj_remote", directory, name: "shared" }),
+    provider: provider(),
+    sessions: [remote],
+  })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+
+  const sidebar = page.locator("#vertical-tabs-sidebar")
+  const devices = page.getByRole("button", { name: "Choose a device", exact: true })
+  const editor = page.locator('[data-component="composer-editor"]')
+  await expect(sidebar.getByRole("group", { name: "shared", exact: true })).toBeVisible()
+  await expect(sidebar.getByRole("button", { name: "Remote conversation", exact: true })).toHaveCount(0)
+  await sidebar.getByRole("button", { name: "Local conversation", exact: true }).click()
+  await expect(page.getByRole("heading", { name: "Local conversation", exact: true })).toBeVisible({
+    timeout: APP_READY_TIMEOUT,
+  })
+  await expect(editor).toBeEditable()
+  await editor.fill("Local draft")
+  await devices.click()
+  await page.getByRole("menuitem", { name: "Remote device", exact: true }).click()
+  await expect(sidebar.getByRole("group", { name: "shared", exact: true })).toBeVisible()
+  await expect(sidebar.getByRole("button", { name: "Local conversation", exact: true })).toHaveCount(0)
+  await sidebar.getByRole("button", { name: "Remote conversation", exact: true }).click()
+  await expect(page.getByRole("heading", { name: "Remote conversation", exact: true })).toBeVisible({
+    timeout: APP_READY_TIMEOUT,
+  })
+  await expect(editor).toBeEditable()
+  await expect(editor).not.toContainText("Local draft")
+  await editor.fill("Remote draft")
+  await devices.click()
+  await page.getByRole("menuitem", { name: "This computer", exact: true }).click()
+  await sidebar.getByRole("button", { name: "Local conversation", exact: true }).click()
+  await expect(editor).toHaveText("Local draft")
+  await devices.click()
+  await page.getByRole("menuitem", { name: "Remote device", exact: true }).click()
+  await sidebar.getByRole("button", { name: "Remote conversation", exact: true }).click()
+  await expect(editor).toHaveText("Remote draft")
+})
+
+test("a same-named project on two computers keeps its own model and thinking level", async ({ page }) => {
+  const directory = "C:/OpenCode/shared"
+  const projectID = "proj_shared"
+  const sessionID = "ses_shared"
+  // Identical names, directory, project and session on both machines: only the server separates them.
+  const model = { id: "shared-model", providerID: "opencode", variant: "balanced" }
+  const variants = { low: {}, balanced: {}, high: {} }
+
+  const conversation = () => ({
+    id: sessionID,
+    directory,
+    projectID,
+    title: "Shared conversation",
+    model,
+  })
+
+  await mockWorkspace(page, {
+    name: "shared",
+    directory,
+    project: { id: projectID },
+    provider: provider({ id: "shared-model", name: "Local Model", variants }),
+    sessions: [conversation()],
+    seed: { usedProjects: { local: [projectID], [REMOTE_SERVER]: [projectID] }, tabs: [] },
+  })
+  await mockRemoteServer(page, {
+    name: "Remote device",
+    directory,
+    project: project({ id: projectID, directory, name: "shared" }),
+    provider: provider({ id: "shared-model", name: "Remote Model", variants }),
+    sessions: [conversation()],
+  })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+
+  const sidebar = page.locator("#vertical-tabs-sidebar")
+  const devices = page.getByRole("button", { name: "Choose a device", exact: true })
+  const composer = page.locator('[data-component="composer"]')
+  const control = page.locator('[data-action="composer-model"]')
+  const variant = composer.getByRole("button", { name: "Choose model variant", exact: true })
+
+  await sidebar.getByRole("button", { name: "Shared conversation", exact: true }).click()
+  await expect(page.getByRole("heading", { name: "Shared conversation", exact: true })).toBeVisible({
+    timeout: APP_READY_TIMEOUT,
+  })
+  await expect(control).toContainText("Local Model")
+  await expect(variant).toHaveText("balanced")
+  await variant.click()
+  await page.getByRole("menuitemradio", { name: "high", exact: true }).click()
+  await expect(variant).toHaveText("high")
+
+  await devices.click()
+  await page.getByRole("menuitem", { name: "Remote device", exact: true }).click()
+  await sidebar.getByRole("button", { name: "Shared conversation", exact: true }).click()
+  await expect(page.getByRole("heading", { name: "Shared conversation", exact: true })).toBeVisible({
+    timeout: APP_READY_TIMEOUT,
+  })
+  await expect(control).toContainText("Remote Model")
+  await expect(variant).toHaveText("balanced")
+  await variant.click()
+  await page.getByRole("menuitemradio", { name: "low", exact: true }).click()
+  await expect(variant).toHaveText("low")
+
+  await devices.click()
+  await page.getByRole("menuitem", { name: "This computer", exact: true }).click()
+  await sidebar.getByRole("button", { name: "Shared conversation", exact: true }).click()
+  await expect(control).toContainText("Local Model")
+  await expect(variant).toHaveText("high")
+
+  await devices.click()
+  await page.getByRole("menuitem", { name: "Remote device", exact: true }).click()
+  await sidebar.getByRole("button", { name: "Shared conversation", exact: true }).click()
+  await expect(control).toContainText("Remote Model")
+  await expect(variant).toHaveText("low")
+})
+
+test("a disconnected remote keeps the draft and sends it once after reconnecting", async ({ page }) => {
+  const draft = await openRemoteDraft(page)
+  const prompts: unknown[] = []
+  page.on("request", (request) => {
+    if (request.method() === "POST" && new URL(request.url()).pathname === `/api/session/${draft.sessionID}/prompt`)
+      prompts.push(request.postDataJSON())
+  })
+
+  await draft.editor.fill("Keep this draft through the disconnect")
+  const first = await draft.transport.waitForConnection()
+
+  await setRemoteNetwork(page, false)
+  await draft.transport.disconnect("Remote computer went offline")
+  await expect(draft.editor).toHaveText("Keep this draft through the disconnect")
+  expect(prompts).toEqual([])
+
+  await setRemoteNetwork(page, true)
+  await draft.transport.waitForConnection({ after: first.id })
+  await expect(draft.editor).toHaveText("Keep this draft through the disconnect")
+  expect(prompts).toEqual([])
+
+  const sent = page.waitForRequest(
+    (request) =>
+      request.method() === "POST" && new URL(request.url()).pathname === `/api/session/${draft.sessionID}/prompt`,
+  )
+
+  await draft.submit.click()
+  expect((await sent).postDataJSON()).toMatchObject({ text: "Keep this draft through the disconnect" })
+  await expect(draft.editor).toBeEmpty()
+  // A reconnect continues the conversation; it does not replay the draft that was waiting.
+  expect(prompts).toHaveLength(1)
+})
+
+test("a disconnected remote refuses to send", async ({ page }) => {
+  const draft = await openRemoteDraft(page)
+
+  await draft.editor.fill("Do not send this while the computer is away")
+  const first = await draft.transport.waitForConnection()
+
+  await setRemoteNetwork(page, false)
+  await draft.transport.disconnect("Remote computer went offline")
+  await expect(draft.editor).toHaveText("Do not send this while the computer is away")
+  // Sending is unavailable while the computer is away, and the draft stays in the composer.
+  await expect(draft.submit).toBeDisabled()
+
+  await setRemoteNetwork(page, true)
+  await draft.transport.waitForConnection({ after: first.id })
+})
+
+test("a disconnected remote refuses question and permission answers until it reconnects", async ({ page }) => {
+  const directory = "C:/OpenCode/remote-requests"
+  const sessionID = "ses_remote_requests"
+  const transport = await installSseTransport(page, { server: REMOTE_SERVER })
+
+  const forms = [
+    {
+      id: "frm_remote_offline",
+      sessionID,
+      title: "Questions",
+      metadata: { kind: "question" },
+      fields: [
+        {
+          key: "q0",
+          type: "string",
+          title: "Direction",
+          options: [{ value: "minimal", label: "Minimal" }],
+          custom: false,
+        },
+      ],
+    },
+  ]
+
+  const formReplies: unknown[] = []
+  const permissionReplies: unknown[] = []
+
+  await mockWorkspace(page, {
+    name: "Remote requests",
+    sessions: [],
+    seed: { usedProjects: { [REMOTE_SERVER]: ["proj_remote"] }, tabs: [] },
+  })
+  await mockRemoteServer(page, {
+    name: "Remote device",
+    directory,
+    provider: provider(),
+    sessions: [{ id: sessionID, title: "Waiting conversation", projectID: "proj_remote" }],
+    forms,
+    sessionPermissions: {
+      [sessionID]: [
+        {
+          id: "perm_remote_offline",
+          sessionID,
+          action: "shell",
+          resources: ["git status"],
+          metadata: {},
+          save: [],
+        },
+      ],
+    },
+    onFormReply: (reply) => formReplies.push(reply.body),
+    onPermissionReply: (reply) => permissionReplies.push(reply.body),
+  })
+
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+  const sidebar = page.locator("#vertical-tabs-sidebar")
+  await page.getByRole("button", { name: "Choose a device", exact: true }).click()
+  await page.getByRole("menuitem", { name: "Remote device", exact: true }).click()
+  await sidebar.getByRole("button", { name: "Waiting conversation", exact: true }).click()
+  await expect(page.getByRole("heading", { name: "Waiting conversation", exact: true })).toBeVisible({
+    timeout: APP_READY_TIMEOUT,
+  })
+
+  const question = page.locator('[data-component="session-question-dock"]')
+  const permission = page.locator('[data-component="dock-prompt"][data-kind="permission"]')
+  const answer = question.getByRole("button", { name: "Submit", exact: true })
+  const confirm = permission.getByRole("button", { name: "Confirm", exact: true })
+  const first = await transport.waitForConnection()
+
+  await question.getByRole("option", { name: "Minimal", exact: true }).click()
+  await permission.getByRole("radio", { name: "Allow once", exact: true }).click()
+  await expect(answer).toBeEnabled()
+  await expect(confirm).toBeEnabled()
+
+  await setRemoteNetwork(page, false)
+  await transport.disconnect("Remote computer went offline")
+  await expect(answer).toBeDisabled()
+  await expect(confirm).toBeDisabled()
+  expect(formReplies).toEqual([])
+  expect(permissionReplies).toEqual([])
+
+  await setRemoteNetwork(page, true)
+  await transport.waitForConnection({ after: first.id })
+  await expect(question.getByRole("option", { name: "Minimal", exact: true })).toHaveAttribute("aria-selected", "true")
+  await expect(answer).toBeEnabled()
+  await expect(confirm).toBeEnabled()
+  await expect(permission.getByRole("radio", { name: "Allow once", exact: true })).toBeChecked()
+
+  const formReply = page.waitForRequest(
+    (request) =>
+      request.method() === "POST" &&
+      new URL(request.url()).pathname === `/api/session/${sessionID}/form/frm_remote_offline/reply`,
+  )
+
+  await answer.click()
+  expect((await formReply).postDataJSON()).toEqual({ answer: { q0: "minimal" } })
+
+  const permissionReply = page.waitForRequest(
+    (request) =>
+      request.method() === "POST" &&
+      new URL(request.url()).pathname === `/api/session/${sessionID}/permission/perm_remote_offline/reply`,
+  )
+
+  await confirm.click()
+  expect((await permissionReply).postDataJSON()).toEqual({ decision: "once" })
+
+  // Each answer reached the server once: reconnecting neither lost it nor replayed it.
+  expect(formReplies).toHaveLength(1)
+  expect(permissionReplies).toHaveLength(1)
+})
+
+// A remote computer with one idle conversation, already opened through the desktop device menu.
+async function openRemoteDraft(page: Page) {
+  const sessionID = "ses_remote_draft"
+  const transport = await installSseTransport(page, { server: REMOTE_SERVER })
+
+  await mockWorkspace(page, {
+    name: "Remote draft",
+    sessions: [],
+    seed: { usedProjects: { [REMOTE_SERVER]: ["proj_remote"] }, tabs: [] },
+  })
+  await mockRemoteServer(page, {
+    name: "Remote device",
+    directory: "C:/OpenCode/remote-draft",
+    provider: provider(),
+    sessions: [{ id: sessionID, title: "Draft conversation", projectID: "proj_remote" }],
+  })
+
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+  await page.getByRole("button", { name: "Choose a device", exact: true }).click()
+  await page.getByRole("menuitem", { name: "Remote device", exact: true }).click()
+  await page
+    .locator("#vertical-tabs-sidebar")
+    .getByRole("button", { name: "Draft conversation", exact: true })
+    .click()
+  await expect(page.getByRole("heading", { name: "Draft conversation", exact: true })).toBeVisible({
+    timeout: APP_READY_TIMEOUT,
+  })
+
+  const editor = page.locator('[data-component="composer-editor"]')
+  await expect(editor).toBeEditable({ timeout: APP_READY_TIMEOUT })
+
+  return { sessionID, transport, editor, submit: page.locator('[data-action="composer-submit"]') }
+}

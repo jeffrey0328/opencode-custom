@@ -11,6 +11,7 @@ export function directory(file: string) {
     CREATE TABLE IF NOT EXISTS devices(id TEXT PRIMARY KEY, name TEXT NOT NULL, secret TEXT UNIQUE NOT NULL);
     CREATE TABLE IF NOT EXISTS invitations(code TEXT PRIMARY KEY, device TEXT NOT NULL, expires INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS grants(phone TEXT, device TEXT, PRIMARY KEY(phone,device));
+    CREATE TABLE IF NOT EXISTS visitor_metadata(phone TEXT, device TEXT, name TEXT, kind TEXT, PRIMARY KEY(phone,device));
   `)
   const known = db.query("SELECT 1 FROM grants WHERE phone=? LIMIT 1")
   return {
@@ -29,7 +30,7 @@ export function directory(file: string) {
       db.run("INSERT INTO invitations VALUES(?,?,?)", [digest(code), device, Date.now() + 120_000])
       return code
     },
-    redeem: db.transaction((code: string, current: string) => {
+    redeem: db.transaction((code: string, current: string, visitor?: { name?: string; kind?: string }) => {
       const row = db
         .query<
           { device: string },
@@ -39,6 +40,14 @@ export function directory(file: string) {
       if (!row) return
       const phone = current && known.get(digest(current)) ? current : token()
       db.run("INSERT OR IGNORE INTO grants VALUES(?,?)", [digest(phone), row.device])
+      if (visitor?.kind === "desktop") {
+        db.run("INSERT OR REPLACE INTO visitor_metadata VALUES(?,?,?,?)", [
+          digest(phone),
+          row.device,
+          visitor.name ?? null,
+          visitor.kind,
+        ])
+      }
       return phone
     }),
     list(phone: string) {
@@ -54,6 +63,27 @@ export function directory(file: string) {
     },
     revoke(phone: string, device: string) {
       db.run("DELETE FROM grants WHERE phone=? AND device=?", [digest(phone), device])
+      db.run("DELETE FROM visitor_metadata WHERE phone=? AND device=?", [digest(phone), device])
+    },
+    visitors(device: string) {
+      return db
+        .query<{ id: string; name: string | null; kind: string | null }, [string]>(
+          "SELECT grants.phone AS id, visitor_metadata.name, visitor_metadata.kind FROM grants LEFT JOIN visitor_metadata ON grants.phone=visitor_metadata.phone AND grants.device=visitor_metadata.device WHERE grants.device=? ORDER BY grants.rowid",
+        )
+        .all(device)
+        .map((row) => ({
+          id: row.id,
+          ...(row.name === null ? {} : { name: row.name }),
+          ...(row.kind === null ? {} : { kind: row.kind }),
+        }))
+    },
+    revokeVisitor(device: string, id: string) {
+      const removed = db.query("DELETE FROM grants WHERE device=? AND phone=? RETURNING phone").get(device, id) !== null
+      db.run("DELETE FROM visitor_metadata WHERE device=? AND phone=?", [device, id])
+      return removed
+    },
+    visitorID(phone: string) {
+      return digest(phone)
     },
   }
 }

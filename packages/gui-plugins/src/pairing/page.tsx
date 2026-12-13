@@ -8,6 +8,7 @@ import type { Pairing } from "./contract"
 import { copyEffectFailed, createCopyState, transitionCopy, viewCopy, type CopyEffect } from "./copy-machine"
 import { createDispatch } from "./dispatch"
 import type definition from "./index"
+import { Visitors } from "./visitors"
 import {
   createPairingState,
   dialogUrl,
@@ -35,6 +36,7 @@ export type PairingServer = { readonly builtin: boolean }
 export default function PairingPage(props: {
   server: Accessor<PairingServer | undefined>
   pairing: Accessor<Live<Client>>
+  desktop?: boolean
 }) {
   const ctx = usePlugin<typeof definition>()
   const ui = ctx.ui
@@ -226,16 +228,33 @@ export default function PairingPage(props: {
           </>
         }
       >
-        <ui.SettingsRow title={ctx.t("pair.title")} description={ctx.t("pair.description")}>
-          <ui.Button disabled={pageView().pairDisabled} onClick={() => dispatch({ type: "dialog.opened" })}>
-            {ctx.t("pair.open")}
-          </ui.Button>
-        </ui.SettingsRow>
+        <Show
+          when={props.desktop}
+          fallback={
+            <ui.SettingsRow title={ctx.t("pair.title")} description={ctx.t("pair.description")}>
+              <ui.Button disabled={pageView().pairDisabled} onClick={() => dispatch({ type: "dialog.opened" })}>
+                {ctx.t("pair.open")}
+              </ui.Button>
+            </ui.SettingsRow>
+          }
+        >
+          <Show when={main()} keyed>
+            {(live) => (
+              <Visitors
+                client={live.value}
+                enabled={pageView().remoteChecked}
+                inviteDisabled={pageView().pairDisabled}
+                invite={() => dispatch({ type: "dialog.opened" })}
+              />
+            )}
+          </Show>
+          <h3 class="pt-4 text-12-regular text-text-weak">{ctx.t("phone.title")}</h3>
+        </Show>
         <Show when={pageView().mainActive}>
           <ui.SettingsRow
             id="settings-remote-access"
             title={ctx.t("remote.title")}
-            description={ctx.t("remote.description")}
+            description={props.desktop ? undefined : ctx.t("remote.description")}
           >
             <ui.Switch
               label={ctx.t("remote.title")}
@@ -248,7 +267,7 @@ export default function PairingPage(props: {
           <ui.SettingsRow
             id="settings-keep-screen-active"
             title={ctx.t("screenActive.title")}
-            description={ctx.t("screenActive.description")}
+            description={props.desktop ? undefined : ctx.t("screenActive.description")}
           >
             <ui.Switch
               label={ctx.t("screenActive.title")}

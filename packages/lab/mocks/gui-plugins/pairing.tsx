@@ -71,6 +71,8 @@ export function pairingRemote(input: {
 
       return { code, expires_in: input.expiresIn ?? 120 }
     },
+    visitors: async () => [],
+    revokeVisitor: async () => true,
     remote: async () => {
       fail("Remote read fails")
 

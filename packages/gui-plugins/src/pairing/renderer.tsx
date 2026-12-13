@@ -1,7 +1,15 @@
 import { lazy, onCleanup, Suspense } from "solid-js"
-import { Command, SettingsPage, type Plugin } from "@opencode/plugin/gui"
+import {
+  Command,
+  createKeyed,
+  MenuItem,
+  Server,
+  SettingsPage,
+  type Plugin,
+  type ServerEntry,
+} from "@opencode/plugin/gui"
 import { builtinContext, onIdle } from "@opencode/plugin/gui/builtin"
-import { Pairing } from "./contract"
+import { Computers, Pairing } from "./contract"
 import type definition from "./index"
 
 const setup: Plugin.Setup<typeof definition> = (ctx) => {
@@ -9,9 +17,83 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
   const layout = ctx.layout
   const servers = ctx.servers
   const pairing = ctx.use(Pairing)
+  const computers = ctx.use(Computers)
+  const desktop = () => builtinContext(ctx).conversationSidebar?.() ?? false
+
+  const client = () => {
+    const live = computers()
+
+    return live.status === "active" ? live.value : undefined
+  }
+
   const Page = lazy(() => import("./page"))
+  const Join = lazy(() => import("./join"))
   // Settings rows are small; load them while idle so settings opens without a blank row.
   onCleanup(onIdle(() => void Page.preload()))
+
+  const endpoint = (id: string) => {
+    const state = client()?.state()
+
+    if (!state?.endpoint || !state.devices.some((device) => device.id === id)) return
+
+    return { url: `${state.endpoint.url}/${id}`, password: state.endpoint.password }
+  }
+
+  ctx.add(Server, () => {
+    const state = client()?.state()
+
+    return {
+      ready: state !== undefined,
+      entries: (state?.devices ?? []).map((device): ServerEntry => {
+        const http = endpoint(device.id)
+
+        return {
+          id: device.id,
+          name: device.name,
+          label: ctx.t("computers.label"),
+          state: http ? "ready" : "starting",
+          http,
+          reconnect: async (signal) => {
+            signal.throwIfAborted()
+            const current = endpoint(device.id)
+
+            if (!current) throw new Error(ctx.t("pair.unavailable"))
+
+            return current
+          },
+          remove: async () => {
+            const api = client()
+
+            if (!api) throw new Error(ctx.t("pair.unavailable"))
+            await api.remove(device.id, { signal: ctx.signal })
+          },
+        }
+      }),
+    }
+  })
+
+  // Withdraw the invitation action and its dialog with the main-process generation.
+  createKeyed(
+    () => desktop() && client(),
+    (api) => {
+      ctx.add(
+        MenuItem,
+        (): MenuItem => ({
+          menu: "server.add",
+          id: "computer",
+          title: ctx.t("computers.add"),
+          order: -1,
+          run: () => {
+            const dialog = ctx.dialogs.open(() => (
+              <Suspense>
+                <Join client={api} close={() => dialog.close()} />
+              </Suspense>
+            ))
+          },
+        }),
+      )
+    },
+  )
 
   // Only offer this computer, even when another server is selected in the window.
   const local = () =>
@@ -23,7 +105,7 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
   ctx.add(SettingsPage, {
     id: "pairing",
     get page() {
-      return builtinContext(ctx).conversationSidebar?.() ? "servers" as const : undefined
+      return desktop() ? ("servers" as const) : undefined
     },
     icon: ctx.icons.pair,
     get title() {
@@ -57,7 +139,7 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
     },
     render: () => (
       <Suspense>
-        <Page server={local} pairing={pairing} />
+        <Page server={local} pairing={pairing} desktop={desktop()} />
       </Suspense>
     ),
   })
@@ -66,7 +148,7 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
     id: "open",
     title: ctx.t("command.title"),
     group: ctx.t("command.category.server"),
-    run: () => layout.settings(builtinContext(ctx).conversationSidebar?.() ? "servers" : "pairing"),
+    run: () => layout.settings(desktop() ? "servers" : "pairing"),
   }))
 }
 

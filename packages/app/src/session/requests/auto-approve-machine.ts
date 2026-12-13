@@ -44,6 +44,7 @@ export type AutoApproveEvent =
   | { readonly type: "reply.timed-out"; readonly runId: string; readonly attempt: number }
   | { readonly type: "retry.due"; readonly runId: string; readonly attempt: number }
   | { readonly type: "cancel" }
+  | { readonly type: "disconnect" }
   | { readonly type: "resolved" }
 
 export type AutoApproveEffect =
@@ -79,6 +80,12 @@ export function transitionAutoApprove(state: AutoApproveState, event: AutoApprov
     if (state.status === "pending" || state.status === "replied") return unchanged(state)
 
     return changed(INITIAL_AUTO_APPROVE_STATE, stop(state))
+  }
+
+  if (event.type === "disconnect") {
+    if (state.status !== "replying" && state.status !== "waiting-retry") return unchanged(state)
+
+    return changed({ status: "gave-up", projectID: state.projectID }, stop(state))
   }
 
   // Store scans and sweeps approve repeatedly; only a request no cycle owns starts one. An exhausted request stays

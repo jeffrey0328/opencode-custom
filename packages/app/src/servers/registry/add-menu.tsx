@@ -7,7 +7,7 @@ import { useServerAddItems } from "@/runtime/plugin/servers"
 import { useLanguage } from "@/runtime/i18n/language"
 
 /** The add-server button; plugins that add their own kinds of server turn it into a menu. */
-export function AddServerMenu(props: { onAddServer: () => void; compact?: boolean }) {
+export function AddServerMenu(props: { onAddServer: () => void; compact?: boolean; device?: boolean }) {
   const language = useLanguage()
   const items = useServerAddItems()
 
@@ -18,8 +18,8 @@ export function AddServerMenu(props: { onAddServer: () => void; compact?: boolea
         <Show
           when={props.compact}
           fallback={
-            <Button variant="ghost-muted" icon="plus" onClick={props.onAddServer}>
-              {language.t("dialog.server.add.button")}
+            <Button variant={props.device ? "outline" : "ghost-muted"} icon={props.device ? undefined : "plus"} onClick={props.onAddServer}>
+              {language.t(props.device ? "settings.desktop.addDevice" : "dialog.server.add.button")}
             </Button>
           }
         >
@@ -37,8 +37,8 @@ export function AddServerMenu(props: { onAddServer: () => void; compact?: boolea
         <Show
           when={props.compact}
           fallback={
-            <Menu.Trigger as={Button} variant="ghost-muted" icon="plus">
-              {language.t("dialog.server.add.button")}
+            <Menu.Trigger as={Button} variant={props.device ? "outline" : "ghost-muted"} icon={props.device ? undefined : "plus"}>
+              {language.t(props.device ? "settings.desktop.addDevice" : "dialog.server.add.button")}
             </Menu.Trigger>
           }
         >

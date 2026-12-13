@@ -30,7 +30,7 @@ const server = createServer((req, res) => {
 server.listen(Number(port), "127.0.0.1")
 const child = spawn("node", [
   path.resolve("node_modules/electron-vite/bin/electron-vite.js"), "dev",
-  "--config", path.join(here, "native-vite.config.ts"), "--outDir", path.join(root, "out"),
+  "--config", path.join(here, process.env.BEAN_DEVICE_FIXTURE === "1" ? "../34/native-vite.config.ts" : "native-vite.config.ts"), "--outDir", path.join(root, "out"),
 ], { env: process.env, stdio: "inherit" })
 console.log(`隔离根目录: ${root}\n调试端口: ${debug}\n示例网页: http://127.0.0.1:${port}/`)
 child.on("exit", (code) => { server.close(); process.exitCode = code ?? 1 })
