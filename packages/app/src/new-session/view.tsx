@@ -36,6 +36,8 @@ import {
 } from "@/new-session/project/selector"
 import type { useNewSessionLocationDialog } from "@/new-session/location/dialog"
 import { useLanguage } from "@/runtime/i18n/language"
+import { DesktopBrand } from "@/runtime/platform/brand-splash"
+import { useConversations } from "@/shell/conversations"
 import { useWorkspaceLocation } from "@/workspaces/location"
 import { createProviderTip, ProviderTip } from "@/providers/connect/tip"
 import { NEW_SESSION_CONTENT_WIDTH } from "@/new-session/layout"
@@ -81,6 +83,8 @@ export function NewSessionView(props: {
   )
 
   const settings = useSettings()
+  const conversations = useConversations()
+  const language = useLanguage()
   const phone = createMediaQuery("(max-width: 767px)")
 
   const [wordmark, setWordmark] = createSignal(createWordmarkState(false))
@@ -125,7 +129,63 @@ export function NewSessionView(props: {
             {props.reviewToggle}
           </div>
         </Show>
-        <Show when={!phone()} fallback={<PhoneDraft project={props.project} composer={props.composer} />}>
+        <Show when={conversations} keyed>
+          {(model) => (
+            <>
+              <h1 class="absolute inset-x-0 top-0 flex h-11 items-center px-6 text-14-medium text-v2-text-text-base">
+                {language.t(model.home() ? "desktop.home" : "phone.draft.title")}
+              </h1>
+              <div class="desktop-welcome" data-scrollable>
+                <div class="desktop-draft" data-home={model.home()}>
+                  <DesktopBrand />
+                  <div data-slot="new-session-composer" class="flex flex-col gap-1">
+                    <Show when={props.project.selected()} fallback={<PromptProjectAddButton controller={props.project} />}>
+                      {(project) => (
+                        <NewSessionLocation
+                          desktop
+                          project={project()}
+                          workspace={props.workspace}
+                          onDone={props.composer.restoreFocus}
+                          onboarding={onboardingReady() && !onboarding.used && props.workspace.bar.visible()}
+                          onProjects={() => location()}
+                          onWorktree={project().id && project().vcs === "git" ? () => location(project()) : undefined}
+                        />
+                      )}
+                    </Show>
+                    <Composer model={props.composer} />
+                  </div>
+                  <Show when={model.home()}>
+                    <section class="desktop-recent" aria-label={language.t("desktop.recent")} data-focus-scope>
+                      <h2>{language.t("desktop.recent")}</h2>
+                      <For each={model.recent().map((entry) => entry.key)} fallback={
+                        <p class="px-2.5 py-2">{language.t(model.inbox.loading() ? "common.loading" : "home.sessions.empty")}</p>
+                      }>
+                        {(key) => {
+                          const entry = () => model.inbox.byKey().get(key)!
+                          const project = () => entry().ctx.projects.forSession(entry().session)
+
+                          return (
+                            <button type="button" onClick={() => model.inbox.open(entry())}>
+                              <Icon name="phone-message" />
+                              <bdi class="truncate text-v2-text-text-base">{model.title(entry())}</bdi>
+                              <bdi class="truncate text-end text-13-regular">{displayName(project()!)}</bdi>
+                              <time class="text-end text-13-regular">{model.time(entry())}</time>
+                            </button>
+                          )
+                        }}
+                      </For>
+                    </section>
+                  </Show>
+                </div>
+              </div>
+              <NewSessionTips selection={props.composer.model.selection} onDone={props.composer.restoreFocus} />
+            </>
+          )}
+        </Show>
+        <Show when={!conversations && phone()}>
+          <PhoneDraft project={props.project} composer={props.composer} />
+        </Show>
+        <Show when={!conversations && !phone()}>
           <div class="absolute inset-x-0 top-[25.375%] flex justify-center px-6">
             <div class={NEW_SESSION_CONTENT_WIDTH}>
               <NewSessionWordmark
@@ -284,6 +344,7 @@ const TRIGGER =
   "flex h-7 items-center gap-1.5 rounded-[4px] text-start ps-1.5 pe-2 text-v2-text-text-muted transition-[background-color,color] hover:bg-v2-overlay-simple-overlay-hover hover:text-v2-text-text-base"
 
 function NewSessionLocation(props: {
+  desktop?: boolean
   project: PromptProject
   workspace: NewSessionWorkspaceController
   onDone: () => void
@@ -383,6 +444,7 @@ function NewSessionLocation(props: {
               class={`${TRIGGER} min-w-0`}
               onClick={props.onProjects}
             >
+              <Show when={!props.desktop} fallback={<Icon name="phone-folder" class="size-[17px] shrink-0" />}>
               <ProjectAvatar
                 class="shrink-0"
                 fallback={displayName(props.project)}
@@ -390,7 +452,8 @@ function NewSessionLocation(props: {
                 variant={getProjectAvatarVariant(props.project.icon?.color)}
                 generated={getProjectAvatarGenerated(props.project)}
               />
-              <span class="min-w-0 truncate">{displayName(props.project)}</span>
+              </Show>
+              <bdi class="min-w-0 truncate">{displayName(props.project)}</bdi>
               <Icon name="chevron-down" class="shrink-0 text-v2-icon-icon-muted" />
             </button>
           </Tooltip>
@@ -467,7 +530,7 @@ function NewSessionLocation(props: {
         </div>
       </div>
       {/* An open tooltip can outlive this row; keep its path instead of a stale Show accessor. */}
-      <Show when={path()} keyed>
+      <Show when={!props.desktop && path()} keyed>
         {(directory) => (
           <div
             class="flex min-w-0 flex-1 justify-end pe-1.5 @max-[560px]:hidden"

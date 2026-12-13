@@ -24,7 +24,10 @@ export function InterfaceModeSetting() {
           title={language.t("settings.general.row.conversationSidebar.title")}
           description={language.t("settings.general.row.conversationSidebar.description")}
         >
-          <Switch checked={settings.appearance.conversationSidebar()} onChange={settings.appearance.setConversationSidebar} />
+          <Switch
+            checked={settings.appearance.conversationSidebar()}
+            onChange={settings.appearance.setConversationSidebar}
+          />
         </SettingsRow>
       </Show>
       <Show when={!settings.appearance.conversationSidebar()}>

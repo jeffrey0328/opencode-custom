@@ -747,6 +747,12 @@ export const dict = {
   "notification.taskbar.badge.other": "{{count}} sessions need you",
 
   "home.title": "Home",
+  "desktop.home": "Home",
+  "desktop.recent": "Recent conversations",
+  "desktop.search": "Search conversations",
+  "desktop.more": "More",
+  "desktop.extensions": "Extensions",
+  "desktop.prompt": "What would you like to do?",
   "home.projects": "Projects",
   "home.projects.all": "All projects",
   "home.project.add": "Add project",

@@ -796,7 +796,7 @@ test("Recent and Pinned rows show the side tabs' status dots and shortcuts for s
     },
     seed: {
       tabs: [],
-      settings: { appearance: { tabLayout: "vertical" }, general: { sidebarOrganize: "recent" } },
+      settings: { appearance: { tabLayout: "vertical", conversationSidebar: false }, general: { sidebarOrganize: "recent" } },
     },
   })
   // Recent is offered only on desktop, whose fixture names the server "sidecar".
@@ -861,7 +861,7 @@ test("Recent shows the last 7 days, and Show more reveals 30 more rows, fetching
     sessions,
     seed: {
       tabs: [],
-      settings: { appearance: { tabLayout: "vertical" }, general: { sidebarOrganize: "recent" } },
+      settings: { appearance: { tabLayout: "vertical", conversationSidebar: false }, general: { sidebarOrganize: "recent" } },
     },
   })
   await page.goto(
@@ -897,7 +897,7 @@ test("Recent keeps the server's order through renames, run ends and window focus
     ],
     seed: {
       tabs: [],
-      settings: { appearance: { tabLayout: "vertical" }, general: { sidebarOrganize: "recent" } },
+      settings: { appearance: { tabLayout: "vertical", conversationSidebar: false }, general: { sidebarOrganize: "recent" } },
     },
   })
 
@@ -2063,7 +2063,7 @@ test("the Windows menu shares the vertical sidebar's icon lane", async ({ page }
   await mockWorkspace(page, {
     name: "WindowsMenu",
     sessions: [],
-    seed: { settings: { appearance: { tabLayout: "vertical" } } },
+    seed: { settings: { appearance: { tabLayout: "vertical", conversationSidebar: false } } },
   })
   await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
 
@@ -2606,7 +2606,7 @@ test("the conversation sidebar keeps the chosen order when opening archived conv
 
   const newer = sidebar.getByRole("button", { name: "Newer conversation", exact: true })
   const older = sidebar.getByRole("button", { name: "Older conversation", exact: true })
-  const rows = newer.or(older)
+  const rows = newer.or(older).locator("bdi")
   const sort = sidebar.getByRole("button", { name: "Sort by", exact: true })
 
   await expect(rows).toHaveText(["Older conversation", "Newer conversation"])
@@ -2767,7 +2767,7 @@ test("a collapsed project keeps showing conversations that need you", async ({ p
   const failed = sidebar.getByRole("button", { name: /Failed conversation/ })
   const done = sidebar.getByRole("button", { name: /Done conversation/ })
   const read = sidebar.getByRole("button", { name: /Read conversation/ })
-  const needsYou = waiting.or(failed).or(done)
+  const needsYou = waiting.or(failed).or(done).locator("bdi")
   const header = sidebar.getByRole("button", { name: /CollapsedNeedsYou/ })
 
   await expect(waiting).toBeVisible()

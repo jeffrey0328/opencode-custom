@@ -1,8 +1,8 @@
 {
   "task_id":490,"cwd":"../../packages/app","criteria_ids":[1723,1724,1725],
   "checks":[
-    {"name":"真实首页、新对话的项目选择、最近跳转与桌面侧栏交互","run":"bun run test:e2e regression/home.spec.ts regression/new-session.spec.ts --workers=1","criteria":[1723,1724,1725],"timeout_sec":1200},
-    {"name":"项目和会话排序、首页状态","run":"bun test ./src/shell/conversation-order.test.ts ./src/home/machine.test.ts","criteria":[1723,1724]},
+    {"name":"正式构建的首页、项目选择、最近跳转、桌面侧栏与原有标签交互","run":"bun run test:e2e:built -- regression/home.spec.ts regression/new-session.spec.ts regression/tabs.spec.ts --workers=2 --reporter=line","criteria":[1723,1724,1725],"timeout_sec":1800},
+    {"name":"项目和会话排序、首页状态","run":"bun test --conditions=browser --isolate --preload ../ui/test/solid-jsx.ts --preload ./happydom.ts ./src/shell/conversation-order.test.ts ./src/home/machine.test.ts","criteria":[1723,1724]},
     {"name":"实际首页与侧栏录像","type":"file_exists","path":"../../.stride/30/home.mp4","criteria":[1723,1724,1725]}
   ]
 }

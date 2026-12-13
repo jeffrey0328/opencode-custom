@@ -5,6 +5,7 @@ import type { Project } from "@/runtime/server/types"
 import { canUseServer } from "@/runtime/server/health-machine"
 import { useSettingsSurface } from "@/settings/surface"
 import { useLayout } from "@/shell/state/layout"
+import { useConversations } from "@/shell/conversations"
 import { tabKey, useTabs } from "@/shell/tabs/tabs"
 import { tabProjectDirectory } from "@/shell/tabs/project-sessions"
 import { pathKey } from "@/workspaces/path-key"
@@ -17,6 +18,7 @@ type StartTarget =
   | { type: "new"; connection: ServerConnection.Any; project: Project }
 
 export function useProjectStart() {
+  const conversations = useConversations()
   const layout = useLayout()
 
   const global = useGlobal()
@@ -39,7 +41,7 @@ export function useProjectStart() {
 
     const last = tabs.lastTarget() ?? layout.home.selection()
 
-    const server = tab?.server ?? last.server
+    const server = conversations?.server() ?? tab?.server ?? last.server
 
     const connection = servers.visible.find((conn) => ServerConnection.key(conn) === server) ?? servers.visible[0]
 
@@ -51,7 +53,8 @@ export function useProjectStart() {
     if (!ctx || !ServerConnection.http(connection) || !canUseServer(global.servers.health[key]))
       return { type: "reconnect", connection }
 
-    const used = ctx.projects.used()
+    if (conversations && !conversations.ready()) return { type: "loading" }
+    const used = conversations?.usedProjects() ?? ctx.projects.used()
 
     const directory = tab?.server === key ? tabProjectDirectory(ctx, tab, tabs.info[tabKey(tab)]?.directory) : undefined
 
@@ -103,7 +106,9 @@ export function useProjectStart() {
       onSelect(result) {
         const directory = Array.isArray(result) ? result[0] : result
 
-        if (directory) void global.serverCtx(server)?.projects.add(directory)
+        if (directory) void global.serverCtx(server)?.projects.add(directory).then((project) => {
+          if (project) conversations?.reopen(server, project.worktree)
+        })
       },
     })
 

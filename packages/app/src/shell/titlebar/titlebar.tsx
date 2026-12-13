@@ -16,6 +16,7 @@ import { useSettings } from "@/settings/model"
 import { useProjectNavigation } from "@/shell/project-navigation"
 import { useProjectBrowser } from "@/home/projects/browse"
 import { useProjectStart } from "@/home/projects/start"
+import { useConversations } from "@/shell/conversations"
 import { WindowsAppMenu } from "./windows-menu"
 import { createTitlebarHistory } from "./history"
 import { TitlebarTabStrip } from "@/shell/titlebar/tab-strip"
@@ -124,7 +125,8 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement }; conver
   const dialog = useDialog()
   const navigate = useNavigate()
   const layout = useLayout()
-  const mobile = createMediaQuery("(max-width: 767px)")
+  const narrow = createMediaQuery("(max-width: 767px)")
+  const mobile = () => !props.conversationSidebar && narrow()
   const bottom = createMemo(() => mobile() && settings.general.mobileTitlebarPosition() === "bottom")
   const mobileTop = createMemo(() => platform.platform === "web" && mobile() && !bottom())
 
@@ -262,6 +264,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement }; conver
             const browseProjects = useProjectBrowser()
 
             const projectStart = useProjectStart()
+            const conversations = useConversations()
 
             const tabs = useTabs()
             const tabsStore = tabs.store
@@ -297,6 +300,13 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement }; conver
             /** Opens draft `draftID` for the current context. Returns false when there is nothing to open it in. */
             const openDraft = (draftID: string) => {
               const route = layout.route()
+
+              if (
+                props.conversationSidebar &&
+                ((route.type !== "session" && route.type !== "draft") ||
+                  (route.type === "draft" && conversations?.home()))
+              )
+                return projectStart.start(draftID)
 
               if (projectNavigation() && (route.type === "home" || route.type === "settings"))
                 return projectStart.start(draftID)
@@ -552,7 +562,9 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement }; conver
                 keybind: windows() ? "alt+home" : "mod+b",
                 hidden: true,
                 onSelect: () => {
-                  if (props.conversationSidebar || projectNavigation()) return browseProjects()
+                  if (props.conversationSidebar) return void command.trigger("conversation-sidebar.home")
+
+                  if (projectNavigation()) return browseProjects()
 
                   if (layout.route().type !== "home") layout.home.searchFocus.request()
                   toggleHome()
@@ -568,7 +580,8 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement }; conver
                 id: "sessions.search",
                 title: language.t("command.session.search"),
                 category: language.t("command.category.session"),
-                keybind: "mod+shift+f",
+                keybind: props.conversationSidebar ? "mod+k,mod+shift+f" : "mod+shift+f",
+                editable: props.conversationSidebar,
                 onSelect: async () => {
                   if (props.conversationSidebar) return void command.trigger("conversation-sidebar.search")
 
@@ -603,6 +616,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement }; conver
               return [
                 {
                   ...newTabCommand,
+                  keybind: props.conversationSidebar ? "mod+n,mod+t" : newTabCommand.keybind,
                   category: "tab",
                   title: language.t("command.session.new"),
                   hidden: true,
@@ -884,15 +898,17 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement }; conver
                           "pb-[max(0px,calc(8px-var(--shell-safe-area-bottom,var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)))))]":
                             bottom(),
                           "pl-2.5": macTrafficLights(),
-                          // The menu glyph sits 2px further into its slot than the sidebar icons sit into their rows.
-                          "ps-[calc(var(--sidebar-inset-start)-2px)]": windows() && !!props.verticalTabs,
                           "ps-3.5": windows() && !props.verticalTabs,
+                        }}
+                        style={{
+                          // The menu glyph sits 2px further into its slot than the sidebar icons sit into their rows.
+                          "padding-inline-start": windows() && props.verticalTabs ? "calc(var(--sidebar-inset-start) - 2px)" : undefined,
                         }}
                       >
                         <Show when={(windows() || linux()) && !hideVerticalTitlebar()}>
                           <WindowsAppMenu command={command} platform={platform} />
                         </Show>
-                        <Show when={windows() && props.verticalTabs && !props.conversationSidebar}>
+                        <Show when={windows() && props.verticalTabs && (!props.conversationSidebar || !settings.appearance.sidebarOpen())}>
                           <SidebarToggle />
                         </Show>
                         <Show when={!mobile() && !props.verticalTabs}>

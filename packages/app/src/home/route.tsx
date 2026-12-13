@@ -21,8 +21,7 @@ import { HomeSessions } from "./sessions/region"
 export function Home() {
   const settings = useSettings()
   const projectNavigation = useProjectNavigation()
-  const mobile = createMediaQuery("(max-width: 767px)")
-  const conversationSidebar = () => settings.appearance.conversationSidebar() && !mobile()
+  const conversationSidebar = settings.appearance.conversationSidebar
 
   return (
     <Show when={settings.ready()}>

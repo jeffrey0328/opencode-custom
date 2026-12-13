@@ -8,7 +8,7 @@ import { showToast } from "@/shell/notifications/toast"
 import fuzzysort from "fuzzysort"
 import { Predicate } from "effect"
 import {
-  DEFAULT_PALETTE_KEYBIND,
+  defaultPaletteKeybind,
   formatKeybind,
   keyFromKeyboardEvent,
   parseKeybind,
@@ -281,6 +281,7 @@ export function createKeybindSettingsController(
     notify?: (toast: { title: string; description: string }) => void
     /** Whether the Shortcuts page shows; hiding it ends a recording. */
     active?: () => boolean
+    conversationSidebar?: () => boolean
   },
   language: Pick<LanguageContext, "locale" | "t"> = useLanguage(),
 ) {
@@ -297,7 +298,8 @@ export function createKeybindSettingsController(
   const title = (id: string) => list().get(id)?.title ?? ""
 
   const effective = (id: string) => {
-    if (id === PALETTE_ID) return input.settings.keybinds.get(id) ?? DEFAULT_PALETTE_KEYBIND
+    if (id === PALETTE_ID)
+      return input.settings.keybinds.get(id) ?? defaultPaletteKeybind(input.conversationSidebar?.() ?? false)
 
     const custom = input.settings.keybinds.get(id)
 
@@ -475,6 +477,7 @@ export function SettingsKeybinds(props: { active?: boolean }) {
     command,
     plugins,
     settings,
+    conversationSidebar: settings.appearance.conversationSidebar,
     active: () => props.active ?? true,
   })
 

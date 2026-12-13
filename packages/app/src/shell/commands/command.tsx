@@ -22,6 +22,9 @@ export const COMMAND_SEARCH_ID = "commands.search"
 
 export const DEFAULT_PALETTE_KEYBIND = "mod+k,mod+shift+p"
 
+export const defaultPaletteKeybind = (conversationSidebar: boolean) =>
+  conversationSidebar ? "mod+shift+p" : DEFAULT_PALETTE_KEYBIND
+
 const SUGGESTED_PREFIX = "suggested."
 
 type KeyLabel =
@@ -349,7 +352,8 @@ export const { use: useCommand, provider: CommandProvider } = createSimpleContex
     const bind = (id: string, def: KeybindConfig | undefined, follows?: string) => {
       const base = actionId(id)
       const custom = settings.keybinds.get(base) ?? (follows ? settings.keybinds.get(follows) : undefined)
-      const config = custom ?? (base === PALETTE_ID ? DEFAULT_PALETTE_KEYBIND : def)
+      const palette = defaultPaletteKeybind(settings.appearance.conversationSidebar())
+      const config = custom ?? (base === PALETTE_ID ? palette : def)
 
       if (!config || config === "none") return
 

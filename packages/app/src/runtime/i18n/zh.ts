@@ -406,6 +406,12 @@ export const dict = {
   "notification.session.error.fallbackDescription": "发生错误",
 
   "home.title": "主页",
+  "desktop.home": "首页",
+  "desktop.recent": "最近对话",
+  "desktop.search": "搜索对话",
+  "desktop.more": "更多",
+  "desktop.extensions": "拓展",
+  "desktop.prompt": "想做点什么？",
   "home.projects": "项目",
   "home.project.add": "添加项目",
   "home.recentlyClosed": "最近关闭",

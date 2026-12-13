@@ -123,7 +123,7 @@ export function createComposerEditor(input: {
   let editor: HTMLElement | undefined
   let fileInput: HTMLInputElement | undefined
   let focusFrame: number | undefined
-  let focusRequest: { cursor: number; selectionEnd?: number } | undefined
+  let focusRequest: { cursor: number; selectionEnd?: number; active?: Element | null } | undefined
 
   const cancelFocus = () => {
     if (focusFrame === undefined) return
@@ -139,6 +139,8 @@ export function createComposerEditor(input: {
     cancelFocus()
 
     if (!editor) return
+
+    if ("active" in request && document.activeElement !== request.active) return
 
     editor.focus()
 
@@ -574,9 +576,13 @@ export function createComposerEditor(input: {
     if (contextList.grouped.state === "ready" && contextList.flat().length === 0) dispatch({ type: "popover.close" })
   })
 
-  const restoreFocus = (cursor = draft.state.cursor ?? promptLength(draft.state.prompt), selectionEnd?: number) => {
+  const restoreFocus = (
+    cursor = draft.state.cursor ?? promptLength(draft.state.prompt),
+    selectionEnd?: number,
+    options?: { ifUnchanged?: boolean },
+  ) => {
     cancelFocus()
-    focusRequest = { cursor, selectionEnd }
+    focusRequest = options?.ifUnchanged ? { cursor, selectionEnd, active: document.activeElement } : { cursor, selectionEnd }
     focusFrame = requestAnimationFrame(flushFocus)
   }
 

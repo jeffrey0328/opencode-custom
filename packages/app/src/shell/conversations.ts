@@ -1,0 +1,138 @@
+import { Schema } from "effect"
+import { createContext, createMemo, useContext } from "solid-js"
+import { produce } from "solid-js/store"
+import { useLocation, useNavigate } from "@solidjs/router"
+import { useLanguage } from "@/runtime/i18n/language"
+import { Persistence } from "@/runtime/persistence/schema"
+import { Persist, persisted } from "@/runtime/persistence/storage"
+import { ServerConnection, useServers } from "@/runtime/server/registry"
+import { useGlobal } from "@/runtime/server/runtime"
+import { sessionTitle } from "@/session/title"
+import { useLayout } from "@/shell/state/layout"
+import { useTabs, type DraftTab } from "@/shell/tabs/tabs"
+import { getRelativeTime } from "@/shell/time"
+import { createSessionInbox, inboxArchived, type InboxEntry } from "@/shell/titlebar/inbox-model"
+import { pathKey } from "@/workspaces/path-key"
+
+const SidebarPreferences = Persistence.struct({
+  order: Schema.Literals(["updated", "created", "attention"]),
+  collapsed: Persistence.record(Schema.Boolean),
+  seenRequests: Persistence.record(Schema.Array(Schema.String)),
+  seenCompletions: Persistence.record(Schema.Number),
+  pinnedProjects: Persistence.array(Schema.String),
+  pinnedSessions: Persistence.array(Schema.String),
+  closedProjects: Persistence.record(Schema.String),
+})
+
+export const groupKey = (server: ServerConnection.Key, directory: string) => `${server}\0${pathKey(directory)}`
+
+export const ConversationContext = createContext<ReturnType<typeof createConversations>>()
+
+export const useConversations = () => useContext(ConversationContext)
+
+// Home and the sidebar share one live index. Search, sort and archive browsing only affect the sidebar.
+export function createConversations() {
+  const language = useLanguage()
+  const servers = useServers()
+  const global = useGlobal()
+  const layout = useLayout()
+  const tabs = useTabs()
+  const navigate = useNavigate()
+  const location = useLocation<{ homeServer?: ServerConnection.Key }>()
+  const inbox = createSessionInbox({ all: true, archived: true })
+
+  const [prefs, setPrefs, , ready] = persisted(Persist.global("conversation-sidebar"), SidebarPreferences, {
+    order: "updated",
+    collapsed: {},
+    seenRequests: {},
+    seenCompletions: {},
+    pinnedProjects: [],
+    pinnedSessions: [],
+    closedProjects: {},
+  })
+
+  const draft = createMemo(() => {
+    const route = layout.route()
+
+    if (route.type !== "draft") return
+
+    return tabs.store.find((tab): tab is DraftTab => tab.type === "draft" && tab.draftID === route.draftID)
+  })
+
+  const home = () => layout.route().type === "home" || !!draft()?.home
+
+  const connection = createMemo(() => {
+    const route = layout.route()
+    const target = route.type === "session" ? route.server : draft()?.server ?? location.state?.homeServer
+    const key = target ?? tabs.lastTarget()?.server ?? layout.home.selection().server
+
+    return servers.visible.find((item) => ServerConnection.key(item) === key) ?? servers.visible[0]
+  })
+
+  const server = createMemo(() => {
+    const conn = connection()
+
+    return conn && ServerConnection.key(conn)
+  })
+
+  const ctx = createMemo(() => {
+    const key = server()
+
+    return key && global.serverCtx(key)
+  })
+
+  const visible = (directory: string) => {
+    const key = server()
+
+    return !!key && ready() && prefs.closedProjects[groupKey(key, directory)] === undefined
+  }
+
+  const projects = createMemo(() => ctx()?.projects.unique().filter((project) => visible(project.worktree)) ?? [])
+  const usedProjects = createMemo(() => ctx()?.projects.used().filter((project) => visible(project.worktree)) ?? [])
+
+  const entries = createMemo(() => inbox.entries().filter((entry) => {
+    if (entry.server !== server()) return false
+    const project = entry.ctx.projects.forSession(entry.session)
+
+    return project && visible(project.worktree)
+  }))
+
+  const recent = createMemo(() => {
+    const used = new Set(ctx()?.projects.used().map((project) => pathKey(project.worktree)) ?? [])
+
+    return entries().filter((entry) => {
+      const project = entry.ctx.projects.forSession(entry.session)
+
+      return project && used.has(pathKey(project.worktree)) && !inboxArchived(entry)
+    }).slice(0, 4)
+  })
+
+  const title = (entry: InboxEntry) => sessionTitle(entry.session.title) ?? language.t("phone.draft.title")
+
+  const time = (entry: InboxEntry) => {
+    inbox.now("ready")
+
+    return getRelativeTime(new Date(entry.session.time.updated).toISOString(), language.t, language.intl())
+  }
+
+  const reopen = (key: ServerConnection.Key, directory: string) => {
+    const root = global.serverCtx(key)?.projects.forDirectory(directory)?.worktree ?? directory
+    const id = groupKey(key, root)
+
+    if (prefs.closedProjects[id] === undefined) return
+    setPrefs("closedProjects", produce((closed) => {
+      delete closed[id]
+    }))
+    setPrefs("collapsed", `false:${id}`, false)
+  }
+
+  const openHome = (key = server()) => {
+    if (!key) return
+    const existing = tabs.store.find((tab) => tab.type === "draft" && tab.home && tab.server === key)
+
+    if (existing) return tabs.select(existing)
+    navigate("/", { state: { homeServer: key } })
+  }
+
+  return { inbox, prefs, setPrefs, ready, connection, server, ctx, projects, usedProjects, entries, recent, title, time, draft, home, openHome, reopen }
+}

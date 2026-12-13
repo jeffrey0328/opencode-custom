@@ -8,6 +8,7 @@ import { isServerFailed } from "@/runtime/server/health-machine"
 import { useWorkspaceLocation } from "@/workspaces/location"
 import { workspaceSelectionDestination } from "@/workspaces/paths"
 import { useTabs } from "@/shell/tabs/tabs"
+import { useConversations } from "@/shell/conversations"
 import type { PromptProjectControls, PromptServer } from "./selector"
 
 export function createComposerProjectControls(props: { draftId: string; worktree: () => string }) {
@@ -15,6 +16,7 @@ export function createComposerProjectControls(props: { draftId: string; worktree
   const serverSDK = useServerSDK()
   const location = useWorkspaceLocation()
   const tabs = useTabs()
+  const conversations = useConversations()
   const global = useGlobal()
   const pickDirectory = useDirectoryPicker()
   const projectServer = () => serverSDK.server
@@ -53,7 +55,7 @@ export function createComposerProjectControls(props: { draftId: string; worktree
   )
 
   const projects = createMemo(() => {
-    if (servers.visible.length <= 1) return listed(projectServerCtx)
+    if (conversations || servers.visible.length <= 1) return listed(projectServerCtx)
 
     return ready().flatMap((connection) => {
       const ctx = global.serverCtx(ServerConnection.key(connection))
@@ -69,6 +71,7 @@ export function createComposerProjectControls(props: { draftId: string; worktree
 
     if (!connection) return
 
+    conversations?.reopen(ServerConnection.key(connection), directory)
     global.serverCtx(ServerConnection.key(connection))?.projects.touch(directory)
     tabs.updateDraft(props.draftId, {
       server: ServerConnection.key(connection),
@@ -100,7 +103,7 @@ export function createComposerProjectControls(props: { draftId: string; worktree
 
   return createMemo<PromptProjectControls>(() => ({
     available: projects(),
-    servers: servers.visible.length > 1 ? ready().map(promptServer) : undefined,
+    servers: !conversations && servers.visible.length > 1 ? ready().map(promptServer) : undefined,
     directory: location().directory,
     projectID: location().current?.project.id,
     server: servers.visible.length > 1 ? ServerConnection.key(projectServer()) : undefined,
