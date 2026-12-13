@@ -1,0 +1,19 @@
+{
+  "task_id": 478,
+  "cwd": "../../packages/app",
+  "criteria_ids": [1662, 1663, 1664],
+  "checks": [
+    {
+      "type": "command",
+      "name": "手机启动地址、原配对范围和新旧配对链接",
+      "run": "bun test ./src/phone-hub/paths.test.ts ./vite.icons.test.ts ./src/runtime/platform/base-path.test.ts ./src/phone-voice",
+      "criteria": [1662, 1664]
+    },
+    {
+      "type": "command",
+      "name": "旧入口、离线缓存交接和手机安装入口",
+      "run": "python -X utf8 ../../.stride/26/entry.py",
+      "criteria": [1662, 1663, 1664]
+    }
+  ]
+}

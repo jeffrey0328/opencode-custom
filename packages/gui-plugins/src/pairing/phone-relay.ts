@@ -10,6 +10,11 @@ type Connection = {
 
 /** This desktop owns a single outgoing connection across all of its windows. */
 export function phoneRelay(options: { entry: string; key: () => string; endpoint: () => ServerEndpoint | undefined }) {
+  // Only the public link moved. The desktop still connects to the original relay and validates its invitations.
+  const page = new URL(options.entry)
+
+  if (page.pathname === "/opencode/") page.pathname = "/blackbean/"
+
   let current: Connection | undefined
 
   function endpoint() {
@@ -68,7 +73,7 @@ export function phoneRelay(options: { entry: string; key: () => string; endpoint
   return {
     start,
     disconnect,
-    address: () => (current?.device.online() && endpoint() ? options.entry : ""),
+    address: () => (current?.device.online() && endpoint() ? page.href : ""),
     async invite(signal: AbortSignal) {
       signal.throwIfAborted()
 

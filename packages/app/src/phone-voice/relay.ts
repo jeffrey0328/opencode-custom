@@ -1,5 +1,5 @@
 import { Option, Schema } from "effect"
-import { withBasePath } from "@/runtime/platform/base-path"
+import { relayBase } from "@/phone-hub/paths"
 import worklet from "./capture.js?url&inline"
 
 const decode = Schema.decodeUnknownOption(
@@ -15,7 +15,7 @@ export function relayDictation(events: {
   const session = new AbortController()
   const mic = new AbortController()
   const context = new AudioContext()
-  const endpoint = new URL(withBasePath("/hub/voice"), location.href)
+  const endpoint = new URL(`${relayBase(import.meta.env.BASE_URL)}hub/voice`, location.href)
   endpoint.protocol = endpoint.protocol === "https:" ? "wss:" : "ws:"
   const socket = new WebSocket(endpoint)
 
