@@ -7,7 +7,7 @@ import imageio_ffmpeg
 
 root = Path(__file__).parent
 page = (root / "desktop.template.html").read_text("utf8")
-for asset in ["workspace.css", "workspace.js", "preferences.js", "models.js", "cards.js", "cards.css"]:
+for asset in ["workspace.css", "workspace.js", "preferences.js", "models.js", "cards.js", "cards.css", "subagent.js", "subagent.css"]:
     page = page.replace("@" + asset + "@", (root / asset).read_text("utf8"))
 logo = (root.parent / "22/offset.svg").read_text("utf8")
 defs = logo[logo.index("<defs>"):logo.index('<filter id="surface">')] + "</defs>"

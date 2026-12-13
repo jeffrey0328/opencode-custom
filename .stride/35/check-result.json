@@ -1,0 +1,128 @@
+{
+  "task_id": 495,
+  "cwd": "D:\\ProductDev\\opencode-custom\\.stride\\35",
+  "summary": {
+    "all_checks_passed": true,
+    "passed_criteria": [
+      1738,
+      1739,
+      1740,
+      1741,
+      1743,
+      1744,
+      1745,
+      1746,
+      1747
+    ],
+    "failed_criteria": [],
+    "uncovered_criteria": [],
+    "unknown_criteria": []
+  },
+  "checks": [
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 7.1,
+      "output_tail": "bun test v1.4.4 (38afee6c8)\n\n$ bun test --only-failures ./test/global.test.ts ./test/global-roots.test.ts\n\n 6 pass\n 0 fail\n 34 expect() calls\nRan 6 tests across 2 files. [6.88s]",
+      "name": "默认全局目录与首次升级保留原件",
+      "type": "command",
+      "criteria": [
+        1747
+      ]
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 12.5,
+      "output_tail": "bun test v1.4.4 (38afee6c8)\n\n\n 75 pass\n 1 skip\n 0 fail\n 276 expect() calls\nRan 76 tests across 4 files. [8.84s]",
+      "name": "项目配置优先级与技能专用目录隔离",
+      "type": "command",
+      "criteria": [
+        1747
+      ]
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 31.2,
+      "output_tail": "Capturing isolated window 4224 6559126\n启动录像完整：startup.mp4 317 帧 / 12.06 秒 1286×852\n先点 form（once），再点另一张卡，均由窗口点击完成。\n先点 permission（once），再点另一张卡，均由窗口点击完成。\n先点 permission（reject），再点另一张卡，均由窗口点击完成。",
+      "name": "同版安装包隔离启动、双卡分别处理、连续操作与原有项目、设置和配对恢复",
+      "type": "command",
+      "criteria": [
+        1738,
+        1739,
+        1741,
+        1743,
+        1746
+      ]
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 54.8,
+      "output_tail": "\n\u001b[1A\u001b[2K  12 passed (54.1s)\n\n$ playwright test regression/bean-providers.spec.ts \"--workers=1\"\n(node:29888) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.\n(Use `node --trace-deprecation ...` to show where the warning was created)\n\u001b[1A\u001b[2K\u001b[2m[WebServer] \u001b[22m\u001b[0m\u001b[2m\u001b[35m$\u001b[0m \u001b[2m\u001b[1mvite --host \"127.0.0.1\" --port \"3000\" --strictPort\u001b[0m\n\u001b[1A\u001b[2K\u001b[2m[WebServer] \u001b[22m\u001b[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:\n\u001b[2m[WebServer] \u001b[22m  - import \"./vite.icons\" without a file extension (vite.config.ts:5:23). Add the file extension\n\u001b[2m[WebServer] \u001b[22m  - import \"./vite.pwa\" without a file extension (vite.config.ts:6:31). Add the file extension\n\u001b[2m[WebServer] \u001b[22m  - import \"./src/phone-hub/paths\" without a file extension (vite.icons.ts:4:27). Add the file extension\n\u001b[2m[WebServer] \u001b[22mSet `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.\u001b[39m\n\u001b[1A\u001b[2K(node:21852) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.\n(Use `node --trace-deprecation ...` to show where the warning was created)\n\u001b[1A\u001b[2K\u001b[2m[WebServer] \u001b[22m\u001b[2m05:39:25\u001b[22m \u001b[33m\u001b[1m[vite]\u001b[22m\u001b[39m \u001b[33m\u001b[2m(client)\u001b[22m\u001b[39m \u001b[2m[console.warn] \u001b[22mcomputations created outside a `createRoot` or `render` will never be disposed\n\u001b[1A\u001b[2K\u001b[2m[WebServer] \u001b[22m\u001b[2m05:39:25\u001b[22m \u001b[33m\u001b[1m[vite]\u001b[22m\u001b[39m \u001b[33m\u001b[2m(client)\u001b[22m\u001b[39m \u001b[2m[console.warn] \u001b[22mcomputations created outside a `createRoot` or `render` will never be disposed\n\u001b[1A\u001b[2K\u001b[2m[WebServer] \u001b[22m\u001b[2m05:39:34\u001b[22m \u001b[33m\u001b[1m[vite]\u001b[22m\u001b[39m \u001b[33m\u001b[2m(client)\u001b[22m\u001b[39m \u001b[2m[console.warn] \u001b[22mcomputations created outside a `createRoot` or `render` will never be disposed\n\u001b[1A\u001b[2K\u001b[2m[WebServer] \u001b[22m\u001b[2m05:39:34\u001b[22m \u001b[33m\u001b[1m[vite]\u001b[22m\u001b[39m \u001b[33m\u001b[2m(client)\u001b[22m\u001b[39m \u001b[2m[console.warn] \u001b[22mcomputations created outside a `createRoot` or `render` will never be disposed\n\u001b[1A\u001b[2K\u001b[2m[WebServer] \u001b[22m\u001b[2m05:39:36\u001b[22m \u001b[33m\u001b[1m[vite]\u001b[22m\u001b[39m \u001b[33m\u001b[2m(client)\u001b[22m\u001b[39m \u001b[2m[console.warn] \u001b[22mcomputations created outside a `createRoot` or `render` will never be disposed\n\u001b[1A\u001b[2K\u001b[2m[WebServer] \u001b[22m\u001b[2m05:39:36\u001b[22m \u001b[33m\u001b[1m[vite]\u001b[22m\u001b[39m \u001b[33m\u001b[2m(client)\u001b[22m\u001b[39m \u001b[2m[console.warn] \u001b[22mcomputations created outside a `createRoot` or `render` will never be disposed\n\u001b[1A\u001b[2K\u001b[2m[WebServer] \u001b[22m\u001b[2m05:39:40\u001b[22m \u001b[33m\u001b[1m[vite]\u001b[22m\u001b[39m \u001b[33m\u001b[2m(client)\u001b[22m\u001b[39m \u001b[2m[console.warn] \u001b[22mcomputations created outside a `createRoot` or `render` will never be disposed\n\u001b[1A\u001b[2K\u001b[2m[WebServer] \u001b[22m\u001b[2m05:39:40\u001b[22m \u001b[33m\u001b[1m[vite]\u001b[22m\u001b[39m \u001b[33m\u001b[2m(client)\u001b[22m\u001b[39m \u001b[2m[console.warn] \u001b[22mcomputations created outside a `createRoot` or `render` will never be disposed\n\u001b[1A\u001b[2K\u001b[2m[WebServer] \u001b[22m\u001b[2m05:39:43\u001b[22m \u001b[33m\u001b[1m[vite]\u001b[22m\u001b[39m \u001b[33m\u001b[2m(client)\u001b[22m\u001b[39m \u001b[2m[console.warn] \u001b[22mcomputations created outside a `createRoot` or `render` will never be disposed\n\u001b[1A\u001b[2K\u001b[2m[WebServer] \u001b[22m\u001b[2m05:39:43\u001b[22m \u001b[33m\u001b[1m[vite]\u001b[22m\u001b[39m \u001b[33m\u001b[2m(client)\u001b[22m\u001b[39m \u001b[2m[console.warn] \u001b[22mcomputations created outside a `createRoot` or `render` will never be disposed\n\u001b[1A\u001b[2K\u001b[2m[WebServer] \u001b[22m\u001b[2m05:39:46\u001b[22m \u001b[33m\u001b[1m[vite]\u001b[22m\u001b[39m \u001b[33m\u001b[2m(client)\u001b[22m\u001b[39m \u001b[2m[console.warn] \u001b[22mcomputations created outside a `createRoot` or `render` will never be disposed\n\u001b[1A\u001b[2K\u001b[2m[WebServer] \u001b[22m\u001b[2m05:39:46\u001b[22m \u001b[33m\u001b[1m[vite]\u001b[22m\u001b[39m \u001b[33m\u001b[2m(client)\u001b[22m\u001b[39m \u001b[2m[console.warn] \u001b[22mcomputations created outside a `createRoot` or `render` will never be disposed\n\u001b[1A\u001b[2K\u001b[2m[WebServer] \u001b[22m\u001b[2m05:39:49\u001b[22m \u001b[33m\u001b[1m[vite]\u001b[22m\u001b[39m \u001b[33m\u001b[2m(client)\u001b[22m\u001b[39m \u001b[2m[console.warn] \u001b[22mcomputations created outside a `createRoot` or `render` will never be disposed\n\u001b[1A\u001b[2K\u001b[2m[WebServer] \u001b[22m\u001b[2m05:39:49\u001b[22m \u001b[33m\u001b[1m[vite]\u001b[22m\u001b[39m \u001b[33m\u001b[2m(client)\u001b[22m\u001b[39m \u001b[2m[console.warn] \u001b[22mcomputations created outside a `createRoot` or `render` will never be disposed\n\u001b[1A\u001b[2K\u001b[2m[WebServer] \u001b[22m\u001b[2m05:39:51\u001b[22m \u001b[33m\u001b[1m[vite]\u001b[22m\u001b[39m \u001b[33m\u001b[2m(client)\u001b[22m\u001b[39m \u001b[2m[console.warn] \u001b[22mcomputations created outside a `createRoot` or `render` will never be disposed\n\u001b[1A\u001b[2K\u001b[2m[WebServer] \u001b[22m\u001b[2m05:39:51\u001b[22m \u001b[33m\u001b[1m[vite]\u001b[22m\u001b[39m \u001b[33m\u001b[2m(client)\u001b[22m\u001b[39m \u001b[2m[console.warn] \u001b[22mcomputations created outside a `createRoot` or `render` will never be disposed\n\u001b[1A\u001b[2K\u001b[2m[WebServer] \u001b[22m\u001b[2m05:39:55\u001b[22m \u001b[33m\u001b[1m[vite]\u001b[22m\u001b[39m \u001b[33m\u001b[2m(client)\u001b[22m\u001b[39m \u001b[2m[console.warn] \u001b[22mcomputations created outside a `createRoot` or `render` will never be disposed\n\u001b[1A\u001b[2K\u001b[2m[WebServer] \u001b[22m\u001b[2m05:39:55\u001b[22m \u001b[33m\u001b[1m[vite]\u001b[22m\u001b[39m \u001b[33m\u001b[2m(client)\u001b[22m\u001b[39m \u001b[2m[console.warn] \u001b[22mcomputations created outside a `createRoot` or `render` will never be disposed\n\u001b[1A\u001b[2K\u001b[2m[WebServer] \u001b[22m\u001b[2m05:39:58\u001b[22m \u001b[33m\u001b[1m[vite]\u001b[22m\u001b[39m \u001b[33m\u001b[2m(client)\u001b[22m\u001b[39m \u001b[2m[console.warn] \u001b[22mcomputations created outside a `createRoot` or `render` will never be disposed\n\u001b[1A\u001b[2K\u001b[2m[WebServer] \u001b[22m\u001b[2m05:39:58\u001b[22m \u001b[33m\u001b[1m[vite]\u001b[22m\u001b[39m \u001b[33m\u001b[2m(client)\u001b[22m\u001b[39m \u001b[2m[console.warn] \u001b[22mcomputations created outside a `createRoot` or `render` will never be disposed\n\u001b[1A\u001b[2K\u001b[2m[WebServer] \u001b[22m\u001b[2m05:40:01\u001b[22m \u001b[33m\u001b[1m[vite]\u001b[22m\u001b[39m \u001b[33m\u001b[2m(client)\u001b[22m\u001b[39m \u001b[2m[console.warn] \u001b[22mcomputations created outside a `createRoot` or `render` will never be disposed\n\u001b[1A\u001b[2K\u001b[2m[WebServer] \u001b[22m\u001b[2m05:40:01\u001b[22m \u001b[33m\u001b[1m[vite]\u001b[22m\u001b[39m \u001b[33m\u001b[2m(client)\u001b[22m\u001b[39m \u001b[2m[console.warn] \u001b[22mcomputations created outside a `createRoot` or `render` will never be disposed\n\u001b[1A\u001b[2K\u001b[2m[WebServer] \u001b[22m\u001b[2m05:40:03\u001b[22m \u001b[33m\u001b[1m[vite]\u001b[22m\u001b[39m \u001b[33m\u001b[2m(client)\u001b[22m\u001b[39m \u001b[2m[console.warn] \u001b[22mcomputations created outside a `createRoot` or `render` will never be disposed\n\u001b[1A\u001b[2K\u001b[2m[WebServer] \u001b[22m\u001b[2m05:40:03\u001b[22m \u001b[33m\u001b[1m[vite]\u001b[22m\u001b[39m \u001b[33m\u001b[2m(client)\u001b[22m\u001b[39m \u001b[2m[console.warn] \u001b[22mcomputations created outside a `createRoot` or `render` will never be disposed\n\u001b[1A\u001b[2K\u001b[2m[WebServer] \u001b[22m\u001b[2m05:40:06\u001b[22m \u001b[33m\u001b[1m[vite]\u001b[22m\u001b[39m \u001b[33m\u001b[2m(client)\u001b[22m\u001b[39m \u001b[2m[console.warn] \u001b[22mcomputations created outside a `createRoot` or `render` will never be disposed\n\u001b[1A\u001b[2K\u001b[2m[WebServer] \u001b[22m\u001b[2m05:40:06\u001b[22m \u001b[33m\u001b[1m[vite]\u001b[22m\u001b[39m \u001b[33m\u001b[2m(client)\u001b[22m\u001b[39m \u001b[2m[console.warn] \u001b[22mcomputations created outside a `createRoot` or `render` will never be disposed",
+      "name": "从输入框添加提供商、命名和切换连接，保留草稿与当前选择",
+      "type": "command",
+      "criteria": [
+        1744,
+        1745
+      ]
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 43.9,
+      "output_tail": "phone separation px: 78 -> 31 home stayed still, switched conversations without replay\ndesktop separation px: 92 -> 37 home stayed still, switched conversations without replay\nFirst launch, reduced motion, offline pairing, recovery and ordinary web entry OK",
+      "name": "电脑和手机的黑豆合拢、首启、再次进入及减少动态效果",
+      "type": "command",
+      "criteria": [
+        1746
+      ]
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "name": "真实桌面窗口启动录像",
+      "type": "file_exists",
+      "criteria": [
+        1746
+      ]
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "name": "完整操作录像",
+      "type": "file_exists",
+      "criteria": [
+        1738
+      ]
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "name": "本次试装的版本、包摘要与恢复结果",
+      "type": "file_exists",
+      "criteria": [
+        1739
+      ]
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 8.0,
+      "output_tail": "原试用窗口和后台存在，两项请求仍待处理；当前会话及卡片可操作性需在窗口人工核对。\n已只读核验试用主窗口 HWND 0x5904d4（界面语言：简体中文）。\n当前会话标题、问题卡和权限卡文案与源码一致，选项、自填框和提交按钮均已展示且可操作。\n问题未选中任何选项、自填框为空；权限未选择且确认按钮保持禁用；两项请求继续待处理。",
+      "name": "免安装版窗口已打开，独立后台就绪，同一试用对话的两张卡均未处理",
+      "type": "command",
+      "criteria": [
+        1740,
+        1741
+      ]
+    }
+  ]
+}

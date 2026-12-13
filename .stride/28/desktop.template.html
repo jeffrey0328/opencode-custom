@@ -5,7 +5,7 @@
 <title>黑豆 · 电脑端设计对比</title>
 <style>
 *{box-sizing:border-box}
-:root{color:#202123;background:#e9eaec;font:15px/1.5 Inter,"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;--muted:#686a70;--soft:#f2f2f3;--line:#e6e6e8;--accent:#b25513;--green:#30825b}
+:root{color:#202123;background:#e9eaec;font:14px/1.5 Inter,"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;--muted:#686a70;--soft:#f2f2f3;--line:#e6e6e8;--accent:#b25513;--green:#30825b}
 body,h1,h2,h3,p{margin:0}
 button,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer;padding:0;border:none;background:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;transition:background .14s,color .14s;border-radius:10px;min-height:36px}
@@ -25,26 +25,26 @@ header{gap:14px;flex-wrap:wrap}
 .identity .bean{font-size:33px;margin-left:-6px}
 .identity small{font-size:14px;color:#606168;font-weight:450;border-left:1px solid #c8c9cd;padding-left:14px;margin-left:4px}
 .tabs{padding:3px;gap:2px;border-radius:12px;background:#dadbde}
-.tabs button,header>.line button,footer button{min-height:40px;padding:0 16px;font-size:14px;color:#51535a}
+.tabs button,header>.line button,footer button{min-height:40px;padding:0 16px;font-size:13px;color:#51535a}
 .tabs [aria-pressed=true]{background:white;color:#1f2023;font-weight:600;box-shadow:0 1px 4px #282a3114}
 .views [aria-pressed=true]{background:#28292c;color:white}
 .views button svg{width:16px}
 .barbtn{border:1px solid #cfd0d3;padding:0 14px}
 #stage{display:flex;align-items:center;justify-content:center;gap:20px;flex:1;position:relative;padding:6px 0 8px}
 .unit{flex:none;position:relative}
-.unit>small{position:absolute;top:-32px;left:2px;font-weight:600;color:#54565a;font-size:15px;display:none}
+.unit>small{position:absolute;top:-32px;left:2px;font-weight:600;color:#54565a;font-size:14px;display:none}
 .split .unit>small{display:block}
 .split #stage{padding-top:42px}
 .window{width:1286px;height:852px;position:absolute;inset:0 auto auto 0;transform-origin:0 0;overflow:hidden;border-radius:14px;background:white;box-shadow:0 0 0 1px #191b2217,0 3px 6px #191b2206,0 20px 50px -20px #191b2233}
 #old img{width:100%;height:100%;display:block}
-footer{min-height:44px;gap:12px;color:#5f6168;font-size:14px}
+footer{min-height:44px;gap:12px;color:#5f6168;font-size:13px}
 footer b{color:#2d2f34;margin-right:13px;font-weight:600}
 footer button{min-height:40px;padding:0 12px}
 footer .line{gap:6px}
 .dark{background:#292a2d;color:#fff!important;padding:0 17px;font-weight:550}
 .dark:hover{background:#111214}
 .dark:disabled{background:#393b40}
-.window button{font-size:14px}
+.window button{font-size:13px}
 .app{display:flex;height:100%;background:#fff;position:relative}
 aside{width:278px;background:#f7f7f8;flex:none;display:flex;flex-direction:column;padding:0 15px 12px;border-right:1px solid #eeeef0}
 .stack{height:76px;flex:none;gap:7px;justify-content:space-between}
@@ -60,16 +60,16 @@ aside{width:278px;background:#f7f7f8;flex:none;display:flex;flex-direction:colum
 .titlebar .ico[aria-expanded=true] svg{background:linear-gradient(currentColor 0 0) 80% 50% / 24% 68% no-repeat}
 .search{height:41px;border-radius:13px;background:#ececef;color:#707279;padding:0 12px;gap:8px}
 .search:focus-within{box-shadow:0 0 0 2px #87899270}
-.search input{width:0;flex:1;background:none;border:none;font-size:14px;outline:none;color:#202124}
+.search input{width:0;flex:1;background:none;border:none;font-size:13px;outline:none;color:#202124}
 input::placeholder,textarea::placeholder{color:#76787f}
 .search svg{width:17px}
-kbd{font:inherit;font-size:12px;color:#686a71}
+kbd{font:inherit;font-size:11px;color:#686a71}
 .search .ico{height:28px;min-height:28px;width:24px}
 .launch{justify-content:flex-start;padding:0 10px;gap:11px;margin-top:10px;min-height:42px;font-weight:550;color:#242529}
 .launch kbd{margin-left:auto}
 .active{background:#e8e9eb;color:#191a1d}
 .history{flex:1;overflow:auto;scrollbar-width:none;margin:8px -4px 0;padding:0 4px}
-.grouphead{height:42px;padding-left:10px;margin-top:11px;display:flex;align-items:center;justify-content:space-between;color:#6b6d74;font-weight:500;font-size:13px}
+.grouphead{height:42px;padding-left:10px;margin-top:11px;display:flex;align-items:center;justify-content:space-between;color:#6b6d74;font-weight:500;font-size:12px}
 .grouphead .ico{width:30px;min-height:30px;height:30px}
 .grouphead svg{width:17px}
 .project{gap:2px;margin:2px 0}
@@ -82,24 +82,24 @@ kbd{font:inherit;font-size:12px;color:#686a71}
 .row{height:38px;width:100%;justify-content:flex-start;text-align:left;padding:0 10px 0 37px;gap:9px;position:relative;color:#414247}
 .pin{padding-left:10px}
 .pin svg{color:#64666b;width:17px}
-.row time{font-size:12px;color:#74767e}
+.row time{font-size:11px;color:#74767e}
 .row .dots{display:none}
 .row:hover time{display:none}
 .row:hover .dots{display:block}
 .row.active{font-weight:550;color:#1e1f22}
-.pending{border-radius:20px;padding:1px 6px;min-width:19px;font-size:12px;text-align:center;line-height:18px;color:#a3490e;background:#fff0df;font-weight:600}
+.pending{border-radius:20px;padding:1px 6px;min-width:19px;font-size:11px;text-align:center;line-height:18px;color:#a3490e;background:#fff0df;font-weight:600}
 .foot{padding:12px 0 0;border-top:1px solid #e5e5e7;justify-content:space-between}
 .foot button{padding:0 10px;color:#55575e}
 .foot .line{gap:2px}
 .foot .alert:after{content:"";position:absolute;top:6px;right:6px;width:6px;height:6px;border-radius:8px;background:var(--accent);box-shadow:0 0 0 2px #f7f7f8}
-.work{flex:1;min-width:0;display:flex;flex-direction:column}
+.work{flex:1;min-width:0;display:flex;flex-direction:column;position:relative}
 .titlebar{height:63px;padding:0 18px 0 23px;flex:none;gap:8px}
 .titlebar .line{gap:4px}
 .titlebar .crumb{padding:0 8px;color:#56575c;min-width:0;max-width:48%}
 .crumb span{display:block;overflow:hidden;text-overflow:ellipsis}
 .crumb svg{width:16px}
 .titlebar .slash{color:#b3b4ba;margin:0 5px}
-.topic{font-size:14px;font-weight:550;max-width:295px}
+.topic{font-size:13px;line-height:21px;font-weight:550;max-width:295px}
 .win{padding-left:13px;margin-left:10px;border-left:1px solid var(--line);display:flex;align-items:center;height:20px;color:#595b60}
 .win svg{width:110px;height:16px}
 .stagebody{flex:1;min-height:0;display:flex;padding:0}
@@ -107,10 +107,10 @@ kbd{font:inherit;font-size:12px;color:#686a71}
 .message-box.welcome{transform:translateY(-22px)}
 .welcome .brand{margin-bottom:26px}
 .recent{margin-top:32px}
-.recent h2{margin:0 10px 8px;font-size:13px;font-weight:500;color:var(--muted)}
+.recent h2{margin:0 10px 8px;font-size:12px;font-weight:500;color:var(--muted)}
 .recent button{display:grid;grid-template-columns:auto 1fr minmax(0,23%) 54px;width:100%;gap:12px;text-align:left;min-height:46px;padding:0 11px}
 .recent svg{width:16px;color:#76787e}
-.recent small,.recent time{color:var(--muted);font-size:13px;text-align:right}
+.recent small,.recent time{color:var(--muted);font-size:12px;text-align:right}
 .recent .empty-list{text-align:left;padding:8px 10px}
 .brand{justify-content:center;gap:14px;margin-bottom:54px}
 .brand .bean{font-size:82px}
@@ -118,77 +118,77 @@ kbd{font:inherit;font-size:12px;color:#686a71}
 .brand small{display:block;font-size:15px;letter-spacing:.035em;font-weight:500;margin-top:3px}
 .message-box{width:100%;max-width:698px;margin:auto;position:relative}
 .message-box.empty{transform:translateY(-41px)}
-.tag{margin:0 0 10px;gap:7px;color:#595b61;font-size:14px;min-height:36px}
+.tag{margin:0 0 10px;gap:7px;color:#595b61;font-size:13px;min-height:36px}
 .tag button{padding:0 7px;gap:7px;min-width:0}
 .tag .projectChoice{margin-left:-5px;font-weight:550}
 .tag .projectChoice>svg{width:17px}
 .tag .remote{font-weight:550;color:#34363b}
 .tag .remote .machine svg{width:18px}
-.compose{position:relative;border-radius:26px;padding:18px 17px 14px;background:#f4f4f5;box-shadow:inset 0 0 0 1px #e5e5e7;transition:box-shadow .15s}
+.compose{position:relative;border-radius:26px;padding:14px 17px 10px;background:#f4f4f5;box-shadow:inset 0 0 0 1px #e5e5e7;transition:box-shadow .15s}
 .compose:focus-within{box-shadow:inset 0 0 0 1px #92949b,0 3px 16px #17181d05}
-textarea{width:100%;height:56px;resize:none;padding:2px 6px;background:none;border:none;font-size:16px;line-height:1.65;display:block}
+textarea{width:100%;height:56px;resize:none;padding:2px 6px;background:none;border:none;font-size:15px;line-height:26.4px;display:block}
 textarea:focus-visible{outline:none}
 .sendrow{margin-top:10px}
 .sendrow .line{gap:4px}
 .sendrow .line:first-child,.sendrow [data-do=model]{min-width:0}
 .sendrow [data-do=model]{max-width:280px}
-.model{gap:6px;color:#47494f;padding:0 9px;font-size:14px}
+.model{gap:6px;color:#47494f;padding:0 9px;font-size:13px}
 .model svg{width:15px;color:#656870}
 .send{height:41px;width:41px;border-radius:50%;padding:0;flex:none;margin-left:5px;background:#343538;color:white}
 .send:hover{background:#151619}
 .send svg{width:23px;height:23px}
 .send:disabled{opacity:1;background:#c7c8cc}
 .feed{flex:1;min-height:0;overflow:auto;scrollbar-width:none}
-.chat{max-width:698px;width:100%;margin:38px auto 10px;font-size:16px;line-height:1.86;overflow-wrap:anywhere}
+.chat{max-width:698px;width:100%;margin:38px auto 10px;font-size:14px;line-height:29.76px;overflow-wrap:anywhere}
 .bubble{margin:0 0 29px auto;max-width:83%;width:fit-content;background:var(--soft);border-radius:20px;padding:12px 18px;white-space:pre-wrap}
 .answer{display:flex;gap:12px;margin-bottom:25px;white-space:pre-line}
 .answer .bean{font-size:32px;margin-left:-5px}
-.answer .copy{margin-top:10px;color:var(--muted);font-size:13px}
+.answer .copy{margin-top:10px;color:var(--muted);font-size:12px}
 .answer .copy svg{width:16px}
 .message-box.bottom{margin:0 auto 26px}
 .message-box.bottom textarea{height:42px}
-.banner{color:#8c450f;background:#fff3e6;border-radius:12px;padding:8px 14px;margin:4px 0 10px;display:flex;align-items:center;gap:9px;font-size:14px}
+.banner{color:#8c450f;background:#fff3e6;border-radius:12px;padding:8px 14px;margin:4px 0 10px;display:flex;align-items:center;gap:9px;font-size:13px}
 .banner button{margin-left:auto;font-weight:600;color:#8c450f;padding:0 10px}
 .side{margin:0 14px 14px 0;width:326px;flex:none;background:#f8f8f9;border-radius:18px;overflow:hidden;display:flex;flex-direction:column}
 .side .panehead{padding:12px 12px 9px;border-bottom:1px solid var(--line);gap:4px}
 .panehead button{padding:0 10px;gap:6px}
 .panehead svg{width:17px}
 .panehead .picked{background:#fff;box-shadow:0 1px 3px #0001;font-weight:550}
-.side .body{padding:18px;overflow:auto;font-size:14px}
+.side .body{padding:18px;overflow:auto;font-size:13px}
 .files{width:100%;justify-content:flex-start;padding:0 9px;color:#52545a}
-.side h3{font-size:14px;margin:0 7px 10px;font-weight:600}
-.side .muted{font-size:14px;color:#686a70;margin:10px 8px}
-.side pre{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.7 Consolas,monospace;background:white;padding:15px;border-radius:12px}
+.side h3{font-size:13px;margin:0 7px 10px;font-weight:600}
+.side .muted{font-size:13px;color:#686a70;margin:10px 8px}
+.side pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/23.8px Consolas,monospace;background:white;padding:15px;border-radius:12px}
 .side .review{background:#e2f4ea;color:#256245}
 .popover{position:absolute;z-index:10;padding:7px;border-radius:18px;background:white;box-shadow:0 0 0 1px #11141c0c,0 5px 12px #14151a08,0 20px 48px -8px #14151a26;min-width:180px;max-height:calc(100% - 24px);overflow:auto}
-.popover .label{font-size:13px;font-weight:500;color:var(--muted);padding:9px 13px}
+.popover .label{font-size:12px;font-weight:500;color:var(--muted);padding:9px 13px}
 .popover .option{width:100%;display:flex;justify-content:flex-start;min-height:44px;text-align:left;padding:0 13px;gap:11px}
 .option.sel{background:#f3f3f5}
 .option .machine{margin-right:2px}
 .option b{font-weight:550}
-.option small,.field small,.modal small{display:block;color:var(--muted);font-size:13px;font-weight:400}
+.option small,.field small,.modal small{display:block;color:var(--muted);font-size:12px;font-weight:400}
 .option.dev{min-height:60px}
 .option.dev.sel{background:#f2f3f4}
 .option.dev:hover{background:#ededee}
 .rule{height:1px;background:var(--line);margin:7px}
 .shade{position:absolute;inset:0;background:#20232935;display:grid;place-items:center;z-index:20;backdrop-filter:blur(3px)}
 .modal{background:#fff;border-radius:24px;width:464px;max-height:92%;overflow:auto;padding:24px;box-shadow:0 25px 80px #0002}
-.modal h2{font-size:21px;letter-spacing:-.035em;font-weight:630}
-.modal p{font-size:14px;color:#606269;line-height:1.7;margin:10px 0 20px}
-.field{padding:14px 0;border-bottom:1px solid var(--line);gap:14px;font-size:15px}
+.modal h2{font-size:19px;letter-spacing:-.035em;font-weight:630}
+.modal p{font-size:13px;color:#606269;line-height:23.8px;margin:10px 0 20px}
+.field{padding:14px 0;border-bottom:1px solid var(--line);gap:14px;font-size:14px}
 .field .danger{color:#aa3d2e}
 .field button{padding-inline:10px}
-.modal .input{width:100%;background:#f4f4f5;padding:11px 14px;border:1px solid #dedee1;border-radius:12px;font-size:15px}
-.modal label{display:block;margin:18px 0 8px;font-size:14px;font-weight:550}
+.modal .input{width:100%;background:#f4f4f5;padding:11px 14px;border:1px solid #dedee1;border-radius:12px;font-size:14px}
+.modal label{display:block;margin:18px 0 8px;font-size:13px;font-weight:550}
 .modal .actions{margin-top:22px;display:flex;justify-content:flex-end;align-items:center;gap:12px}
 .modal .actions button{padding:0 18px;min-height:42px}
 .modal .wide{margin-top:16px;min-height:44px;width:100%}
 .modal .danger.dark{background:#af3c32}
 .modal .err{margin:8px 0 0;color:#a63828}
-.toast{position:absolute;z-index:35;bottom:25px;left:50%;transform:translateX(-50%);padding:12px 22px;border-radius:15px;color:white;background:#252628;box-shadow:0 6px 20px #0002;font-size:14px;max-width:90%}
-.empty-list{padding:26px 8px;color:var(--muted);text-align:center;font-size:14px}
+.toast{position:absolute;z-index:35;bottom:25px;left:50%;transform:translateX(-50%);padding:12px 22px;border-radius:15px;color:white;background:#252628;box-shadow:0 6px 20px #0002;font-size:13px;max-width:90%}
+.empty-list{padding:26px 8px;color:var(--muted);text-align:center;font-size:13px}
 .modal .check{color:var(--green)}
-.hint{gap:8px;color:#5d6067;font-size:14px}
+.hint{gap:8px;color:#5d6067;font-size:13px}
 .wideview #stage{overflow:auto;align-items:safe center;justify-content:safe center;flex:0 0 auto;height:calc(100svh - 155px);padding:5px 3px 10px}
 .wideview #stage .window{box-shadow:0 0 0 1px #20202012}
 .wideview #stage .unit{margin:auto}
@@ -208,12 +208,12 @@ textarea:focus-visible{outline:none}
 @media(max-width:835px){
  header{justify-content:center}.identity{margin-right:auto}.identity small{display:block}
  .controls{order:3;width:100%;justify-content:center}
- footer{flex-direction:column-reverse;justify-content:center;font-size:13px;text-align:center;gap:6px}
+ footer{flex-direction:column-reverse;justify-content:center;font-size:12px;text-align:center;gap:6px}
  #stage{flex-direction:column;gap:44px}
  .board{min-height:0;padding:10px 12px}
  .wideview #stage{height:max(405px,calc(100svh - 244px))}
  .split #stage{align-items:center;padding-top:35px}
- .unit>small{font-size:13px;top:-26px}
+ .unit>small{font-size:12px;top:-26px}
 }
 @media(max-width:520px){
  .identity small{display:none}.tabs button,header>.line button{padding:0 10px;font-size:13px}
@@ -223,6 +223,7 @@ textarea:focus-visible{outline:none}
 }
 @workspace.css@
 @cards.css@
+@subagent.css@
 </style>
 <body>
 <svg style="position:absolute;width:0;height:0" aria-hidden="true">@LOGO@</svg>
@@ -247,6 +248,7 @@ textarea:focus-visible{outline:none}
  </main>
   <footer><div id="caption"></div><div class="line">
    <button class="barbtn" data-do="preview:question">问题卡</button>
+   <button class="barbtn" data-do="preview:subagent">子代理</button>
    <button class="barbtn" data-do="preview:permission">权限卡</button>
    <button class="barbtn" data-do="simulate">模拟断线</button>
   </div></footer>
@@ -287,7 +289,7 @@ const btn=(name,action,title,extra='')=>`<button type="button" class="ico ${extr
 const down=`<span class="tiny">${icon('down')}</span>`
 const machine=d=>`<span class="machine">${icon(d.laptop?'laptop':'screen')}<i class="lamp ${d.online?'':'down'}"></i></span>`
 const initialProviders=[
- {name:'Anthropic',models:['Claude Opus 4.6','Claude Sonnet 4.6'],levels:[['低','中','高','最高'],['低','中','高']]},
+ {name:'Anthropic',models:['Claude Opus 4.6','Claude Sonnet 4.6'],levels:[['低','中','高','最大'],['低','中','高']]},
  {name:'OpenAI',models:['GPT-5.4'],levels:[['关闭','低','中','高','超高']]}
 ]
 const sample=[
@@ -303,9 +305,12 @@ function make(name,online,rows,laptop=false){
  const chats=rows.map(([project,title,q,a,time],id)=>({id,project,title,q,a,time,lines:[]}))
  const projects=[...new Set(chats.map(c=>c.project))]
  return {name,online,laptop,chats,projects,project:projects[0],current:null,page:'draft',drafts:{},query:'',collapsed:new Set(),model:0,agent:'构建',pending:0,hiddenProjects:new Set(),favorites:new Set(),
-  providers:[...initialProviders],references:new Map(),
+  providers:structuredClone(initialProviders),references:new Map(),
   effort:new Map(),thinkingOff:new Set(),
-  get models(){return this.providers.flatMap(p=>p.models.map((name,i)=>({name,provider:p.name,levels:p.levels?.[i]})))},
+  get models(){return this.providers.flatMap((p,owner)=>p.models.map((m,i)=>({
+   owner,provider:p.name,connection:p.connection,
+   ...(typeof m==='string'?{name:m,levels:p.levels?.[i]}:m)
+  })))},
   get panel(){return space(this).panel},set panel(value){space(this).panel=value},
   get widths(){return space(this).widths},
   active:'chat',nextId:chats.length,hiddenPages:new Set(['notes']),disabled:new Set(),jobs:[{name:'整理本周对话',when:'每周五 17:00',enabled:true}],spaces:new Map(),prefs:new Map(),pins:new Set([0]),archived:new Set()}
@@ -335,6 +340,7 @@ const titles={home:'首页',draft:'新对话',thread:'对话中'}
 @preferences.js@
 @models.js@
 @cards.js@
+@subagent.js@
 const controls=$('.controls')
 $('[data-view=pair]').insertAdjacentHTML('afterbegin',icon('pair'))
 $('header [data-do=reset]').insertAdjacentHTML('afterbegin',icon('clock'))
@@ -357,11 +363,14 @@ function board(){
  all('[data-page]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.page===d.page&&(view==='old'||d.active==='chat')))
  all('[data-source]').forEach(b=>b.hidden=b.dataset.source!==d.page)
  const caption=view==='old'?'来自电脑端的演示录屏，设备名已隐去。':view==='pair'?'原版为录屏静帧，新版使用可操作的示例数据。':d.page==='home'?'选项目开始新对话，或从最近对话接着聊。':d.page==='thread'?'切换设备后再切回来，对话和未发送的草稿都会保留。':'点左上角设备名切换电脑，点右上角图标展开工具区。'
- $('#caption').innerHTML=d.active!=='chat'&&view!=='old'?`<b>新版 · ${pages[d.active].name}</b>点「${titles[d.page]}」标签回到原来的对话。`:`<b>${view==='old'?'原版':view==='pair'?'并排对比':'新版'} · ${titles[d.page]}</b>${view==='next'&&d.panel?'拖动分隔线调整宽度，切回项目会恢复布局。':caption}`
+ const ov=space().overlay
+ $('#caption').innerHTML=ov&&view!=='old'?`<b>新版 · 整页 · ${ov.tool?pages[ov.tool].name:'新页面'}</b>点「返回」回到原来的对话。`:`<b>${view==='old'?'原版':view==='pair'?'并排对比':'新版'} · ${titles[d.page]}</b>${view==='next'&&space().sideOpen?'拖动分隔线调整宽度，切回项目会恢复布局。':caption}`
   $('[data-do=simulate]').textContent=selected===0?'模拟远程断线':d.online?'模拟断线':'模拟恢复连接'
   const card=view!=='old'&&d.active==='chat'&&openChat()?.card
   if(card&&view==='next')$('#caption').innerHTML=card.kind==='question'?'<b>新版 · 问题卡</b>试试单选、多选或自己填写，收起后仍会保留答案。':'<b>新版 · 权限卡</b>仅演示选择和确认，不会修改文件或授予权限。'
-  for(const button of all('[data-do^="preview:"]'))button.setAttribute('aria-pressed',button.dataset.do==='preview:'+card?.kind)
+  const subs=view!=='old'&&d.active==='chat'&&openChat()?.sub
+  if(subs&&view==='next')$('#caption').innerHTML=d.subView!=null?'<b>新版 · 子代理对话</b>点「返回主对话」或上方对话名回到主对话；进行中的子代理可以中断。':'<b>新版 · 子代理</b>对话里的子代理行可点进去；输入框上方的后台活动可展开，也能中断进行中的子代理。'
+  for(const button of all('[data-do^="preview:"]'))button.setAttribute('aria-pressed',button.dataset.do==='preview:subagent'?!!subs:button.dataset.do==='preview:'+card?.kind)
  fit()
 }
 function row(chat,pinned=false){
@@ -384,27 +393,30 @@ function history(){
  ${groups||'<div class="empty-list">没有匹配的对话</div>'}`
 }
 function sidebar(){
- const d=current()
- if(space().folded)return ''
+ const d=current(),s=space()
+ if(s.folded)return ''
+ const extBlock=`<button class="launch" data-do="extSidebarToggle" aria-expanded="false" aria-haspopup="true">${icon('grid')}拓展<span class="tiny">${icon('next')}</span></button>`
  return `<aside style="width:${d.widths.left}px"><div class="stack">
  <button class="device" data-do="devices">${machine(d)}<span class="clip">${d.name}</span>${down}</button>${btn('panel','sidebar','收起侧边栏')}</div>
  <div class="search">${icon('search')}<input type="search" aria-label="搜索对话" placeholder="搜索对话" value="${esc(d.query)}"><kbd>Ctrl K</kbd></div>
  <button class="launch ${d.page==='draft'&&d.active==='chat'?'active':''}" data-do="new">${icon('edit')}新对话<kbd>Ctrl N</kbd></button>
- <button class="launch ${extras.includes(d.active)?'active':''}" data-do="extensions" aria-haspopup="true">${icon('grid')}拓展${down}</button>
+ ${extBlock}
  <div class="history">${history()}</div>
  <div class="foot">
   <button data-do="more" aria-haspopup="true">${icon('more')}更多</button>${btn('bell','notice','通知',devices.some(v=>v.pending)?'alert':'')}${btn('home','home','首页',d.active==='chat'&&d.page==='home'?'active':'')}
  </div>${splitter('left')}</aside>`
 }
 function titlebar(){
- const d=current()
- const action=d.panel?'收起右侧工具区':'展开右侧工具区'
- const title=d.active!=='chat'?pages[d.active].name:d.page==='thread'?openChat().title:titles[d.page]
+ const d=current(),side=space().sideOpen
+ const action=side?'收起右侧工具区':'展开右侧工具区'
+ const sub=d.active==='chat'&&d.page==='thread'?subCrumbs(d):null
+ const title=sub?sub.title:d.page==='thread'?openChat().title:titles[d.page]
  return `<div class="titlebar"><div class="line fill">
  ${space().folded?btn('panel','sidebar','展开侧边栏')+`<button class="crumb" data-do="devices">${machine(d)}${d.name}${down}</button><span class="slash">/</span>`:''}
- ${d.page==='thread'||d.active!=='chat'?`<span class="crumb clip">${esc(d.project)}</span><span class="slash">/</span>`:''}
- <span class="topic clip">${esc(title)}</span></div>
- <div class="line">${d.active==='chat'?`<button class="ico" data-do="tools" aria-expanded="${!!d.panel}" aria-label="${action}" title="${action}">${icon('side')}</button>`:''}
+ ${d.page==='thread'?`<span class="crumb clip">${esc(d.project)}</span><span class="slash">/</span>`:''}
+ ${sub?`<button class="crumb clip" data-do="subback">${esc(sub.parent)}</button><span class="slash">/</span>`:''}
+  ${sub?`<span class="subtaskHeading">${subModelTag(sub.agent)}<span class="topic clip" title="${esc(title)}">${esc(title)}</span></span>`:`<span class="topic clip">${esc(title)}</span>`}</div>
+ <div class="line"><button class="ico" data-do="tools" aria-expanded="${side}" aria-label="${action}" title="${action}">${icon('side')}</button>
  <span class="win"><svg viewBox="0 0 110 16" fill="none" stroke="currentColor"><path d="M5 8h11M51 3h10v10H51zM95 3l10 10M95 13l10-10"/></svg></span></div></div>`
 }
 function offline(){
@@ -418,10 +430,11 @@ function composer(){
  ${thread?'':`<div class="brand">${bean}<b>黑豆<small>BlackBean</small></b></div>`}
  ${!thread||selected?`<div class="tag">${!thread?`<button class="projectChoice" data-do="projects">${icon('folder')}<span class="clip">${esc(d.project)}</span>${down}</button>`:''}${selected?`<span class="remote line">${machine(d)}${d.name}</span>`:''}</div>`:''}
  ${!d.online?offline():''}
+ ${thread?activityBar():''}
   <div class="compose">${quotePreview()}<textarea aria-label="输入消息" placeholder="${thread?'继续对话…':'想做点什么？'}">${esc(text)}</textarea>
   <div class="sendrow"><div class="line">${btn('plus','attach','添加附件')}<input type="file" hidden multiple id="uploadFiles">
  <button class="model" data-do="agent">${d.agent}${down}</button>
-  <button class="model" data-do="model" title="${esc(model.provider+' / '+model.name)}">${icon('model')}<span class="clip">${esc(model.name)}</span>${model.levels?`<small>${effort(d.model)}</small>`:''}${down}</button></div>
+  <button class="model" data-do="model" title="${esc([model.provider,model.connection,model.name,model.id].filter(Boolean).join(' / '))}">${icon('model')}<span class="clip">${esc(model.connection?model.connection+' · '+model.name:model.name)}</span>${model.levels?.length?`<small>${effort(d.model)}</small>`:''}${down}</button></div>
  <div class="line">${btn('mic','voice','听写示例')}<button class="send" data-do="send" aria-label="发送演示消息" ${!d.online?'disabled':''}>${icon('up')}</button></div>
  </div></div>${d.page==='home'?recentChats():''}</div>`
 }
@@ -434,24 +447,48 @@ function center(){
  const d=current()
  if(d.page!=='thread')return composer()
  const c=openChat()
+ const child=d.subView!=null&&c.sub?.agents.find(x=>x.id===d.subView)
+ if(child)return subPage(c,child)
  return `<div class="feed"><div class="chat">
  ${[c,...c.lines].map(l=>`<div class="bubble">${(l.quotes||[]).map(q=>`<blockquote>${esc(q.text)}${q.url?`<small>${esc(q.url)}</small>`:''}</blockquote>`).join('')}${esc(l.q)}</div><div class="answer">${bean}<div>${esc(l.a)}</div></div>`).join('')}
+ ${subRows(c)}
  </div></div>${c.card?requestCard(c.card):''}${composer()}`
 }
-function panel(){
- const d=current()
- if(!d.panel)return ''
- const tabs=builtins.map(id=>`<button class="ico ${id===d.panel?'picked':''}" aria-label="${pages[id].name}" title="${pages[id].name}" aria-pressed="${id===d.panel}" data-do="panel:${id}">${icon(pages[id].icon)}</button>`).join('')
+function panelFor(){
+ const d=current(),s=space(),t=sideTab(),page=t&&t.tool?pages[t.tool]:null
+ const strip=`<div class="pageTabList">${s.sideTabs.map(x=>`<div class="sheet ${x.id===s.sideActive?'active':''}"><button data-do="sideTab:${x.id}" aria-pressed="${x.id===s.sideActive}">${icon(x.tool?pages[x.tool].icon:'addPage')}${sideTabName(x)}</button>${btn('x','sideDrop:'+x.id,'关闭'+sideTabName(x))}</div>`).join('')}</div><button class="ico" data-do="sideAdd" aria-label="添加工作区标签" title="添加工作区标签">${icon('plus')}</button>`
  return `${splitter('right')}
- <section class="side" aria-label="右侧工作区" style="width:${d.widths.right}px">
-  <nav class="panehead" aria-label="右侧工具栏">${tabs}<button data-do="sideAdd" aria-haspopup="true" aria-label="拓展" title="在右侧打开拓展" class="sideExtras ${extras.includes(d.panel)?'picked':''}">${icon('plus')}拓展</button><span class="fill"></span>${builtins.includes(d.panel)&&!space().tabs.includes(d.panel)?btn('expand','open:'+d.panel,'在独立页面打开'):''}${btn('x','closePanel','收起工作区')}</nav>
- <div class="body" aria-label="${pages[d.panel].name}">${pages[d.panel].body(true)}</div></section>`
+  <section class="side" aria-label="右侧工作区" style="width:${d.widths.right}px">
+   <nav class="panehead sideTabBar" aria-label="工作区标签">${strip}${btn('x','closePanel','收起工作区')}</nav>
+  ${t?(page?`<div class="body" aria-label="${page.name}"><div class="sideToolHead"><button class="workspaceSwitch" data-do="switchTool" aria-label="切换工作区工具：${page.name}" aria-expanded="false">${icon(page.icon)}${page.name}${down}</button><span class="fill"></span>${btn('expand','detachSide:'+t.id,'整页打开')}</div>${page.body(true)}</div>`:`<div class="body workspaceChooser"><div class="sideToolHead"><span class="fill"></span>${btn('expand','detachSide:'+t.id,'整页打开')}</div>${chooserHTML(false)}</div>`):''}</section>`
 }
 function render(){
  close()
- const d=current()
- $('.app').innerHTML=`${sidebar()}<section class="work">${titlebar()}${pageTabs()}${d.active==='chat'?`<div class="stagebody"><div class="center">${center()}</div>${panel()}</div>`:`<section class="canvas">${d.online?'':offline()}${pages[d.active].body(false)}</section>`}</section>`
- board()
+ const d=current(),s=space()
+ if(s.overlay){
+  $('.app').innerHTML=`${sidebar()}<section class="work">${overlayPage()}</section>`
+  board()
+  const reader=$('.overlayBody .document')
+  if(reader)reader.scrollTop=space().fileScroll
+  const output=$('.output')
+  if(output)output.scrollTop=output.scrollHeight
+  return
+ }
+ $('.app').innerHTML=`${sidebar()}<section class="work">${titlebar()}<div class="stagebody"><div class="center">${center()}</div>${s.sideOpen?panelFor():''}</div></section>`
+  board()
+  const tabList=$('.sideTabBar .pageTabList')
+  if(tabList){
+   tabList.scrollLeft=space().sideTabScroll
+   const selectedTab=tabList.querySelector('.sheet.active')
+   if(selectedTab&&tabList.scrollWidth>tabList.clientWidth){
+    const scale=$('#mock').getBoundingClientRect().width/1286
+    const listBox=tabList.getBoundingClientRect(),tabBox=selectedTab.getBoundingClientRect()
+    const delta=Math.min(0,tabBox.left-listBox.left)||Math.max(0,tabBox.right-listBox.right)
+    tabList.scrollLeft+=delta/scale
+   }
+  }
+  const reader=$('.side .document,.overlayBody .document')
+  if(reader)reader.scrollTop=space().fileScroll
  const feed=$('.feed')
  if(feed)feed.scrollTop=feed.scrollHeight
  const output=$('.output')
@@ -465,12 +502,18 @@ function toast(text){
  el.hidden=false
  notice=setTimeout(()=>el.hidden=true,2400)
 }
-function close(){
+function close(restoreFocus=false){
  $('#quoteAction')?.remove()
  $('.app').inert=false
  $('#layer').innerHTML=''
+ if(workspacePickerAnchor){
+  workspacePickerAnchor.setAttribute('aria-expanded','false')
+  if(restoreFocus)workspacePickerAnchor.focus({preventScroll:true})
+  workspacePickerAnchor=null
+ }
 }
 function popup(anchor,html,width=232,point){
+ close()
  $('#layer').innerHTML=`<div class="popover" style="width:${width}px">${html}</div>`
  const el=$('.popover'),rect=anchor.getBoundingClientRect(),base=$('#mock').getBoundingClientRect()
  const s=base.width/1286
@@ -493,7 +536,7 @@ document.addEventListener('change',e=>{
 })
 function modal(title,body){
  $('.app').inert=true
- $('#layer').innerHTML=`<div class="shade"><div class="modal" role="dialog" aria-modal="true" aria-label="${title}"><div class="between"><h2>${title}</h2>${btn('x','close','关闭')}</div>${body}</div></div>`
+  $('#layer').innerHTML=`<div class="shade"><div class="modal" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="between"><h2>${esc(title)}</h2>${btn('x','close','关闭')}</div>${body}</div></div>`
  const field=$('.modal input:not([type=checkbox])')||$('.modal button')
  field.focus({preventScroll:true})
 }
@@ -518,6 +561,7 @@ function newChat(project,page='draft'){
  d.active='chat'
  d.hiddenProjects.delete(project)
  d.page=page;d.current=null;d.project=project
+ space().overlay=null
  render()
  $('textarea').focus({preventScroll:true})
 }
@@ -525,7 +569,8 @@ function enter(i){
  const d=current(),c=d.chats.find(c=>c.id===i)
  if(!c)return
  d.active='chat'
- d.page='thread';d.current=i;d.project=c.project
+ d.page='thread';d.current=i;d.project=c.project;d.subView=null
+ space().overlay=null
  render()
 }
 function send(){
@@ -560,9 +605,33 @@ document.addEventListener('input',e=>{
 })
 document.addEventListener('keydown',e=>{
  if(e.isComposing)return
+ if(e.target.id==='renameValue'&&['Escape','Enter'].includes(e.key)){
+  e.preventDefault()
+  return $(`[data-do^="${e.key==='Escape'?'cancel':'save'}Connection:"]`).click()
+ }
  if(e.key==='Escape'){
   if($('.choiceMenu:not([hidden])'))return closeChoices(true)
-  if($('.browserPage.selecting')&&!$('#layer').childElementCount)return selectMode(false)
+  if($('#layer').childElementCount)return closeLayer()
+  if(e.target.matches('.address input')){
+   e.target.value=e.target.form.dataset.url
+   e.target.setCustomValidity('')
+   e.target.removeAttribute('aria-invalid')
+   const err=$('.webError')
+   if(err)err.hidden=true
+   return
+  }
+  if($('.browserPage.selecting'))return selectMode(false)
+  const ov=space().overlay
+  if(ov){
+   if(!ov.tool&&space().extOpen){space().extOpen=false;render();return $('.overlay [data-do=extToggle]')?.focus({preventScroll:true})}
+   return closeOverlay()
+  }
+  const scope=e.target.closest('.side')?'.side ':''
+  const st=sideTab()
+  if(space().sideOpen&&st&&!st.tool){
+   if(space().extOpen){space().extOpen=false;render();return $(scope+'[data-do=extToggle]')?.focus({preventScroll:true})}
+   return closeSideTab(st.id)
+  }
   close();return
  }
  if(view==='old'||$('.modal'))return
@@ -587,7 +656,8 @@ document.addEventListener('click',e=>{
  const b=e.target.closest('button')
  if(!b){
   if(e.target.closest('.chat')&&!getSelection().isCollapsed)return showQuote()
-  if(e.target.matches('.shade')||!e.target.closest('#layer'))close()
+  if(e.target.matches('.shade'))return closeLayer()
+  if(!e.target.closest('#layer'))close()
   return
  }
  const d=current(),p=b.dataset
@@ -600,9 +670,10 @@ document.addEventListener('click',e=>{
    if(thread)return enter(thread.id)
    newChat(d.project);toast('暂无对话，可以点击「重置演示」恢复示例');return
   }
-  d.page=p.page;d.current=null;render();return
+  d.page=p.page;d.current=null;space().overlay=null;render();return
  }
- const [key,arg]=p.do.split(':'),i=Number(arg)
+  if(!p.do)return
+  const [key,arg]=p.do.split(':'),i=Number(arg)
  if(key==='zoom'){
   const wide=document.body.classList.toggle('wideview')
   b.textContent=wide?'适应窗口':'实际大小'
@@ -619,7 +690,7 @@ document.addEventListener('click',e=>{
   render();toast(current().online?'已重新连接 · 草稿已保留':'远程已断开 · 消息不会改发到本机');return
  }
  if(key==='switch')return switchTo(i)
- if(key==='close')return close()
+ if(key==='close')return closeLayer()
  if(key==='pair')return pair()
  if(key==='invite')return modal('邀请设备',`<p>在另一台电脑或手机的「添加设备」中粘贴此链接。演示链接仅用于本页。</p><input readonly class="input" value="https://blackbean.example/invite/local"><div class="actions"><button data-do="section:devices">返回设备与连接</button></div>`)
  if(key==='example'){$('#url').value=sampleLink;$('.err').textContent='';return}
@@ -636,7 +707,7 @@ document.addEventListener('click',e=>{
  if(key==='revokeGrant'){devices[0].grants.splice(i,1);settings('devices');return}
  if(key==='sidebar'){space().folded=!space().folded;render();return}
  if(key==='new')return newChat(d.project)
- if(key==='home'){d.active='chat';d.page='home';d.current=null;render();return}
+ if(key==='home'){d.active='chat';d.page='home';d.current=null;space().overlay=null;render();return}
  if(key==='chat')return enter(i)
  if(key==='create')return newChat(d.projects[i],d.page)
  if(key==='fold'){
@@ -651,18 +722,11 @@ document.addEventListener('click',e=>{
   const n=devices.findIndex(x=>x.pending)
   return popup(b,n<0?'<div class="label">暂无待处理事项</div>':`<div class="label">待处理</div>${opt('pending:'+n,devices[n].name+' · 预览确认','bell')}`,248)
  }
- if(key==='preview')return previewCard(arg)
+ if(key==='preview')return arg==='subagent'?previewSub():previewCard(arg)
+ if(['subopen','subback','substop','subtoggle','shellstop'].includes(key))return subAction(key,arg)
  if(key==='card')return cardAction(arg)
  if(key==='pending'){selected=i;enter(0);return}
- if(key==='sideAdd')return extensions(b,true)
- if(key==='more')return popup(b,opt('automation','自动化','clock')+opt('customize','自定义','filter')+opt('settings','设置','cog')+'<div class="rule"></div>'+opt('updates','检查更新','update'),218)
- if(key==='panel'||key==='tools'||key==='closePanel'){
-  if(key==='closePanel'||(key==='tools'&&d.panel)){space().lastTool=d.panel;d.panel=''}
-  else d.panel=key==='tools'?(space().lastTool||'files'):arg
-  render()
-  if(key!=='panel')$('[data-do=tools]').focus({preventScroll:true})
-  return
- }
+  if(key==='more')return popup(b,opt('automation','自动化','clock')+opt('customize','自定义','filter')+opt('settings','设置','cog')+'<div class="rule"></div>'+opt('updates','检查更新','update'),218)
  if(key==='agent')return popup(b,['构建','规划'].map(name=>opt('setAgent:'+name,name,'',d.agent===name)).join(''))
  if(key==='model')return modelPicker()
  if(key==='pickProvider')return modelPicker(i)
