@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test"
-import { seed, sessionHref } from "../utils/app"
+import { project, seed, SERVER, sessionHref } from "../utils/app"
 import { fixture, installStressSessionTabs, mockStressTimeline } from "../utils/session-fixture"
+import { mockWorkspace, newSessionLocation } from "../utils/workspace"
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -76,4 +77,106 @@ test("the content beside a panel follows the panel's edge on every frame of a to
     expect(steps.every((step) => step >= -0.5) || steps.every((step) => step <= 0.5)).toBe(true)
     frames.flatMap((frame) => frame.gap ?? []).forEach((gap) => expect(gap).toBeCloseTo(run.gap, 0))
   }
+})
+
+test("desktop project panels restore their widths and open states independently", async ({ page }) => {
+  const alpha = project({ id: "proj_edges_alpha", name: "Edges Alpha", directory: "C:/OpenCode/EdgesAlpha" })
+  const beta = project({ id: "proj_edges_beta", name: "Edges Beta", directory: "C:/OpenCode/EdgesBeta" })
+  await mockWorkspace(page, {
+    name: "EdgesAlpha",
+    project: alpha,
+    projects: () => [alpha, beta],
+    sessions: [],
+    seed: { usedProjects: { local: [alpha.id, beta.id] }, tabs: [] },
+  })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+  const editor = page.locator('[data-component="composer-editor"]')
+  await expect(editor).toBeEditable()
+  const picker = newSessionLocation(page)
+  await picker.click()
+  await page.getByRole("option").filter({ hasText: "Edges Alpha" }).click()
+  await expect(picker).toContainText("Edges Alpha")
+
+  const sidebar = page.locator('[data-slot="vertical-tabs-sidebar"]')
+  const leftToggle = page.locator('button[aria-controls="vertical-tabs-sidebar"]').locator("visible=true")
+  const leftHandle = page.getByRole("separator", { name: "Resize sidebar" })
+  const rightToggle = page.locator('[data-slot="session-review-toggle"] button')
+  const panel = page.locator("#review-panel")
+  const rightHandle = page.getByRole("separator", { name: "Resize workspace" })
+  const width = (locator: Locator) => locator.evaluate((element) => Math.round(element.getBoundingClientRect().width))
+
+  const drag = async (handle: Locator, delta: number) => {
+    await expect(handle).toBeVisible()
+    const box = await handle.boundingBox()
+
+    if (!box) throw new Error("Resize handle has no box")
+
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width / 2 + delta, box.y + box.height / 2, { steps: 5 })
+    await page.mouse.up()
+  }
+
+  await rightToggle.click()
+  await expect(panel).toBeVisible()
+  const toolbar = page.getByRole("navigation", { name: "Workspace tools" })
+  const tabs = page.locator(".workspace-tabs")
+  await toolbar.getByRole("button", { name: "Review", exact: true }).click()
+  await toolbar.getByRole("button", { name: "Open in independent tab", exact: true }).click()
+  await expect(tabs.getByRole("button", { name: "Review", exact: true })).toHaveAttribute("aria-pressed", "true")
+  await tabs.getByRole("button", { name: "Conversation", exact: true }).click()
+  await expect(editor).toBeEditable()
+  const toggleX = (await rightToggle.boundingBox())!.x
+  await drag(leftHandle, 60)
+  await drag(rightHandle, -70)
+  await expect.poll(() => width(sidebar)).toBe(338)
+  await expect.poll(() => width(panel)).toBe(474)
+  await expect.poll(async () => Math.round((await rightToggle.boundingBox())!.x)).toBe(Math.round(toggleX))
+  await picker.click()
+  await page.getByRole("option").filter({ hasText: "Edges Beta" }).click()
+  await expect(picker).toContainText("Edges Beta")
+  await expect.poll(() => width(sidebar)).toBe(278)
+  await expect(panel).toBeHidden()
+  await expect(tabs.getByRole("button", { name: "Review", exact: true })).toHaveCount(0)
+  await picker.click()
+  await page.getByRole("option").filter({ hasText: "Edges Alpha" }).click()
+  await expect(picker).toContainText("Edges Alpha")
+  await expect.poll(() => width(sidebar)).toBe(338)
+  await expect.poll(() => width(panel)).toBe(474)
+  await expect(toolbar.getByRole("button", { name: "Review", exact: true })).toHaveAttribute("aria-pressed", "true")
+  await expect(tabs.getByRole("button", { name: "Review", exact: true })).toHaveAttribute("aria-pressed", "false")
+  await expect(sidebar).toHaveAttribute("data-state", "open")
+  await leftToggle.click()
+  await rightToggle.click()
+  await expect(sidebar).toHaveAttribute("data-state", "closed")
+  await expect(panel).toBeHidden()
+  await picker.click()
+  await page.getByRole("option").filter({ hasText: "Edges Beta" }).click()
+  await expect(picker).toContainText("Edges Beta")
+  await expect(sidebar).toHaveAttribute("data-state", "open")
+  await rightToggle.click()
+  await expect(panel).toBeVisible()
+  await picker.click()
+  await page.getByRole("option").filter({ hasText: "Edges Alpha" }).click()
+  await expect(picker).toContainText("Edges Alpha")
+  await expect(sidebar).toHaveAttribute("data-state", "closed")
+  await expect(panel).toBeHidden()
+  await leftToggle.click()
+  await rightToggle.click()
+  await expect(sidebar).toHaveAttribute("data-state", "open")
+  await expect.poll(() => width(sidebar)).toBe(338)
+  await expect.poll(() => width(panel)).toBe(474)
+  await leftHandle.dblclick()
+  await rightHandle.dblclick()
+  await expect.poll(() => width(sidebar)).toBe(278)
+  await expect.poll(() => width(panel)).toBe(404)
+  await expect.poll(async () => Math.round((await rightToggle.boundingBox())!.x)).toBe(Math.round(toggleX))
+  await leftHandle.press("ArrowRight")
+  await rightHandle.press("ArrowLeft")
+  await expect.poll(() => width(sidebar)).toBe(302)
+  await expect.poll(() => width(panel)).toBe(428)
+  await leftHandle.press("Enter")
+  await rightHandle.press("Enter")
+  await expect.poll(() => width(sidebar)).toBe(278)
+  await expect.poll(() => width(panel)).toBe(404)
 })

@@ -16,12 +16,12 @@ import { usePlatform } from "@/runtime/platform/platform"
 import { ServerConnection, useServers } from "@/runtime/server/registry"
 import { useGlobal } from "@/runtime/server/runtime"
 import { useSettingsCommand, useSettingsDialog } from "@/settings/command"
-import { useSettings } from "@/settings/model"
 import { useCommand } from "@/shell/commands/command"
 import { compareConversations } from "@/shell/conversation-order"
 import { SidebarToggle } from "@/shell/sidebar-toggle"
 import { useTabs } from "@/shell/tabs/tabs"
-import { useTitlebarItems } from "@/runtime/plugin/titlebar-items"
+import { WorkspacePageSidebarMenu } from "@/runtime/plugin/workspace-pages"
+import { createPluginPages, pluginPageKey } from "@/runtime/plugin/pages"
 import { inboxArchived, type InboxEntry } from "@/shell/titlebar/inbox-model"
 import { DeleteInboxSessionDialog } from "@/shell/titlebar/inbox"
 import { reorderPins } from "@/shell/titlebar/recent-sessions-model"
@@ -119,7 +119,6 @@ function ConversationUpdateItem() {
 
 export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnType<typeof createConversations> }) {
   const language = useLanguage()
-  const settings = useSettings()
   const command = useCommand()
   const dialog = useDialog()
   const servers = useServers()
@@ -129,16 +128,23 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
   const customize = useSettingsDialog("extensions")
   const model = props.model
   const inbox = model.inbox
-  const titlebarItems = useTitlebarItems()
+  const pluginPages = createPluginPages()
   const prefs = model.prefs
   const setPrefs = model.setPrefs
   const narrow = createMediaQuery("(max-width: 767px)")
 
   const dismiss = () => {
-    if (narrow()) settings.appearance.setSidebarOpen(false)
+    if (narrow()) props.model.setSidebarOpen(false)
   }
 
-  const extensions = createMemo(() => titlebarItems.ids().filter((id) => id !== "update"))
+  const openExtension = (key: string) => {
+    dismiss()
+
+    if (!narrow() && model.workspace.openPage(key)) return
+    const page = pluginPages.list().find((item) => pluginPageKey(item.plugin, item.value.id) === key)
+
+    if (page) tabs.togglePage({ plugin: page.plugin, page: page.value.id })
+  }
 
   const deviceName = (conn: ServerConnection.Any) =>
     servers.current(conn) ? language.t("titlebar.mobile.device.local") : servers.label(conn)
@@ -456,7 +462,7 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
       title: language.t("command.session.search"),
       hidden: true,
       onSelect: () => {
-        settings.appearance.setSidebarOpen(true)
+        props.model.setSidebarOpen(true)
         requestAnimationFrame(() => searchField?.focus())
       },
     },
@@ -691,25 +697,7 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
               <Icon name="edit" />{language.t("phone.draft.title")}
               <kbd aria-hidden="true">{command.keybind("tab.new")}</kbd>
             </button>
-            <Menu placement="bottom-start" gutter={4}>
-              <Menu.Trigger class="conversation-action">
-                <Icon name="grid-plus" />{language.t("desktop.extensions")}
-                <Icon name="chevron-down" class="ms-auto" />
-              </Menu.Trigger>
-              <Menu.Portal>
-                <Menu.Content>
-                  <MenuScroll>
-                    <For each={extensions()} fallback={<Menu.Item disabled>{language.t("home.sessions.empty")}</Menu.Item>}>
-                      {(id) => <Show when={titlebarItems.pill(id)}>
-                        {(pill) => <Menu.Item disabled={!pill().run || pill().item.busy} onSelect={() => pill().run?.()}>
-                          {pill().item.title ?? pill().item.label}
-                        </Menu.Item>}
-                      </Show>}
-                    </For>
-                  </MenuScroll>
-                </Menu.Content>
-              </Menu.Portal>
-            </Menu>
+            <WorkspacePageSidebarMenu onOpen={openExtension} />
             <div class="mt-3 min-h-0 flex-1 overflow-y-auto" data-scrollable data-focus-scope aria-busy={state.searching || inbox.loading()}>
               <Show when={pinnedConversationKeys().length}>
                 <section aria-label={language.t("sidebar.conversations.pinned")}>

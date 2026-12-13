@@ -74,6 +74,7 @@ export type OverlayEvent =
       readonly value: string
       readonly context: OverlayContext
       readonly send?: boolean
+      readonly direct?: boolean
     }
   /** The routed session, the shown tab, the pane's visibility or the page's inspectability changed. */
   | { readonly type: "context.changed"; readonly context: OverlayContext }
@@ -104,6 +105,7 @@ export type OverlayEffect =
       readonly title: string
       readonly comment: string
       readonly send: boolean
+      readonly direct: boolean
     }
 
 export type OverlayTransition = { readonly state: OverlayState; readonly effects: readonly OverlayEffect[] }
@@ -173,7 +175,7 @@ export function transitionOverlay(state: OverlayState, event: OverlayEvent): Ove
 
       return state.draft.trim() ? unchanged(state) : close(state)
     case "overlay.submitted":
-      return submitted(state, event.value, event.context, !!event.send)
+      return submitted(state, event.value, event.context, !!event.send, !!event.direct)
     case "context.changed":
       return changed(state, event.context)
     case "disposed":
@@ -257,7 +259,7 @@ function reported(state: OverlayState, event: Extract<OverlayEvent, { type: "ins
   }
 }
 
-function submitted(state: OverlayState, value: string, context: OverlayContext, send: boolean): OverlayTransition {
+function submitted(state: OverlayState, value: string, context: OverlayContext, send: boolean, direct: boolean): OverlayTransition {
   if (state.status === "commenting") {
     const live =
       context.sessionKey === state.sessionKey &&
@@ -285,7 +287,7 @@ function submitted(state: OverlayState, value: string, context: OverlayContext, 
 
   return {
     state: IDLE,
-    effects: [{ type: "attach-note", tabID: state.tabID, url: state.url, title: state.title, comment: value, send }],
+    effects: [{ type: "attach-note", tabID: state.tabID, url: state.url, title: state.title, comment: value, send, direct }],
   }
 }
 

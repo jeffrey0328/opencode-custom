@@ -1,3 +1,14 @@
+/* Page actions have their own wrapping row so a narrow address bar keeps its navigation controls. */
+[data-component="browser-page-actions"] {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 12px;
+  border-block-end: 0.5px solid var(--v2-border-border-muted);
+}
+
 /* The browser bar's address field: the whole URL at rest, and an editable address with a focus border while the
    field has focus. */
 [data-component="browser-address"] {

@@ -10,6 +10,7 @@ import { ServerConnection, useServers } from "@/runtime/server/registry"
 import { isServerIncompatible } from "@/runtime/server/health-machine"
 import { useFile } from "@/workspaces/files/model"
 import { useWorkspaceLocation } from "@/workspaces/location"
+import { useConversations } from "@/shell/conversations"
 import {
   createComposerWriteState,
   transitionComposerWrite,
@@ -214,6 +215,7 @@ export function createScreenComposer(input: {
   const composer = useComposerState()
   const local = useLocal()
   const write = createComposerWrites(composer)
+  const conversations = useConversations()
 
   // A subagent's session has no composer, so its draft is never sent.
   const edit = (apply: (draft: ReturnType<typeof createComposerEditorActions>) => void) => {
@@ -267,6 +269,8 @@ export function createScreenComposer(input: {
     attach: (part) => write((draft) => draft.context.add(part)),
     quotable: () => !!input.prompt()?.quotable(),
     focus(commentID, options) {
+      conversations?.workspace.openPage(undefined)
+
       if (commentID === undefined) return input.prompt()?.focus()
 
       // Behind the writes still waiting, so it finds a quote an `attach` just before it added.

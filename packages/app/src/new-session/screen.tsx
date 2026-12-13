@@ -5,7 +5,7 @@ import { useTabs, type DraftTab } from "@/shell/tabs/tabs"
 import { useLayout } from "@/shell/state/layout"
 import { useConversations } from "@/shell/conversations"
 import { useSearchParams } from "@solidjs/router"
-import { createEffect, createMemo, createResource, on, untrack } from "solid-js"
+import { Show, createEffect, createMemo, createResource, on, untrack } from "solid-js"
 import { createComposerModel } from "@/composer/model"
 import { useComposerCommands } from "@/composer/commands"
 import { createNewSessionComposerAdapter, createNewSessionStartStore } from "./composer-adapter"
@@ -15,6 +15,7 @@ import { NewSessionView } from "./view"
 import { createNewSessionWorkspaceController } from "./workspace/controller"
 import { useNewSessionCommands } from "./commands"
 import { createDraftMcpControls } from "./mcp"
+import { WorkspaceTabs } from "@/runtime/plugin/workspace"
 
 /** The draft-only Session page. Submitting promotes the draft into a real Session. */
 export default function NewSessionPage(props: { draftId: string }) {
@@ -69,9 +70,15 @@ export default function NewSessionPage(props: { draftId: string }) {
     },
   })
 
-  const side = createDraftRegion({ draftID: props.draftId, view: draft.view, screen: draft.screen })
-
   const project = createPromptProjectController({ controls: composer.project })
+
+  const side = createDraftRegion({
+    draftID: props.draftId,
+    view: draft.view,
+    screen: draft.screen,
+    hasProject: () => !!project.selected(),
+  })
+
   const location = useNewSessionLocationDialog({ project, workspace, onDone: model.restoreFocus })
 
   useNewSessionCommands({
@@ -101,7 +108,11 @@ export default function NewSessionPage(props: { draftId: string }) {
       const selection = tabs.takeDraftSelection(props.draftId)
 
       // A draft can finish loading after the user has already focused another control.
-      if (conversations && document.activeElement !== document.body && document.activeElement !== document.documentElement)
+      if (
+        conversations &&
+        document.activeElement !== document.body &&
+        document.activeElement !== document.documentElement
+      )
         return
 
       if (selection) {
@@ -110,7 +121,8 @@ export default function NewSessionPage(props: { draftId: string }) {
         return
       }
 
-      if (conversations || !phone()) model.restoreFocus(undefined, undefined, conversations ? { ifUnchanged: true } : undefined)
+      if (conversations || !phone())
+        model.restoreFocus(undefined, undefined, conversations ? { ifUnchanged: true } : undefined)
     }),
   )
   createEffect(() => {
@@ -134,14 +146,30 @@ export default function NewSessionPage(props: { draftId: string }) {
     <div class="relative size-full overflow-hidden flex flex-col">
       {suspendUntilPromptReady()}
       <div class="flex-1 min-h-0 flex flex-col gap-2 px-[var(--shell-inline-inset,8px)] pb-[var(--shell-bottom-inset,8px)] pt-[var(--shell-top-inset,8px)]">
-        <div class="relative flex-1 min-h-0 flex flex-col md:flex-row gap-2">
-          <div class="relative z-10 min-w-0 flex-1 flex flex-col min-h-0 h-full">
+        <Show when={!phone() && conversations?.workspace.key() && project.selected()}>
+          <div
+            data-slot="session-review-toggle"
+            class="absolute top-[var(--shell-top-inset,8px)] end-[var(--shell-inline-inset,8px)] z-30"
+            onPointerDown={(event) => event.stopPropagation()}
+          >
+            <DraftReviewToggle opened={side.opened} onToggle={side.toggle} />
+          </div>
+        </Show>
+        <WorkspaceTabs model={side.workspace} />
+        <div data-draft-row class="relative flex-1 min-h-0 flex flex-col md:flex-row gap-2">
+          <div
+            class="relative z-10 min-w-0 flex-1 flex flex-col min-h-0 h-full"
+            style={{ display: side.workspace?.independent() ? "none" : undefined }}
+            inert={side.workspace?.independent() || undefined}
+          >
             <NewSessionView
               composer={model}
               project={project}
               workspace={workspace}
               location={location}
-              reviewToggle={<DraftReviewToggle opened={side.opened} onToggle={side.region.toggle} />}
+              reviewToggle={
+                conversations ? undefined : <DraftReviewToggle opened={side.opened} onToggle={side.toggle} />
+              }
             />
           </div>
           <DraftSideRegion region={side} />

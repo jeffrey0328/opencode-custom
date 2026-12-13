@@ -25,7 +25,7 @@ import {
   type Plugin,
   type ClosedPanelTab,
 } from "@opencode/plugin/gui"
-import { BuiltinPanel, onIdle, type BuiltinPanelTab } from "@opencode/plugin/gui/builtin"
+import { BuiltinPanel, BuiltinWorkspaceTool, onIdle, type BuiltinPanelTab } from "@opencode/plugin/gui/builtin"
 import { Changes, type ChangeKind } from "@opencode/plugin/gui/review"
 import type Review from "./index"
 import { ReviewDetails, type ReviewDetailsView } from "./contract"
@@ -224,7 +224,7 @@ const setup: Plugin.Setup<typeof Review> = (ctx) => {
       // With the parity on, a draft opens on the New tab view: its tab lists only once stored, as a launcher pick.
       if (
         input.session.id === "" &&
-        input.session.server.data.location.flag("draft_side_region", input.session.location)
+        (sessions.draft()?.key === input.session.key || input.session.server.data.location.flag("draft_side_region", input.session.location))
       )
         return input.open.includes(TAB) ? [tab] : []
 
@@ -297,6 +297,15 @@ const setup: Plugin.Setup<typeof Review> = (ctx) => {
 
     if (session?.project && !layout.narrow()) layout.open(KEY, session, { tab: "select" })
   }
+
+  ctx.add(BuiltinWorkspaceTool, (): BuiltinWorkspaceTool => ({
+    title: ctx.t("tab.title"),
+    icon: "review",
+    order: 40,
+    enabled: !!(sessions.current() ?? sessions.draft())?.project && !layout.narrow(),
+    restore: true,
+    open: show,
+  }))
 
   const mac = /(Mac|iPhone|iPad)/.test(navigator.platform)
 

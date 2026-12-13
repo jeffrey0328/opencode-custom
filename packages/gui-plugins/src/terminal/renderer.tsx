@@ -19,7 +19,7 @@ import { tabHidden, tabTargetable } from "./machine"
 import { terminalTabLabel } from "./title"
 import { TerminalTabLabel } from "./label"
 import quoteStyles from "./quote.css?inline"
-import { onIdle, BuiltinCommand, BuiltinSlot } from "@opencode/plugin/gui/builtin"
+import { onIdle, BuiltinCommand, BuiltinSlot, BuiltinWorkspaceTool } from "@opencode/plugin/gui/builtin"
 
 const setup: Plugin.Setup<typeof Terminal> = (ctx) => {
   const sessions = ctx.sessions
@@ -43,7 +43,7 @@ const setup: Plugin.Setup<typeof Terminal> = (ctx) => {
   const draftAllowed = (session: SessionRef) =>
     !!session.location &&
     (session.server.local || session.server.builtin) &&
-    session.server.data.location.flag("draft_side_region", session.location)
+    (sessions.draft()?.key === session.key || session.server.data.location.flag("draft_side_region", session.location))
 
   // Servers without persistent terminals get no terminal commands, like the TUI.
   const enabled = createMemo(() => {
@@ -71,6 +71,19 @@ const setup: Plugin.Setup<typeof Terminal> = (ctx) => {
 
       if (!focused) terminal.cancelFocus()
     })
+
+  ctx.add(BuiltinWorkspaceTool, (): BuiltinWorkspaceTool => ({
+    title: ctx.t("tab.title"),
+    icon: "terminal",
+    order: 30,
+    enabled: enabled(),
+    open() {
+      if (!enabled()) return
+      const target = current()
+
+      if (target) create(target.session, target.terminal)
+    },
+  }))
 
   ctx.add(BuiltinSlot, {
     at: "session.location.branch.menu",
@@ -245,13 +258,7 @@ const setup: Plugin.Setup<typeof Terminal> = (ctx) => {
     // One tab per terminal of the session. Until the server lists them, the stored tabs stay listed (hidden while
     // loading) so restore keeps them.
     list: (input) => {
-      if (
-        !input.session.id &&
-        (!input.session.location ||
-          (!input.session.server.local && !input.session.server.builtin) ||
-          !input.session.server.data.location.flag("draft_side_region", input.session.location))
-      )
-        return []
+      if (!input.session.id && !draftAllowed(input.session)) return []
 
       const ids = model.load(input.session).tabs(input.open)
 

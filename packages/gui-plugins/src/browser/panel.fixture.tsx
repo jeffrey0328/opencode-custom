@@ -474,13 +474,16 @@ export function browserPaneFixture(input: PaneHost | LabHost) {
     }
 
     // The session screen: one object that follows the route, with the composer the pane attaches comments to.
-    // SAFETY: the pane reads only file.search and composer.attach, delivery and send; the model's workspace-link paths
+    // SAFETY: the pane reads only file.search and composer.attach, focus, delivery and send; the model's workspace-link paths
     // are not invoked.
     // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- see SAFETY above
     const screen = {
       file: { search: async () => [] },
       composer: {
-        attach: (note: ComposerNote) => setStore("comments", (items) => [...items, note]),
+        attach: (note: ComposerNote) => setStore("comments", (items) =>
+          items.some((item) => item.origin === note.origin && item.commentID === note.commentID) ? items : [...items, note],
+        ),
+        focus: () => undefined,
         delivery: () => ("delivery" in input ? input.delivery : undefined),
         send: (commentID: string) => setStore("sent", (items) => [...items, commentID]),
       },
@@ -1476,7 +1479,7 @@ export function mountBrowserRegion(input: RegionHost) {
     // normalize and focus; the browser has composer attach, delivery and send callbacks. File-view operations are never
     // invoked here.
     // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- see SAFETY above
-    const screen = { file, composer: { attach() {}, delivery: () => undefined, send() {} } } as unknown as SessionScreen
+    const screen = { file, composer: { attach() {}, focus() {}, delivery: () => undefined, send() {} } } as unknown as SessionScreen
 
     const layout = (plugin: string): BuiltinLayout => ({
       narrow: () => false,

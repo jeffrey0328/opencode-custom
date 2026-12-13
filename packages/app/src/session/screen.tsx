@@ -50,6 +50,9 @@ import { useServer } from "@/runtime/server/current"
 import { reviewGlyphFill, SessionReviewToggle } from "./header/session-header-actions"
 import { createTimelineCache } from "./timeline/cache"
 import { createPanelMotion, holdLandingWidth, panelOpacity, setPanelResizing } from "@/shell/panel-motion"
+import { createWorkspace, WorkspaceTabs } from "@/runtime/plugin/workspace"
+import { useConversations } from "@/shell/conversations"
+import { WorkspaceResizeHandle } from "@/shell/workspace-resize-handle"
 
 export function SessionScreenView(props: { session: SessionModel }) {
   // Link handling for the rest of the screen; each cached timeline provides its own for its session.
@@ -102,6 +105,11 @@ function SessionScreenContent(props: {
     settled: (run) => sideMotion.whenSettled(run),
   })
 
+  const workspace = createWorkspace({ region, view: props.view, opened: () => session.layout.view().side.opened() })
+  const conversations = useConversations()
+  const newDesktop = () => !!conversations && isDesktop()
+  const independent = () => newDesktop() && !!workspace?.independent()
+
   onCleanup(attachment.region(region))
   const mobile = createMobileViews()
 
@@ -127,7 +135,9 @@ function SessionScreenContent(props: {
 
   const mobileView = attachment.mobile.current
 
-  const conversationVisible = createMemo(() => isDesktop() || mobileView() === "session")
+  const conversationVisible = createMemo(
+    () => (isDesktop() && !independent()) || (!isDesktop() && mobileView() === "session"),
+  )
 
   const timeline = createSessionTimelineInteraction(session, conversationVisible)
 
@@ -317,11 +327,11 @@ function SessionScreenContent(props: {
             onUserScroll={timeline.view.markUserScroll}
             onHistoryScroll={timeline.view.onHistoryScroll}
             centered={screen.centered()}
-            reserveReviewToggle={!sideVisible()}
+            reserveReviewToggle={!sideVisible() || newDesktop()}
             reviewToggle={
               <div
                 data-slot="session-review-toggle"
-                classList={{ invisible: toggleInPanel() }}
+                classList={{ invisible: toggleInPanel() || newDesktop() }}
                 onPointerDown={(event) => {
                   event.stopPropagation()
                   hideTimelineScrollbar()
@@ -458,11 +468,22 @@ function SessionScreenContent(props: {
 
   return (
     <>
-      <div class="flex-1 min-h-0 flex flex-col gap-2 px-[var(--shell-inline-inset,8px)] pb-[var(--shell-bottom-inset,8px)] pt-[var(--shell-top-inset,8px)]">
+      <div class="relative flex-1 min-h-0 flex flex-col gap-2 px-[var(--shell-inline-inset,8px)] pb-[var(--shell-bottom-inset,8px)] pt-[var(--shell-top-inset,8px)]">
+        <Show when={newDesktop()}>
+          <div
+            class="absolute top-[var(--shell-top-inset,8px)] end-[var(--shell-inline-inset,8px)] z-[80]"
+            data-slot="session-review-toggle"
+          >
+            <SessionReviewToggle highlight onToggle={() => workspace?.toggle()} />
+          </div>
+        </Show>
+        <WorkspaceTabs model={workspace} />
         <div ref={screen.panel.ref} data-pane-row class="relative flex-1 min-h-0 flex flex-col md:flex-row gap-2">
           <div
             ref={chat}
             class="relative z-10 min-w-0 shrink-0 flex flex-col min-h-0 h-full flex-1 md:flex-none"
+            style={{ display: independent() ? "none" : undefined }}
+            inert={independent() || undefined}
             data-slot="session-chat-panel"
             data-scrollbar-hidden={store.timelineScrollbarHidden}
             onPointerMove={revealTimelineScrollbar}
@@ -481,7 +502,10 @@ function SessionScreenContent(props: {
 
             {/* Hidden rather than unmounted: removing it makes the transcript frame the last child, and structural
                 selectors in the transcript then restyle every element in it as the side panel starts to close. */}
-            <div classList={{ hidden: !screen.panel.resizable() }} onPointerDown={(event) => screen.size.start(event)}>
+            <div
+              classList={{ hidden: !screen.panel.resizable() || newDesktop() }}
+              onPointerDown={(event) => screen.size.start(event)}
+            >
               <ResizeHandle
                 class="-end-1"
                 direction="horizontal"
@@ -508,6 +532,23 @@ function SessionScreenContent(props: {
                   : "relative flex-1"
               }`}
             >
+              <Show when={newDesktop() && screen.panel.resizable() && !independent()}>
+                <div onPointerDown={(event) => screen.size.start(event)}>
+                  <WorkspaceResizeHandle
+                    side="right"
+                    direction="horizontal"
+                    size={screen.side.width() ?? 304}
+                    min={304}
+                    max={screen.side.max()}
+                    reset={screen.panel.reset}
+                    onResize={(width) => {
+                      screen.size.touch()
+                      screen.side.resize(width)
+                    }}
+                    onDraggingChange={setPanelResizing}
+                  />
+                </div>
+              </Show>
               <div
                 ref={sideContent}
                 data-slot="session-side-panel-content"
@@ -516,18 +557,19 @@ function SessionScreenContent(props: {
                 <div data-slot="session-side-region" class="absolute inset-0 min-h-0 overflow-visible">
                   <div data-slot="session-side-region-presence" class="absolute inset-0">
                     <SideRegion
+                      workspace={workspace}
                       screen={props.screen}
                       view={props.view()}
                       region={region}
                       sidebar={sidebar}
                       present={sideMotion.present()}
                       size={screen.size}
-                      contentWidth={screen.side.contentWidth}
+                      contentWidth={() => (independent() ? "100%" : screen.side.contentWidth())}
                       drag={drag}
                       toggle={
                         <div
                           data-slot="session-review-panel-toggle"
-                          classList={{ invisible: !toggleInPanel() }}
+                          classList={{ invisible: !toggleInPanel() || newDesktop() }}
                           onPointerDown={hideTimelineScrollbar}
                           onClick={hideTimelineScrollbar}
                         >
@@ -547,7 +589,7 @@ function SessionScreenContent(props: {
           <div
             data-slot="session-bottom-pane"
             class="relative shrink-0 min-h-0"
-            classList={{ hidden: !bottomOpen() }}
+            classList={{ hidden: !bottomOpen() || independent() }}
             style={{ height: `${session.layout.view().bottom.height()}px` }}
           >
             <div onPointerDown={(event) => screen.size.start(event)}>
@@ -568,7 +610,7 @@ function SessionScreenContent(props: {
             <section
               id="bottom-panel"
               aria-label={language.t("session.panel.bottom")}
-              inert={!bottomOpen() || undefined}
+              inert={!bottomOpen() || independent() || undefined}
               class="size-full min-w-0 flex flex-col overflow-hidden bg-v2-background-bg-base rounded-[10px] shadow-[var(--v2-elevation-raised)]"
             >
               <PaneTabs

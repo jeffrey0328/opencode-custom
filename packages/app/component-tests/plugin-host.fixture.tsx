@@ -5,9 +5,12 @@ import { Menu } from "@opencode/ui/menu"
 import { Toast } from "@opencode/ui/toast"
 import {
   Panel,
+  Page,
+  TitlebarItem,
   type Appearance,
   type App,
   type Comments,
+  type Context,
   type Composer,
   type Files,
   type FileNode,
@@ -73,6 +76,7 @@ import { PluginAttachmentProvider, usePluginAttachment } from "../src/runtime/pl
 import type { DraftLayout } from "../src/runtime/plugin/draft-strip"
 import { transferDraftPanels } from "../src/runtime/plugin/host-apis"
 import { createDraftRegion, DraftReviewToggle, DraftSideRegion } from "../src/new-session/draft-region"
+import { createWorkspacePages, WorkspacePageMenu, WorkspacePageSidebarMenu } from "../src/runtime/plugin/workspace-pages"
 
 export {
   bindPlugin,
@@ -1233,6 +1237,73 @@ export function mountPluginPages(input: { definitions: readonly Entry[]; rail?: 
 const DRAFT_DIRECTORY = "/draft"
 
 const PILL_BUTTONS = '[data-slot="titlebar-update"] button'
+
+/** The workspace menus and page renderer under the real host, with a removable plugin contribution. */
+export function mountWorkspacePages() {
+  const container = document.createElement("div")
+  container.dataset.testid = "workspace-pages"
+  document.body.appendChild(container)
+  const captured: Captured = {}
+  const [disabled, setDisabled] = createSignal<ReadonlySet<string>>(new Set())
+  const [left, setLeft] = createSignal<string>()
+  const [right, setRight] = createSignal<string>()
+
+  const definitions: Entry[] = [{
+    id: "@fixture/pages",
+    windowEntry: async () => ({
+      default: (ctx: Context) => {
+        ctx.add(Page, {
+          id: "a b",
+          title: "Reports",
+          render: (props) => Object.assign(document.createElement("button"), {
+            textContent: "Close reports",
+            onclick: props.close,
+          }),
+        })
+        ctx.add(TitlebarItem, { id: "action", label: "Ordinary action", run() {} })
+        ctx.add(TitlebarItem, { id: "reports", label: "Reports", page: "a b" })
+      },
+    }),
+  }]
+
+  function Screen() {
+    const pages = createWorkspacePages()
+
+    return (
+      <>
+        <div data-testid="left-menu"><WorkspacePageSidebarMenu onOpen={setLeft} /></div>
+        <div data-testid="right-menu"><WorkspacePageMenu onOpen={setRight} /></div>
+        <div data-testid="left-key">{left()}</div>
+        <div data-testid="right-key">{right()}</div>
+        <div data-testid="left-page"><Show when={left()} keyed>{(key) => pages.render(key, () => setLeft())}</Show></div>
+        <div data-testid="right-page"><Show when={right()} keyed>{(key) => pages.render(key, () => setRight())}</Show></div>
+        <button onClick={() => setDisabled(new Set(["@fixture/pages"]))}>Disable plugin</button>
+      </>
+    )
+  }
+
+  const dispose = render(() => (
+    <ThemeProvider onThemeApplied={() => undefined}>
+      <MemoryRouter>
+        <Route path="*all" component={() => (
+          <LanguageProvider locale="en">
+            <PlatformProvider value={web}>
+              <DialogProvider>
+                <DialogLabRuntime>
+                  <RealHost definitions={definitions} captured={captured} disabled={disabled}>
+                    <Screen />
+                  </RealHost>
+                </DialogLabRuntime>
+              </DialogProvider>
+            </PlatformProvider>
+          </LanguageProvider>
+        )} />
+      </MemoryRouter>
+    </ThemeProvider>
+  ), container)
+
+  return { unmount: () => { dispose(); container.remove() } }
+}
 
 /** A workspace with a README and a `src` folder, as a screen's file model lists it. */
 const DRAFT_NODES: readonly FileNode[] = [

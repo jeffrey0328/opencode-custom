@@ -4,6 +4,7 @@ import { createWindowSize } from "@solid-primitives/resize-observer"
 import { createStore } from "solid-js/store"
 import { createMediaQuery } from "@solid-primitives/media"
 import { ResizeHandle } from "@opencode/ui/resize-handle"
+import { WorkspaceResizeHandle } from "@/shell/workspace-resize-handle"
 import { useDialog } from "@opencode/ui/context/dialog"
 import { prefersReducedMotion } from "@opencode/ui/motion"
 import { Titlebar } from "@/shell/titlebar/titlebar"
@@ -152,12 +153,30 @@ function MainShell(props: ParentProps) {
   const mobile = () => narrow() && !conversationSidebar()
   const drawer = () => narrow() && conversationSidebar()
   const size = createWindowSize()
-  const maxWidth = () => (conversationSidebar() ? Math.min(640, drawer() ? size.width - 56 : size.width - 460) : 640)
-  const width = () => Math.min(state.tabsWidth, maxWidth())
+
+  const maxWidth = () =>
+    conversationSidebar()
+      ? Math.max(
+          drawer() ? 0 : 240,
+          Math.min(
+            388,
+            drawer()
+              ? size.width - 56
+              : size.width - 448 - (conversations?.workspace.rightOpen() ? conversations.workspace.right() : 0),
+          ),
+        )
+      : 640
+
+  const width = () => Math.min(conversations?.workspace.left() ?? state.tabsWidth, maxWidth())
+  const sidebarOpen = () => conversations?.sidebarOpen() ?? preferences.appearance.sidebarOpen()
+
+  const setSidebarOpen = (open: boolean) =>
+    conversations ? conversations.setSidebarOpen(open) : preferences.appearance.setSidebarOpen(open)
+
   const route = useCurrentRoute()
   createEffect(
     on(route, () => {
-      if (drawer()) preferences.appearance.setSidebarOpen(false)
+      if (drawer()) setSidebarOpen(false)
     }),
   )
 
@@ -178,17 +197,16 @@ function MainShell(props: ParentProps) {
     tabsPanel: undefined,
   })
 
-  const verticalTabs = () =>
-    (conversationSidebar() || preferences.appearance.tabLayout() !== "horizontal") && !mobile()
+  const verticalTabs = () => (conversationSidebar() || preferences.appearance.tabLayout() !== "horizontal") && !mobile()
 
   const organizedSidebar = () =>
     preferences.appearance.tabLayout() === "vertical" && preferences.general.sidebarOrganize() !== "list"
 
-  const toggleSidebar = () => preferences.appearance.setSidebarOpen(!preferences.appearance.sidebarOpen())
+  const toggleSidebar = () => setSidebarOpen(!sidebarOpen())
 
   // How far closed the docked sidebar is, and how far in its peek has it, undefined while it isn't peeking.
   const sidebar: SidebarPose = {
-    closed: preferences.appearance.sidebarOpen() ? 0 : 1,
+    closed: sidebarOpen() ? 0 : 1,
     peek: undefined,
   }
 
@@ -233,7 +251,7 @@ function MainShell(props: ParentProps) {
   }
 
   const sidebarMotion = createPanelMotion({
-    open: preferences.appearance.sidebarOpen,
+    open: sidebarOpen,
     // The aside's real width moves main's edge with the sidebar's; its contents keep their width, pinned to that edge.
     paint: (closed) => {
       sidebar.closed = closed
@@ -254,8 +272,8 @@ function MainShell(props: ParentProps) {
 
   const peek = createSidebarPeek({
     enabled: verticalTabs,
-    available: () => verticalTabs() && !drawer() && !preferences.appearance.sidebarOpen() && !sidebarMotion.present(),
-    open: preferences.appearance.sidebarOpen,
+    available: () => verticalTabs() && !drawer() && !sidebarOpen() && !sidebarMotion.present(),
+    open: sidebarOpen,
     aside: () => state.tabsAside,
     panel: () => state.tabsPanel,
     paint: (shown) => {
@@ -267,7 +285,7 @@ function MainShell(props: ParentProps) {
 
   guardClosingFocus({
     root: () => state.tabsAside,
-    closing: () => !preferences.appearance.sidebarOpen() && sidebarMotion.present(),
+    closing: () => !sidebarOpen() && sidebarMotion.present(),
     // The toggle that reopens the sidebar, outside it.
     target: () =>
       [...document.querySelectorAll<HTMLElement>('button[aria-controls="vertical-tabs-sidebar"]')].find(
@@ -314,156 +332,171 @@ function MainShell(props: ParentProps) {
   const dragInset = () => windowDragEnabled(platform) && !mobile()
 
   return (
-    <div
-      data-conversations={conversationSidebar() || undefined}
-      class="relative bg-v2-background-bg-deep flex-1 min-h-0 min-w-0 flex flex-col select-none [&_input]:select-text [&_textarea]:select-text [&_[contenteditable]]:select-text"
-      style={{
-        // Mobile panels only need clearance for their outer border.
-        "--shell-inline-inset": mobile() || conversationSidebar() ? "0px" : "8px",
-        "--session-header-inset-end": verticalTabs() ? "10px" : "12px",
-        "--sidebar-inset-start": conversationSidebar() ? "15px" : "11px",
-        "--sidebar-inset-end": conversationSidebar() ? "15px" : "3px",
-        "--sidebar-divider-bleed":
-          preferences.appearance.tabLayout() === "inbox" || organizedSidebar() ? "var(--shell-inline-inset)" : "0px",
-        // A bottom mobile titlebar leaves main's top edge to the safe area. Native Windows chrome supplies the gap;
-        // retain outer-outline clearance.
-        "--shell-top-inset": mobile() || conversationSidebar()
-          ? "0px"
-          : platform.platform === "desktop" && platform.os === "windows"
-            ? "1px"
-            : "8px",
-        "--shell-bottom-inset": mobile() || conversationSidebar()
-          ? "0px"
-          : "max(0px, calc(8px - var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))))",
-        "background-color": mobile() ? "var(--phone-bg)" : undefined,
-      }}
-    >
-      <ConversationContext.Provider value={conversations}>
+    <ConversationContext.Provider value={conversations}>
+      <div
+        data-conversations={conversationSidebar() || undefined}
+        class="relative bg-v2-background-bg-deep flex-1 min-h-0 min-w-0 flex flex-col select-none [&_input]:select-text [&_textarea]:select-text [&_[contenteditable]]:select-text"
+        style={{
+          // Mobile panels only need clearance for their outer border.
+          "--shell-inline-inset": mobile() || conversationSidebar() ? "0px" : "8px",
+          "--session-header-inset-end": verticalTabs() ? "10px" : "12px",
+          "--sidebar-inset-start": conversationSidebar() ? "15px" : "11px",
+          "--sidebar-inset-end": conversationSidebar() ? "15px" : "3px",
+          "--sidebar-divider-bleed":
+            preferences.appearance.tabLayout() === "inbox" || organizedSidebar() ? "var(--shell-inline-inset)" : "0px",
+          // A bottom mobile titlebar leaves main's top edge to the safe area. Native Windows chrome supplies the gap;
+          // retain outer-outline clearance.
+          "--shell-top-inset":
+            mobile() || conversationSidebar()
+              ? "0px"
+              : platform.platform === "desktop" && platform.os === "windows"
+                ? "1px"
+                : "8px",
+          "--shell-bottom-inset":
+            mobile() || conversationSidebar()
+              ? "0px"
+              : "max(0px, calc(8px - var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))))",
+          "background-color": mobile() ? "var(--phone-bg)" : undefined,
+        }}
+      >
         <Titlebar
           verticalTabs={verticalTabs() ? { mount: state.tabsMount } : undefined}
           conversationSidebar={conversationSidebar()}
         />
-      </ConversationContext.Provider>
-      <div class="relative flex flex-1 min-h-0 min-w-0 flex-row">
-        {/* The empty inset above the panels moves the window, as the titlebar does. */}
-        <Show when={dragInset()}>
-          <div
-            data-slot="shell-drag-inset"
-            aria-hidden="true"
-            class="absolute inset-x-0 top-0 h-[var(--shell-top-inset,8px)]"
-            data-tauri-drag-region
-          />
-        </Show>
-        <Show when={conversations} keyed>
-          {(model) => <ConversationSidebar mount={state.tabsMount} model={model} />}
-        </Show>
-        <Show when={drawer() && preferences.appearance.sidebarOpen()}>
-          <button
-            type="button"
-            tabIndex={-1}
-            aria-label={language.t("command.sidebar.toggle")}
-            class="absolute inset-0 z-10 bg-black/15"
-            data-floating-overlay
-            onClick={toggleSidebar}
-          />
-        </Show>
-        <Show when={verticalTabs()}>
-          <aside
-            id="vertical-tabs-sidebar"
-            data-slot="vertical-tabs-sidebar"
-            data-focus-scope
-            data-state={preferences.appearance.sidebarOpen() ? "open" : "closed"}
-            data-peek={peek.shown() ? "" : undefined}
-            onKeyDown={(event) => {
-              if (drawer() && event.key === "Escape" && !event.defaultPrevented) toggleSidebar()
-            }}
-            style={{
-              position: drawer() ? "absolute" : undefined,
-              "--sidebar-peek-width": peek.shown()
-                ? `calc(${width()}px + var(--shell-inline-inset, 8px))`
-                : `${width()}px`,
-            }}
-            ref={(element) => setState("tabsAside", element)}
-            class="relative z-10 h-full min-h-0 shrink-0"
-          >
-            {/* Skipped rather than display: none or inert, so neither direction restyles the sidebar's contents and
-                  a reopen reuses their layout. */}
+        <div class="relative flex flex-1 min-h-0 min-w-0 flex-row">
+          {/* The empty inset above the panels moves the window, as the titlebar does. */}
+          <Show when={dragInset()}>
             <div
-              ref={(element) => setState("tabsPanel", element)}
-              data-slot="vertical-tabs-panel"
-              data-floating-overlay={peek.shown() || drawer() ? "" : undefined}
-              class="absolute inset-0 overflow-clip [contain:layout_style_paint] [overflow-clip-margin:var(--sidebar-divider-bleed,0px)]"
-              classList={{
-                "z-20": organizedSidebar(),
-                "[content-visibility:hidden]": !sidebarMotion.present() && !peek.shown(),
-              }}
-            >
-              {/* Under a peek's contents, so they dim over the sidebar's own background, as when docking, rather than
-                  showing the content beneath through them. */}
-              <div
-                ref={peekSurface}
-                data-slot="vertical-tabs-peek-surface"
-                aria-hidden="true"
-                class="pointer-events-none absolute inset-y-0 end-0 bg-v2-background-bg-deep shadow-[var(--v2-elevation-floating)]"
-                style={{ width: "var(--sidebar-peek-width)" }}
-              />
-              <div
-                ref={(element) => setState("tabsMount", element)}
-                data-slot="vertical-tabs-mount"
-                class="absolute inset-y-0 end-0 contain-strict [overflow-clip-margin:var(--sidebar-divider-bleed,0px)] will-change-[opacity] flex min-h-0 flex-col bg-v2-background-bg-deep ps-[var(--sidebar-inset-start)] pe-[var(--sidebar-inset-end)] pb-[var(--shell-bottom-inset,8px)] pt-[var(--shell-top-inset,8px)]"
-                style={{
-                  width: "var(--sidebar-peek-width)",
-                  "padding-bottom": "max(10px, var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)))",
-                }}
-              />
-            </div>
-            {/* Takes the pointer while the sidebar closes, without restyling its contents. */}
-            <div
-              class="absolute inset-0 z-20"
-              classList={{ hidden: preferences.appearance.sidebarOpen() || !sidebarMotion.present() }}
+              data-slot="shell-drag-inset"
+              aria-hidden="true"
+              class="absolute inset-x-0 top-0 h-[var(--shell-top-inset,8px)]"
+              data-tauri-drag-region
             />
-            <Show when={preferences.appearance.sidebarOpen() && !drawer()}>
-              <ResizeHandle
-                direction="horizontal"
-                size={width()}
-                min={conversationSidebar() ? 220 : 136}
-                max={maxWidth()}
-                onResize={(width) => setState("tabsWidth", width)}
-                onDraggingChange={setPanelResizing}
-              />
-            </Show>
-          </aside>
-        </Show>
-        {/* Size containment collapses percentage-height descendants in WebKit. */}
-        <main
-          inert={drawer() && preferences.appearance.sidebarOpen() ? true : undefined}
-          class="flex-1 min-h-0 min-w-0 overflow-x-hidden flex flex-col items-start contain-content"
-          style={{
-            "padding-top": bottomTitlebar() ? "env(safe-area-inset-top, 0px)" : "0px",
-            // A docked composer touch bar takes over the safe area.
-            "padding-bottom":
-              bottomTitlebar() || settings.active()
-                ? "0px"
-                : "var(--shell-safe-area-bottom, var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)))",
-            "--settings-bottom-inset": bottomTitlebar()
-              ? "40px"
-              : "var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))",
-          }}
-        >
-          <PluginServerCover>
-            <ConversationContext.Provider value={conversations}>
+          </Show>
+          <Show when={conversations} keyed>
+            {(model) => <ConversationSidebar mount={state.tabsMount} model={model} />}
+          </Show>
+          <Show when={drawer() && sidebarOpen()}>
+            <button
+              type="button"
+              tabIndex={-1}
+              aria-label={language.t("command.sidebar.toggle")}
+              class="absolute inset-0 z-10 bg-black/15"
+              data-floating-overlay
+              onClick={toggleSidebar}
+            />
+          </Show>
+          <Show when={verticalTabs()}>
+            <aside
+              id="vertical-tabs-sidebar"
+              data-slot="vertical-tabs-sidebar"
+              data-focus-scope
+              data-state={sidebarOpen() ? "open" : "closed"}
+              data-peek={peek.shown() ? "" : undefined}
+              onKeyDown={(event) => {
+                if (drawer() && event.key === "Escape" && !event.defaultPrevented) toggleSidebar()
+              }}
+              style={{
+                position: drawer() ? "absolute" : undefined,
+                "--sidebar-peek-width": peek.shown()
+                  ? `calc(${width()}px + var(--shell-inline-inset, 8px))`
+                  : `${width()}px`,
+              }}
+              ref={(element) => setState("tabsAside", element)}
+              class="relative z-10 h-full min-h-0 shrink-0"
+            >
+              {/* Skipped rather than display: none or inert, so neither direction restyles the sidebar's contents and
+                  a reopen reuses their layout. */}
+              <div
+                ref={(element) => setState("tabsPanel", element)}
+                data-slot="vertical-tabs-panel"
+                data-floating-overlay={peek.shown() || drawer() ? "" : undefined}
+                class="absolute inset-0 overflow-clip [contain:layout_style_paint] [overflow-clip-margin:var(--sidebar-divider-bleed,0px)]"
+                classList={{
+                  "z-20": organizedSidebar(),
+                  "[content-visibility:hidden]": !sidebarMotion.present() && !peek.shown(),
+                }}
+              >
+                {/* Under a peek's contents, so they dim over the sidebar's own background, as when docking, rather than
+                  showing the content beneath through them. */}
+                <div
+                  ref={peekSurface}
+                  data-slot="vertical-tabs-peek-surface"
+                  aria-hidden="true"
+                  class="pointer-events-none absolute inset-y-0 end-0 bg-v2-background-bg-deep shadow-[var(--v2-elevation-floating)]"
+                  style={{ width: "var(--sidebar-peek-width)" }}
+                />
+                <div
+                  ref={(element) => setState("tabsMount", element)}
+                  data-slot="vertical-tabs-mount"
+                  class="absolute inset-y-0 end-0 contain-strict [overflow-clip-margin:var(--sidebar-divider-bleed,0px)] will-change-[opacity] flex min-h-0 flex-col bg-v2-background-bg-deep ps-[var(--sidebar-inset-start)] pe-[var(--sidebar-inset-end)] pb-[var(--shell-bottom-inset,8px)] pt-[var(--shell-top-inset,8px)]"
+                  style={{
+                    width: "var(--sidebar-peek-width)",
+                    "padding-bottom": "max(10px, var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)))",
+                  }}
+                />
+              </div>
+              {/* Takes the pointer while the sidebar closes, without restyling its contents. */}
+              <div class="absolute inset-0 z-20" classList={{ hidden: sidebarOpen() || !sidebarMotion.present() }} />
+              <Show when={sidebarOpen() && !drawer()}>
+                <Show
+                  when={conversations}
+                  fallback={
+                    <ResizeHandle
+                      direction="horizontal"
+                      size={width()}
+                      min={136}
+                      max={maxWidth()}
+                      onResize={(width) => setState("tabsWidth", width)}
+                      onDraggingChange={setPanelResizing}
+                    />
+                  }
+                >
+                  {(model) => (
+                    <WorkspaceResizeHandle
+                      side="left"
+                      direction="horizontal"
+                      size={width()}
+                      min={240}
+                      max={maxWidth()}
+                      onResize={(width) => model().workspace.setLeft(width)}
+                      reset={() => model().workspace.setLeft(278)}
+                      onDraggingChange={setPanelResizing}
+                    />
+                  )}
+                </Show>
+              </Show>
+            </aside>
+          </Show>
+          {/* Size containment collapses percentage-height descendants in WebKit. */}
+          <main
+            inert={drawer() && sidebarOpen() ? true : undefined}
+            class="flex-1 min-h-0 min-w-0 overflow-x-hidden flex flex-col items-start contain-content"
+            style={{
+              "padding-top": bottomTitlebar() ? "env(safe-area-inset-top, 0px)" : "0px",
+              // A docked composer touch bar takes over the safe area.
+              "padding-bottom":
+                bottomTitlebar() || settings.active()
+                  ? "0px"
+                  : "var(--shell-safe-area-bottom, var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)))",
+              "--settings-bottom-inset": bottomTitlebar()
+                ? "40px"
+                : "var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))",
+            }}
+          >
+            <PluginServerCover>
               <Suspense>{props.children}</Suspense>
-            </ConversationContext.Provider>
-          </PluginServerCover>
-        </main>
-        <CollapsedSidebarToggle />
-      </div>
-      {/* On touch devices the active composer moves its actions here: the bottom edge, or the top of the keyboard.
+            </PluginServerCover>
+          </main>
+          <CollapsedSidebarToggle />
+        </div>
+        {/* On touch devices the active composer moves its actions here: the bottom edge, or the top of the keyboard.
           Last in order, so it stays below a bottom titlebar (also order-last, but earlier in the DOM). */}
-      <div data-slot="composer-touch-bar-mount" class="order-last shrink-0" />
-      <PluginSlot at="window.bottom" input={{}} />
-      <ToastRegion />
-      <UploadToastHost />
-    </div>
+        <div data-slot="composer-touch-bar-mount" class="order-last shrink-0" />
+        <PluginSlot at="window.bottom" input={{}} />
+        <ToastRegion />
+        <UploadToastHost />
+      </div>
+    </ConversationContext.Provider>
   )
 }

@@ -114,11 +114,11 @@ type PaneHandle = {
 const draftToken = (key: string) => key.slice(key.indexOf("\n") + 1)
 
 // A draft's pane is local-only: no server session exists yet, so there is no attachment, grant or tunnel to hold.
-const draftPane = (session: SessionRef) =>
+const draftPane = (session: SessionRef, draft?: SessionRef) =>
   session.id === "" &&
   !!session.location &&
   (session.server.local || session.server.builtin) &&
-  session.server.data.location.flag("draft_side_region", session.location)
+  (draft?.key === session.key || session.server.data.location.flag("draft_side_region", session.location))
 
 export type Model = ReturnType<typeof createModel>
 
@@ -728,7 +728,7 @@ export function createModel(ctx: SetupContext<typeof definition>) {
 
     const draft = sessions.draft()
 
-    return draft && draftPane(draft) && draft.server.compatible ? draft : undefined
+    return draft && draftPane(draft, sessions.draft()) && draft.server.compatible ? draft : undefined
   }, attach)
 
   onCleanup(() => {
@@ -778,7 +778,7 @@ export function createModel(ctx: SetupContext<typeof definition>) {
 
   const available = (session: SessionRef) =>
     sessionSupported(machine(), session.key) &&
-    (!!session.id || draftPane(session)) &&
+    (!!session.id || draftPane(session, sessions.draft())) &&
     session.server.compatible &&
     !layout.narrow()
 

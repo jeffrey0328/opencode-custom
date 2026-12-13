@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { Browser } from "@opencode/plugin-browser/rpc"
-import { commentNote } from "./comment"
+import { commentNote, pageNote } from "./comment"
 
 const comment = {
   origin: "browser",
@@ -23,4 +23,13 @@ describe("element comment notes", () => {
       'the "button#save" element in browser tab tab_00000000-0000-4000-8000-000000000000 at http://localhost:5173/ (browser ref @e42, usable as ref in any browser tool including browser.evaluate until the page navigates)',
     )
   })
+})
+
+test("a direct page reference has a stable identity without merging page comments", () => {
+  const page = { origin: "browser", tabID: comment.tabID, url: comment.url, title: "Home", label: "Home", comment: "" }
+  const first = pageNote({ ...page, direct: true })
+  expect(pageNote({ ...page, direct: true }).commentID).toBe(first.commentID)
+  expect(first.commentID).not.toContain(page.url)
+  expect(pageNote({ ...page, url: `${page.url}other`, direct: true }).commentID).not.toBe(first.commentID)
+  expect(pageNote({ ...page, comment: "Review this" }).commentID).not.toBe(first.commentID)
 })

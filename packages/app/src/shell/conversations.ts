@@ -1,6 +1,6 @@
 import { Schema } from "effect"
 import { createContext, createMemo, useContext } from "solid-js"
-import { produce } from "solid-js/store"
+import { createStore, produce } from "solid-js/store"
 import { useLocation, useNavigate } from "@solidjs/router"
 import { useLanguage } from "@/runtime/i18n/language"
 import { Persistence } from "@/runtime/persistence/schema"
@@ -13,6 +13,10 @@ import { useTabs, type DraftTab } from "@/shell/tabs/tabs"
 import { getRelativeTime } from "@/shell/time"
 import { createSessionInbox, inboxArchived, type InboxEntry } from "@/shell/titlebar/inbox-model"
 import { pathKey } from "@/workspaces/path-key"
+import { createConversationWorkspace } from "@/shell/state/conversation-workspace"
+import { useSettings } from "@/settings/model"
+import { createMediaQuery } from "@solid-primitives/media"
+import { usePlatform } from "@/runtime/platform/platform"
 
 const SidebarPreferences = Persistence.struct({
   order: Schema.Literals(["updated", "created", "attention"]),
@@ -40,6 +44,10 @@ export function createConversations() {
   const navigate = useNavigate()
   const location = useLocation<{ homeServer?: ServerConnection.Key }>()
   const inbox = createSessionInbox({ all: true, archived: true })
+  const settings = useSettings()
+  const platform = usePlatform()
+  const narrow = createMediaQuery("(max-width: 767px)")
+  const [drawer, setDrawer] = createStore({ open: false })
 
   const [prefs, setPrefs, , ready] = persisted(Persist.global("conversation-sidebar"), SidebarPreferences, {
     order: "updated",
@@ -63,7 +71,7 @@ export function createConversations() {
 
   const connection = createMemo(() => {
     const route = layout.route()
-    const target = route.type === "session" ? route.server : draft()?.server ?? location.state?.homeServer
+    const target = route.type === "session" ? route.server : (draft()?.server ?? location.state?.homeServer)
     const key = target ?? tabs.lastTarget()?.server ?? layout.home.selection().server
 
     return servers.visible.find((item) => ServerConnection.key(item) === key) ?? servers.visible[0]
@@ -81,30 +89,83 @@ export function createConversations() {
     return key && global.serverCtx(key)
   })
 
+  const workspaceKey = createMemo(() => {
+    const key = server()
+    const route = layout.route()
+
+    if (!key) return
+
+    if (route.type === "session") {
+      const current = ctx()?.data.session.get(route.sessionId)
+
+      if (!current) return
+      const directory = ctx()?.projects.forSession(current)?.worktree ?? current.location.directory
+
+      return groupKey(key, directory)
+    }
+
+    const selection = layout.home.selection()
+
+    const directory =
+      route.type === "draft" ? draft()?.directory : selection.server === key ? selection.directory : undefined
+
+    if (!directory) return route.type === "home" || (route.type === "draft" && draft()) ? groupKey(key, "") : undefined
+
+    return groupKey(key, ctx()?.projects.forDirectory(directory)?.worktree ?? directory)
+  })
+
+  const workspace = createConversationWorkspace(workspaceKey, settings.appearance.sidebarOpen, platform)
+  tabs.bindWorkspace(() => (!narrow() && workspace.ready() && workspace.key() ? workspace : undefined))
+  const sidebarOpen = () => (narrow() ? drawer.open : workspace.leftOpen())
+
+  const setSidebarOpen = (value: boolean) => {
+    if (narrow()) return setDrawer("open", value)
+    workspace.setLeftOpen(value)
+  }
+
   const visible = (directory: string) => {
     const key = server()
 
     return !!key && ready() && prefs.closedProjects[groupKey(key, directory)] === undefined
   }
 
-  const projects = createMemo(() => ctx()?.projects.unique().filter((project) => visible(project.worktree)) ?? [])
-  const usedProjects = createMemo(() => ctx()?.projects.used().filter((project) => visible(project.worktree)) ?? [])
+  const projects = createMemo(
+    () =>
+      ctx()
+        ?.projects.unique()
+        .filter((project) => visible(project.worktree)) ?? [],
+  )
 
-  const entries = createMemo(() => inbox.entries().filter((entry) => {
-    if (entry.server !== server()) return false
-    const project = entry.ctx.projects.forSession(entry.session)
+  const usedProjects = createMemo(
+    () =>
+      ctx()
+        ?.projects.used()
+        .filter((project) => visible(project.worktree)) ?? [],
+  )
 
-    return project && visible(project.worktree)
-  }))
-
-  const recent = createMemo(() => {
-    const used = new Set(ctx()?.projects.used().map((project) => pathKey(project.worktree)) ?? [])
-
-    return entries().filter((entry) => {
+  const entries = createMemo(() =>
+    inbox.entries().filter((entry) => {
+      if (entry.server !== server()) return false
       const project = entry.ctx.projects.forSession(entry.session)
 
-      return project && used.has(pathKey(project.worktree)) && !inboxArchived(entry)
-    }).slice(0, 4)
+      return project && visible(project.worktree)
+    }),
+  )
+
+  const recent = createMemo(() => {
+    const used = new Set(
+      ctx()
+        ?.projects.used()
+        .map((project) => pathKey(project.worktree)) ?? [],
+    )
+
+    return entries()
+      .filter((entry) => {
+        const project = entry.ctx.projects.forSession(entry.session)
+
+        return project && used.has(pathKey(project.worktree)) && !inboxArchived(entry)
+      })
+      .slice(0, 4)
   })
 
   const title = (entry: InboxEntry) => sessionTitle(entry.session.title) ?? language.t("phone.draft.title")
@@ -120,9 +181,12 @@ export function createConversations() {
     const id = groupKey(key, root)
 
     if (prefs.closedProjects[id] === undefined) return
-    setPrefs("closedProjects", produce((closed) => {
-      delete closed[id]
-    }))
+    setPrefs(
+      "closedProjects",
+      produce((closed) => {
+        delete closed[id]
+      }),
+    )
     setPrefs("collapsed", `false:${id}`, false)
   }
 
@@ -134,5 +198,26 @@ export function createConversations() {
     navigate("/", { state: { homeServer: key } })
   }
 
-  return { inbox, prefs, setPrefs, ready, connection, server, ctx, projects, usedProjects, entries, recent, title, time, draft, home, openHome, reopen }
+  return {
+    inbox,
+    prefs,
+    setPrefs,
+    ready,
+    connection,
+    server,
+    ctx,
+    projects,
+    usedProjects,
+    entries,
+    recent,
+    title,
+    time,
+    draft,
+    home,
+    openHome,
+    reopen,
+    workspace,
+    sidebarOpen,
+    setSidebarOpen,
+  }
 }

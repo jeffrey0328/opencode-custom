@@ -84,7 +84,7 @@ import {
   type PickerEvent,
 } from "./picker-machine"
 import tabStyles from "./tabs.css?inline"
-import { onIdle, BuiltinPanel, BuiltinSlot, type BuiltinPanelTab } from "@opencode/plugin/gui/builtin"
+import { onIdle, BuiltinPanel, BuiltinSlot, BuiltinWorkspaceTool, type BuiltinPanelTab } from "@opencode/plugin/gui/builtin"
 import { Browser } from "@opencode/plugin/gui/browser"
 import { Changes } from "@opencode/plugin/gui/review"
 
@@ -519,7 +519,7 @@ const setup: Plugin.Setup<typeof File> = (ctx) => {
       // On a draft, while its strip stores no file tab, the panel starts with its browser. With the parity on, the
       // draft opens on the New tab view instead, where the browser is a launcher; the tab lists once stored.
       if (input.session.id === "" && input.open.length === 0)
-        return input.session.server.data.location.flag("draft_side_region", input.session.location) ? [] : [start]
+        return (sessions.draft()?.key === input.session.key || input.session.server.data.location.flag("draft_side_region", input.session.location)) ? [] : [start]
 
       return input.open.flatMap((id) => {
         if (!isLauncher(id) && !isFileTab(id)) return []
@@ -595,6 +595,15 @@ const setup: Plugin.Setup<typeof File> = (ctx) => {
 
     if (session) openPicker(session, shared.filter.get(session.key))
   }
+
+  ctx.add(BuiltinWorkspaceTool, (): BuiltinWorkspaceTool => ({
+    title: ctx.t("mobile.title"),
+    icon: "folder",
+    order: 10,
+    enabled: !!(sessions.current() ?? sessions.draft()),
+    restore: true,
+    open: browse,
+  }))
 
   const mac = /(Mac|iPhone|iPad)/.test(navigator.platform)
 
