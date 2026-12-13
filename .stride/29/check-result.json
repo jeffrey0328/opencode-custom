@@ -1,0 +1,59 @@
+{
+  "task_id": 489,
+  "cwd": "D:\\ProductDev\\opencode-custom\\.stride\\29",
+  "summary": {
+    "all_checks_passed": true,
+    "passed_criteria": [
+      1721,
+      1722
+    ],
+    "failed_criteria": [],
+    "uncovered_criteria": [],
+    "unknown_criteria": []
+  },
+  "checks": [
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 25.3,
+      "output_tail": "phone separation px: 78 -> 31 home stayed still, switched conversations without replay\ndesktop separation px: 92 -> 37 home stayed still, switched conversations without replay\nFirst launch, reduced motion, offline pairing, recovery and ordinary web entry OK",
+      "name": "手机与电脑实际启动画面、退出与减少动态效果",
+      "type": "command",
+      "criteria": [
+        1721,
+        1722
+      ]
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 0.1,
+      "output_tail": "bun test v1.4.4 (38afee6c8)\n\n$ bun test --timeout 30000 ./src/renderer/startup\n\n 27 pass\n 0 fail\n 91 expect() calls\nRan 27 tests across 4 files. [16.00ms]",
+      "name": "桌面启动状态、快速进入与错误恢复",
+      "type": "command",
+      "criteria": [
+        1722
+      ]
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "name": "电脑端启动录像",
+      "type": "file_exists",
+      "criteria": [
+        1721
+      ]
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "name": "手机端启动录像",
+      "type": "file_exists",
+      "criteria": [
+        1721
+      ]
+    }
+  ]
+}

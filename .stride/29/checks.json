@@ -1,0 +1,11 @@
+{
+  "task_id":489,
+  "cwd":".",
+  "criteria_ids":[1721,1722],
+  "checks":[
+    {"name":"手机与电脑实际启动画面、退出与减少动态效果","run":"python -X utf8 verify.py","criteria":[1721,1722],"timeout_sec":240},
+    {"name":"桌面启动状态、快速进入与错误恢复","run":"bun run --cwd ../../packages/desktop test ./src/renderer/startup","criteria":[1722]},
+    {"name":"电脑端启动录像","type":"file_exists","path":"desktop.mp4","criteria":[1721]},
+    {"name":"手机端启动录像","type":"file_exists","path":"phone.mp4","criteria":[1721]}
+  ]
+}
