@@ -387,7 +387,8 @@ export default function SessionBrowserPane(props: {
   const attach = (send: boolean, note: ComposerNote) => {
     props.screen.composer.attach(note)
 
-    if (send) props.screen.composer.send(note.commentID)
+    if (send) return props.screen.composer.send(note.commentID)
+    props.screen.composer.focus()
   }
 
   const dispatchOverlay = (event: OverlayEvent) => {
@@ -429,6 +430,7 @@ export default function SessionBrowserPane(props: {
           title: effect.title,
           label: effect.title || addressParts(effect.url).host || effect.url,
           comment: effect.comment,
+          direct: effect.direct,
         }),
       )
     })
@@ -464,7 +466,12 @@ export default function SessionBrowserPane(props: {
   const [menuPage, setMenuPage] = createSignal<ReturnType<typeof pageTarget>>()
 
   const closeOverlay = () => dispatchOverlay({ type: "overlay.cancelled" })
-  const toggleInspect = () => dispatchOverlay({ type: "picker.toggled", context: context() })
+
+  const toggleInspect = () => {
+    if (overlayed().frozen) return
+
+    dispatchOverlay({ type: "picker.toggled", context: context() })
+  }
 
   const focusAddress = () => addressField()?.focus()
 
@@ -510,7 +517,11 @@ export default function SessionBrowserPane(props: {
     }
   })
 
-  const openNote = () => dispatchOverlay({ type: "note.opened", context: context() })
+  const addPage = () => {
+    if (!inspectable() || overlayed().frozen) return
+    dispatchOverlay({ type: "note.opened", context: context() })
+    dispatchOverlay({ type: "overlay.submitted", value: "", context: context(), direct: true })
+  }
 
   const zoomed = () => !!address() && (page()?.zoom ?? 1) !== 1
 
@@ -950,20 +961,6 @@ export default function SessionBrowserPane(props: {
               </Menu.Portal>
             </Menu>
           </Show>
-          <Tooltip placement="top" value={tip(plugin.t("inspect"), keybinds.keybind("browser.inspect"))}>
-            {/* The ghost variant sets the button color, so the active accent needs precedence over it. */}
-            <IconButton
-              variant="ghost-muted"
-              size="large"
-              disabled={!inspectable()}
-              state={picking() ? "pressed" : undefined}
-              classList={{ "!text-v2-icon-icon-accent": overlayed().accent }}
-              aria-pressed={picking()}
-              aria-label={plugin.t("inspect")}
-              onClick={toggleInspect}
-              icon={<Icon name="select-element" />}
-            />
-          </Tooltip>
           {/* Keyed by the tab, as the extensions menu is: an open menu is of the tab it opened on, and closes with it. */}
           <Show when={props.tab().id} keyed>
             <Menu gutter={4} modal={false} placement="bottom-end" onOpenChange={open => setMenuPage(open ? pageTarget() : undefined)}>
@@ -1014,8 +1011,8 @@ export default function SessionBrowserPane(props: {
                       </Menu.GroupLabel>
                     </Show>
                   </Menu.Group>
-                  <Menu.Item disabled={!address() || suspended() || failed()} onSelect={openNote}>
-                    {plugin.t("page.add")}
+                  <Menu.Item disabled={!inspectable() || !!comment()} onSelect={() => dispatchOverlay({ type: "note.opened", context: context() })}>
+                    {plugin.t("page.comment")}
                   </Menu.Item>
                   <Show when={menuPage()?.source}>
                     {(open) => <Menu.Item onSelect={() => open()()}>{plugin.t("preview.source")}</Menu.Item>}
@@ -1079,6 +1076,25 @@ export default function SessionBrowserPane(props: {
             </Menu>
           </Show>
         </div>
+      </div>
+      <div data-component="browser-page-actions">
+        <Tooltip placement="top" value={tip(plugin.t("inspect"), keybinds.keybind("browser.inspect"))}>
+          <Button
+            variant="ghost-muted"
+            size="small"
+            disabled={!inspectable() || overlayed().frozen}
+            aria-pressed={picking()}
+            classList={{ "!text-v2-icon-icon-accent": overlayed().accent }}
+            onClick={toggleInspect}
+          >
+            <Icon name="select-element" />
+            <span>{plugin.t("inspect")}</span>
+          </Button>
+        </Tooltip>
+        <Button variant="ghost-muted" size="small" disabled={!inspectable() || overlayed().frozen} onClick={addPage}>
+          <Icon name="plus" />
+          <span>{plugin.t("page.add")}</span>
+        </Button>
       </div>
       {/*
         The bars above the page, always in this order: the sign-in offer, the site's permission request, the tab's

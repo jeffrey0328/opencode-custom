@@ -1,10 +1,27 @@
-import { Show, createEffect, createMemo, createRenderEffect, createSignal, onCleanup, type Accessor } from "solid-js"
+import {
+  Show,
+  createEffect,
+  createMemo,
+  createRenderEffect,
+  createSignal,
+  on,
+  onCleanup,
+  untrack,
+  type Accessor,
+} from "solid-js"
 import { createMediaQuery } from "@solid-primitives/media"
+import { createResizeObserver } from "@solid-primitives/resize-observer"
 import type { MountedSession, SessionScreen } from "@opencode/plugin/gui"
 import { BuiltinPanel } from "@opencode/plugin/gui/builtin"
 import { SessionHeaderActions } from "@/session/header/session-header-actions"
 import { useCommand } from "@/shell/commands/command"
-import { createPanelMotion, guardClosingFocus, holdLandingWidth, panelOpacity } from "@/shell/panel-motion"
+import {
+  createPanelMotion,
+  guardClosingFocus,
+  holdLandingWidth,
+  panelOpacity,
+  setPanelResizing,
+} from "@/shell/panel-motion"
 import { useLanguage } from "@/runtime/i18n/language"
 import { useTabs } from "@/shell/tabs/tabs"
 import { createClosedTabs } from "@/runtime/plugin/closed-tabs"
@@ -19,6 +36,9 @@ import { usePluginAttachment } from "@/runtime/plugin/host-apis"
 import { panelKey } from "@/runtime/plugin/panel-keys"
 import { createPanelSidebar, createRegion } from "@/runtime/plugin/panels"
 import { DraftPaneTabs } from "@/runtime/plugin/side-region"
+import { createWorkspace, WorkspacePages, WorkspaceToolbar } from "@/runtime/plugin/workspace"
+import { useConversations } from "@/shell/conversations"
+import { WorkspaceResizeHandle } from "@/shell/workspace-resize-handle"
 import type { SessionPane } from "@/shell/state/session-tabs"
 
 /** The share of the row the region takes when it is open; the prompt keeps the rest. */
@@ -41,18 +61,28 @@ function remapStrip(state: DraftStripState, rewrite: (tab: string) => string) {
  * open state, tabs and selection are never stored. With the `draft_side_region` flag on, the strip offers the
  * session's New tab view: launchers, the plugins' new-tab slots and recently closed tabs.
  */
-export function createDraftRegion(input: { draftID: string; view: Accessor<MountedSession>; screen: SessionScreen }) {
+export function createDraftRegion(input: {
+  draftID: string
+  view: Accessor<MountedSession>
+  screen: SessionScreen
+  hasProject?: Accessor<boolean>
+}) {
   const tabs = useTabs()
   const host = usePluginHost()
   const attachment = usePluginAttachment()
   const language = useLanguage()
   const command = useCommand()
   const isDesktop = createMediaQuery("(min-width: 768px)")
+  const conversations = useConversations()
+  const hasProject = () => input.hasProject?.() ?? true
   // Read once at setup: promoting the draft replaces its tab before the route leaves, and the transfer below runs
   // after the tab is gone.
   const draftTab = tabs.draft(input.draftID)
   const from = input.view()
-  const parity = createMemo(() => input.view().server.data.location.flag("draft_side_region", input.view().location))
+
+  const parity = createMemo(
+    () => !!conversations || input.view().server.data.location.flag("draft_side_region", input.view().location),
+  )
 
   const [strip, setStrip] = tabs.state(draftTab, "draft-side-region", () => {
     const state = createSignal(createDraftStripState())
@@ -60,11 +90,7 @@ export function createDraftRegion(input: { draftID: string; view: Accessor<Mount
     // The draft's tab memory goes when the draft is discarded or its promotion completes. The panels move their
     // draft-keyed state to the promoted session then, or clean it up; the host carries the strip's keys itself.
     onCleanup(() =>
-      attachment.transferDraft(
-        from,
-        tabs.takePromotedDraftID(input.draftID),
-        draftStripCarry(state[0]()),
-      ),
+      attachment.transferDraft(from, tabs.takePromotedDraftID(input.draftID), draftStripCarry(state[0]())),
     )
 
     return state
@@ -97,7 +123,9 @@ export function createDraftRegion(input: { draftID: string; view: Accessor<Mount
     paint: (closed) => {
       if (content) content.style.opacity = panelOpacity(closed)
 
-      if (presence) presence.style.width = closed === 1 ? "0px" : `calc(${REGION_SHARE} * ${1 - closed})`
+      if (presence)
+        presence.style.width =
+          closed === 1 ? "0px" : `calc(${conversations ? "var(--draft-side-width)" : REGION_SHARE} * ${1 - closed})`
     },
     element: () => presence,
     distance: () => presence?.getBoundingClientRect().width,
@@ -158,12 +186,47 @@ export function createDraftRegion(input: { draftID: string; view: Accessor<Mount
 
   onCleanup(attachment.draft(layout))
 
-  // The draft context plugins read through `Sessions.draft`, while the parity is on.
-  createEffect(() => {
-    if (!parity()) return
+  // Register the draft before workspace tools can open a panel through Sessions.draft().
+  createRenderEffect(() => {
+    if (!parity() || (conversations && (!hasProject() || !conversations.workspace.key()))) return
 
     onCleanup(attachment.draftView(input.view()))
   })
+
+  const workspace = createWorkspace({ region, view: input.view, opened: () => strip().opened, hasProject })
+
+  createEffect(
+    on(
+      () => [conversations?.workspace.ready(), conversations?.workspace.key(), hasProject(), strip().opened] as const,
+      ([ready, key, selected, opened], previous) => {
+        if (!conversations || !ready) return
+
+        if (!previous || !previous[0] || previous[1] !== key || previous[2] !== selected) {
+          const desired = !!key && selected && (conversations.workspace.rightOpen() ?? false)
+
+          if (opened !== desired) untrack(() => layout.toggle())
+
+          return
+        }
+
+        if (!selected || !key) {
+          if (opened) untrack(() => layout.hide())
+
+          return
+        }
+
+        if (previous[3] !== opened) conversations.workspace.setRightOpen(opened)
+      },
+    ),
+  )
+
+  const toggle = () => {
+    if (conversations && (!hasProject() || !conversations.workspace.key())) return
+
+    if (workspace?.independent()) return workspace.toggle()
+
+    region.toggle()
+  }
 
   // The session's shortcut opens the draft's region too, so its toggle shows the same keybind.
   command.register("new-session-review", () => [
@@ -172,7 +235,7 @@ export function createDraftRegion(input: { draftID: string; view: Accessor<Mount
       title: language.t("command.review.toggle"),
       category: language.t("command.category.view"),
       keybind: "mod+shift+r",
-      onSelect: region.toggle,
+      onSelect: toggle,
     },
   ])
 
@@ -212,6 +275,9 @@ export function createDraftRegion(input: { draftID: string; view: Accessor<Mount
 
   return {
     region,
+    workspace,
+    conversations,
+    toggle,
     view: input.view,
     screen: input.screen,
     key: from.key,
@@ -237,6 +303,7 @@ export type DraftRegion = ReturnType<typeof createDraftRegion>
 export function DraftReviewToggle(props: { opened: Accessor<boolean>; onToggle: () => void }) {
   const language = useLanguage()
   const command = useCommand()
+  const conversations = useConversations()
   // The region shows on wide screens only, as the session's does.
   const isDesktop = createMediaQuery("(min-width: 768px)")
 
@@ -250,6 +317,7 @@ export function DraftReviewToggle(props: { opened: Accessor<boolean>; onToggle: 
           return props.opened()
         },
         onReviewToggle: props.onToggle,
+        highlight: !!conversations,
       }}
     />
   )
@@ -261,8 +329,19 @@ export function DraftSideRegion(props: { region: DraftRegion }) {
   const isDesktop = createMediaQuery("(min-width: 768px)")
   const sidebar = createPanelSidebar()
   const [root, setRoot] = createSignal<HTMLElement>()
+  const [rowWidth, setRowWidth] = createSignal(0)
+  const [sideWidth, setSideWidth] = createSignal(0)
   const shown = () => isDesktop() && props.region.opened()
   const motion = props.region.motion
+
+  createResizeObserver(
+    () => root()?.closest<HTMLElement>("[data-draft-row]"),
+    ({ width }) => setRowWidth(width),
+  )
+  createResizeObserver(
+    () => root(),
+    ({ width }) => setSideWidth(width),
+  )
 
   // The region's contents keep the width they land at, so a centred file tree does not jump half the change.
   holdLandingWidth(
@@ -285,11 +364,29 @@ export function DraftSideRegion(props: { region: DraftRegion }) {
       <div
         ref={props.region.setPresence}
         data-slot="session-side-panel-presence"
-        class={`z-0 min-w-0 h-full overflow-visible ${
+        class={`${props.region.conversations ? "z-20" : "z-0"} min-w-0 h-full overflow-visible ${
           motion.present() ? "relative shrink-0" : "absolute inset-y-0 end-0 w-0 [content-visibility:hidden]"
         }`}
-        style={{ width: "0px" }}
+        style={{
+          width: "0px",
+          "--draft-side-width": props.region.workspace?.independent()
+            ? "100%"
+            : `min(${props.region.conversations?.workspace.right() ?? 404}px, max(304px, 100% - 428px))`,
+        }}
       >
+        <Show when={props.region.conversations && shown() && !props.region.workspace?.independent()}>
+          <WorkspaceResizeHandle
+            class="z-[100]"
+            direction="horizontal"
+            side="right"
+            size={sideWidth() || props.region.conversations!.workspace.right()}
+            min={304}
+            max={Math.max(304, Math.min(556, rowWidth() ? rowWidth() - 428 : 556))}
+            onResize={(width) => props.region.conversations!.workspace.setRight(width)}
+            reset={() => props.region.conversations!.workspace.setRight(404)}
+            onDraggingChange={setPanelResizing}
+          />
+        </Show>
         <div
           ref={props.region.setContent}
           data-slot="session-side-panel-content"
@@ -309,33 +406,45 @@ export function DraftSideRegion(props: { region: DraftRegion }) {
               >
                 <div
                   data-slot="session-review-content"
-                  class="h-full flex shrink-0 contain-strict"
+                  class="h-full flex flex-col shrink-0 contain-strict"
                   style={{ width: "var(--panel-hold-width, 100%)" }}
                 >
-                  <div
-                    data-slot="session-side-pane"
-                    data-pane="side"
-                    class="relative min-h-0 min-w-0 bg-v2-background-bg-base flex-1"
-                  >
-                    <DraftPaneTabs
-                      pane={props.region.region.pane("side")}
-                      region={props.region.region}
-                      view={props.region.view()}
-                      screen={props.region.screen}
-                      preview={props.region.preview}
-                      target={props.region.setTarget}
-                      promote={props.region.promote}
-                      sidebar={sidebar}
-                      shown={() => shown() && motion.present()}
-                      present={motion.present}
-                      animate={() => false}
-                      placeholder
-                      fixed={!props.region.parity()}
-                      actions={props.region.parity()}
-                      toggle={
-                        <DraftReviewToggle opened={props.region.opened} onToggle={props.region.region.toggle} />
-                      }
-                    />
+                  <Show when={props.region.workspace}>
+                    <div class="shrink-0 pe-10">
+                      <WorkspaceToolbar model={props.region.workspace} />
+                    </div>
+                  </Show>
+                  <div class="relative min-h-0 flex-1 flex flex-col">
+                    <div
+                      data-slot="session-side-pane"
+                      data-pane="side"
+                      class="relative min-h-0 min-w-0 bg-v2-background-bg-base flex-1"
+                      classList={{ hidden: props.region.workspace?.pageVisible() }}
+                      inert={props.region.workspace?.pageVisible() || undefined}
+                    >
+                      <DraftPaneTabs
+                        pane={props.region.region.pane("side")}
+                        region={props.region.region}
+                        view={props.region.view()}
+                        screen={props.region.screen}
+                        preview={props.region.preview}
+                        target={props.region.setTarget}
+                        promote={props.region.promote}
+                        sidebar={sidebar}
+                        shown={() => shown() && motion.present() && !props.region.workspace?.pageVisible()}
+                        present={motion.present}
+                        animate={() => false}
+                        placeholder
+                        fixed={!props.region.parity()}
+                        actions={props.region.parity()}
+                        toggle={
+                          props.region.conversations ? undefined : (
+                            <DraftReviewToggle opened={props.region.opened} onToggle={props.region.toggle} />
+                          )
+                        }
+                      />
+                    </div>
+                    <WorkspacePages model={props.region.workspace} />
                   </div>
                 </div>
               </aside>

@@ -119,6 +119,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement }; conver
   const command = useCommand()
   const language = useLanguage()
   const settings = useSettings()
+  const conversationModel = useConversations()
 
   const openSettings = useSettingsDialog()
   const settingsSurface = useSettingsSurface()
@@ -908,7 +909,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement }; conver
                         <Show when={(windows() || linux()) && !hideVerticalTitlebar()}>
                           <WindowsAppMenu command={command} platform={platform} />
                         </Show>
-                        <Show when={windows() && props.verticalTabs && (!props.conversationSidebar || !settings.appearance.sidebarOpen())}>
+                        <Show when={windows() && props.verticalTabs && (!props.conversationSidebar || !(conversationModel?.sidebarOpen() ?? settings.appearance.sidebarOpen()))}>
                           <SidebarToggle />
                         </Show>
                         <Show when={!mobile() && !props.verticalTabs}>

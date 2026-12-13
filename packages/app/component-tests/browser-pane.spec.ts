@@ -982,7 +982,11 @@ test("keeps a comment draft but drops its ref when the page navigates", async ({
 })
 
 test("grows the compact comment upward without flipping and keeps its actions inside the page", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 1100 })
   const root = page.getByTestId("browser-pane-fixture")
+  await root.locator("#browser-panel").evaluate((element) => {
+    if (element.parentElement) element.parentElement.style.height = "390px"
+  })
   await root.getByRole("combobox", { name: "Picked element scenario" }).selectOption("low")
   await commentTool(root).click()
   await root.getByRole("button", { name: "Pick element", exact: true }).click()
@@ -1055,13 +1059,18 @@ test("grows the compact comment upward without flipping and keeps its actions in
       return !!surface && !!box && box.y >= surface.y && box.y + box.height <= surface.y + surface.height
     })
     .toBe(true)
+  await submit.scrollIntoViewIfNeeded()
   await expect(submit).toBeInViewport()
 })
 
 test(
   "wraps the selector, attaches elements without comments, and cancels only empty drafts on clickaway",
   async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 1100 })
     const root = page.getByTestId("browser-pane-fixture")
+    await root.locator("#browser-panel").evaluate((element) => {
+      if (element.parentElement) element.parentElement.style.height = "390px"
+    })
     const scenario = root.getByRole("combobox", { name: "Picked element scenario" })
     const picker = commentTool(root)
     const editor = root.locator('[data-slot="browser-comment-editor"]')
@@ -1615,6 +1624,22 @@ test("keeps a page note editable beside a tiny viewport and attaches it to the s
   await expect(root.getByTestId("fixture-comments").getByRole("listitem")).toHaveText([/: Check the header layout$/])
 })
 
+test("adds a page directly only once without replacing a page comment draft", async ({ page }) => {
+  const root = page.getByTestId("browser-pane-fixture")
+  const direct = root.getByRole("button", { name: "Add page to session", exact: true })
+  await direct.click()
+  await direct.click()
+  await expect(root.getByTestId("fixture-comments").getByRole("listitem")).toHaveCount(1)
+  await addPage(page, root)
+  const editor = root.locator('[data-slot="browser-comment-editor"] textarea')
+  await editor.fill("Keep this page comment")
+  await expect(direct).toBeDisabled()
+  await expect(commentTool(root).button).toBeDisabled()
+  await editor.press("Enter")
+  await expect(root.getByTestId("fixture-comments").getByRole("listitem")).toHaveCount(2)
+  await expect(root.getByTestId("fixture-comments")).toContainText("Keep this page comment")
+})
+
 test("adds the whole page to the session and keeps the draft when the button is pressed again", async ({ page }) => {
   const root = page.getByTestId("browser-pane-fixture")
   await addPage(page, root)
@@ -1943,6 +1968,9 @@ test("pins the responsive dimensions when a manual preview scale is selected", a
 
 test("keeps the selected device and its rotated viewport with its browser tab", async ({ page }) => {
   const { root, viewport, preset, moreDevices, option, width, height, scale, rotate } = viewportControls(page)
+  await root.locator("#browser-panel").evaluate((element) => {
+    if (element.parentElement) element.parentElement.style.height = "390px"
+  })
 
   const switchTab = root.getByRole("button", { name: "Switch browser tab", exact: true })
   await viewport.click()
@@ -2292,14 +2320,14 @@ test("the options menu lists everyday actions first and the rest under More tool
   await expect(root.getByText(/^Visits: \S/)).toBeVisible()
   await expect(root.getByText("Main history: 59", { exact: true })).toBeVisible()
   await root.getByRole("button", { name: "Browser options", exact: true }).click()
-  // Find, the zoom row (out, the zoom itself, in), Copy link and Add page; then More tools; then settings.
+  // Find, zoom, Copy link and page comment; then More tools and settings.
   await expect(page.getByRole("menu").first().getByRole("menuitem")).toHaveText([
     /^Find in page/,
     "",
     "100%",
     "",
     "Copy link",
-    "Add page to session",
+    "Add page comment",
     "More tools",
     "Browser settings",
   ])
@@ -2315,8 +2343,8 @@ test("the options menu lists everyday actions first and the rest under More tool
   await page.getByRole("menuitem", { name: "Clear history", exact: true }).click()
   await expect(root.getByText("Visits:", { exact: true })).toBeVisible()
   await expect(root.getByText("Main history: 0", { exact: true })).toBeVisible()
-  // Neither has a button in the bar.
-  await expect(root.getByRole("button", { name: "Add page to session", exact: true })).toHaveCount(0)
+  // Direct page attachment is visible; the viewport toolbar stays in More tools.
+  await expect(root.getByRole("button", { name: "Add page to session", exact: true })).toBeVisible()
   await expect(root.getByRole("button", { name: "Toggle browser toolbar", exact: true })).toHaveCount(0)
 })
 
@@ -2334,5 +2362,5 @@ function commentTool(root: Locator) {
 
 async function addPage(page: Page, root: Locator) {
   await root.getByRole("button", { name: "Browser options", exact: true }).click()
-  await page.getByRole("menuitem", { name: "Add page to session", exact: true }).click()
+  await page.getByRole("menuitem", { name: "Add page comment", exact: true }).click()
 }

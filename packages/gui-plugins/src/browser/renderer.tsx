@@ -14,7 +14,7 @@ import {
 import { Button } from "@opencode/ui/button"
 import { Loader } from "@opencode/ui/loader"
 import { Command, createKeyed, LinkHandler, SettingsPage, Style, type Plugin, type SessionRef } from "@opencode/plugin/gui"
-import { BuiltinAppLink, builtinContext, BuiltinCommand, BuiltinPanel, BuiltinPromptGate, BuiltinSlot, onIdle, type BuiltinPanelTab } from "@opencode/plugin/gui/builtin"
+import { BuiltinAppLink, builtinContext, BuiltinCommand, BuiltinPanel, BuiltinPromptGate, BuiltinSlot, BuiltinWorkspaceTool, onIdle, type BuiltinPanelTab } from "@opencode/plugin/gui/builtin"
 import { Browser, type ExperimentalBrowserTab } from "@opencode/plugin/gui/browser"
 import type definition from "./index"
 import type { Model } from "./model"
@@ -44,6 +44,21 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
   const [modelState, setModelState] = createSignal(createBrowserModelState<Model>())
   const model = () => selectBrowserModel(modelState())
   const mac = /(Mac|iPhone|iPad)/.test(navigator.platform)
+  ctx.add(BuiltinWorkspaceTool, (): BuiltinWorkspaceTool => {
+    const session = sessions.current() ?? sessions.draft()
+
+    return {
+      title: ctx.t("tab.title"),
+      icon: "globe",
+      order: 20,
+      enabled: !!session && !!model()?.available(session),
+      open: () => {
+        const current = sessions.current() ?? sessions.draft()
+
+        if (current) model()?.open(current)
+      },
+    }
+  })
   // Settings > Shortcuts lists the command on every platform; it stays disabled until the pane can open. Bound like
   // Review's and Open file's launchers, since the sidebar owns mod+shift+b and mod+t opens a tab inside the pane.
   ctx.add(Command, (): Command | undefined => {
@@ -609,7 +624,7 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
         const session = input.session
         const local = session.server.local || session.server.builtin
 
-        if (!local || !session.location || !session.server.data.location.flag("draft_side_region", session.location))
+        if (!local || !session.location || (sessions.draft()?.key !== session.key && !session.server.data.location.flag("draft_side_region", session.location)))
           return []
       }
 

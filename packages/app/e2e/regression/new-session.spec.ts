@@ -86,6 +86,59 @@ test("the new session screen does not show session details", async ({ page }) =>
   await expect(page.getByRole("button", { name: "Session details", exact: true })).toHaveCount(0)
 })
 
+test("desktop draft keeps its workspace through the first message", async ({ page }) => {
+  const prompts: { sessionID: string; body: unknown }[] = []
+  const alpha = project({ id: "proj_draft_workspace", name: "Draft Workspace", directory: "C:/OpenCode/DraftWorkspace" })
+  await mockWorkspace(page, {
+    name: "DraftWorkspace",
+    project: alpha,
+    onPrompt: (prompt) => void prompts.push(prompt),
+    seed: { usedProjects: { local: [alpha.id] }, tabs: [] },
+  })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+  await expect(editor(page)).toBeEditable()
+  await editor(page).fill("Keep this draft while inspecting the workspace")
+
+  await page.getByRole("button", { name: "Toggle review", exact: true }).click()
+  const panel = page.locator("#review-panel")
+  await expect(panel).toBeVisible()
+  const toolbar = page.getByRole("navigation", { name: "Workspace tools" })
+  const tools = ["Files", "Browser", "Terminal", "Review"]
+
+  for (const tool of tools) await expect(toolbar.getByRole("button", { name: tool, exact: true })).toBeVisible()
+  await expect(toolbar.getByTitle("Open extension beside conversation")).toBeVisible()
+  const boxes = await Promise.all(tools.map((tool) => toolbar.getByRole("button", { name: tool, exact: true }).boundingBox()))
+  expect(boxes.every((box) => box && box.y === boxes[0]?.y)).toBe(true)
+  expect(boxes.map((box) => box!.x)).toEqual([...boxes.map((box) => box!.x)].sort((a, b) => a - b))
+
+  await toolbar.getByRole("button", { name: "Review", exact: true }).click()
+  await expect(toolbar.getByRole("button", { name: "Review", exact: true })).toHaveAttribute("aria-pressed", "true")
+  await toolbar.getByRole("button", { name: "Open in independent tab", exact: true }).click()
+  const tabs = page.locator(".workspace-tabs")
+  await expect(tabs.getByRole("button", { name: "Review", exact: true })).toHaveAttribute("aria-pressed", "true")
+  await expect(editor(page)).toBeHidden()
+  await tabs.getByRole("button", { name: "Conversation", exact: true }).click()
+  await expect(editor(page)).toHaveText("Keep this draft while inspecting the workspace")
+
+  await submit(page).click()
+  await expect.poll(() => prompts).toEqual([
+    expect.objectContaining({ body: expect.objectContaining({ text: "Keep this draft while inspecting the workspace" }) }),
+  ])
+  await expect(page.locator('[data-component="session-preparing"]')).toHaveCount(0)
+  await expect(page.locator("[data-session-title]")).toBeVisible()
+  await expect(page.locator('[data-component="user-message"] [data-slot="user-message-text"]')).toHaveText(
+    "Keep this draft while inspecting the workspace",
+  )
+  await expect(panel).toBeVisible()
+  await expect(toolbar.getByTitle("Review", { exact: true })).toHaveAttribute("aria-pressed", "true")
+  await tabs.getByRole("button", { name: "Review", exact: true }).click()
+  await expect(tabs.getByRole("button", { name: "Review", exact: true })).toHaveAttribute("aria-pressed", "true")
+  await page.getByRole("button", { name: "Back to conversation", exact: true }).click()
+  await expect(editor(page)).toBeEditable()
+  await tabs.locator(".workspace-tab", { has: page.getByRole("button", { name: "Review", exact: true }) }).getByRole("button", { name: "Close tab", exact: true }).click()
+  await expect(tabs.getByRole("button", { name: "Review", exact: true })).toHaveCount(0)
+})
+
 test("desktop Home selects a project and sends, while New session omits recent conversations", async ({ page }) => {
   const created: unknown[] = []
   const prompts: { sessionID: string; body: unknown }[] = []

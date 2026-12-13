@@ -42,6 +42,7 @@ import {
 import { appendPrompt, promptLength } from "@/composer/prompt-parts"
 import { TabStorage } from "./schema"
 import { useCurrentRoute, type LayoutRoute } from "@/shell/state/layout"
+import type { createConversationWorkspace } from "@/shell/state/conversation-workspace"
 import {
   INITIAL_TAB_PROMOTION_STATE,
   pendingPromotion,
@@ -63,6 +64,8 @@ import {
 export type SessionTab = typeof TabStorage.Session.Type
 
 export type DraftTab = typeof TabStorage.Draft.Type
+
+type WorkspaceSide = Pick<ReturnType<typeof createConversationWorkspace>, "rightOpen" | "setRightOpen">
 
 export type Tab = typeof TabStorage.Tab.Type
 
@@ -141,6 +144,15 @@ export const { use: useTabs, provider: TabsProvider } = createSimpleContext({
     const location = useLocation()
     const memory = createTabMemory(getOwner())
     const currentRoute = useCurrentRoute()
+    // Both plugin launches and the session toggle use this boundary. Background tabs still own their own regions.
+    const [workspace, setWorkspace] = createSignal<Accessor<WorkspaceSide | undefined>>()
+
+    const projectSide = (tab: Tab, region: TabRegion) => {
+      if (region !== "side" || tab.type !== "session") return
+      const read = workspace()
+
+      if (read && tabMatchesRoute(tab, currentRoute())) return read()
+    }
 
     const [hydration, setHydration] = createSignal(
       createTabsHydrationState({ recent: recentReady(), closed: closedReady() }),
@@ -1030,8 +1042,15 @@ export const { use: useTabs, provider: TabsProvider } = createSimpleContext({
 
         return sessionID
       },
+      bindWorkspace(read: Accessor<WorkspaceSide | undefined>) {
+        setWorkspace(() => read)
+        onCleanup(() => setWorkspace((current) => (current === read ? undefined : current)))
+      },
       region(tab: Tab | undefined, region: TabRegion, fallback = false) {
         if (!tab) return fallback
+        const opened = projectSide(tab, region)?.rightOpen()
+
+        if (opened !== undefined) return opened
 
         if (shared(region)) return sharedSide.opened ?? fallback
 
@@ -1039,6 +1058,9 @@ export const { use: useTabs, provider: TabsProvider } = createSimpleContext({
       },
       setRegion(tab: Tab | undefined, region: TabRegion, opened: boolean) {
         if (!tab) return
+        const side = projectSide(tab, region)
+
+        if (side) return side.setRightOpen(opened)
 
         if (shared(region)) return setSharedSide("opened", opened)
 

@@ -1,5 +1,6 @@
 import { Browser } from "@opencode/plugin-browser/rpc"
 import { uuid } from "@opencode/util/uuid"
+import { checksum } from "@opencode/util/encode"
 import { Schema } from "effect"
 import type { ComposerNote } from "@opencode/plugin/gui"
 import type { PaneElement } from "./ipc"
@@ -52,6 +53,7 @@ export function pageNote(input: {
   title: string
   label: string
   comment: string
+  direct?: boolean
 }): ComposerNote {
   // Page-provided strings are quoted so they read as data, not as part of the user's request.
   const title = input.title ? ` titled ${JSON.stringify(input.title)}` : ""
@@ -59,7 +61,7 @@ export function pageNote(input: {
   return {
     type: "note",
     origin: input.origin,
-    commentID: uuid(),
+    commentID: input.direct ? `page:${input.tabID}:${checksum(input.url)}` : uuid(),
     label: input.label,
     icon: "globe",
     subject: `the page in browser tab ${input.tabID} at ${input.url}${title}`,

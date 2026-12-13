@@ -71,6 +71,7 @@ export default {
   "site.agent.description":
     "They can read the page, fill in forms, and run code on it. The browser permission decides which agents can.",
   "page.add": "Add page to session",
+  "page.comment": "Add page comment",
   "page.placeholder": "Add a note about this page",
   "external.open": "Open in default browser",
   options: "Browser options",

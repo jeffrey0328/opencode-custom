@@ -12,6 +12,35 @@ test.beforeEach(async ({ mount }) => {
   await mount("ui-line-comment--editor")
 })
 
+test("workspace menus open real pages independently and withdraw a disabled plugin", async ({ page }) => {
+  await page.evaluate(async (modules) => {
+    const { mountWorkspacePages } = await import(modules.fixture)
+    mountWorkspacePages()
+  }, modules)
+
+  const left = page.getByTestId("left-menu")
+  const right = page.getByTestId("right-menu")
+  const menu = page.getByRole("menu")
+  await left.getByRole("button", { name: "Extensions" }).click()
+  await expect(menu.getByRole("menuitem", { name: "Reports" })).toBeVisible()
+  await expect(menu.getByRole("menuitem", { name: "Ordinary action" })).toHaveCount(0)
+  await menu.getByRole("menuitem", { name: "Reports" }).click()
+  await expect(page.getByTestId("left-key")).toHaveText("page/%40fixture%2Fpages/a%20b")
+  await expect(page.getByTestId("left-page").getByRole("button", { name: "Close reports" })).toBeVisible()
+
+  await right.getByRole("button", { name: "Extensions" }).click()
+  await menu.getByRole("menuitem", { name: "Reports" }).click()
+  await expect(page.getByTestId("right-key")).toHaveText("page/%40fixture%2Fpages/a%20b")
+  await page.getByTestId("left-page").getByRole("button", { name: "Close reports" }).click()
+  await expect(page.getByTestId("left-page").getByRole("button")).toHaveCount(0)
+  await expect(page.getByTestId("right-page").getByRole("button", { name: "Close reports" })).toBeVisible()
+
+  await page.getByRole("button", { name: "Disable plugin" }).click()
+  await expect(page.getByTestId("right-page").getByRole("button")).toHaveCount(0)
+  await right.getByRole("button", { name: "Extensions" }).click()
+  await expect(menu.getByRole("menuitem", { name: "Reports" })).toHaveCount(0)
+})
+
 // A pill on a `page` item opens that plugin's page at an encoded route, and shows pressed while the page is open.
 test("a page opens at its encoded route, and its pill shows pressed while it is open", async ({ page }) => {
   const opened = await page.evaluate(async (modules) => {

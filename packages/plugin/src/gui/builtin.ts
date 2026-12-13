@@ -142,6 +142,31 @@ export interface BuiltinPanel extends Panel {
  */
 export const BuiltinPanel = Registry.define<BuiltinPanel>("panel")
 
+/** A built-in tool offered by the workspace. */
+export interface BuiltinWorkspaceTool {
+  /** The localized tool name. */
+  readonly title: string
+  /** The tool's icon. */
+  readonly icon: IconName
+  /** The tool's position in ascending order. */
+  readonly order: number
+  /** Whether the tool can currently open. */
+  readonly enabled: boolean
+  /** Whether restoring a saved selection may open this tool when no panel exists. Defaults to false. */
+  readonly restore?: boolean
+  /** Opens the tool when no existing panel is available. */
+  open(): void
+}
+
+/**
+ * Built-in workspace tools, associated with panels by their contributing plugin.
+ * @example
+ * ```ts
+ * ctx.add(BuiltinWorkspaceTool, () => ({ title: "Files", icon: "folder", order: 10, enabled: true, open }))
+ * ```
+ */
+export const BuiltinWorkspaceTool = Registry.define<BuiltinWorkspaceTool>("workspace-tool")
+
 /** The slots of `SlotMap`, and those only built-ins fill. */
 export interface BuiltinSlotMap extends SlotMap {
   /** Items after Copy branch name in the branch submenu. Only rendered for a named branch with an owning screen. */

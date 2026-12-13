@@ -1,4 +1,14 @@
-import { For, Show, createEffect, createMemo, createRenderEffect, createSignal, onCleanup, type Accessor, type JSX } from "solid-js"
+import {
+  For,
+  Show,
+  createEffect,
+  createMemo,
+  createRenderEffect,
+  createSignal,
+  onCleanup,
+  type Accessor,
+  type JSX,
+} from "solid-js"
 import { createStore } from "solid-js/store"
 import { createMediaQuery } from "@solid-primitives/media"
 import { createEventListener } from "@solid-primitives/event-listener"
@@ -35,6 +45,7 @@ import { closedTabsModifier, type ClosedSideTab } from "./closed-tabs"
 import { ClosedTabsSection, createDeferredMenu, NewTabButton } from "./closed-tabs-view"
 import { selectDeferredMenuOpen } from "./deferred-menu-machine"
 import type { PaneDrag } from "./pane-drag"
+import { WorkspacePages, WorkspaceToolbar, type createWorkspace } from "./workspace"
 
 const PANE_HEIGHT_MIN = 120
 
@@ -55,6 +66,7 @@ export function SideRegion(props: {
   drag: PaneDrag
   /** The session's review toggle, at the end of the first pane's strip. */
   toggle?: JSX.Element
+  workspace?: ReturnType<typeof createWorkspace>
 }) {
   const layout = useLayout()
   const language = useLanguage()
@@ -124,56 +136,66 @@ export function SideRegion(props: {
             class="h-full flex shrink-0 contain-strict"
             style={{ width: `var(--panel-hold-width, ${props.contentWidth()})` }}
           >
-            <div
-              ref={stack}
-              class="relative min-w-0 h-full flex-1 flex flex-col overflow-hidden bg-v2-background-bg-base"
-            >
-              <For each={panes()}>
-                {(pane, index) => (
-                  <div
-                    data-slot="session-side-pane"
-                    data-pane={pane}
-                    class="relative min-h-0 min-w-0 bg-v2-background-bg-base"
-                    classList={{
-                      "flex-1": panes().length === 1 || index() === 0,
-                      "shrink-0 border-t border-v2-border-border-base": index() > 0,
-                    }}
-                    style={index() > 0 ? { height: `${lowerHeight()}px` } : undefined}
-                  >
-                    <Show when={index() > 0}>
-                      <div onPointerDown={(event) => props.size.start(event)}>
-                        <ResizeHandle
-                          direction="vertical"
-                          edge="start"
-                          size={lowerHeight()}
-                          min={PANE_HEIGHT_MIN}
-                          max={Math.max(PANE_HEIGHT_MIN, column.height - PANE_HEIGHT_MIN)}
-                          onResize={(height) => {
-                            props.size.touch()
+            <div class="relative min-w-0 h-full flex-1 flex flex-col overflow-hidden bg-v2-background-bg-base">
+              <Show when={props.workspace}>
+                <div class="shrink-0 pe-10">
+                  <WorkspaceToolbar model={props.workspace} />
+                </div>
+              </Show>
+              <div ref={stack} class="relative flex-1 min-h-0 flex flex-col">
+                <div
+                  style={{ display: props.workspace?.pageVisible() ? "none" : "contents" }}
+                  inert={props.workspace?.pageVisible() || undefined}
+                >
+                  <For each={panes()}>
+                    {(pane, index) => (
+                      <div
+                        data-slot="session-side-pane"
+                        data-pane={pane}
+                        class="relative min-h-0 min-w-0 bg-v2-background-bg-base"
+                        classList={{
+                          "flex-1": panes().length === 1 || index() === 0,
+                          "shrink-0 border-t border-v2-border-border-base": index() > 0,
+                        }}
+                        style={index() > 0 ? { height: `${lowerHeight()}px` } : undefined}
+                      >
+                        <Show when={index() > 0}>
+                          <div onPointerDown={(event) => props.size.start(event)}>
+                            <ResizeHandle
+                              direction="vertical"
+                              edge="start"
+                              size={lowerHeight()}
+                              min={PANE_HEIGHT_MIN}
+                              max={Math.max(PANE_HEIGHT_MIN, column.height - PANE_HEIGHT_MIN)}
+                              onResize={(height) => {
+                                props.size.touch()
 
-                            if (column.height > 0) view().split.resize(1 - height / column.height)
-                          }}
-                          onDraggingChange={setPanelResizing}
+                                if (column.height > 0) view().split.resize(1 - height / column.height)
+                              }}
+                              onDraggingChange={setPanelResizing}
+                            />
+                          </div>
+                        </Show>
+                        <PaneTabs
+                          pane={props.region.pane(pane)}
+                          region={props.region}
+                          view={props.view}
+                          screen={props.screen}
+                          sidebar={props.sidebar}
+                          shown={() => tabsOpen() && !props.workspace?.pageVisible()}
+                          present={tabsVisible}
+                          animate={() => !props.size.active()}
+                          placeholder={index() === 0}
+                          actions={index() === 0}
+                          toggle={index() === 0 ? props.toggle : undefined}
+                          drag={props.drag}
                         />
                       </div>
-                    </Show>
-                    <PaneTabs
-                      pane={props.region.pane(pane)}
-                      region={props.region}
-                      view={props.view}
-                      screen={props.screen}
-                      sidebar={props.sidebar}
-                      shown={tabsOpen}
-                      present={tabsVisible}
-                      animate={() => !props.size.active()}
-                      placeholder={index() === 0}
-                      actions={index() === 0}
-                      toggle={index() === 0 ? props.toggle : undefined}
-                      drag={props.drag}
-                    />
-                  </div>
-                )}
-              </For>
+                    )}
+                  </For>
+                </div>
+                <WorkspacePages model={props.workspace} />
+              </div>
             </div>
           </div>
         </Show>
@@ -620,7 +642,8 @@ function AddMenu(props: { items: readonly SessionPanelMenuEntry[]; onChoose: (ke
   const menu = createDeferredMenu<SessionPanelMenuEntry>({
     onChoose: (entry) => {
       props.onChoose(entry.key)
-      entry.item.run()    },
+      entry.item.run()
+    },
   })
 
   return (
@@ -731,9 +754,7 @@ function LauncherRow(props: { item: SessionPanelMenuItem; onChoose: () => void }
       }}
     >
       <span class="flex min-w-0 items-center gap-2 text-[13px] font-[440] leading-[var(--line-height-compact)] tracking-[-0.04px]">
-        <Show when={props.item.icon}>
-          {(icon) => <Icon name={icon()} class="text-v2-icon-icon-muted" />}
-        </Show>
+        <Show when={props.item.icon}>{(icon) => <Icon name={icon()} class="text-v2-icon-icon-muted" />}</Show>
         <span class="shrink-0 text-v2-text-text-base">{props.item.title}</span>
         <Show when={props.item.description}>
           {(description) => <span class="truncate text-v2-text-text-muted">{description()}</span>}

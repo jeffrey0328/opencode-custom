@@ -9,6 +9,7 @@ import { useLanguage } from "@/runtime/i18n/language"
 import { usePlatform } from "@/runtime/platform/platform"
 import { useSettings } from "@/settings/model"
 import { sidebarUnread } from "@/shell/sidebar-peek"
+import { useConversations } from "@/shell/conversations"
 
 // The toggle's dot for sidebar sessions with unread activity, shown while the sidebar is closed.
 function UnreadBadge(props: { show: boolean; ring: "base" | "deep" }) {
@@ -61,11 +62,13 @@ export function SidebarToggle(props: { handoff?: "out" | "in" }) {
   const command = useCommand()
   const language = useLanguage()
   const settings = useSettings()
+  const conversations = useConversations()
+  const open = () => conversations?.sidebarOpen() ?? settings.appearance.sidebarOpen()
   const keybind = () => command.keybindParts("sidebar.toggle")
   const side = props.handoff
   let full: SVGSVGElement | undefined
   let outline: HTMLSpanElement | undefined
-  const unread = () => !settings.appearance.sidebarOpen() && sidebarUnread()
+  const unread = () => !open() && sidebarUnread()
 
   const paints = {
     out: (button: HTMLElement, closed: number) => {
@@ -93,7 +96,7 @@ export function SidebarToggle(props: { handoff?: "out" | "in" }) {
       class="shrink-0 [app-region:no-drag]"
       placement="bottom"
       // Held shut while the closed sidebar peeks on hover, where it would cover the peek.
-      forceOpen={!settings.appearance.sidebarOpen() ? false : undefined}
+      forceOpen={!open() ? false : undefined}
       value={
         <>
           {language.t("command.sidebar.toggle")}
@@ -110,9 +113,9 @@ export function SidebarToggle(props: { handoff?: "out" | "in" }) {
         size="large"
         class="shrink-0 focus-visible:-outline-offset-2"
         onMouseDown={(event) => event.preventDefault()}
-        onClick={() => settings.appearance.setSidebarOpen(!settings.appearance.sidebarOpen())}
+        onClick={() => conversations ? conversations.setSidebarOpen(!open()) : settings.appearance.setSidebarOpen(!open())}
         aria-label={language.t(unread() ? "command.sidebar.toggle.unread" : "command.sidebar.toggle")}
-        aria-expanded={settings.appearance.sidebarOpen()}
+        aria-expanded={open()}
         aria-controls="vertical-tabs-sidebar"
         icon={
           side === "in" ? (
@@ -127,7 +130,7 @@ export function SidebarToggle(props: { handoff?: "out" | "in" }) {
             <span class="relative flex">
               <Icon
                 name={
-                  side === "out" || (!side && settings.appearance.sidebarOpen()) ? "layout-left-full" : "layout-left"
+                  side === "out" || (!side && open()) ? "layout-left-full" : "layout-left"
                 }
               />
               <UnreadBadge show={!side && unread()} ring="deep" />
@@ -144,13 +147,14 @@ export function SidebarToggle(props: { handoff?: "out" | "in" }) {
 function useCollapsedSlot() {
   const platform = usePlatform()
   const settings = useSettings()
+  const conversations = useConversations()
   const desktop = createMediaQuery("(min-width: 768px)")
   const windows = () => platform.platform === "desktop" && platform.os === "windows"
   const mac = () => platform.platform === "desktop" && platform.os === "macos" && !platform.windowFullscreen?.()
 
   return {
     visible: () => !platform.settingsWindow && desktop() && !windows() && settings.appearance.tabLayout() !== "horizontal",
-    open: settings.appearance.sidebarOpen,
+    open: () => conversations?.sidebarOpen() ?? settings.appearance.sidebarOpen(),
     // Lays the toggle out as if the traffic lights were the header's first control.
     width: () =>
       mac()

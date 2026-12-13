@@ -5,6 +5,7 @@ import { createSizing } from "./helpers"
 import type { SessionModel } from "./model"
 import type { RegionEntry } from "@/runtime/plugin/panels"
 import { panelKey } from "@/runtime/plugin/panel-keys"
+import { useConversations } from "@/shell/conversations"
 import {
   clampSessionPanelWidth,
   SIDE_PANE_WIDTH_MIN,
@@ -25,6 +26,8 @@ export function createSessionScreenLayout(
   input: { wide: Accessor<boolean>; panel: Accessor<RegionEntry | undefined>; widths: PanelWidths },
 ) {
   const size = createSizing()
+  const workspace = useConversations()?.workspace
+  const workspaceActive = () => session.isDesktop() && !!workspace
   const view = session.layout.view
   const tabsOpen = createMemo(() => session.isDesktop() && view().side.opened() && !!session.identity.params.id)
 
@@ -63,6 +66,9 @@ export function createSessionScreenLayout(
     const current = sized()
     const width = available()
 
+    if (workspaceActive() && workspace && width !== undefined)
+      return Math.max(0, width - Math.min(workspace.right(), Math.max(304, width - 420)))
+
     if (current && width !== undefined)
       return clampSessionPanelWidth({
         width: width - Math.max(SIDE_PANE_WIDTH_MIN, current.width),
@@ -81,6 +87,9 @@ export function createSessionScreenLayout(
 
   const panelWidth = createMemo(() => {
     if (!tabsOpen()) return "100%"
+
+    if (workspaceActive() && workspace)
+      return `max(min(420px, max(0px, 100% - 312px)), 100% - ${workspace.right() + 8}px)`
     const current = sized()
 
     if (current) return sidePanelWidthCss(current.width)
@@ -96,6 +105,8 @@ export function createSessionScreenLayout(
     const width = available()
 
     if (width === undefined) return 1000
+
+    if (workspaceActive()) return Math.max(0, width - Math.min(304, Math.max(0, width - 420)))
 
     return sessionPanelWidthMax({ available: width, split: splitSide(), resized: true })
   })
@@ -130,13 +141,20 @@ export function createSessionScreenLayout(
         const current = sized()
         const space = available()
 
+        if (workspaceActive() && workspace && space !== undefined) return workspace.setRight(space - width)
+
         if (current && space !== undefined) return current.resize(space - width)
         view().session.resize(width)
+      },
+      reset() {
+        if (workspaceActive()) workspace?.setRight(404)
       },
     },
     side: {
       contentWidth: sideContentWidth,
       width: sideWidth,
+      max: () => Math.max(304, Math.min(556, (available() ?? 976) - 420)),
+      resize: (width: number) => workspace?.setRight(width),
       open: tabsOpen,
       tabs: { open: tabsOpen },
     },

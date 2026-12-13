@@ -10,7 +10,11 @@ import { useSessionLayout } from "@/session/session-layout"
 /** The review toggle's pane fill, scaled from the panel's edge to `open` of its width. */
 export const reviewGlyphFill = (open: number) => `matrix(${open} 0 0 1 ${2.917 * (1 - open)} 0)`
 
-export function SessionReviewToggle(props: { onToggle: () => void; glyph?: (fill: SVGPathElement) => void }) {
+export function SessionReviewToggle(props: {
+  onToggle: () => void
+  glyph?: (fill: SVGPathElement) => void
+  highlight?: boolean
+}) {
   const command = useCommand()
   const language = useLanguage()
   const { view } = useSessionLayout()
@@ -24,6 +28,7 @@ export function SessionReviewToggle(props: { onToggle: () => void; glyph?: (fill
         reviewOpened: view().side.opened(),
         onReviewToggle: props.onToggle,
         reviewGlyph: props.glyph,
+        highlight: props.highlight,
       }}
     />
   )
@@ -37,6 +42,7 @@ export type SessionHeaderActionsState = {
   onReviewToggle: () => void
   /** Draws the glyph's pane fill from a ref the caller scales as the panel moves; otherwise it follows the state. */
   reviewGlyph?: (fill: SVGPathElement) => void
+  highlight?: boolean
 }
 
 export function SessionHeaderActions(props: { state: SessionHeaderActionsState }) {
@@ -60,6 +66,7 @@ export function SessionHeaderActions(props: { state: SessionHeaderActionsState }
             variant="ghost-muted"
             size="large"
             class="shrink-0"
+            classList={{ "bg-v2-overlay-simple-overlay-hover": props.state.highlight && props.state.reviewOpened }}
             onMouseDown={(event) => event.preventDefault()}
             onClick={props.state.onReviewToggle}
             aria-label={props.state.reviewLabel}

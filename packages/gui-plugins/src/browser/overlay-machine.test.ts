@@ -57,6 +57,17 @@ const picked: OverlayEvent = {
 
 const picking = () => replay([{ type: "picker.toggled", context: context() }, confirmed]).state
 
+test("adding the whole page stops picking and attaches one reference without sending", () => {
+  const opened = transitionOverlay(picking(), { type: "note.opened", context: context() })
+  expect(opened.effects).toEqual([{ type: "set-inspect", sessionKey: "Alpha", tabID: alpha, enabled: false }])
+
+  const added = transitionOverlay(opened.state, { type: "overlay.submitted", value: "", context: context(), direct: true })
+  expect(added.effects).toEqual([
+    { type: "attach-note", tabID: alpha, url: "https://alpha.example/", title: "Alpha", comment: "", send: false, direct: true },
+  ])
+  expect(transitionOverlay(added.state, { type: "overlay.submitted", value: "", context: context() }).effects).toEqual([])
+})
+
 describe("the picker shows as on only once main confirms it", () => {
   test("an unanswered request keeps the button up and leaves Escape to the app", () => {
     const requested = transitionOverlay(initialOverlayState, { type: "picker.toggled", context: context() })
