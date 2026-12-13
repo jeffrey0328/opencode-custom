@@ -21,7 +21,6 @@ import { cycleModelSpeed } from "@/providers/models/speed"
 import type { AgentChoices } from "@/providers/models/selection-machine"
 import { useComposerState } from "./persistence"
 import { useConfiguredModel } from "@/providers/models/configured"
-import { useGlobal } from "@/runtime/server/runtime"
 import { composerModelLabelKey, composerModelLabels, composerProviderName } from "./model-label"
 
 export function createComposerControls(input: { model?: ModelSelection; sessionID?: () => string | undefined } = {}) {
@@ -29,7 +28,7 @@ export function createComposerControls(input: { model?: ModelSelection; sessionI
   const sdk = useWorkspaceLocation()
   const data = useData()
   const providers = useProviders(() => sdk().directory)
-  const models = useGlobal().models
+  const models = useModels()
   const usage = createUsageLimits({ model: () => (input.model ?? local.model).current(), sessionID: input.sessionID })
 
   const modelLabels = createMemo(() =>
@@ -101,7 +100,7 @@ export function createComposerControls(input: { model?: ModelSelection; sessionI
           variants,
           selected: expected.selected,
           configured: undefined,
-          preferred: models.store.variant?.[`${expected.model.providerID}/${expected.model.modelID}`],
+          preferred: models.variant.get(expected.model),
         }) ?? "default",
     }
   })
@@ -302,6 +301,7 @@ export function createComposerModelSelection(input: {
     visible: models.visible,
     setVisibility: models.setVisibility,
     variant: {
+      last: models.variant.last,
       configured(model = current()) {
         if (!model) return
 
@@ -318,7 +318,7 @@ export function createComposerModelSelection(input: {
         const model = item ? models.find(item) : current()
         const same = !item || (current()?.provider.id === item.providerID && current()?.id === item.modelID)
         const prompted = prompt.model.current()
-        const configured = this.configured(model)
+        const configured = selection.variant.configured(model)
 
         return resolveModelVariant({
           variants: Object.keys(model?.variants ?? {}),
@@ -335,13 +335,14 @@ export function createComposerModelSelection(input: {
       list() {
         return Object.keys(current()?.variants ?? {})
       },
-      set(value: string | undefined) {
+      set(value: string | undefined, last?: string) {
         batch(() => {
           const model = current()
 
           if (!model) return
+          const previous = value === "none" ? last ?? selection.variant.current() : undefined
           prompt.model.set({ providerID: model.provider.id, modelID: model.id, variant: value ?? null })
-          models.variant.set({ providerID: model.provider.id, modelID: model.id }, value)
+          models.variant.set({ providerID: model.provider.id, modelID: model.id }, value, previous)
         })
       },
       cycle() {

@@ -6,6 +6,7 @@ import { Button } from "@opencode/ui/button"
 import { DockPrompt } from "@opencode/session-ui/dock-prompt"
 import { Icon } from "@opencode/ui/icon"
 import { useLanguage } from "@/runtime/i18n/language"
+import "./session-permission-dock.css"
 
 const decodeToolInput = Schema.decodeUnknownOption(Schema.Record(Schema.String, Schema.Unknown))
 
@@ -15,9 +16,15 @@ export function SessionPermissionDock(props: {
   request: PermissionRequest
   responding: boolean
   onDecide: (response: "once" | "always" | "reject") => void
+  newDesktop?: boolean
+  device?: string
+  connected?: boolean
 }) {
   const language = useLanguage()
-  const [store, setStore] = createStore<{ choice?: "once" | "always" | "reject" }>({})
+
+  const [store, setStore] = createStore<{ choice?: "once" | "always" | "reject"; collapsed: boolean }>({
+    collapsed: false,
+  })
 
   const toolDescription = () => {
     const key = `settings.permissions.tool.${props.request.action}.description`
@@ -41,96 +48,203 @@ export function SessionPermissionDock(props: {
     Option.match(decodeToolInput(props.request.metadata?.input), {
       onNone: () => [],
       onSome: (value) =>
-        Object.entries(value).map(([key, item]) => `${key}: ${isString(item) ? item : JSON.stringify(item)}`),
+        Object.entries(value)
+          .filter(
+            ([key, item]) =>
+              !props.newDesktop || key !== "filePath" || !isString(item) || !props.request.resources.includes(item),
+          )
+          .map(([key, item]) => `${key}: ${isString(item) ? item : JSON.stringify(item)}`),
     })
 
   return (
-    <DockPrompt
-      kind="permission"
-      header={
-        <div data-slot="permission-row" data-variant="header">
-          <span data-slot="permission-icon">
-            <Icon name="warning" size="normal" />
-          </span>
-          <div data-slot="permission-header-title">{language.t("notification.permission.title")}</div>
-        </div>
+    <Show
+      when={props.newDesktop}
+      fallback={
+        <DockPrompt
+          kind="permission"
+          header={
+            <div data-slot="permission-row" data-variant="header">
+              <span data-slot="permission-icon">
+                <Icon name="warning" size="normal" />
+              </span>
+              <div data-slot="permission-header-title">{language.t("notification.permission.title")}</div>
+            </div>
+          }
+          footer={
+            <>
+              <div />
+              <div data-slot="permission-footer-actions">
+                <Button
+                  variant="submit"
+                  size="normal"
+                  onClick={() => store.choice && props.onDecide(store.choice)}
+                  disabled={props.responding || !store.choice}
+                >
+                  {language.t("ui.common.confirm")}
+                </Button>
+              </div>
+            </>
+          }
+        >
+          <div data-slot="permission-row">
+            <span data-slot="permission-spacer" aria-hidden="true" />
+            <Show when={toolDescription()} fallback={<code data-slot="permission-action">{props.request.action}</code>}>
+              <div data-slot="permission-hint">{toolDescription()}</div>
+            </Show>
+          </div>
+
+          <Show when={props.request.message}>
+            {(message) => (
+              <div data-slot="permission-row">
+                <span data-slot="permission-spacer" aria-hidden="true" />
+                <div data-slot="permission-hint">{message()}</div>
+              </div>
+            )}
+          </Show>
+
+          <Show when={input().length > 0}>
+            <div data-slot="permission-row">
+              <span data-slot="permission-spacer" aria-hidden="true" />
+              {/* Scrolls rather than truncates: the user approves these arguments, so all of them must be reachable */}
+              <div data-slot="permission-input" data-scrollable>
+                <For each={input()}>{(line) => <code class="text-text-weak break-all">{line}</code>}</For>
+              </div>
+            </div>
+          </Show>
+
+          <Show when={props.request.resources.length > 0}>
+            <div data-slot="permission-row">
+              <span data-slot="permission-spacer" aria-hidden="true" />
+              <div data-slot="permission-patterns">
+                <For each={props.request.resources}>
+                  {(pattern) => <code class="text-text-base break-all">{pattern}</code>}
+                </For>
+              </div>
+            </div>
+          </Show>
+
+          <div data-slot="permission-row">
+            <span data-slot="permission-spacer" aria-hidden="true" />
+            <div
+              data-slot="permission-options"
+              role="radiogroup"
+              aria-label={language.t("notification.permission.title")}
+            >
+              <For each={choices()}>
+                {(choice) => (
+                  <button
+                    type="button"
+                    data-slot="permission-option"
+                    data-picked={store.choice === choice.value}
+                    role="radio"
+                    aria-checked={store.choice === choice.value}
+                    disabled={props.responding}
+                    onClick={() => setStore("choice", choice.value)}
+                  >
+                    <span data-slot="permission-option-box" aria-hidden="true">
+                      <span data-slot="permission-option-dot" />
+                    </span>
+                    <span data-slot="permission-option-label">{choice.label}</span>
+                  </button>
+                )}
+              </For>
+            </div>
+          </div>
+        </DockPrompt>
       }
-      footer={
-        <>
-          <div />
-          <div data-slot="permission-footer-actions">
+    >
+      <DockPrompt
+        kind="permission"
+        header={
+          <div data-slot="permission-new-header">
+            <Icon name="warning" size="normal" />
+            <strong>{language.t("notification.permission.title")}</strong>
+            <span>{props.device}</span>
+            <button
+              type="button"
+              aria-expanded={!store.collapsed}
+              aria-label={language.t(store.collapsed ? "session.permission.restore" : "session.permission.minimize")}
+              onClick={() => setStore("collapsed", !store.collapsed)}
+            >
+              <Icon name={store.collapsed ? "chevron-up" : "chevron-down"} size="small" />
+            </button>
+          </div>
+        }
+        footer={
+          <Show when={!store.collapsed}>
+            <span>{language.t("session.permission.choose")}</span>
             <Button
               variant="submit"
               size="normal"
+              disabled={props.responding || !props.connected || !store.choice}
               onClick={() => store.choice && props.onDecide(store.choice)}
-              disabled={props.responding || !store.choice}
             >
               {language.t("ui.common.confirm")}
             </Button>
+          </Show>
+        }
+      >
+        <Show when={!store.collapsed}>
+          <div data-slot="permission-new-content" data-scrollable>
+            <strong data-slot="permission-new-title">
+              {props.request.message || toolDescription() || props.request.action}
+            </strong>
+            <div data-slot="permission-new-detail">
+              <div>
+                <span>{language.t("session.permission.action")}</span>
+                <code>{props.request.action}</code>
+              </div>
+              <Show when={props.request.resources.length}>
+                <div>
+                  <span>{language.t("session.permission.resources")}</span>
+                  <div>
+                    <For each={props.request.resources}>{(resource) => <code>{resource}</code>}</For>
+                  </div>
+                </div>
+              </Show>
+              <For each={input()}>{(line) => <code>{line}</code>}</For>
+            </div>
+            <div
+              data-slot="permission-new-options"
+              role="radiogroup"
+              aria-label={language.t("notification.permission.title")}
+            >
+              <For each={choices()}>
+                {(choice) => (
+                  <div data-slot="permission-new-choice">
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={store.choice === choice.value}
+                      aria-describedby={
+                        choice.value === "always" || (choice.value === "once" && !props.request.save?.length)
+                          ? `${props.request.id}-scope`
+                          : undefined
+                      }
+                      disabled={props.responding}
+                      onClick={() => setStore("choice", choice.value)}
+                    >
+                      <span data-slot="permission-new-radio" data-picked={store.choice === choice.value} />
+                      {choice.label}
+                    </button>
+                    <Show when={choice.value === "always"}>
+                      <span data-slot="permission-new-scope" id={`${props.request.id}-scope`}>
+                        {language.t("session.permission.scope")}:{" "}
+                        <For each={props.request.save}>{(scope) => <code>{scope} </code>}</For>
+                      </span>
+                    </Show>
+                    <Show when={choice.value === "once" && !props.request.save?.length}>
+                      <span data-slot="permission-new-scope" id={`${props.request.id}-scope`}>
+                        {language.t("session.permission.onceOnly")}
+                      </span>
+                    </Show>
+                  </div>
+                )}
+              </For>
+            </div>
           </div>
-        </>
-      }
-    >
-      <div data-slot="permission-row">
-        <span data-slot="permission-spacer" aria-hidden="true" />
-        <Show when={toolDescription()} fallback={<code data-slot="permission-action">{props.request.action}</code>}>
-          <div data-slot="permission-hint">{toolDescription()}</div>
         </Show>
-      </div>
-
-      <Show when={props.request.message}>
-        {(message) => (
-          <div data-slot="permission-row">
-            <span data-slot="permission-spacer" aria-hidden="true" />
-            <div data-slot="permission-hint">{message()}</div>
-          </div>
-        )}
-      </Show>
-
-      <Show when={input().length > 0}>
-        <div data-slot="permission-row">
-          <span data-slot="permission-spacer" aria-hidden="true" />
-          {/* Scrolls rather than truncates: the user approves these arguments, so all of them must be reachable */}
-          <div data-slot="permission-input" data-scrollable>
-            <For each={input()}>{(line) => <code class="text-text-weak break-all">{line}</code>}</For>
-          </div>
-        </div>
-      </Show>
-
-      <Show when={props.request.resources.length > 0}>
-        <div data-slot="permission-row">
-          <span data-slot="permission-spacer" aria-hidden="true" />
-          <div data-slot="permission-patterns">
-            <For each={props.request.resources}>
-              {(pattern) => <code class="text-text-base break-all">{pattern}</code>}
-            </For>
-          </div>
-        </div>
-      </Show>
-
-      <div data-slot="permission-row">
-        <span data-slot="permission-spacer" aria-hidden="true" />
-        <div data-slot="permission-options" role="radiogroup" aria-label={language.t("notification.permission.title")}>
-          <For each={choices()}>
-            {(choice) => (
-              <button
-                type="button"
-                data-slot="permission-option"
-                data-picked={store.choice === choice.value}
-                role="radio"
-                aria-checked={store.choice === choice.value}
-                disabled={props.responding}
-                onClick={() => setStore("choice", choice.value)}
-              >
-                <span data-slot="permission-option-box" aria-hidden="true">
-                  <span data-slot="permission-option-dot" />
-                </span>
-                <span data-slot="permission-option-label">{choice.label}</span>
-              </button>
-            )}
-          </For>
-        </div>
-      </div>
-    </DockPrompt>
+      </DockPrompt>
+    </Show>
   )
 }

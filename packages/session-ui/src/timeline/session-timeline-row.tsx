@@ -31,6 +31,7 @@ import { useData } from "../context"
 import { useSources } from "../context/sources"
 import { turnSources } from "../sources/sources"
 import { TimelineSeparator } from "../components/timeline-separator"
+import { firstAssistantText } from "./first-assistant-text"
 import {
   SessionAssistantContent,
   SessionContextToolGroup,
@@ -124,10 +125,12 @@ export function createSessionTimelineRowRenderer(input: {
   anchor?: (messageID: string) => string | undefined
   /** Scrolls to and expands the tool call named by its ID or by the shell ID a backgrounded shell call reports. */
   revealPart?: (target: string) => boolean
+  assistantMark?: () => JSX.Element
 }) {
   const i18n = useI18n()
   const data = useData()
   const sourcesHost = useSources()
+
   // Cached timelines retain file-change subgroup identities alongside their disclosure choices.
   const patchGroupKeys = input.disclosure.patchGroupKeys ?? new Map<string, string>()
   const patchPartKeys = new WeakMap<SessionMessageAssistant["content"][number], string>()
@@ -361,6 +364,24 @@ export function createSessionTimelineRowRenderer(input: {
   }
 
   const renderAssistant = (row: Accessor<TimelineRow.AssistantPart>, onSizeChange?: () => void) => {
+    const firstText = createMemo(() => {
+      if (!input.assistantMark) return
+      const id = row().userMessageID
+
+      return firstAssistantText(
+        input.projection.rows(),
+        input.projection.messageRowIndex().get(id),
+        input.projection.messageLastRowIndex().get(id),
+        (ref) => Timeline.resolveContent(input.projection.messageByID().get(ref.messageID), ref.partID),
+      )
+    })
+
+    const mark = (ref: PartRef) => {
+      const first = firstText()
+
+      return first?.messageID === ref.messageID && first.partID === ref.partID ? input.assistantMark : undefined
+    }
+
     if (row().group.type === "context") {
       const parts = createMemo(() => {
         const group = row().group
@@ -393,7 +414,14 @@ export function createSessionTimelineRowRenderer(input: {
               {
                 type: "text",
                 id: ref.partID,
-                render: () => <SessionAssistantContent message={message} content={content} contentID={ref.partID} />,
+                render: () => (
+                  <SessionAssistantContent
+                    message={message}
+                    content={content}
+                    contentID={ref.partID}
+                    mark={mark(ref)}
+                  />
+                ),
               },
             ]
 
@@ -686,6 +714,7 @@ export function createSessionTimelineRowRenderer(input: {
                 message={message()}
                 content={content()}
                 contentID={ref()!.partID}
+                mark={content().type === "text" ? mark(ref()!) : undefined}
                 showAssistantCopyPartID={copyContentID(row().userMessageID)}
                 keepCopyVisible={latestCopyTurn() === row().userMessageID}
                 turnDurationMs={duration(row().userMessageID)}

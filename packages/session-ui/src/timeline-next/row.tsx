@@ -70,6 +70,7 @@ import { goal as goalMessage, movedInPlace, thoughtOpens, toolRule } from "./rul
 import { Separator } from "./separator"
 import { timelineGaps, type TimelineGap } from "./spacing"
 import { AssistantContent } from "./tools/assistant-content"
+import { firstAssistantText } from "../timeline/first-assistant-text"
 import { ContextGroup, type ActivityGroupPart } from "./tools/context-group"
 import { FileGroup } from "./tools/file-group"
 import { PatchTool } from "./tools/patch"
@@ -116,10 +117,12 @@ export function createNextTimelineRowRenderer(input: {
   revealPart?: (target: string) => boolean
   /** Flatten Code Mode scripts into native rows even when `full_codemode` is on. */
   flattenCodeMode?: Accessor<boolean>
+  assistantMark?: () => JSX.Element
 }) {
   const i18n = useI18n()
   const data = useData()
   const sourcesHost = useSources()
+
   const flattenCodeMode = () => input.flattenCodeMode?.() ?? false
   const flatExecuteBlock = () => data.flag("full_codemode") && !flattenCodeMode()
   // Cached timelines retain file-change subgroup identities alongside their disclosure choices.
@@ -361,6 +364,24 @@ export function createNextTimelineRowRenderer(input: {
   }
 
   const renderAssistant = (row: Accessor<TimelineRow.AssistantPart>, onSizeChange?: () => void) => {
+    const firstText = createMemo(() => {
+      if (!input.assistantMark) return
+      const id = row().userMessageID
+
+      return firstAssistantText(
+        input.projection.rows(),
+        input.projection.messageRowIndex().get(id),
+        input.projection.messageLastRowIndex().get(id),
+        (ref) => resolveContent(input.projection.messageByID().get(ref.messageID), ref.partID),
+      )
+    })
+
+    const mark = (ref: PartRef) => {
+      const first = firstText()
+
+      return first?.messageID === ref.messageID && first.partID === ref.partID ? input.assistantMark : undefined
+    }
+
     if (row().group.type === "context") {
       const parts = createMemo(() => {
         const group = row().group
@@ -397,7 +418,14 @@ export function createNextTimelineRowRenderer(input: {
               {
                 type: "text",
                 id: ref.partID,
-                render: () => <AssistantContent message={message} content={content} contentID={ref.partID} />,
+                render: () => (
+                  <AssistantContent
+                    message={message}
+                    content={content}
+                    contentID={ref.partID}
+                    mark={mark(ref)}
+                  />
+                ),
               },
             ]
 
@@ -722,6 +750,7 @@ export function createNextTimelineRowRenderer(input: {
                 message={message()}
                 content={content()}
                 contentID={ref()!.partID}
+                mark={content().type === "text" ? mark(ref()!) : undefined}
                 showAssistantCopyPartID={copyContentID(row().userMessageID)}
                 keepCopyVisible={latestCopyTurn() === row().userMessageID}
                 turnDurationMs={duration(row().userMessageID)}

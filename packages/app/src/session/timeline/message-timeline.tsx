@@ -16,6 +16,7 @@ import type { BackgroundTask, MountedSession, SessionScreen } from "@opencode/pl
 import { PluginSlot } from "@/runtime/plugin/render"
 import { useLanguage } from "@/runtime/i18n/language"
 import { useSettings } from "@/settings/model"
+import { BeanMark } from "@/runtime/platform/brand-splash"
 import { useServer } from "@/runtime/server/current"
 import { useWorkspaceLocation } from "@/workspaces/location"
 import { Timeline } from "@opencode/session-ui/timeline/projection"
@@ -345,6 +346,7 @@ function MessageTimelineView(
   const settings = useSettings()
 
   const rowInput = {
+    assistantMark: settings.appearance.conversationSidebar() ? () => <BeanMark /> : undefined,
     foldUserMessages: settings.general.foldUserMessages,
     sessionID: () => sessionID()!,
     status: sessionStatus,

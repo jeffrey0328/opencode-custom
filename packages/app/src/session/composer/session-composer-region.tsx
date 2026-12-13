@@ -27,6 +27,9 @@ export function SessionComposerRegion(props: {
   above?: JSX.Element
   composer: JSX.Element
   subagent: JSX.Element
+  newDesktop?: boolean
+  device?: string
+  connected?: boolean
 }) {
   const controller = props.controller
 
@@ -35,7 +38,9 @@ export function SessionComposerRegion(props: {
     const question = controller.state.questionRequest()
     const elicitation = controller.state.elicitationRequest()
     const permission = controller.state.permissionRequest()
-    const composer = controller.showComposer() && !controller.child() && !controller.state.blocked()
+
+    const alongside = props.newDesktop && !websearch && !elicitation && (!!question || !!permission)
+    const composer = !controller.child() && (alongside || (controller.showComposer() && !controller.state.blocked()))
 
     return { key: composer ? "composer" : "docks", websearch, question, elicitation, permission, composer }
   })
@@ -58,7 +63,11 @@ export function SessionComposerRegion(props: {
           {props.above}
           <ComposerMorph face={face()} instant={(face) => !!face.question}>
             {(current) => (
-              <div class="flex flex-col">
+              <div
+                class="flex flex-col"
+                data-requests={props.newDesktop && current().question && current().permission ? "both" : undefined}
+                data-new-desktop={props.newDesktop || undefined}
+              >
                 <Grow when={current().websearch} fade card class={controller.child() ? "mb-2" : undefined}>
                   <SessionWebSearchDock model={controller.state.websearch} onSubmit={controller.onResponseSubmit} />
                 </Grow>
@@ -75,6 +84,9 @@ export function SessionComposerRegion(props: {
                     <SessionPermissionDock
                       request={request}
                       responding={controller.state.permissionResponding()}
+                      newDesktop={props.newDesktop}
+                      device={props.device}
+                      connected={props.connected}
                       onDecide={(response) => {
                         controller.onResponseSubmit()
                         controller.state.decide(response)
@@ -85,6 +97,7 @@ export function SessionComposerRegion(props: {
 
                 <Show when={current().composer}>
                   <div
+                    inert={props.newDesktop && controller.state.blocked()}
                     classList={{
                       "relative z-[70]": true,
                     }}

@@ -738,7 +738,8 @@ export function createComposerEditor(input: {
       if (previous && previous !== draft.state.prompt) return
       const prompt = previous ? previous.slice(0, -1) : draft.state.prompt
       const start = promptLength(prompt)
-      const content = `${start ? " " : ""}${value}`
+      const last = prompt.findLast((part) => "content" in part && part.content.length > 0)
+      const content = `${start && last && "content" in last && !/\s$/.test(last.content) ? " " : ""}${value}`
       draft.setPrompt(
         [...prompt, { type: "text", content, start, end: start + content.length }],
         start + content.length,

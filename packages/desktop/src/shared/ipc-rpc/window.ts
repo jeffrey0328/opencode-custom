@@ -1,10 +1,20 @@
 import { desktopZoomLevels } from "@opencode/app/desktop-menu"
 import { Schema } from "effect"
 import { Rpc, RpcGroup } from "effect/rpc"
+import { Transferable } from "effect/workers"
 
 export const WindowThemeReady = Rpc.make("WindowThemeReady")
 
 export const WindowRequestMicrophone = Rpc.make("WindowRequestMicrophone", { success: Schema.Boolean })
+
+export const WindowTranscribeVoice = Rpc.make("WindowTranscribeVoice", {
+  payload: {
+    pcm: Transferable.Uint8Array.check(
+      Schema.makeFilter((pcm) => pcm.byteLength <= 181 * 16000 * 2 && pcm.byteLength % 2 === 0),
+    ),
+  },
+  success: Schema.String,
+})
 
 export const WindowSetVoiceCallActive = Rpc.make("WindowSetVoiceCallActive", { payload: { active: Schema.Boolean } })
 
@@ -73,6 +83,7 @@ export const WindowDismissToast = Rpc.make("WindowDismissToast", { payload: { ta
 export const WindowRpcs = RpcGroup.make(
   WindowRequestAttention,
   WindowRequestMicrophone,
+  WindowTranscribeVoice,
   WindowSetVoiceCallActive,
   WindowThemeReady,
   WindowGetFocused,

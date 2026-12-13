@@ -41,3 +41,23 @@ test("saved favorites and recent models stay in their providers and the flyout o
   await expect(picker.getByRole("menuitemradio")).toHaveText(["thinking"])
   await expect(picker.getByRole("menuitem", { name: /Favorite/i })).toHaveCount(0)
 })
+
+test("global search finds models across providers and omits the flyout for a model without levels", async ({
+  mount,
+  page,
+}) => {
+  await mount("app-dialog-model-selector--dialog")
+  const picker = page.getByRole("dialog")
+  const search = picker.getByRole("combobox", { name: "Search models", exact: true })
+  await search.fill("claude")
+  await expect(picker.getByRole("option", { name: /^Claude Sonnet 5/ })).toBeVisible()
+  await expect(picker.getByRole("option", { name: /^Claude Opus 5\.5/ })).toBeVisible()
+  await search.fill("Big Pickle")
+  const model = picker.getByRole("option", { name: /^Big Pickle/ })
+  await model.hover()
+  await expect(model.locator('[data-slot="model-dialog-variant"]')).toHaveCount(0)
+  await search.press("ArrowDown")
+  await search.press("ArrowRight")
+  await expect(picker.getByRole("menuitemradio")).toHaveCount(0)
+  await expect(picker.getByRole("menuitemcheckbox")).toHaveCount(0)
+})

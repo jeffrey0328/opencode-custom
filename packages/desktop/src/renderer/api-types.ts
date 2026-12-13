@@ -58,6 +58,7 @@ export type ElectronAPI = {
   getWindowFocused(): Promise<boolean>
   requestAttention(): Promise<void>
   requestMicrophone(): Promise<boolean>
+  transcribeVoice(pcm: Uint8Array): Promise<string>
   setVoiceCallActive(active: boolean): Promise<void>
   getWindowFullscreen(): Promise<boolean>
   onWindowFullscreenChanged(cb: (fullscreen: boolean) => void): () => void

@@ -2,6 +2,8 @@ import { type Accessor, createMemo } from "solid-js"
 import { createSimpleContext } from "@opencode/ui/context"
 import { useProviders } from "@/providers/catalog/providers"
 import { useGlobal } from "@/runtime/server/runtime"
+import { useServerSDK } from "@/runtime/server/client"
+import { ScopedKey } from "@/runtime/server/scope"
 
 type ModelKey = { providerID: string; modelID: string }
 
@@ -51,6 +53,7 @@ const createModelsController = (directory: Accessor<string | undefined>) => {
   const models = useGlobal().models
   const store = models.store
   const setStore = models.set
+  const server = useServerSDK()
 
   const available = createMemo(() =>
     providers.connected().flatMap((p) =>
@@ -224,6 +227,9 @@ const createModelsController = (directory: Accessor<string | undefined>) => {
   // A model's speeds share its variant. Preferences saved before then may name one of its speeds instead.
   const getVariant = (model: ModelKey, options?: { siblingFallback: boolean }) => {
     const base = standard(model)
+    const scoped = store.scopedVariant?.[ScopedKey.from(server.scope, base.providerID, base.modelID)]
+
+    if (scoped?.current !== undefined) return scoped.current
     const saved = store.variant?.[variantKey(base)] ?? store.variant?.[variantKey(model)]
 
     if (saved !== undefined || options?.siblingFallback === false) return saved
@@ -233,16 +239,23 @@ const createModelsController = (directory: Accessor<string | undefined>) => {
       .find((value) => value !== undefined)
   }
 
-  const setVariant = (model: ModelKey, value: string | undefined) => {
-    const key = variantKey(standard(model))
+  const setVariant = (model: ModelKey, value: string | undefined, last?: string) => {
+    const base = standard(model)
+    const key = ScopedKey.from(server.scope, base.providerID, base.modelID)
+    const previous = store.scopedVariant?.[key]
 
-    if (!store.variant) {
-      setStore("variant", { [key]: value ?? "default" })
+    const entry = {
+      current: value ?? "default",
+      last: value && value !== "none" ? value : last && last !== "none" ? last : previous?.last,
+    }
+
+    if (!store.scopedVariant) {
+      setStore("scopedVariant", { [key]: entry })
 
       return
     }
 
-    setStore("variant", key, value ?? "default")
+    setStore("scopedVariant", key, entry)
   }
 
   return {
@@ -266,6 +279,11 @@ const createModelsController = (directory: Accessor<string | undefined>) => {
     variant: {
       get: getVariant,
       set: setVariant,
+      last: (model: ModelKey) => {
+        const base = standard(model)
+
+        return store.scopedVariant?.[ScopedKey.from(server.scope, base.providerID, base.modelID)]?.last
+      },
     },
   }
 }

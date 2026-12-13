@@ -17,6 +17,8 @@ import { useCommand } from "@/shell/commands/command"
 import { useLanguage } from "@/runtime/i18n/language"
 import { useData, useServer } from "@/runtime/server/current"
 import { useServerSDK } from "@/runtime/server/client"
+import { useServers } from "@/runtime/server/registry"
+import { useSettings } from "@/settings/model"
 import { showToast } from "@/shell/notifications/toast"
 import { errorMessage } from "@/shell/layout/helpers"
 import { useLocal } from "@/providers/models/selection"
@@ -72,6 +74,7 @@ export function createActiveSessionRegion(input: {
   const location = useWorkspaceLocation()
   const navigate = useNavigate()
   const platform = usePlatform()
+  const settings = useSettings()
   const prompt = useComposerState()
   const state = createSessionRequestModel()
   const controls = createComposerControls({ sessionID: () => input.session.identity.params.id })
@@ -400,14 +403,15 @@ export function createActiveSessionRegion(input: {
       delivery: (): ComposerDelivery | undefined => {
         const send = active()?.composer.view.submit.comment
 
-        if (!send?.available()) return
+        if ((settings.appearance.conversationSidebar() && state.blocked()) || !send?.available()) return
 
         return send.delivery() ?? "send"
       },
       send: (key: string, comment: string) => {
         const send = active()?.composer.view.submit.comment
 
-        if (send?.available()) void send.onSubmit(key, comment)
+        if ((!settings.appearance.conversationSidebar() || !state.blocked()) && send?.available())
+          void send.onSubmit(key, comment)
       },
     },
     actions: {
@@ -438,6 +442,10 @@ export function ActiveSessionComposerRegion(props: {
   const location = useWorkspaceLocation()
   const data = useData()
   const server = useServerSDK()
+  const currentServer = useServer()
+  const servers = useServers()
+  const settings = useSettings()
+  const newDesktop = settings.appearance.conversationSidebar
   const language = useLanguage()
   const openRoute = useOpenSessionRoute()
 
@@ -604,6 +612,11 @@ export function ActiveSessionComposerRegion(props: {
   return (
     <SessionComposerRegion
       controller={props.model.region}
+      newDesktop={newDesktop()}
+      device={
+        servers.current(currentServer.conn) ? language.t("titlebar.mobile.device.local") : servers.label(currentServer.conn)
+      }
+      connected={server.connection.status() === "connected"}
       subagent={
         <Show when={props.session.data.info()}>
           {(info) => (
@@ -667,7 +680,7 @@ export function ActiveSessionComposerRegion(props: {
                   <Composer
                     model={props.model.composer}
                     borderUnderlay
-                    readOnly={props.model.queue.undoing()}
+                    readOnly={props.model.queue.undoing() || (newDesktop() && props.model.region.state.blocked())}
                     suggestionBoundary={props.suggestionBoundary}
                     voiceContext={() =>
                       props.session.history

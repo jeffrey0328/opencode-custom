@@ -101,6 +101,10 @@ describe("model persistence schema", () => {
       recent: [false, { providerID: "provider", modelID: "model" }, { providerID: "missing-model" }],
       favorite: [{ providerID: "provider", modelID: "model" }, { modelID: "missing-provider" }],
       variant: { model: "high" },
+      scopedVariant: {
+        "device-a\u0000provider\u0000model": { current: "none", last: "high" },
+        "device-b\u0000provider\u0000model": { current: "low", last: "low" },
+      },
     })
 
     expect(state).toEqual({
@@ -111,6 +115,10 @@ describe("model persistence schema", () => {
       recent: [{ providerID: "provider", modelID: "model" }],
       favorite: [{ providerID: "provider", modelID: "model" }],
       variant: { model: "high" },
+      scopedVariant: {
+        "device-a\u0000provider\u0000model": { current: "none", last: "high" },
+        "device-b\u0000provider\u0000model": { current: "low", last: "low" },
+      },
     })
     expect(Schema.encodeSync(ModelState)(state)).toEqual(state)
   })

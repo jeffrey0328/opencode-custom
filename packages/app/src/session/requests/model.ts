@@ -262,7 +262,7 @@ export function createSessionRequestModel() {
   const decide = (decision: PermissionDecision) => {
     const perm = permissionRequest()
 
-    if (!perm) return
+    if (!perm || serverSDK.connection.status() !== "connected" || isPermissionResponding(replyState(perm.id))) return
     dispatch(perm.id, { type: "decide", sessionID: perm.sessionID, decision })
   }
 

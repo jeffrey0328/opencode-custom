@@ -309,7 +309,7 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
     })),
   ])
 
-  const variants = createMemo(() => ["default", ...adapter.controls().model.selection.variant.list()])
+  const variants = createMemo(() => adapter.controls().model.selection.variant.list())
 
   const submission = createComposerSubmit({
     adapter,
@@ -556,8 +556,11 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
       variant: {
         options: () => {
           const preview = adapter.controls().model.preview
+          const available = preview ? preview.variants : variants()
 
-          return (preview ? ["default", ...preview.variants] : variants()).map((value) => ({ id: value, label: value }))
+          return (available.some((value) => value !== "none") ? ["default", ...available] : ["default"]).map(
+            (value) => ({ id: value, label: value }),
+          )
         },
         current: () =>
           adapter.controls().model.preview?.variant ??

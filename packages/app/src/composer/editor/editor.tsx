@@ -198,6 +198,8 @@ export function ComposerEditor(props: ComposerEditorProps) {
     const current = corrections()
     const pending = proof()
 
+    if ((props.readOnly || props.disabled) && recording()) setRecording(undefined)
+
     if (recording() && props.controller.parts() !== recording()) setRecording(undefined)
 
     if (current && props.controller.parts() !== current.prompt) setCorrections(undefined)
@@ -362,7 +364,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
         onSubmit={(event) => {
           event.preventDefault()
 
-          if (!props.disabled) props.controller.submit()
+          if (!props.disabled && !voiceOpen()) props.controller.submit()
         }}
         onDragEnter={props.controller.onDragEnter}
         onDragOver={props.controller.onDragOver}
@@ -458,6 +460,12 @@ export function ComposerEditor(props: ComposerEditorProps) {
                 )
               }}
               onKeyDown={(event) => {
+                if (voiceOpen() && event.key === "Enter") {
+                  event.preventDefault()
+
+                  return
+                }
+
                 // A touch keyboard's Return only ever adds a line, even over suggestions; the touch bar sends. iOS
                 // also reports Shift on Return whenever autocapitalization arms it, which used to flip Return
                 // between sending and a newline. Only a hardware keyboard (an iPad's) has Cmd or Ctrl, and
@@ -580,6 +588,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
                 commandsLabel={i18n.t("ui.promptInput.commands")}
                 contextLabel={i18n.t("ui.promptInput.context")}
                 shellLabel={i18n.t("ui.promptInput.shell")}
+                hideShell={desktop()}
                 onAttach={props.controller.attach}
                 onCommands={props.controller.openCommands}
                 onContext={props.controller.openContext}
@@ -645,7 +654,19 @@ export function ComposerEditor(props: ComposerEditorProps) {
           </div>
           <Show when={!touch()}>
             <div data-slot="composer-actions" class="flex shrink-0 items-center">
-              <Show when={mode() === "normal"}>
+              <Show when={desktop() && mode() === "normal" && !voiceOpen()}>
+                <IconButton
+                  data-action="composer-voice"
+                  type="button"
+                  variant="ghost-muted"
+                  icon={<Icon name="phone-mic" />}
+                  aria-label={i18n.t("ui.promptInput.voiceInput")}
+                  disabled={props.disabled || props.readOnly}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={openVoice}
+                />
+              </Show>
+              <Show when={mode() === "normal" && !voiceOpen()}>
                 <ComposerEditorAlternateDelivery
                   controller={props.controller}
                   keybind={props.alternateKeybind ?? ["Mod", "Enter"]}
@@ -676,7 +697,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
                 mode={mode()}
                 stopping={view.submit.stopping()}
                 busy={view.submit.busy?.() ?? false}
-                disabled={!props.controller.canSubmit()}
+                disabled={voiceOpen() || !props.controller.canSubmit()}
                 sendLabel={i18n.t("ui.promptInput.send")}
                 stopLabel={i18n.t("ui.promptInput.stop")}
                 onSubmit={() => props.controller.submit()}
@@ -686,7 +707,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
           </Show>
         </div>
       </form>
-      <Show when={touch()}>
+      <Show when={touch() || desktop()}>
         <Show when={proof().status === "checking"}>
           <div class="flex items-center gap-2 px-3 py-1 text-13-regular text-v2-text-text-muted" role="status">
             <Loader class="size-4" />
@@ -701,27 +722,29 @@ export function ComposerEditor(props: ComposerEditorProps) {
         <Show
           when={voiceOpen()}
           fallback={
-            <Show
-              when={!phone() && dock()}
-              fallback={
-                <ComposerEditorTouchBar
-                  controller={props.controller}
-                  phoneDelivery={phoneDelivery()}
-                  modelControl={props.modelControl}
-                  onVoice={openVoice}
-                />
-              }
-            >
-              {(mount) => (
-                <Portal mount={mount()}>
+            <Show when={touch()}>
+              <Show
+                when={!phone() && dock()}
+                fallback={
                   <ComposerEditorTouchBar
                     controller={props.controller}
+                    phoneDelivery={phoneDelivery()}
                     modelControl={props.modelControl}
                     onVoice={openVoice}
-                    docked
                   />
-                </Portal>
-              )}
+                }
+              >
+                {(mount) => (
+                  <Portal mount={mount()}>
+                    <ComposerEditorTouchBar
+                      controller={props.controller}
+                      modelControl={props.modelControl}
+                      onVoice={openVoice}
+                      docked
+                    />
+                  </Portal>
+                )}
+              </Show>
             </Show>
           }
         >
@@ -1158,6 +1181,7 @@ function ComposerEditorAddMenu(props: {
   commandsLabel: string
   contextLabel: string
   shellLabel: string
+  hideShell?: boolean
   onAttach: () => void
   onCommands: () => void
   onContext: () => void
@@ -1203,9 +1227,11 @@ function ComposerEditorAddMenu(props: {
             <Menu.Item onSelect={props.onContext} shortcut="@">
               {props.contextLabel}
             </Menu.Item>
-            <Menu.Item onSelect={props.onShell} shortcut="!">
-              {props.shellLabel}
-            </Menu.Item>
+            <Show when={!props.hideShell}>
+              <Menu.Item onSelect={props.onShell} shortcut="!">
+                {props.shellLabel}
+              </Menu.Item>
+            </Show>
           </Menu.Content>
         </Menu.Portal>
       </Menu>

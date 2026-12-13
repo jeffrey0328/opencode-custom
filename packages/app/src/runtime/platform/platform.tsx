@@ -35,6 +35,7 @@ export type FatalRendererErrorLog = {
 
 type PlatformBase = {
   requestMicrophone?(): Promise<boolean>
+  transcribeVoice?(pcm: Uint8Array): Promise<string>
   setVoiceCallActive?(active: boolean): Promise<void>
   /** App version */
   version?: string

@@ -691,6 +691,9 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
       },
       variant: {
         configured,
+        last(item: ModelKey) {
+          return models.variant.last(item)
+        },
         current(item?: ModelKey) {
           const model = item ? models.find(item) : current()
           const same = !item || (current()?.provider.id === item.providerID && current()?.id === item.modelID)
@@ -709,13 +712,14 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
 
           return Object.keys(item.variants)
         },
-        set(value: string | undefined) {
+        set(value: string | undefined, last?: string) {
           batch(() => {
-            const model = current()
+            const item = current()
 
-            if (!model) return
-            choose({ providerID: model.provider.id, modelID: model.id }, durableVariantSelection(value))
-            models.variant.set({ providerID: model.provider.id, modelID: model.id }, value)
+            if (!item) return
+            const previous = value === "none" ? last ?? model.variant.current() : undefined
+            choose({ providerID: item.provider.id, modelID: item.id }, durableVariantSelection(value))
+            models.variant.set({ providerID: item.provider.id, modelID: item.id }, value, previous)
           })
         },
         cycle() {
@@ -789,5 +793,8 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
 
 type OptionalSelection = "trackSessionCommit" | "preview" | "standard" | "speed"
 
-export type ModelSelection = Omit<ReturnType<typeof useLocal>["model"], OptionalSelection> &
-  Partial<Pick<ReturnType<typeof useLocal>["model"], OptionalSelection>>
+export type ModelSelection = Omit<ReturnType<typeof useLocal>["model"], OptionalSelection | "variant"> &
+  Partial<Pick<ReturnType<typeof useLocal>["model"], OptionalSelection>> & {
+    variant: Omit<ReturnType<typeof useLocal>["model"]["variant"], "last"> &
+      Partial<Pick<ReturnType<typeof useLocal>["model"]["variant"], "last">>
+  }

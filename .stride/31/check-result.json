@@ -1,0 +1,82 @@
+{
+  "task_id": 491,
+  "cwd": "../../packages/app",
+  "summary": {
+    "all_checks_passed": true,
+    "passed_criteria": [
+      1726,
+      1727,
+      1728,
+      1742
+    ],
+    "failed_criteria": [],
+    "uncovered_criteria": [],
+    "unknown_criteria": []
+  },
+  "checks": [
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 77.6,
+      "output_tail": "[20/49] [components] › component-tests\\composer.spec.ts:632:1 › centers add menu shortcuts in a consistent column\n[21/49] [components] › component-tests\\composer.spec.ts:652:3 › select all stays inside the composer with empty-draft\n[22/49] [components] › component-tests\\composer.spec.ts:652:3 › select all stays inside the composer with multiline-draft\n[23/49] [components] › component-tests\\composer.spec.ts:652:3 › select all stays inside the composer with mixed-attachments\n[24/49] [components] › component-tests\\composer.spec.ts:686:3 › touch attachments › keeps attachment remove buttons visible without hover\n[25/49] [components] › component-tests\\composer.spec.ts:701:1 › renders a draft once and supports editing, caret restoration, and failure recovery\n[26/49] [components] › component-tests\\composer.spec.ts:736:1 › shows thinking on composer hover or when a non-default variant is selected\n[27/49] [components] › component-tests\\composer.spec.ts:781:1 › keeps default thinking accessible by keyboard without composer hover\n[28/49] [components] › component-tests\\composer.spec.ts:830:5 › mobile variant drawer › closes and restores focus when dismissed before it starts opening\n[29/49] [components] › component-tests\\composer.spec.ts:830:5 › mobile variant drawer › closes and restores focus when dismissed as it starts opening\n[30/49] [components] › component-tests\\model-picker.spec.ts:3:1 › a provider's long model list starts at the top when reopened\n[31/49] [components] › component-tests\\model-picker.spec.ts:25:1 › saved favorites and recent models stay in their providers and the flyout offers available levels\n[32/49] [components] › component-tests\\model-picker.spec.ts:45:1 › global search finds models across providers and omits the flyout for a model without levels\n[33/49] [components] › component-tests\\session-question-dock.spec.ts:8:1 › answer cards allow text selection without changing answers\n[34/49] [components] › component-tests\\session-question-dock.spec.ts:66:1 › question text links URLs\n[35/49] [components] › component-tests\\session-question-dock.spec.ts:76:1 › MCP elicitation message and field descriptions link URLs\n[36/49] [components] › component-tests\\session-question-dock.spec.ts:84:1 › uses the original question cards when the New question UI is off and submits selected and custom answers\n[37/49] [components] › component-tests\\session-question-dock.spec.ts:139:1 › keeps classic long answer lists inside the panel and scrolls them\n[38/49] [components] › component-tests\\session-question-dock.spec.ts:164:1 › classic arrow keys land in the custom answer's field and Up from its start leaves it\n[39/49] [components] › component-tests\\session-question-dock.spec.ts:205:3 › on a 393x852 mobile viewport › keeps navigation visible and scrolls long prompts and 12 options\n[40/49] [components] › component-tests\\session-question-dock.spec.ts:274:1 › minimizes and restores classic questions immediately for reduced motion and keyboard actions\n[41/49] [components] › component-tests\\session-question-dock.spec.ts:324:3 › New question UI › moves through the answers in the list and types in the field\n[42/49] [components] › component-tests\\session-question-dock.spec.ts:371:3 › New question UI › picks with numbers in the list and types anything else into the field\n[43/49] [components] › component-tests\\session-question-dock.spec.ts:405:3 › New question UI › sends the typed answer, not the answer under the pointer, from the field\n[44/49] [components] › component-tests\\session-question-dock.spec.ts:427:3 › New question UI › keeps the typed answer when Ctrl+Enter comes from the Next button while hovering a preset\n[45/49] [components] › component-tests\\session-question-dock.spec.ts:448:3 › New question UI › returns Up from the first line of a typed answer to the answers\n[46/49] [components] › component-tests\\session-question-dock.spec.ts:462:3 › New question UI › keeps a typed answer when another is picked and unchecks it from the keyboard\n[47/49] [components] › component-tests\\session-question-dock.spec.ts:495:3 › New question UI › checks required and fixed answers before moving on and sending\n[48/49] [components] › component-tests\\session-question-dock.spec.ts:538:3 › New question UI › ignores Cmd/Ctrl+Enter that sends a chat draft as a question arrives\n[49/49] [components] › component-tests\\session-question-dock.spec.ts:553:3 › New question UI › leaves the field with Escape, then dismisses and gives focus back to the chat draft\n  49 passed (1.3m)\n\n$ playwright test --config playwright.components.config.ts composer.spec.ts model-picker.spec.ts session-question-dock.spec.ts \"--workers=1\"\n(node:42588) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.\n(Use `node --trace-deprecation ...` to show where the warning was created)\n[WebServer] $ vite --port 6006 --port \"6223\" --strictPort\n[WebServer] (node:25304) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.\n[WebServer] (Use `node --trace-deprecation ...` to show where the warning was created)\n(node:43828) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.\n(Use `node --trace-deprecation ...` to show where the warning was created)",
+      "name": "桌面输入、模型选择、思考强度和问题交互",
+      "type": "command",
+      "criteria": [
+        1726,
+        1727,
+        1728
+      ]
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 15.0,
+      "output_tail": "\n\n\nRunning 1 test using 1 worker\n\n\n[1/1] [chromium] › e2e\\regression\\timeline-stream.spec.ts:1942:1 › quotes plain timeline text into the composer, with or without a comment\n\n\n  1 passed (14.4s)\n\n$ playwright test regression/timeline-stream.spec.ts -g \"quotes plain timeline\" \"--workers=1\"\n(node:42464) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.\n(Use `node --trace-deprecation ...` to show where the warning was created)\n[WebServer] $ vite --host \"127.0.0.1\" --port \"4373\" --strictPort\n[WebServer] (!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:\n[WebServer]   - import \"./vite.icons\" without a file extension (vite.config.ts:5:23). Add the file extension\n[WebServer]   - import \"./vite.pwa\" without a file extension (vite.config.ts:6:31). Add the file extension\n[WebServer]   - import \"./src/phone-hub/paths\" without a file extension (vite.icons.ts:4:27). Add the file extension\n[WebServer] Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.\n(node:41180) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.\n(Use `node --trace-deprecation ...` to show where the warning was created)\n[WebServer] 15:51:29 [vite] (client) [console.warn] computations created outside a `createRoot` or `render` will never be disposed\n[WebServer] 15:51:29 [vite] (client) [console.warn] computations created outside a `createRoot` or `render` will never be disposed",
+      "name": "选段引用和评论",
+      "type": "command",
+      "criteria": [
+        1726
+      ]
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 0.3,
+      "output_tail": "bun test v1.4.4 (38afee6c8)\n\n\n 118 pass\n 0 fail\n 339 expect() calls\nRan 118 tests across 10 files. [246.00ms]",
+      "name": "问题和权限请求的提交、禁止重复和恢复",
+      "type": "command",
+      "criteria": [
+        1727,
+        1728
+      ]
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 82.3,
+      "output_tail": "[WebServer] 15:52:22 [vite] (client) [console.error] [destroyed-layer-target] Cannot register a keymap layer for a destroyed keymap target\n[WebServer] 15:52:22 [vite] (client) [console.error] [destroyed-layer-target] Cannot register a keymap layer for a destroyed keymap target\n[WebServer] 15:52:22 [vite] (client) [console.error] [destroyed-layer-target] Cannot register a keymap layer for a destroyed keymap target\n[WebServer] 15:52:23 [vite] (client) [console.warn] computations created outside a `createRoot` or `render` will never be disposed\n[WebServer] 15:52:23 [vite] (client) [console.warn] computations created outside a `createRoot` or `render` will never be disposed\n[WebServer] 15:52:24 [vite] (client) [console.error] [destroyed-layer-target] Cannot register a keymap layer for a destroyed keymap target\n[WebServer] 15:52:25 [vite] (client) [console.warn] computations created outside a `createRoot` or `render` will never be disposed\n[WebServer] 15:52:25 [vite] (client) [console.warn] computations created outside a `createRoot` or `render` will never be disposed\n[WebServer] 15:52:29 [vite] (client) [console.warn] computations created outside a `createRoot` or `render` will never be disposed\n[WebServer] 15:52:29 [vite] (client) [console.warn] computations created outside a `createRoot` or `render` will never be disposed\n[WebServer] 15:52:31 [vite] (client) [console.warn] computations created outside a `createRoot` or `render` will never be disposed\n[WebServer] 15:52:31 [vite] (client) [console.warn] computations created outside a `createRoot` or `render` will never be disposed\n[WebServer] 15:52:35 [vite] (client) [console.warn] computations created outside a `createRoot` or `render` will never be disposed\n[WebServer] 15:52:35 [vite] (client) [console.warn] computations created outside a `createRoot` or `render` will never be disposed\n[WebServer] 15:52:38 [vite] (client) [console.warn] computations created outside a `createRoot` or `render` will never be disposed\n[WebServer] 15:52:38 [vite] (client) [console.warn] computations created outside a `createRoot` or `render` will never be disposed\n[WebServer] 15:52:39 [vite] (client) [console.warn] computations created outside a `createRoot` or `render` will never be disposed\n[WebServer] 15:52:39 [vite] (client) [console.warn] computations created outside a `createRoot` or `render` will never be disposed\n[WebServer] 15:52:39 [vite] (client) [console.warn] computations created outside a `createRoot` or `render` will never be disposed\n[WebServer] 15:52:39 [vite] (client) [console.warn] computations created outside a `createRoot` or `render` will never be disposed\n[WebServer] 15:52:39 [vite] (client) [console.warn] computations created outside a `createRoot` or `render` will never be disposed\n[WebServer] 15:52:39 [vite] (client) [console.warn] computations created outside a `createRoot` or `render` will never be disposed\n[WebServer] 15:52:39 [vite] (client) [console.warn] computations created outside a `createRoot` or `render` will never be disposed\n[WebServer] 15:52:39 [vite] (client) [console.warn] computations created outside a `createRoot` or `render` will never be disposed\n[WebServer] 15:52:41 [vite] (client) [console.warn] computations created outside a `createRoot` or `render` will never be disposed\n[WebServer] 15:52:41 [vite] (client) [console.warn] computations created outside a `createRoot` or `render` will never be disposed\n[WebServer] 15:52:45 [vite] (client) [console.warn] computations created outside a `createRoot` or `render` will never be disposed\n[WebServer] 15:52:45 [vite] (client) [console.warn] computations created outside a `createRoot` or `render` will never be disposed\n[WebServer] 15:52:47 [vite] (client) [console.warn] computations created outside a `createRoot` or `render` will never be disposed\n[WebServer] 15:52:47 [vite] (client) [console.warn] computations created outside a `createRoot` or `render` will never be disposed\n[WebServer] 15:52:49 [vite] (client) [console.warn] computations created outside a `createRoot` or `render` will never be disposed\n[WebServer] 15:52:49 [vite] (client) [console.warn] computations created outside a `createRoot` or `render` will never be disposed\n[WebServer] 15:52:50 [vite] (client) [console.error] ClientError: Transport: SSE connection disconnected\n[WebServer]     at [Symbol.asyncIterator] (<local-test-server>/@fs/<workspace>/packages/client/src/promise/generated/client.ts:76:12)\n[WebServer]     at async run (<local-test-server>/@fs/<workspace>/packages/client/src/shared-events.ts:19:18)\n[WebServer] 15:52:52 [vite] (client) [console.error] ClientError: Transport: SSE connection disconnected\n[WebServer]     at [Symbol.asyncIterator] (<local-test-server>/@fs/<workspace>/packages/client/src/promise/generated/client.ts:76:12)\n[WebServer]     at async run (<local-test-server>/@fs/<workspace>/packages/client/src/shared-events.ts:19:18)\n[WebServer] 15:52:57 [vite] (client) [console.warn] computations created outside a `createRoot` or `render` will never be disposed\n[WebServer] 15:52:57 [vite] (client) [console.warn] computations created outside a `createRoot` or `render` will never be disposed",
+      "name": "同一对话的问题与权限同时待处理，两种处理顺序互不干扰",
+      "type": "command",
+      "criteria": [
+        1728,
+        1742
+      ]
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "name": "真实对话和卡片录像",
+      "type": "file_exists",
+      "criteria": [
+        1726,
+        1727,
+        1728,
+        1742
+      ]
+    }
+  ]
+}

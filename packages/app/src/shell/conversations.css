@@ -50,6 +50,39 @@
   [data-slot="new-session-composer"] [data-component="composer-editor"] {
     min-height: 80px;
   }
+
+  [data-slot="session-location-trigger"] > [data-component="project-avatar-v2"] {
+    display: none;
+  }
+
+  [data-component="user-message"] [data-slot="user-message-text"] {
+    padding: 0.75em 1.125em;
+    border-radius: 1.25em;
+    border-start-end-radius: calc(1.25em - 0.375em * var(--user-run-top, 0));
+    border-end-end-radius: calc(1.25em - 0.375em * var(--user-run-bottom, 0));
+  }
+
+  [data-component="text-part"] {
+    position: relative;
+    font-size: var(--font-size-base);
+    padding-inline-start: 2.25em;
+  }
+
+  [data-slot="text-part-mark"] {
+    position: absolute;
+    inset-inline-start: 0;
+    top: 0;
+    width: 1.5em;
+    height: 1.5em;
+    user-select: none;
+    pointer-events: none;
+
+    svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+  }
 }
 
 .conversation-sidebar {
@@ -224,6 +257,10 @@
 }
 
 [data-color-scheme="dark"] .desktop-draft .brand-lockup svg {
+  filter: invert(1);
+}
+
+[data-color-scheme="dark"] [data-conversations] [data-slot="text-part-mark"] svg {
   filter: invert(1);
 }
 

@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test"
 import { NO_PROVIDER, SERVER, T0, expectPath, holdRoute, pageMessagesFrom, provider, sessionHref } from "../utils/app"
-import { mockDictation } from "../utils/dictation"
+import { dictationDirectory, mockDictation, setupDesktopDictation } from "../utils/dictation"
 import { mockWorkspace, openDraft, openSession } from "../utils/workspace"
 import { mockPluginsActivating, type MockServerConfig } from "../utils/mock-server"
 
@@ -1921,4 +1921,89 @@ test("pastes into the composer from the session view but not into other inputs",
   await expect(page.locator("#elsewhere")).toHaveValue("pasted from the timeline")
   await expect(page.locator("#elsewhere")).toBeFocused()
   await expect.poll(() => editor.innerText()).toBe("pasted from the timeline")
+})
+
+test("inserts local dictation into the draft and sends only when requested", async ({ page }) => {
+  const { editor, voice, tracks, prompts } = await setupDesktopDictation(page, "success")
+  await editor.fill("Existing text ")
+  await page.locator('[data-action="composer-voice"]').click()
+  await expect(voice.getByRole("button", { name: "Finish recognition" })).toBeEnabled()
+  await expect.poll(tracks).toEqual(["live"])
+  await expect(page.locator('[data-action="composer-submit"]')).toBeDisabled()
+  await editor.press("Enter")
+  expect(prompts).toEqual([])
+  await voice.getByRole("button", { name: "Finish recognition" }).click()
+  await expect(editor).toHaveText("Existing text Recognized speech")
+  await expect.poll(tracks).toEqual(["ended"])
+  const recordings = page.getByLabel("Dictation recordings")
+  await expect.poll(async () => JSON.parse((await recordings.textContent()) ?? "[]")[0]).toBeGreaterThan(0)
+  expect(prompts).toEqual([])
+  await page.locator('[data-action="composer-submit"]').click()
+  await expect.poll(() => prompts.length).toBe(1)
+  expect(prompts[0]).toMatchObject({ text: "Existing text Recognized speech" })
+})
+
+test("cancel and local recognition failure preserve the draft and release audio", async ({ page }) => {
+  const { editor, voice, tracks, prompts } = await setupDesktopDictation(page, "failure")
+  await editor.fill("Keep my draft")
+  await page.locator('[data-action="composer-voice"]').click()
+  await expect(voice.getByRole("button", { name: "Finish recognition" })).toBeEnabled()
+  await voice.getByRole("button", { name: "Cancel" }).click()
+  await expect.poll(tracks).toEqual(["ended"])
+  await expect(editor).toHaveText("Keep my draft")
+  await expect(page.getByLabel("Dictation recordings")).toHaveText("[]")
+  await page.locator('[data-action="composer-voice"]').click()
+  await expect(voice.getByRole("button", { name: "Finish recognition" })).toBeEnabled()
+  await voice.getByRole("button", { name: "Finish recognition" }).click()
+  await expect(voice.getByText("Voice recognition stopped unexpectedly. Try again.")).toBeVisible()
+  await expect.poll(tracks).toEqual(["ended", "ended"])
+  await expect(editor).toHaveText("Keep my draft")
+  expect(prompts).toEqual([])
+})
+
+test("a new question stops recording without losing the draft", async ({ page }) => {
+  const { editor, voice, tracks, prompts, transport } = await setupDesktopDictation(page, "success")
+  await editor.fill("Keep this draft")
+  await page.locator('[data-action="composer-voice"]').click()
+  await expect(voice.getByRole("button", { name: "Finish recognition" })).toBeEnabled()
+  await transport.send({
+    id: "evt_dictation_form",
+    created: 1700000001000,
+    type: "form.created",
+    location: { directory: dictationDirectory },
+    data: {
+      form: {
+        id: "frm_dictation",
+        sessionID: "ses_desktop_dictation",
+        title: "Questions",
+        metadata: { kind: "question" },
+        fields: [{ key: "q0", type: "string", title: "Continue?", options: [{ value: "yes", label: "Yes" }], custom: true }],
+      },
+    },
+  })
+  await expect(page.locator('[data-component="dock-prompt"][data-kind="question"]')).toBeVisible()
+  await expect.poll(tracks).toEqual(["ended"])
+  await expect(voice).toHaveCount(0)
+  await expect(editor).toHaveText("Keep this draft")
+  await expect(page.getByLabel("Dictation recordings")).toHaveText("[]")
+  expect(prompts).toEqual([])
+})
+
+test("local dictation hides alternate delivery while recording and reports a local timeout", async ({ page }) => {
+  const { editor, voice, tracks, prompts } = await setupDesktopDictation(page, "pending", true)
+  await page.clock.install()
+  await editor.fill("Keep this draft")
+  await expect(page.locator('[data-action="composer-alternate-delivery"]')).toBeVisible()
+  await page.locator('[data-action="composer-voice"]').click()
+  await expect(voice.getByRole("button", { name: "Finish recognition" })).toBeEnabled()
+  await expect(page.locator('[data-action="composer-alternate-delivery"]')).toHaveCount(0)
+  await editor.press("Control+Enter")
+  expect(prompts).toEqual([])
+  await voice.getByRole("button", { name: "Finish recognition" }).click()
+  await expect(page.getByLabel("Dictation recordings")).not.toHaveText("[]")
+  await expect.poll(tracks).toEqual(["ended"])
+  await page.clock.fastForward(50_001)
+  await expect(voice.getByText("Voice recognition stopped unexpectedly. Try again.")).toBeVisible()
+  await expect(editor).toHaveText("Keep this draft")
+  expect(prompts).toEqual([])
 })
