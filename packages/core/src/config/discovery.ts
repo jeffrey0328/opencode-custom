@@ -57,7 +57,7 @@ export function stripPreferenceMetadata(json: string) {
   return JSON.stringify(Object.fromEntries(Object.entries(parsed).filter(([key]) => !preferenceMetadata.has(key))))
 }
 
-/** The project's personal config dir under the global config dir, layered above the repo's own `.opencode` dirs. */
+/** The project's personal config dir under the global config dir, layered above the repo's own `.blackbean` and `.opencode` dirs. */
 export const overlay = Effect.fn("ConfigDiscovery.overlay")(function* (options?: Options) {
   const fs = yield* FSUtil.Service
   const global = yield* Global.Service
@@ -66,6 +66,8 @@ export const overlay = Effect.fn("ConfigDiscovery.overlay")(function* (options?:
   const directory = AbsolutePath.make(path.join(global.config, "project", location.project.id))
   return { path: directory, present: yield* fs.isDir(directory) }
 })
+
+const projectNames = [".blackbean", ".opencode"]
 
 export const discover = Effect.fn("ConfigDiscovery.discover")(function* (options?: Options) {
   const fs = yield* FSUtil.Service
@@ -77,11 +79,16 @@ export const discover = Effect.fn("ConfigDiscovery.discover")(function* (options
     return systemDirectory()
   })()
   const globalDirectory = AbsolutePath.make(global.config)
+  // Never rediscover the default global directory as project config, even with a custom root.
+  const defaultGlobal = AbsolutePath.make(path.join(global.home, ".blackbean"))
   const globalAgentsDirectory = AbsolutePath.make(path.join(global.home, ".agents"))
   const globalClaudeDirectory = AbsolutePath.make(path.join(global.home, ".claude"))
+  // `.agent` is a project-only skills root; a home-level one must not act as a global.
+  const homeAgentDirectory = AbsolutePath.make(path.join(global.home, ".agent"))
   const configDirectories = [...(system ? [system] : []), globalDirectory]
+  const protectedDirs = [...new Set([...configDirectories, defaultGlobal, homeAgentDirectory])]
   const globalRoots = yield* Effect.forEach(
-    [...configDirectories, globalClaudeDirectory, globalAgentsDirectory],
+    [...protectedDirs, globalClaudeDirectory, globalAgentsDirectory],
     (item) => fs.resolve(item),
     { concurrency: "unbounded" },
   )
@@ -94,7 +101,8 @@ export const discover = Effect.fn("ConfigDiscovery.discover")(function* (options
       : globalRoots.slice(0, configDirectories.length).includes(current)
         ? [location.directory]
         : yield* fs.up({ targets: ["."], start: location.directory }).pipe(Effect.orDie)
-  const candidates = [".claude", ".agents", ".opencode", ...names.toReversed()]
+  // `.agent` is skills-only; `.blackbean` outranks `.opencode` in the same directory.
+  const candidates = [".claude", ".agent", ".agents", ...projectNames, ...names.toReversed()]
   const discovered = yield* Effect.forEach(
     directories,
     (directory) =>
@@ -129,7 +137,7 @@ export const discover = Effect.fn("ConfigDiscovery.discover")(function* (options
 
   const globalEnabled = options?.global !== false
   const globalFiles = yield* Effect.forEach(
-    configDirectories.flatMap((directory) => names.map((name) => path.join(directory, name))),
+    protectedDirs.flatMap((directory) => names.map((name) => path.join(directory, name))),
     (file) => fs.resolve(file),
     { concurrency: "unbounded" },
   )
@@ -155,9 +163,9 @@ export const discover = Effect.fn("ConfigDiscovery.discover")(function* (options
     preferences,
     global: globalEnabled ? globalDirectory : undefined,
     explicit: options?.file ? AbsolutePath.make(path.resolve(options.file)) : undefined,
-    direct: visible.filter((item) => ![".agents", ".claude", ".opencode"].includes(path.basename(item))).toReversed(),
+    direct: visible.filter((item) => names.includes(path.basename(item))).toReversed(),
     project: yield* Effect.forEach(
-      visibleEntries.filter((entry) => path.basename(entry.item) === ".opencode").toReversed(),
+      visibleEntries.filter((entry) => projectNames.includes(path.basename(entry.item))).toReversed(),
       (entry) =>
         entry.missing
           ? Effect.succeed({ path: entry.item, present: false })
@@ -176,7 +184,9 @@ export const discover = Effect.fn("ConfigDiscovery.discover")(function* (options
     agents: [
       ...new Set([
         ...(globalEnabled ? [globalAgentsDirectory] : []),
-        ...visible.filter((item) => path.basename(item) === ".agents").toReversed(),
+        ...visible
+          .filter((item) => path.basename(item) === ".agent" || path.basename(item) === ".agents")
+          .toReversed(),
       ]),
     ],
   } satisfies Sources

@@ -1,6 +1,6 @@
 import { EOL } from "node:os"
 import path from "node:path"
-import { readFile, stat, writeFile } from "node:fs/promises"
+import { mkdir, readFile, stat, writeFile } from "node:fs/promises"
 import { Effect, Option } from "effect"
 import { applyEdits, modify } from "jsonc-parser"
 import { Global } from "@opencode/util/global"
@@ -31,19 +31,35 @@ export default Runtime.handler(
       : { type: "local" as const, command, ...(environment ? { environment } : {}) }
 
     const global = yield* Global.Service
-    const configPath = yield* Effect.promise(() => resolveConfigPath(input.global ? global.config : process.cwd()))
+    const configPath = yield* Effect.promise(() =>
+      resolveConfigPath(input.global ? global.config : process.cwd(), { project: !input.global }),
+    )
     yield* Effect.promise(() => write(configPath, input.name, server))
     process.stdout.write(`MCP server "${input.name}" added to ${configPath}` + EOL)
   }),
 )
 
-export async function resolveConfigPath(directory: string) {
-  const candidates = [
-    path.join(directory, "opencode.json"),
-    path.join(directory, "opencode.jsonc"),
-    path.join(directory, ".opencode", "opencode.json"),
-    path.join(directory, ".opencode", "opencode.jsonc"),
-  ]
+/**
+ * The project writes into `.blackbean` first and falls back to its legacy locations. The global config directory
+ * is already the root config, so it never nests another `.blackbean` inside itself.
+ */
+export async function resolveConfigPath(directory: string, options?: { project?: boolean }) {
+  const project = options?.project ?? false
+  const candidates = project
+    ? [
+        path.join(directory, ".blackbean", "opencode.json"),
+        path.join(directory, ".blackbean", "opencode.jsonc"),
+        path.join(directory, "opencode.json"),
+        path.join(directory, "opencode.jsonc"),
+        path.join(directory, ".opencode", "opencode.json"),
+        path.join(directory, ".opencode", "opencode.jsonc"),
+      ]
+    : [
+        path.join(directory, "opencode.json"),
+        path.join(directory, "opencode.jsonc"),
+        path.join(directory, ".opencode", "opencode.json"),
+        path.join(directory, ".opencode", "opencode.jsonc"),
+      ]
   for (const candidate of candidates) {
     if (
       await stat(candidate).then(
@@ -64,5 +80,6 @@ async function write(configPath: string, name: string, server: unknown) {
   const edits = modify(text, ["mcp", "servers", name], server, {
     formattingOptions: { tabSize: 2, insertSpaces: true },
   })
+  await mkdir(path.dirname(configPath), { recursive: true })
   await writeFile(configPath, applyEdits(text, edits))
 }

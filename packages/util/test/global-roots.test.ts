@@ -38,7 +38,7 @@ describe("global roots", () => {
     ).toEqual({
       data: path.join(home, ".local", "share", "opencode"),
       cache: path.join(home, ".cache", "opencode"),
-      config: path.join(home, ".config", "opencode"),
+      config: path.join(home, ".blackbean"),
       state: path.join(home, ".local", "state", "opencode"),
       tmp: path.join(os.tmpdir(), "opencode"),
     })

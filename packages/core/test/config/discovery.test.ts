@@ -147,4 +147,38 @@ describe("ConfigDiscovery.discover", () => {
       ),
     ),
   )
+
+  it.live("discovers project .blackbean above .opencode and keeps .agent skills-only", () =>
+    Effect.acquireDisposable(Effect.promise(() => tmpdir())).pipe(
+      Effect.flatMap((tmp) =>
+        Effect.gen(function* () {
+          const root = yield* Effect.promise(() => fs.realpath(tmp.path))
+          const project = path.join(root, "project")
+          yield* Effect.promise(async () => {
+            for (const name of [".opencode", ".blackbean", ".agent", ".agents", ".claude"]) {
+              await fs.mkdir(path.join(project, name), { recursive: true })
+            }
+          })
+
+          const sources = yield* discoverWith(root, project, project)
+          const local = (items: readonly string[]) => items.filter((item) => inFixture(project, item))
+
+          expect(
+            sources.project
+              .filter((entry) => inFixture(project, entry.path))
+              .map((entry) => [path.basename(entry.path), entry.present]),
+          ).toEqual([
+            [".opencode", true],
+            [".blackbean", true],
+          ])
+          expect(local(sources.agents).map((item) => path.basename(item))).toEqual([".agents", ".agent"])
+          expect(local(sources.claude).map((item) => path.basename(item))).toEqual([".claude"])
+          expect(local(sources.direct).map((item) => path.basename(item))).toEqual([
+            "opencode.json",
+            "opencode.jsonc",
+          ])
+        }),
+      ),
+    ),
+  )
 })

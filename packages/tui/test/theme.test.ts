@@ -148,3 +148,30 @@ test("theme directories include global config before project directories", async
     project: { source: "project" },
   })
 })
+
+test("project .blackbean themes override .opencode themes in the same directory", async () => {
+  await using tmp = await tmpdir()
+  const global = path.join(tmp.path, "global")
+  const project = path.join(tmp.path, "repo")
+  await mkdir(path.join(global, "themes"), { recursive: true })
+  await mkdir(path.join(project, ".opencode", "themes"), { recursive: true })
+  await mkdir(path.join(project, ".blackbean", "themes"), { recursive: true })
+  await writeFile(path.join(project, ".opencode", "themes", "custom.json"), JSON.stringify({ source: "legacy" }))
+  await writeFile(path.join(project, ".blackbean", "themes", "custom.json"), JSON.stringify({ source: "blackbean" }))
+
+  await expect(discoverThemes(configDirectories(global, project))).resolves.toMatchObject({
+    custom: { source: "blackbean" },
+  })
+})
+
+test("the global config directory is not discovered again as a project directory", async () => {
+  await using tmp = await tmpdir()
+  const global = path.join(tmp.path, ".blackbean")
+  await mkdir(global, { recursive: true })
+
+  const directories = configDirectories(global, tmp.path)
+  const inside = directories.filter((directory) => path.resolve(directory).startsWith(path.resolve(tmp.path) + path.sep))
+
+  expect(directories[0]).toBe(global)
+  expect(inside).toEqual([global, path.join(tmp.path, ".opencode")])
+})

@@ -2888,7 +2888,7 @@ export type ConfigEntry =
         }
       }
     }
-  | { type: "directory"; path: AbsolutePath }
+  | { type: "directory"; path: AbsolutePath; experimental?: { global: boolean } }
 
 export type AutomationAction = AutomationActionPrompt | AutomationActionCode | AutomationActionShell
 

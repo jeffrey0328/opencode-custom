@@ -53,6 +53,12 @@ test("setup sessions run in the global configuration's directory, never an ances
   ]
 
   expect(globalConfigDirectory(entries, "/work/acme")).toBe("/home/kit/.config/opencode")
+  const bean = { type: "directory" as const, path: "D:\\Profiles\\kit\\.blackbean" }
+  const local = { type: "directory" as const, path: "D:\\work\\.blackbean" }
+  const cwd = "D:\\work\\acme"
+
+  expect(globalConfigDirectory([{ ...bean, experimental: { global: true } }, local], cwd)).toBe(bean.path)
+  expect(globalConfigDirectory([local], cwd)).toBe(cwd)
   // With global configuration off, the ancestor's directory is still not taken for the global one.
   expect(
     globalConfigDirectory(
