@@ -13,6 +13,8 @@ import { useLanguage } from "@/runtime/i18n/language"
 import type { LocalProject } from "@/shell/state/layout"
 import { type ServerConnection, useServers } from "@/runtime/server/registry"
 import { useSettingsServers } from "@/settings/servers/inventory"
+import { useSettingsSurface } from "@/settings/surface"
+import { useData } from "@/runtime/server/current"
 import { useServerCtx } from "@/runtime/server/runtime"
 import { projectSettingsKey, useSettings } from "@/settings/model"
 import { ProjectIcon } from "@/shell/layout/project-icon"
@@ -32,6 +34,9 @@ export const SettingsProjectGeneral: Component<{
   const model = createEditProjectModel(props)
   const servers = useSettingsServers()
   const registry = useServers()
+  const surface = useSettingsSurface()
+  const data = useData()
+  const branch = () => data.location.vcs.info({ directory: props.project.worktree })?.branch.current
 
   return (
     <>
@@ -86,6 +91,17 @@ export const SettingsProjectGeneral: Component<{
             </div>
           </SettingsRow>
 
+          <Show when={surface.desktop()}>
+            <SettingsRow title={language.t("settings.desktop.projectDevice")} description="">
+              {registry.current(props.server) ? language.t("titlebar.mobile.device.local") : registry.label(props.server)}
+            </SettingsRow>
+            <Show when={branch()}>
+              <SettingsRow title={language.t("settings.desktop.projectBranch")} description="">
+                <bdi>{branch()}</bdi>
+              </SettingsRow>
+            </Show>
+          </Show>
+          <Show when={!surface.desktop()}>
           <SettingsRow
             title={language.t("dialog.project.edit.icon")}
             description={language.t("project.settings.icon.description")}
@@ -191,6 +207,7 @@ export const SettingsProjectGeneral: Component<{
               <span>{inlineVariables(language.t("project.settings.worktree.startup.hint.new"))}</span>
             </div>
           </div>
+          </Show>
         </SettingsList>
       </div>
     </>

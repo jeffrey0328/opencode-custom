@@ -1,0 +1,35 @@
+from urllib.parse import urlencode
+from playwright.sync_api import sync_playwright, expect
+import os
+import sys
+sys.stdout.reconfigure(encoding="utf-8")
+
+server = "http://127.0.0.1:" + os.environ.get("BEAN33_PORT", "4396")
+with sync_playwright() as p:
+    browser = p.chromium.launch(channel="msedge")
+    page = browser.new_page(viewport={"width": 1286, "height": 852})
+    page.on("request", lambda request: print("REQUEST", request.url) if "/api/session" in request.url else None)
+    page.goto(server + "/e2e/utils/windows-menu.html?" + urlencode({"server": server}))
+    expect(page.get_by_text("黑豆", exact=True)).to_be_visible(timeout=30000)
+    print("HOME", page.locator("body").aria_snapshot())
+    page.get_by_role("button", name="更多", exact=True).click()
+    page.get_by_role("menuitem", name="设置").click()
+    settings = page.get_by_test_id("settings-screen")
+    expect(settings).to_be_visible()
+    print("SETTINGS", settings.aria_snapshot())
+    print("POWER HTML", settings.get_by_role("button", name="PowerShell").evaluate("(e) => e.outerHTML"))
+    settings.get_by_role("button", name="即时发送", exact=True).click()
+    print("CHOICE", page.locator("body").aria_snapshot())
+    page.get_by_role("option", name="即时发送").click()
+    settings.get_by_role("tab", name="提供商与模型").click()
+    print("PROVIDERS", settings.aria_snapshot())
+    settings.get_by_role("button", name="Anthropic", exact=False).click()
+    print("DETAIL", settings.aria_snapshot())
+    settings.get_by_role("button", name="全部提供商").click()
+    settings.get_by_role("button", name="添加提供商").click()
+    print("ADD", settings.aria_snapshot())
+    settings.get_by_role("button", name="自定义", exact=True).click()
+    print("CUSTOM", settings.aria_snapshot())
+    settings.get_by_role("tab", name="浏览器").click()
+    print("BROWSER", settings.aria_snapshot())
+    browser.close()

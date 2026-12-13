@@ -1,0 +1,47 @@
+.settings-archives {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.settings-archives > p {
+  color: var(--v2-text-text-muted);
+}
+
+.settings-archives > input {
+  width: 100%;
+  min-height: 46px;
+  padding-inline: 14px;
+  border: 1px solid light-dark(#dedee1, var(--v2-border-border-base));
+  border-radius: 12px;
+  font-size: 15px;
+  background: light-dark(#f4f4f5, var(--v2-background-bg-layer-01));
+  color: var(--v2-text-text-base);
+}
+
+.settings-archives-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-block: 10px;
+  border-bottom: 1px solid var(--bean-border);
+}
+
+.settings-archives-name {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+
+.settings-archives-name small {
+  color: var(--v2-text-text-muted);
+}
+
+.settings-archives-empty {
+  padding-block: 24px;
+  text-align: center;
+  color: var(--v2-text-text-muted);
+}

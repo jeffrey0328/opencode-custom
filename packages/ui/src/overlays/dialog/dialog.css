@@ -184,6 +184,12 @@
     width: min(calc(100vw - 32px), 880px);
   }
 
+  &[data-size="x-large"][data-variant="settings"] [data-slot="dialog-container"] {
+    --dialog-height: min(730px, 92dvh);
+    width: min(928px, 100vw - 40px);
+    border-radius: 24px;
+  }
+
   &[data-fit] [data-slot="dialog-container"] {
     height: auto;
 

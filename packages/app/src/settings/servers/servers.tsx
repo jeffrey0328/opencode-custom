@@ -49,6 +49,7 @@ export const SettingsServerGeneral: Component<{ entry: SettingsServer; onAddServ
 
 /** Every server, each with its connection and terminal shell. */
 export const SettingsServerList: Component<{
+  title?: string
   servers: readonly SettingsServer[]
   /** The server whose shell row search results reveal. */
   selected?: string
@@ -60,7 +61,7 @@ export const SettingsServerList: Component<{
 
   return (
     <>
-      <SettingsServersHeader title={language.t("settings.tab.servers")} onAddServer={props.onAddServer} />
+      <SettingsServersHeader title={props.title ?? language.t("settings.tab.servers")} onAddServer={props.onAddServer} />
 
       <div class="settings-tab-body settings-tab-body--sectioned">
         <For each={props.servers}>
@@ -75,7 +76,7 @@ export const SettingsServerList: Component<{
                 <ServerConnectionRow
                   entry={entry}
                   onServerChange={props.onServerChange}
-                  shellMenu
+                  shellMenu={!props.title}
                   action={entry.key === props.selected ? undefined : `settings-shell:${entry.key}`}
                 />
               </SettingsList>

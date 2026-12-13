@@ -496,6 +496,10 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
       return ctx.t("settings.title")
     },
     get entries() {
+      if (builtinContext(ctx).conversationSidebar?.()) {
+        return [{ id: "settings-browser-links", title: ctx.t("settings.links.mode"), keywords: "links open system default browser" }]
+      }
+
       return [
         { id: "settings-browser-links", title: ctx.t("settings.links.title"), keywords: "links open system default browser opencode's browser web shift click" },
         {
@@ -525,7 +529,7 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
     // A search that lands on a row inside Advanced opens it; the page reads the entry being revealed.
     render: (input) => (
       <Suspense>
-        <SettingsView target={input.target} />
+        <SettingsView target={input.target} modern={builtinContext(ctx).conversationSidebar?.()} />
       </Suspense>
     ),
   })

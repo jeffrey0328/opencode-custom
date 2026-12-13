@@ -123,6 +123,7 @@ type Attached = {
   run: (id: string) => boolean
   notify: (plugin: string, options: NotifyOptions) => Promise<NotifyResult>
   font: Accessor<string>
+  conversationSidebar: Accessor<boolean>
   mode: Accessor<"light" | "dark">
   routing: Accessor<boolean>
   path: Accessor<string>
@@ -387,6 +388,7 @@ export function createHostApis() {
       platform: platform.platform,
       packaged: platform.plugins?.packaged ?? false,
     }),
+    conversationSidebar: () => () => current()?.conversationSidebar() ?? false,
     locale: () => ({
       locale: language.intl,
       direction: language.direction,
@@ -1333,6 +1335,7 @@ export function createPluginAttachment(apis: HostApis) {
     },
     command: (id) => void run(id),
     font: () => terminalFontFamily(settings.appearance.terminalFont()),
+    conversationSidebar: settings.appearance.conversationSidebar,
     routing: useIsRouting(),
     path: () => `${location.pathname}${location.search}`,
     keybind: command.keybindParts,

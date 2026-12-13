@@ -421,6 +421,8 @@ export interface BuiltinLocale extends Locale {
 
 /** The window context as the app's host builds it for every plugin, with the members only built-ins use. */
 export interface BuiltinContext extends Context {
+  /** Whether the window uses the conversation sidebar and its compact desktop settings. */
+  readonly conversationSidebar?: () => boolean
   /**
    * Provides a separate implementation to each consuming plugin instance. The host supplies its identity and lifetime.
    * @param token - A contract owned by this provider.

@@ -41,6 +41,35 @@ test("workspace menus open real pages independently and withdraw a disabled plug
   await expect(menu.getByRole("menuitem", { name: "Reports" })).toHaveCount(0)
 })
 
+test("page visibility controls both menus and the project summary", async ({ page }) => {
+  await page.evaluate(async (modules) => {
+    const { mountWorkspacePages } = await import(modules.fixture)
+    mountWorkspacePages()
+  }, modules)
+
+  const settings = page.getByTestId("page-settings")
+  const project = page.getByTestId("project-page-settings")
+  const toggle = settings.getByRole("switch", { name: "Reports" })
+  await expect(toggle).toBeChecked()
+  await expect(project).toContainText("Reports")
+  await toggle.focus()
+  await page.keyboard.press("Space")
+  await expect(toggle).not.toBeChecked()
+  await expect(project).not.toContainText("Reports")
+
+  for (const side of ["left-menu", "right-menu"]) {
+    await page.getByTestId(side).getByRole("button", { name: "Extensions" }).click()
+    await expect(page.getByRole("menu").getByRole("menuitem", { name: "Reports" })).toHaveCount(0)
+    await page.keyboard.press("Escape")
+  }
+
+  await toggle.focus()
+  await page.keyboard.press("Space")
+  await expect(project).toContainText("Reports")
+  await page.getByTestId("left-menu").getByRole("button", { name: "Extensions" }).click()
+  await expect(page.getByRole("menu").getByRole("menuitem", { name: "Reports" })).toBeVisible()
+})
+
 // A pill on a `page` item opens that plugin's page at an encoded route, and shows pressed while the page is open.
 test("a page opens at its encoded route, and its pill shows pressed while it is open", async ({ page }) => {
   const opened = await page.evaluate(async (modules) => {

@@ -4,6 +4,7 @@ import { useProviders } from "@/providers/catalog/providers"
 import { useGlobal } from "@/runtime/server/runtime"
 import { useServerSDK } from "@/runtime/server/client"
 import { ScopedKey } from "@/runtime/server/scope"
+import { useSettings } from "@/settings/model"
 
 type ModelKey = { providerID: string; modelID: string }
 
@@ -54,6 +55,7 @@ const createModelsController = (directory: Accessor<string | undefined>) => {
   const store = models.store
   const setStore = models.set
   const server = useServerSDK()
+  const settings = useSettings()
 
   const available = createMemo(() =>
     providers.connected().flatMap((p) =>
@@ -101,7 +103,13 @@ const createModelsController = (directory: Accessor<string | undefined>) => {
   const visibility = createMemo(() => {
     const map = new Map<string, Visibility>()
 
-    for (const item of store.user) map.set(`${item.providerID}:${item.modelID}`, item.visibility)
+    for (const item of store.user) {
+      if (item.scope === undefined) map.set(modelKey(item), item.visibility)
+    }
+
+    for (const item of store.user) {
+      if (item.scope === server.scope) map.set(modelKey(item), item.visibility)
+    }
 
     return map
   })
@@ -172,7 +180,9 @@ const createModelsController = (directory: Accessor<string | undefined>) => {
   }
 
   function update(model: ModelKey, state: Visibility) {
-    const index = store.user.findIndex((x) => x.modelID === model.modelID && x.providerID === model.providerID)
+    const index = store.user.findIndex(
+      (x) => x.scope === server.scope && x.modelID === model.modelID && x.providerID === model.providerID,
+    )
 
     if (index >= 0) {
       setStore("user", index, (current) => ({ ...current, visibility: state }))
@@ -180,7 +190,7 @@ const createModelsController = (directory: Accessor<string | undefined>) => {
       return
     }
 
-    setStore("user", store.user.length, { ...model, visibility: state })
+    setStore("user", store.user.length, { ...model, scope: server.scope, visibility: state })
   }
 
   const visible = (model: ModelKey) => {
@@ -198,7 +208,17 @@ const createModelsController = (directory: Accessor<string | undefined>) => {
   }
 
   const setVisibility = (model: ModelKey, state: boolean) => {
-    update(model, state ? "show" : "hide")
+    update(standard(model), state ? "show" : "hide")
+  }
+
+  // Only an explicit hide changes the selection. An old release or a temporarily missing catalog must not.
+  const resolveSelection = (selected: ModelKey | undefined) => {
+    if (!selected || !settings.appearance.conversationSidebar() || !find(selected)) return selected
+
+    if (visibility().get(modelKey(standard(selected))) !== "hide") return selected
+    const next = listed().find((item) => visible({ providerID: item.provider.id, modelID: item.id }))
+
+    return next && { providerID: next.provider.id, modelID: next.id }
   }
 
   const push = (model: ModelKey) => {
@@ -267,6 +287,7 @@ const createModelsController = (directory: Accessor<string | undefined>) => {
     standard,
     speed,
     visible,
+    resolveSelection,
     setVisibility,
     recent: {
       list: recent,

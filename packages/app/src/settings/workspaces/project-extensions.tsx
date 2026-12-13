@@ -156,7 +156,7 @@ const SharedSection: Component<{
   )
 }
 
-const ProjectLanguageServers: Component = () => {
+export const ProjectLanguageServers: Component = () => {
   const language = useLanguage()
   const server = useServerSDK()
   const location = useWorkspaceLocation()

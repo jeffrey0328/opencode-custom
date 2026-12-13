@@ -25,7 +25,7 @@ import {
   type Plugin,
   type ClosedPanelTab,
 } from "@opencode/plugin/gui"
-import { BuiltinPanel, BuiltinWorkspaceTool, onIdle, type BuiltinPanelTab } from "@opencode/plugin/gui/builtin"
+import { builtinContext, BuiltinPanel, BuiltinWorkspaceTool, onIdle, type BuiltinPanelTab } from "@opencode/plugin/gui/builtin"
 import { Changes, type ChangeKind } from "@opencode/plugin/gui/review"
 import type Review from "./index"
 import { ReviewDetails, type ReviewDetailsView } from "./contract"
@@ -371,14 +371,18 @@ const setup: Plugin.Setup<typeof Review> = (ctx) => {
       return ctx.t("settings.wrapLines.title")
     },
     get entries() {
+      if (builtinContext(ctx).conversationSidebar?.()) return []
+
       return [
         { id: "settings-mobile-diff-wrap", title: ctx.t("settings.wrapLines.title"), keywords: "diff wrap lines" },
       ]
     },
     render: () => (
-      <Suspense>
-        <WrapLinesRow />
-      </Suspense>
+      <Show when={!builtinContext(ctx).conversationSidebar?.()}>
+        <Suspense>
+          <WrapLinesRow />
+        </Suspense>
+      </Show>
     ),
   })
 

@@ -8,11 +8,13 @@ import { useCurrentRoute } from "@/shell/state/layout"
 import { usePluginHost } from "./host"
 import { createPluginPages, pluginPageKey } from "./pages"
 import { Contribution } from "./render"
+import { createPageVisibility } from "./page-visibility"
 
 export function createWorkspacePages() {
   const host = usePluginHost()
   const pages = createPluginPages()
   const route = useCurrentRoute()
+  const visibility = createPageVisibility()
 
   const available = createMemo(() => {
     const items = host.items(TitlebarItem)
@@ -25,7 +27,9 @@ export function createWorkspacePages() {
   })
 
   const list = createMemo(() =>
-    available().map((item) => ({ key: pluginPageKey(item.plugin, item.value.id), title: item.value.title })),
+    available()
+      .filter((item) => visibility.visible(pluginPageKey(item.plugin, item.value.id)))
+      .map((item) => ({ key: pluginPageKey(item.plugin, item.value.id), title: item.value.title })),
   )
 
   return {

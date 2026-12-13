@@ -34,7 +34,52 @@ import type { Job } from "./jobs-machine"
  * and stored data. Every action goes through the jobs machine, so one runs at a time and
  * each says how it ended beside the control that started it.
  */
-export default function BrowserSettings(props: { target?: string }) {
+export default function BrowserSettings(props: { target?: string; modern?: boolean; management?: boolean }) {
+  const ctx = usePlugin<typeof definition>()
+  const ui = ctx.ui
+  const preferences = ctx.stores.preferences
+
+  if (props.modern) {
+    return (
+      <ui.SettingsLayout title={ctx.t("settings.title")}>
+        <ui.SettingsSection>
+          <ui.SettingsRow id="settings-browser-links" title={ctx.t("settings.links.mode")}>
+            <ui.Select
+              label={ctx.t("settings.links.mode")}
+              options={[
+                { value: "builtin", label: ctx.t("settings.links.builtin") },
+                { value: "system", label: ctx.t("settings.links.system") },
+              ]}
+              value={preferences.value.links ? "builtin" : "system"}
+              onChange={(value) => preferences.update((draft) => { draft.links = value === "builtin" })}
+            />
+          </ui.SettingsRow>
+        </ui.SettingsSection>
+      </ui.SettingsLayout>
+    )
+  }
+
+  return <BrowserManagement target={props.target} management={props.management} />
+}
+
+export function BrowserManagementDialog() {
+  const ctx = usePlugin<typeof definition>()
+
+  return (
+    <Dialog fit size="normal" containerClass="!bg-v2-background-bg-base">
+      <DialogHeader>
+        <DialogTitleGroup title={ctx.t("settings.manage")} />
+      </DialogHeader>
+      <DialogBody class="min-h-0">
+        <div data-scrollable class="min-h-0 flex-1 overflow-y-auto px-4 [&_.settings-tab-header]:hidden">
+          <BrowserManagement management />
+        </div>
+      </DialogBody>
+    </Dialog>
+  )
+}
+
+function BrowserManagement(props: { target?: string; management?: boolean }) {
   const ctx = usePlugin<typeof definition>()
   const ui = ctx.ui
   const desktop = ctx.desktop
@@ -176,20 +221,22 @@ export default function BrowserSettings(props: { target?: string }) {
           </ui.Button>
         </ui.SettingsRow>
       </ui.SettingsSection>
-      <ui.SettingsSection>
-        <ui.SettingsRow
-          id="settings-browser-links"
-          title={ctx.t("settings.links.title")}
-          description={ctx.t("settings.links.description")}
-        >
-          <ui.Switch
-            label={ctx.t("settings.links.title")}
-            hideLabel
-            checked={preferences.value.links}
-            onChange={(links) => preferences.set({ ...preferences.value, links })}
-          />
-        </ui.SettingsRow>
-      </ui.SettingsSection>
+      <Show when={!props.management}>
+        <ui.SettingsSection>
+          <ui.SettingsRow
+            id="settings-browser-links"
+            title={ctx.t("settings.links.title")}
+            description={ctx.t("settings.links.description")}
+          >
+            <ui.Switch
+              label={ctx.t("settings.links.title")}
+              hideLabel
+              checked={preferences.value.links}
+              onChange={(links) => preferences.set({ ...preferences.value, links })}
+            />
+          </ui.SettingsRow>
+        </ui.SettingsSection>
+      </Show>
       {/* A section heading like the others, with no card, that is a button: the whole row opens and closes it. The
           chevron ends the line's text, as in the other disclosures: after the summary while closed, after the heading
           while open. A summary too long for the window is cut short, so the chevron never wraps or leaves its word. */}

@@ -1,0 +1,3 @@
+.bean-appearance [data-slot="settings-row-description"] {
+  display: none;
+}

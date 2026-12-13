@@ -5,25 +5,39 @@ import { Dialog, DialogFooter, DialogHeader, DialogTitleGroup } from "@opencode/
 import { Icon } from "@opencode/ui/icon"
 import { IconButton } from "@opencode/ui/icon-button"
 import { Menu } from "@opencode/ui/menu"
+import { Switch } from "@opencode/ui/switch"
 import { OpenCodeLogo } from "@/providers/opencode-logo"
 import { showToast } from "@/shell/notifications/toast"
 import { popularProviders, useProviders } from "@/providers/catalog/providers"
 import { consoleProviderGroup } from "@/providers/catalog/console"
 import { useIntegrations } from "@/providers/catalog/integrations"
-import { createEffect, createMemo, createSignal, on, onCleanup, untrack, type Component, For, type JSX, Show } from "solid-js"
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  on,
+  onCleanup,
+  untrack,
+  type Component,
+  For,
+  type JSX,
+  Show,
+} from "solid-js"
 import { useLanguage } from "@/runtime/i18n/language"
 import { useServerSDK } from "@/runtime/server/client"
+import { ServerProvider } from "@/runtime/server/current"
 import { formatServerError } from "@/runtime/server/errors"
 import { CONSOLE_INTEGRATION } from "@/providers/connect/dialog-machine"
 import { DialogConnectProvider, useProviderConnectController } from "@/providers/connect/dialog"
 import { ProviderModelIcon } from "@/providers/models/provider-group"
+import { useModels } from "@/providers/models/models"
 import { SettingsList } from "@/settings/list"
 import { createExtensionLoad } from "@/settings/extension-load"
 import { activeProviderAccount, providerAccounts, type ProviderAccount } from "./accounts"
 import { AccountNameInput } from "./account-name"
 import { useProviderAccountActions } from "./account-actions"
 import { customProviderDefinition, customProviderIDs, projectProviderIDs } from "./custom"
-import { DialogCustomProvider } from "./custom-form"
+import { CustomProviderForm, DialogCustomProvider } from "./custom-form"
 import {
   availableProviders,
   connectedProviders,
@@ -54,6 +68,7 @@ export const SettingsProviders: Component<{
   directory: string | undefined
   onSelectProvider?: (providerID: string) => void
   headerAction?: JSX.Element
+  combined?: boolean
 }> = (props) => {
   const dialog = useDialog()
   const language = useLanguage()
@@ -62,6 +77,10 @@ export const SettingsProviders: Component<{
   const integrations = useIntegrations(() => props.directory)
   const providerConnect = useProviderConnectController()
   const accountActions = useProviderAccountActions(() => props.directory)
+
+  const [combinedPage, setCombinedPage] = createSignal<
+    { type: "list" } | { type: "add"; tab: "preset" | "custom" } | { type: "provider"; id: string }
+  >({ type: "list" })
 
   const [consoleExpanded, setConsoleExpanded] = createSignal(false)
   const [pageState, setPageState] = createSignal(createSettingsProvidersState<ProviderItem>())
@@ -99,14 +118,16 @@ export const SettingsProviders: Component<{
   const run = (effect: SettingsProvidersEffect) => {
     if (effect.type === "dialog.open") {
       providerConnect.select(effect.provider)
-      void dialog.show(
+      void (props.combined ? dialog.push : dialog.show)(
         () => (
-          <DialogConnectProvider
-            directory={props.directory}
-            defaultLocation={props.directory === undefined}
-            controller={providerConnect}
-            onConnected={(providerID) => dispatch({ type: "provider.reconnected", providerID })}
-          />
+          <ServerProvider conn={serverSdk.server}>
+            <DialogConnectProvider
+              directory={props.directory}
+              defaultLocation={props.directory === undefined}
+              controller={providerConnect}
+              onConnected={(providerID) => dispatch({ type: "provider.reconnected", providerID })}
+            />
+          </ServerProvider>
         ),
         () => dispatch({ type: "dialog.closed", attempt: effect.attempt }),
       )
@@ -284,6 +305,12 @@ export const SettingsProviders: Component<{
 
   const connected = createMemo(() => connectedProviders(pageState(), available()))
 
+  const selectedProvider = createMemo(() => {
+    const page = combinedPage()
+
+    return page.type === "provider" ? connected().find((item) => item.id === page.id) : undefined
+  })
+
   const consoleGroup = createMemo(() => consoleProviderGroup(available()))
 
   const displayed = createMemo(() => {
@@ -441,17 +468,18 @@ export const SettingsProviders: Component<{
       />
     ))
 
-  const addCustom = () =>
-    void dialog.push(() => <DialogCustomProvider directory={props.directory} mode="add" />)
+  const addCustom = () => void dialog.push(() => <DialogCustomProvider directory={props.directory} mode="add" />)
 
   const editCustom = (provider: ProviderItem) =>
     void dialog.push(() => (
-      <DialogCustomProvider
-        directory={props.directory}
-        mode="edit"
-        providerID={provider.id}
-        definition={customProviderDefinition(entries(), provider.id)}
-      />
+      <ServerProvider conn={serverSdk.server}>
+        <DialogCustomProvider
+          directory={props.directory}
+          mode="edit"
+          providerID={provider.id}
+          definition={customProviderDefinition(entries(), provider.id)}
+        />
+      </ServerProvider>
     ))
 
   const deleteCustom = (provider: ProviderItem, name: string) =>
@@ -655,6 +683,194 @@ export const SettingsProviders: Component<{
     )
   }
 
+  if (props.combined) {
+    const models = useModels()
+
+    const tab = () => {
+      const page = combinedPage()
+
+      return page.type === "add" ? page.tab : undefined
+    }
+
+    return (
+      <>
+        <div class="settings-tab-header">
+          <div class="settings-tab-header-row">
+            <div class="flex min-w-0 flex-col gap-1">
+              <h2 class="settings-tab-title">{language.t("settings.providerModels.title")}</h2>
+              <span class="text-11-regular text-v2-text-text-muted">
+                {language.t("settings.providers.description")}
+              </span>
+            </div>
+            <div class="settings-tab-header-actions">{props.headerAction}</div>
+          </div>
+        </div>
+        <div class="settings-tab-body settings-tab-body--sectioned settings-providers" data-focus-scope>
+          <Show when={combinedPage().type !== "list"}>
+            <Button
+              variant="ghost-muted"
+              size="normal"
+              icon="chevron-left"
+              onClick={() => setCombinedPage({ type: "list" })}
+            >
+              {language.t("settings.providerModels.back")}
+            </Button>
+          </Show>
+          <Show when={combinedPage().type === "list"}>
+            <div class="settings-section">
+              <div class="settings-section-header">
+                <h3 class="settings-section-title">{language.t("settings.providers.section.connected")}</h3>
+                <Button
+                  size="normal"
+                  variant="contrast"
+                  icon="plus"
+                  onClick={() => setCombinedPage({ type: "add", tab: "preset" })}
+                >
+                  {language.t("settings.providerModels.add")}
+                </Button>
+              </div>
+              <SettingsList variant="catalog">
+                <Show
+                  when={connected().length}
+                  fallback={
+                    <div class="settings-provider-empty">{language.t("settings.providers.connected.empty")}</div>
+                  }
+                >
+                  <For each={connected()}>
+                    {(item) => {
+                      const count = () =>
+                        models
+                          .listed()
+                          .filter(
+                            (model) =>
+                              model.provider.id === item.id &&
+                              models.visible({ providerID: item.id, modelID: model.id }),
+                          ).length
+
+                      return (
+                        <button
+                          type="button"
+                          class="settings-provider-row w-full text-start"
+                          onClick={() => setCombinedPage({ type: "provider", id: item.id })}
+                        >
+                          <div class="settings-provider-lead">
+                            <Icon name="link" />
+                            <span class="settings-provider-name">{item.name}</span>
+                          </div>
+                          <span class="text-12-regular text-v2-text-text-muted">
+                            {language.plural("settings.providerModels.visible", count(), { count: count() })}
+                          </span>
+                          <Icon name="chevron-right" />
+                        </button>
+                      )
+                    }}
+                  </For>
+                </Show>
+              </SettingsList>
+            </div>
+          </Show>
+          <Show when={combinedPage().type === "add"}>
+            <div class="settings-section">
+              <h3 class="settings-tab-title">{language.t("settings.providerModels.add")}</h3>
+              <div class="bean-provider-tabs">
+                <Button
+                  variant="ghost-muted"
+                  size="normal"
+                  aria-pressed={tab() === "preset"}
+                  onClick={() => setCombinedPage({ type: "add", tab: "preset" })}
+                >
+                  {language.t("settings.providerModels.preset")}
+                </Button>
+                <Button
+                  variant="ghost-muted"
+                  size="normal"
+                  aria-pressed={tab() === "custom"}
+                  onClick={() => setCombinedPage({ type: "add", tab: "custom" })}
+                >
+                  {language.t("settings.providerModels.custom")}
+                </Button>
+              </div>
+              <Show
+                when={tab() === "preset"}
+                fallback={
+                  <CustomProviderForm
+                    directory={props.directory}
+                    mode="add"
+                    onCancel={() => setCombinedPage({ type: "list" })}
+                    onSaved={() => setCombinedPage({ type: "list" })}
+                  />
+                }
+              >
+                <SettingsList variant="catalog">
+                  <For each={popular()}>
+                    {(item) => (
+                      <div class="settings-provider-row">
+                        <span class="settings-provider-name">{item.name}</span>
+                        <Button variant="neutral" size="normal" onClick={() => connect(item.id)}>
+                          {language.t("common.connect")}
+                        </Button>
+                      </div>
+                    )}
+                  </For>
+                </SettingsList>
+                <button type="button" class="settings-providers-view-all" onClick={() => connect()}>
+                  {language.t("dialog.provider.viewAll")}
+                </button>
+              </Show>
+            </div>
+          </Show>
+          <Show when={combinedPage().type === "provider"}>
+            <Show
+              when={selectedProvider()}
+              fallback={
+                <Button size="normal" variant="neutral" onClick={() => setCombinedPage({ type: "list" })}>
+                  {language.t("settings.providerModels.back")}
+                </Button>
+              }
+            >
+              {(item) => (
+                <div class="settings-section">
+                  <div class="settings-section-header">
+                    <h3 class="settings-tab-title">{item().name}</h3>
+                    <div class="settings-provider-actions">
+                      <RowControls provider={item()} />
+                      <Show when={isCustom(item())}>
+                        <CustomProviderMenu provider={item()} name={item().name} />
+                      </Show>
+                    </div>
+                  </div>
+                  <p class="text-12-regular text-v2-text-text-muted">
+                    {language.t("settings.providerModels.description")}
+                  </p>
+                  <SettingsList variant="catalog">
+                    <For each={models.listed().filter((model) => model.provider.id === item().id)}>
+                      {(model) => {
+                        const key = { providerID: model.provider.id, modelID: model.id }
+
+                        return (
+                          <div class="settings-provider-row">
+                            <span class="settings-provider-name">{model.name}</span>
+                            <Switch
+                              checked={models.visible(key)}
+                              onChange={(checked) => models.setVisibility(key, checked)}
+                              hideLabel
+                            >
+                              {model.name}
+                            </Switch>
+                          </div>
+                        )
+                      }}
+                    </For>
+                  </SettingsList>
+                </div>
+              )}
+            </Show>
+          </Show>
+        </div>
+      </>
+    )
+  }
+
   return (
     <>
       <div class="settings-tab-header">
@@ -712,10 +928,7 @@ export const SettingsProviders: Component<{
                               </div>
                             </Show>
                           </div>
-                          <Show
-                            when={isCustom(item)}
-                            fallback={<RowControls provider={item} />}
-                          >
+                          <Show when={isCustom(item)} fallback={<RowControls provider={item} />}>
                             <div class="settings-provider-actions">
                               <RowControls provider={item} />
                               <CustomProviderMenu provider={item} name={item.name} />
@@ -787,10 +1000,7 @@ export const SettingsProviders: Component<{
                                     onClick={() => props.onSelectProvider?.(provider.id)}
                                   >
                                     <span>{provider.name.slice(group().prefix.length)}</span>
-                                    <Icon
-                                      name="chevron-right"
-                                      class="settings-provider-console-item-chevron"
-                                    />
+                                    <Icon name="chevron-right" class="settings-provider-console-item-chevron" />
                                   </button>
                                 )}
                               </For>

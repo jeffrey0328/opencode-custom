@@ -13,11 +13,13 @@ import {
 import {
   Show,
   createComputed,
+  createContext,
   createMemo,
   on,
   onCleanup,
   splitProps,
   untrack,
+  useContext,
   type ComponentProps,
   type JSX,
 } from "solid-js"
@@ -92,7 +94,12 @@ export type SelectProps<T> = Omit<
   contentClass?: string
 }
 
+/** Applies the enclosing surface's style to options portaled outside that surface. */
+export const SelectContentClass = createContext<string>()
+
 export function Select<T>(props: SelectProps<T>) {
+  const contentClass = useContext(SelectContentClass)
+
   const [local, others] = splitProps(props, [
     "class",
     "classList",
@@ -265,7 +272,7 @@ export function Select<T>(props: SelectProps<T>) {
       <Portal>
         {/* A modal dialog hides what's outside it from assistive tech, and this list is portaled outside it. */}
         <Content
-          class={local.contentClass}
+          class={[contentClass, local.contentClass].filter(Boolean).join(" ")}
           data-kb-top-layer=""
           data-component="menu-v2-content"
           data-slot="select-v2-content"

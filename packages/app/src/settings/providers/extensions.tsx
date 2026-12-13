@@ -18,7 +18,7 @@ import { Switch } from "@opencode/ui/switch"
 import { Tabs } from "@opencode/ui/tabs"
 import { TruncatedText } from "@opencode/ui/truncated-text"
 import { useLanguage } from "@/runtime/i18n/language"
-import { useData } from "@/runtime/server/current"
+import { ServerProvider, useData } from "@/runtime/server/current"
 import { useServerSDK } from "@/runtime/server/client"
 import { ServerConnection } from "@/runtime/server/registry"
 import { formatServerError } from "@/runtime/server/errors"
@@ -52,6 +52,7 @@ const statusLabels = {
 } as const
 
 export const SettingsExtensions: Component<{
+  customize?: boolean
   directory?: string
   subtab?: SettingsView["subtab"]
   onSubtab: (value: SettingsView["subtab"]) => void
@@ -192,7 +193,7 @@ export const SettingsExtensions: Component<{
       <div class="settings-tab-header">
         <div class="settings-tab-header-row">
           <div class="flex min-w-0 flex-col gap-1">
-            <h2 class="settings-tab-title">{language.t("settings.tab.extensions")}</h2>
+            <h2 class="settings-tab-title">{language.t(props.customize ? "settings.desktop.customize" : "settings.tab.extensions")}</h2>
             <span class="text-11-regular text-v2-text-text-muted">{language.t("settings.extensions.description")}</span>
           </div>
           <div class="settings-tab-header-actions">{props.headerAction}</div>
@@ -202,16 +203,21 @@ export const SettingsExtensions: Component<{
       <div class="settings-tab-body">
         <Tabs
           variant="pill"
-          value={props.subtab ?? "mcps"}
+          value={props.subtab ?? (props.customize ? "plugins" : "mcps")}
           onChange={(value) => {
             if (value === "mcps" || value === "plugins" || value === "skills") props.onSubtab(value)
           }}
           class="settings-extensions-tabs settings-subtabs"
         >
           <Tabs.List>
-            <Tabs.Trigger value="mcps">{language.t("settings.extensions.tab.mcps")}</Tabs.Trigger>
+            <Show when={!props.customize}>
+              <Tabs.Trigger value="mcps">{language.t("settings.extensions.tab.mcps")}</Tabs.Trigger>
+            </Show>
             <Tabs.Trigger value="plugins">{language.t("settings.extensions.tab.plugins")}</Tabs.Trigger>
             <Tabs.Trigger value="skills">{language.t("settings.extensions.tab.skills")}</Tabs.Trigger>
+            <Show when={props.customize}>
+              <Tabs.Trigger value="mcps">{language.t("settings.extensions.tab.mcps")}</Tabs.Trigger>
+            </Show>
           </Tabs.List>
 
           <Tabs.Content value="mcps">
@@ -272,7 +278,11 @@ export const SettingsExtensions: Component<{
                               variant="ghost-muted"
                               aria-label={language.t("dialog.mcp.error.viewLabel", { name: item.name })}
                               onClick={() =>
-                                dialog.show(() => <DialogMcp directory={location().directory} server={item.name} />)
+                                dialog.push(() => (
+                                  <ServerProvider conn={serverSdk.server}>
+                                    <DialogMcp directory={location().directory} server={item.name} />
+                                  </ServerProvider>
+                                ))
                               }
                             >
                               {language.t("dialog.mcp.error.view")}

@@ -5,6 +5,8 @@ export type SettingsRootTab =
   | "appearance"
   | "notifications"
   | "shortcuts"
+  | "archives"
+  | "interfacePages"
   | "projects"
   | "workspaces"
   | "providers"
@@ -20,7 +22,7 @@ declare const pluginTab: unique symbol
 export type SettingsPluginTab = string & { readonly [pluginTab]: true }
 
 /** Root pages that show one server's settings: the selected server, or the default one. */
-export type SettingsServerTab = "projects" | "workspaces" | "providers" | "models" | "extensions"
+export type SettingsServerTab = "projects" | "workspaces" | "providers" | "models" | "extensions" | "archives" | "interfacePages"
 
 export type SettingsProjectTab = "general" | "workspaces" | "extensions"
 
@@ -50,6 +52,8 @@ const rootTabs: Record<SettingsRootTab, true> = {
   appearance: true,
   notifications: true,
   shortcuts: true,
+  archives: true,
+  interfacePages: true,
   projects: true,
   workspaces: true,
   providers: true,
@@ -94,6 +98,9 @@ export function parseSettingsView(
   // The desktop's Plugins page is now the Plugins tab of Extensions, so links to it and `layout.settings("plugins")`
   // land there.
   if (!project && tab === "plugins") return { type: "root", tab: "extensions", server, subtab: "plugins", ...transient }
+
+  if (!project && tab === "pairing" && pluginTabs && !pluginTabs.has(tab))
+    return { type: "root", tab: "servers", server, ...transient }
 
   if (!project && isRootTab(tab))
     return { type: "root", tab, server, subtab: nested === "lsps" ? undefined : nested, ...transient }

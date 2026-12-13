@@ -181,8 +181,10 @@ export function createComposerModelSelection(input: {
   const key = () => {
     if (!configuredModel.ready()) return
 
-    return [prompt.model.current(), input.agent()?.model, configuredModel(), recent(), fallback()].find(
-      (item): item is ModelKey => !!item && valid(item),
+    return models.resolveSelection(
+      [prompt.model.current(), input.agent()?.model, configuredModel(), recent(), fallback()].find(
+        (item): item is ModelKey => !!item && valid(item),
+      ),
     )
   }
 
@@ -322,7 +324,10 @@ export function createComposerModelSelection(input: {
 
         return resolveModelVariant({
           variants: Object.keys(model?.variants ?? {}),
-          selected: same && prompted && valid(prompted) ? variantSelectionFrom(prompted.variant) : INHERIT_VARIANT,
+          selected:
+            same && prompted && prompted.providerID === model?.provider.id && prompted.modelID === model.id
+              ? variantSelectionFrom(prompted.variant)
+              : INHERIT_VARIANT,
           configured,
           preferred: model
             ? models.variant.get(
