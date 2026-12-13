@@ -1,5 +1,6 @@
 import { Title } from "@solidjs/meta"
-import { createEffect, createMemo, Show, Suspense, type ParentProps } from "solid-js"
+import { createEffect, createMemo, on, Show, Suspense, type ParentProps } from "solid-js"
+import { createWindowSize } from "@solid-primitives/resize-observer"
 import { createStore } from "solid-js/store"
 import { createMediaQuery } from "@solid-primitives/media"
 import { ResizeHandle } from "@opencode/ui/resize-handle"
@@ -7,6 +8,8 @@ import { useDialog } from "@opencode/ui/context/dialog"
 import { prefersReducedMotion } from "@opencode/ui/motion"
 import { Titlebar } from "@/shell/titlebar/titlebar"
 import { ConversationSidebar } from "@/shell/conversation-sidebar"
+import { ConversationContext, createConversations } from "@/shell/conversations"
+import { useCurrentRoute } from "@/shell/state/layout"
 import { usePlatform } from "@/runtime/platform/platform"
 import { ToastRegion } from "@/shell/notifications/toast"
 import { createTipToasts } from "@/tips/model"
@@ -36,10 +39,15 @@ export const sidebarToggleCommand = { id: "sidebar.toggle", keybind: "mod+shift+
 
 export default function Layout(props: ParentProps) {
   const platform = usePlatform()
+  const settings = useSettings()
 
   if (platform.settingsWindow) return <SettingsWindowShell>{props.children}</SettingsWindowShell>
 
-  return <MainShell>{props.children}</MainShell>
+  return (
+    <Show when={settings.appearance.conversationSidebar()} fallback={<MainShell>{props.children}</MainShell>}>
+      <MainShell>{props.children}</MainShell>
+    </Show>
+  )
 }
 
 const settingsMacTitlebarHeight = 42
@@ -138,7 +146,20 @@ function MainShell(props: ParentProps) {
   const command = useCommand()
   const language = useLanguage()
   const dialog = useDialog()
-  const mobile = createMediaQuery("(max-width: 767px)")
+  const narrow = createMediaQuery("(max-width: 767px)")
+  const conversationSidebar = preferences.appearance.conversationSidebar
+  const conversations = conversationSidebar() ? createConversations() : undefined
+  const mobile = () => narrow() && !conversationSidebar()
+  const drawer = () => narrow() && conversationSidebar()
+  const size = createWindowSize()
+  const maxWidth = () => (conversationSidebar() ? Math.min(640, drawer() ? size.width - 56 : size.width - 460) : 640)
+  const width = () => Math.min(state.tabsWidth, maxWidth())
+  const route = useCurrentRoute()
+  createEffect(
+    on(route, () => {
+      if (drawer()) preferences.appearance.setSidebarOpen(false)
+    }),
+  )
 
   // The browser extension and Hex are desktop tools, including for phones with a paired mouse.
   if (!phoneHub) createTipToasts()
@@ -151,13 +172,11 @@ function MainShell(props: ParentProps) {
     tabsAside: HTMLElement | undefined
     tabsPanel: HTMLElement | undefined
   }>({
-    tabsWidth: 240,
+    tabsWidth: conversationSidebar() ? 278 : 240,
     tabsMount: undefined,
     tabsAside: undefined,
     tabsPanel: undefined,
   })
-
-  const conversationSidebar = () => preferences.appearance.conversationSidebar() && !mobile()
 
   const verticalTabs = () =>
     (conversationSidebar() || preferences.appearance.tabLayout() !== "horizontal") && !mobile()
@@ -220,22 +239,22 @@ function MainShell(props: ParentProps) {
       sidebar.closed = closed
       const aside = state.tabsAside
 
-      if (aside) aside.style.width = `${state.tabsWidth * (1 - closed)}px`
+      if (aside) aside.style.width = `${width() * (1 - closed)}px`
 
       // Dims the contents, background included, as they leave and brightens them as they arrive.
       paintSidebarContents()
       paintCollapsedSlots(closed)
     },
     // The contents slide by their own width, which a peek widens past the docked sidebar's.
-    measure: () => measureSidebarToggles((state.tabsMount?.offsetWidth ?? state.tabsWidth) * sidebarHidden()),
+    measure: () => measureSidebarToggles((state.tabsMount?.offsetWidth ?? width()) * sidebarHidden()),
     // A dock from a peek already shows the sidebar, so reduced motion has nothing to fade in.
     element: () => (peek.handedOff() ? undefined : state.tabsPanel),
-    distance: () => state.tabsWidth,
+    distance: width,
   })
 
   const peek = createSidebarPeek({
     enabled: verticalTabs,
-    available: () => verticalTabs() && !preferences.appearance.sidebarOpen() && !sidebarMotion.present(),
+    available: () => verticalTabs() && !drawer() && !preferences.appearance.sidebarOpen() && !sidebarMotion.present(),
     open: preferences.appearance.sidebarOpen,
     aside: () => state.tabsAside,
     panel: () => state.tabsPanel,
@@ -296,32 +315,35 @@ function MainShell(props: ParentProps) {
 
   return (
     <div
+      data-conversations={conversationSidebar() || undefined}
       class="relative bg-v2-background-bg-deep flex-1 min-h-0 min-w-0 flex flex-col select-none [&_input]:select-text [&_textarea]:select-text [&_[contenteditable]]:select-text"
       style={{
         // Mobile panels only need clearance for their outer border.
-        "--shell-inline-inset": mobile() ? "0px" : "8px",
+        "--shell-inline-inset": mobile() || conversationSidebar() ? "0px" : "8px",
         "--session-header-inset-end": verticalTabs() ? "10px" : "12px",
-        "--sidebar-inset-start": "11px",
-        "--sidebar-inset-end": "3px",
+        "--sidebar-inset-start": conversationSidebar() ? "15px" : "11px",
+        "--sidebar-inset-end": conversationSidebar() ? "15px" : "3px",
         "--sidebar-divider-bleed":
           preferences.appearance.tabLayout() === "inbox" || organizedSidebar() ? "var(--shell-inline-inset)" : "0px",
         // A bottom mobile titlebar leaves main's top edge to the safe area. Native Windows chrome supplies the gap;
         // retain outer-outline clearance.
-        "--shell-top-inset": mobile()
+        "--shell-top-inset": mobile() || conversationSidebar()
           ? "0px"
           : platform.platform === "desktop" && platform.os === "windows"
             ? "1px"
             : "8px",
-        "--shell-bottom-inset": mobile()
+        "--shell-bottom-inset": mobile() || conversationSidebar()
           ? "0px"
           : "max(0px, calc(8px - var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))))",
         "background-color": mobile() ? "var(--phone-bg)" : undefined,
       }}
     >
-      <Titlebar
-        verticalTabs={verticalTabs() ? { mount: state.tabsMount } : undefined}
-        conversationSidebar={conversationSidebar()}
-      />
+      <ConversationContext.Provider value={conversations}>
+        <Titlebar
+          verticalTabs={verticalTabs() ? { mount: state.tabsMount } : undefined}
+          conversationSidebar={conversationSidebar()}
+        />
+      </ConversationContext.Provider>
       <div class="relative flex flex-1 min-h-0 min-w-0 flex-row">
         {/* The empty inset above the panels moves the window, as the titlebar does. */}
         <Show when={dragInset()}>
@@ -332,8 +354,18 @@ function MainShell(props: ParentProps) {
             data-tauri-drag-region
           />
         </Show>
-        <Show when={conversationSidebar()}>
-          <ConversationSidebar mount={state.tabsMount} />
+        <Show when={conversations} keyed>
+          {(model) => <ConversationSidebar mount={state.tabsMount} model={model} />}
+        </Show>
+        <Show when={drawer() && preferences.appearance.sidebarOpen()}>
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-label={language.t("command.sidebar.toggle")}
+            class="absolute inset-0 z-10 bg-black/15"
+            data-floating-overlay
+            onClick={toggleSidebar}
+          />
         </Show>
         <Show when={verticalTabs()}>
           <aside
@@ -342,10 +374,14 @@ function MainShell(props: ParentProps) {
             data-focus-scope
             data-state={preferences.appearance.sidebarOpen() ? "open" : "closed"}
             data-peek={peek.shown() ? "" : undefined}
+            onKeyDown={(event) => {
+              if (drawer() && event.key === "Escape" && !event.defaultPrevented) toggleSidebar()
+            }}
             style={{
+              position: drawer() ? "absolute" : undefined,
               "--sidebar-peek-width": peek.shown()
-                ? `calc(${state.tabsWidth}px + var(--shell-inline-inset, 8px))`
-                : `${state.tabsWidth}px`,
+                ? `calc(${width()}px + var(--shell-inline-inset, 8px))`
+                : `${width()}px`,
             }}
             ref={(element) => setState("tabsAside", element)}
             class="relative z-10 h-full min-h-0 shrink-0"
@@ -355,7 +391,7 @@ function MainShell(props: ParentProps) {
             <div
               ref={(element) => setState("tabsPanel", element)}
               data-slot="vertical-tabs-panel"
-              data-floating-overlay={peek.shown() ? "" : undefined}
+              data-floating-overlay={peek.shown() || drawer() ? "" : undefined}
               class="absolute inset-0 overflow-clip [contain:layout_style_paint] [overflow-clip-margin:var(--sidebar-divider-bleed,0px)]"
               classList={{
                 "z-20": organizedSidebar(),
@@ -386,12 +422,12 @@ function MainShell(props: ParentProps) {
               class="absolute inset-0 z-20"
               classList={{ hidden: preferences.appearance.sidebarOpen() || !sidebarMotion.present() }}
             />
-            <Show when={preferences.appearance.sidebarOpen()}>
+            <Show when={preferences.appearance.sidebarOpen() && !drawer()}>
               <ResizeHandle
                 direction="horizontal"
-                size={state.tabsWidth}
-                min={136}
-                max={640}
+                size={width()}
+                min={conversationSidebar() ? 220 : 136}
+                max={maxWidth()}
                 onResize={(width) => setState("tabsWidth", width)}
                 onDraggingChange={setPanelResizing}
               />
@@ -400,6 +436,7 @@ function MainShell(props: ParentProps) {
         </Show>
         {/* Size containment collapses percentage-height descendants in WebKit. */}
         <main
+          inert={drawer() && preferences.appearance.sidebarOpen() ? true : undefined}
           class="flex-1 min-h-0 min-w-0 overflow-x-hidden flex flex-col items-start contain-content"
           style={{
             "padding-top": bottomTitlebar() ? "env(safe-area-inset-top, 0px)" : "0px",
@@ -414,7 +451,9 @@ function MainShell(props: ParentProps) {
           }}
         >
           <PluginServerCover>
-            <Suspense>{props.children}</Suspense>
+            <ConversationContext.Provider value={conversations}>
+              <Suspense>{props.children}</Suspense>
+            </ConversationContext.Provider>
           </PluginServerCover>
         </main>
         <CollapsedSidebarToggle />

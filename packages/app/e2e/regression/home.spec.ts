@@ -20,6 +20,93 @@ import { APP_READY_TIMEOUT, expectAppVisible } from "../utils/waits"
 
 test.use({ serviceWorkers: "block" })
 
+test("desktop Home waits for a project choice before showing its conversations", async ({ page }) => {
+  const sessions = ["alpha", "beta"].map((name) =>
+    session({
+      id: `ses_first_home_${name}`,
+      title: `${name} private conversation`,
+      directory: `C:/OpenCode/${name}`,
+      projectID: `proj_${name}`,
+      time: { created: T0, updated: T0 + 1 },
+    }),
+  )
+
+  await homeProjects(page, [entry("alpha", 2), entry("beta", 1)], { sessions, provider: provider() })
+  await seed(page, { usedProjects: { local: [] }, tabs: [] })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+
+  const main = page.getByRole("main")
+  const editor = main.locator('[data-component="composer-editor"]')
+  const recent = main.getByRole("region", { name: "Recent conversations", exact: true })
+  await expect(main.getByRole("button", { name: "Add project", exact: true })).toBeVisible()
+  await expect(editor).toHaveCount(0)
+  await expect(recent).toHaveCount(0)
+  await expect(main.getByText("alpha private conversation", { exact: true })).toHaveCount(0)
+  await expect(main.getByText("beta private conversation", { exact: true })).toHaveCount(0)
+
+  await main.getByRole("button", { name: "Add project", exact: true }).click()
+  const menu = page.getByRole("menu")
+  await expect(menu.getByRole("menuitem", { name: "Add project", exact: true })).toBeVisible()
+  await expect(menu.getByRole("menuitem", { name: "alpha", exact: true })).toBeVisible()
+  await expect(menu.getByRole("menuitem", { name: "beta", exact: true })).toBeVisible()
+  await menu.getByRole("menuitem", { name: "beta", exact: true }).click()
+  await expect(editor).toBeEditable({ timeout: APP_READY_TIMEOUT })
+  await expect(newSessionLocation(page)).toContainText("beta")
+  await expect(recent.getByRole("button")).toHaveText([/beta private conversation/])
+  await expect(main.getByText("alpha private conversation", { exact: true })).toHaveCount(0)
+})
+
+test("desktop Home lists the four newest open-project conversations and opens one", async ({ page }) => {
+  const listed = [entry("alpha", 3), entry("beta", 2), entry("closed", 1), entry("unused", 4)]
+
+  const sessions = [
+    ...[1, 2, 3, 4, 5].map((index) =>
+      session({
+        id: `ses_desktop_recent_${index}`,
+        title: `Recent ${index}`,
+        directory: `C:/OpenCode/${index % 2 ? "alpha" : "beta"}`,
+        projectID: `proj_${index % 2 ? "alpha" : "beta"}`,
+        time: { created: T0, updated: T0 + 100 - index },
+      }),
+    ),
+    session({
+      id: "ses_desktop_archived",
+      title: "Archived conversation",
+      directory: "C:/OpenCode/alpha",
+      projectID: "proj_alpha",
+      time: { created: T0, updated: T0 + 200, archived: T0 + 201 },
+    }),
+    ...["closed", "unused"].map((name) =>
+      session({
+        id: `ses_desktop_${name}`,
+        title: `${name} conversation`,
+        directory: `C:/OpenCode/${name}`,
+        projectID: `proj_${name}`,
+        time: { created: T0, updated: T0 + 150 },
+      }),
+    ),
+  ]
+
+  await homeProjects(page, listed, { sessions, provider: provider() })
+  await seed(page, { usedProjects: { local: ["proj_alpha", "proj_beta"] }, tabs: [] })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+
+  const recent = page.getByRole("region", { name: "Recent conversations", exact: true })
+  await page.getByRole("group", { name: "closed", exact: true }).getByRole("button", { name: "closed", exact: true }).click({ button: "right" })
+  await page.getByRole("menuitem", { name: "Close project", exact: true }).click()
+  await recent.getByRole("button", { name: /Recent 2/ }).click()
+  await expect(page.locator("[data-session-title]").getByRole("heading", { level: 1 })).toHaveText("Recent 2")
+  await expect(page.locator("#vertical-tabs-sidebar").getByRole("button", { name: "Recent 2", exact: true })).toHaveAttribute("aria-current", "page")
+  await expect(page.locator('[data-component="composer-editor"]')).toBeEditable({ timeout: APP_READY_TIMEOUT })
+  await page.locator("#vertical-tabs-sidebar").getByRole("button", { name: "Home", exact: true }).click()
+  await expect(recent.getByRole("button")).toHaveText([
+    /Recent 1.*alpha/,
+    /Recent 2.*beta/,
+    /Recent 3.*alpha/,
+    /Recent 4.*beta/,
+  ])
+})
+
 const row = (page: Page, title: string) =>
   page.locator('[data-component="home-session-row"]').filter({ hasText: title })
 
@@ -138,7 +225,7 @@ test("choosing Customize replaces Home with Settings in desktop side tabs", asyn
   await mockWorkspace(page, {
     name: "Website",
     sessions: [],
-    seed: { settings: { appearance: { tabLayout: "vertical" } } },
+    seed: { settings: { appearance: { tabLayout: "vertical", conversationSidebar: false } } },
   })
   await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
   const sidebar = page.locator("#vertical-tabs-sidebar")
@@ -673,6 +760,7 @@ test("Home keeps a restored remote selection while the desktop server list loads
   await seed(page, {
     servers: [{ url: REMOTE_SERVER, name: "Remote" }],
     usedProjects: { [REMOTE_SERVER]: ["proj_remote"] },
+    settings: { appearance: { conversationSidebar: false } },
     storage: { "opencode.global.dat:layout": { home: { selection } } },
   })
   // Desktop storage is asynchronous; the stored servers load after the layout here.

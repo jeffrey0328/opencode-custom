@@ -3,6 +3,7 @@ import { createMediaQuery } from "@solid-primitives/media"
 import { useNewSessionLocationDialog } from "@/new-session/location/dialog"
 import { useTabs, type DraftTab } from "@/shell/tabs/tabs"
 import { useLayout } from "@/shell/state/layout"
+import { useConversations } from "@/shell/conversations"
 import { useSearchParams } from "@solidjs/router"
 import { createEffect, createMemo, createResource, on, untrack } from "solid-js"
 import { createComposerModel } from "@/composer/model"
@@ -21,6 +22,7 @@ export default function NewSessionPage(props: { draftId: string }) {
   const tabs = useTabs()
   const layout = useLayout()
   const phone = createMediaQuery("(max-width: 767px)")
+  const conversations = useConversations()
 
   const draftTab = createMemo(() =>
     tabs.store.find((tab): tab is DraftTab => tab.type === "draft" && tab.draftID === search.draftId),
@@ -98,13 +100,17 @@ export default function NewSessionPage(props: { draftId: string }) {
 
       const selection = tabs.takeDraftSelection(props.draftId)
 
+      // A draft can finish loading after the user has already focused another control.
+      if (conversations && document.activeElement !== document.body && document.activeElement !== document.documentElement)
+        return
+
       if (selection) {
-        model.restoreFocus(selection.start, selection.end)
+        model.restoreFocus(selection.start, selection.end, conversations ? { ifUnchanged: true } : undefined)
 
         return
       }
 
-      if (!phone()) model.restoreFocus()
+      if (conversations || !phone()) model.restoreFocus(undefined, undefined, conversations ? { ifUnchanged: true } : undefined)
     }),
   )
   createEffect(() => {

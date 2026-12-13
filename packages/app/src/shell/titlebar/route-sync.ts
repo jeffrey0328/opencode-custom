@@ -64,7 +64,7 @@ export function createRouteTabSync() {
 
   // Home's project selection is shared across windows; this window's last project can differ.
   createEffect(() => {
-    if (!projectNavigation() || !tabs.recentReady() || !tabs.infoReady()) return
+    if ((!settings.appearance.conversationSidebar() && !projectNavigation()) || !tabs.recentReady() || !tabs.infoReady()) return
     const tab = currentTab()
 
     if (!tab) return
@@ -185,7 +185,7 @@ export function createRouteTabSync() {
               ? route.sessionId
               : ctx && cachedRootID(route.sessionId, (id) => ctx.data.session.get(id)),
         serverReady: !!ctx,
-        addsTabs: !mobile() && (settings.appearance.conversationSidebar() || settings.appearance.tabLayout() !== "inbox"),
+        addsTabs: settings.appearance.conversationSidebar() || (!mobile() && settings.appearance.tabLayout() !== "inbox"),
       },
     })
   })

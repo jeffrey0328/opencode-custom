@@ -1,10 +1,15 @@
 import { Button } from "@opencode/ui/button"
+import { Icon } from "@opencode/ui/icon"
+import { Menu } from "@opencode/ui/menu"
+import { MenuScroll } from "@opencode/ui/menu-scroll"
 import { displayName } from "@opencode/ui/project-avatar"
 import { uuid } from "@opencode/util/uuid"
 import { Navigate, useLocation } from "@solidjs/router"
-import { createEffect, Show, untrack } from "solid-js"
+import { createEffect, For, Show, untrack } from "solid-js"
 import { useLanguage } from "@/runtime/i18n/language"
-import { useServers } from "@/runtime/server/registry"
+import { ServerConnection, useServers } from "@/runtime/server/registry"
+import { useConversations } from "@/shell/conversations"
+import { DesktopBrand } from "@/runtime/platform/brand-splash"
 import { SessionPanelFrame, SessionRouteFrame } from "@/session/session-frame"
 import { tabHref, useTabs } from "@/shell/tabs/tabs"
 import type { LayoutRoute } from "@/shell/state/layout"
@@ -14,21 +19,81 @@ import { useProjectStart } from "./start"
 export function ProjectLanding(props: { startDraft?: boolean }) {
   const tabs = useTabs()
 
-  const location = useLocation<{ source?: LayoutRoute }>()
+  const location = useLocation<{ source?: LayoutRoute; homeServer?: ServerConnection.Key }>()
 
   return (
     <Show when={tabs.restoreReady()}>
       {(_) => {
         // Restore once. Opening a tab from this screen already handles navigation.
-        const tab = untrack(() => tabs.restoreTab(location.state?.source))
+        const tab = untrack(() => !location.state?.homeServer && tabs.restoreTab(location.state?.source))
 
-        return tab ? <Navigate href={tabHref(tab)} /> : <EmptyProjects startDraft={props.startDraft} />
+        if (tab) return <Navigate href={tabHref(tab)} />
+
+        return props.startDraft ? <DesktopLanding /> : <EmptyProjects />
       }}
     </Show>
   )
 }
 
-function EmptyProjects(props: { startDraft?: boolean }) {
+function DesktopLanding() {
+  const model = useConversations()!
+  const language = useLanguage()
+  const tabs = useTabs()
+  const action = useProjectStart()
+  const draftID = uuid()
+
+  const open = (directory: string, selected = false) => {
+    const server = model.server()
+
+    if (!server) return
+
+    if (selected) {
+      model.reopen(server, directory)
+      model.ctx()?.projects.touch(directory)
+    }
+
+    void tabs.newDraft({ server, directory, draftID, home: true })
+  }
+
+  createEffect(() => {
+    const target = action.target()
+
+    if (target.type === "new") untrack(() => open(target.project.worktree))
+  })
+
+  return (
+    <div class="desktop-welcome" data-scrollable>
+      <div class="desktop-draft">
+        <DesktopBrand />
+        <Show when={action.target().type === "add"} fallback={
+          <Button class="self-center" variant="ghost-muted" disabled={action.target().type !== "reconnect"}
+            onClick={() => action.start(draftID)}>
+            {language.t(action.target().type === "reconnect" ? "project.start.reconnect" : "common.loading")}
+          </Button>
+        }>
+          <Menu placement="bottom-start">
+            <Menu.Trigger class="flex h-9 items-center gap-2 self-start rounded-md px-2 text-v2-text-text-muted hover:bg-v2-overlay-simple-overlay-hover">
+              <Icon name="phone-folder" />{language.t("session.new.project.add")}<Icon name="chevron-down" />
+            </Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Content>
+                <MenuScroll>
+                  <For each={model.ctx()?.projects.unique()}>
+                    {(project) => <Menu.Item onSelect={() => open(project.worktree, true)}><bdi>{displayName(project)}</bdi></Menu.Item>}
+                  </For>
+                  <Menu.Item onSelect={() => action.start(draftID)}><Icon name="plus" />{language.t("session.new.project.add")}</Menu.Item>
+                </MenuScroll>
+              </Menu.Content>
+            </Menu.Portal>
+          </Menu>
+          <p class="p-2 text-13-regular text-v2-text-text-muted">{language.t("home.sessions.empty.description")}</p>
+        </Show>
+      </div>
+    </div>
+  )
+}
+
+function EmptyProjects() {
   const language = useLanguage()
 
   const servers = useServers()
@@ -36,11 +101,6 @@ function EmptyProjects(props: { startDraft?: boolean }) {
   const browse = useProjectBrowser()
 
   const action = useProjectStart()
-  const draftID = uuid()
-
-  createEffect(() => {
-    if (props.startDraft && action.target().type === "new") untrack(() => action.start(draftID))
-  })
 
   return (
     <SessionRouteFrame padded>

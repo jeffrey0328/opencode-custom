@@ -129,7 +129,9 @@ export function ComposerEditor(props: ComposerEditorProps) {
   // Phones and tablets in the web app, whatever their width. Electron desktop never uses the touch dock: on Windows,
   // Chromium reports (hover: none) and (pointer: coarse) over remote desktop and on touch-capable 2-in-1s or pen
   // displays even when a physical keyboard and mouse are connected.
-  const phone = createMediaQuery("(max-width: 767px)")
+  const narrow = createMediaQuery("(max-width: 767px)")
+  const desktop = useSettings().appearance.conversationSidebar
+  const phone = () => narrow() && !desktop()
   const language = useLanguage()
   const coarse = createMediaQuery("(hover: none) and (pointer: coarse)")
   const touch = () => phone() || (platform.platform !== "desktop" && coarse())

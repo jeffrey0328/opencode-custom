@@ -1,5 +1,6 @@
 import { createUniqueId } from "solid-js"
 import { appName } from "./brand"
+import manifest from "../../../manifest.json" with { type: "json" }
 import "./brand-splash.css"
 
 export function BrandSplash(props: {
@@ -9,9 +10,6 @@ export function BrandSplash(props: {
   onDrawEnd?: () => void
   onFadeEnd?: () => void
 }) {
-  const id = createUniqueId()
-  const [name, subtitle] = appName.split(" · ")
-
   return (
     <div
       data-component="brand-splash"
@@ -24,7 +22,21 @@ export function BrandSplash(props: {
         if (event.target === event.currentTarget) props.onFadeEnd?.()
       }}
     >
-      <div class="brand-lockup">
+      <BrandLockup name={appName} onDrawEnd={props.onDrawEnd} />
+    </div>
+  )
+}
+
+export function DesktopBrand() {
+  return <BrandLockup name={manifest.name} />
+}
+
+function BrandLockup(props: { name: string; onDrawEnd?: () => void }) {
+  const id = createUniqueId()
+  const [name, subtitle] = props.name.split(" · ")
+
+  return (
+      <div class="brand-lockup" dir="ltr">
         <svg viewBox="0 0 100 100">
           <defs>
             <linearGradient id={`${id}-left`} x1=".14" y1="0" x2=".83" y2=".85">
@@ -56,6 +68,5 @@ export function BrandSplash(props: {
           <span>{subtitle}</span>
         </b>
       </div>
-    </div>
   )
 }

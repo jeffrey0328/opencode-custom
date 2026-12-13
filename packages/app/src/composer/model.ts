@@ -11,6 +11,7 @@ import { selectionFromLines, type SelectedLineRange, useFile } from "@/workspace
 import { useComments } from "@/composer/comments"
 import { useCommand } from "@/shell/commands/command"
 import { useLanguage } from "@/runtime/i18n/language"
+import { useSettings } from "@/settings/model"
 import { orderedSpeeds } from "@/providers/models/speed"
 import { usePluginHost } from "@/runtime/plugin/host"
 import { usePluginAttachment } from "@/runtime/plugin/host-apis"
@@ -69,6 +70,7 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
   const dialog = useDialog()
   const command = useCommand()
   const language = useLanguage()
+  const settings = useSettings()
   const platform = usePlatform()
   const serverSDK = useServerSDK()
   const tabs = useTabs()
@@ -125,6 +127,8 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
 
     if (adapter.working() || (options?.queue?.count() ?? 0) > 0)
       return language.t("ui.promptInput.placeholder.followUp", { slash: "/", at: "@" })
+
+    if (settings.appearance.conversationSidebar()) return language.t("desktop.prompt")
 
     return language.t("ui.promptInput.placeholder.normal", { slash: "/", at: "@" })
   }

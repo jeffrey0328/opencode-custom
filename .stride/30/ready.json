@@ -1,0 +1,6 @@
+[
+  {"action":"wait_for","selector":"section[aria-label='最近对话']"},
+  {"action":"wait_for","selector":"button:has-text('示例模型')"},
+  {"action":"wait_for","selector":"text=想做点什么？"},
+  {"action":"wait","ms":1000}
+]

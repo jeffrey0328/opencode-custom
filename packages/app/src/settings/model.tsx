@@ -1,5 +1,5 @@
 import { produce, reconcile, unwrap } from "solid-js/store"
-import { createEffect, createMemo } from "solid-js"
+import { createEffect, createMemo, createSignal } from "solid-js"
 import { createMediaQuery } from "@solid-primitives/media"
 import { Effect, Option, Predicate, Schema, SchemaGetter } from "effect"
 import { createSimpleContext } from "@opencode/ui/context"
@@ -476,6 +476,10 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
     const phone = () => platform.platform === "web" && narrow()
     const prototypes = recentSessionsAvailable(platform.platform, import.meta.env.VITE_OPENCODE_CHANNEL)
     const conversationSidebarAvailable = platform.platform === "desktop" && platform.os === "windows"
+    const conversationSidebar = () => conversationSidebarAvailable && (store.appearance?.conversationSidebar ?? true)
+    // A narrow desktop uses a temporary drawer, independent of the docked sidebar preference.
+    const [drawer, setDrawer] = createSignal(false)
+    const docked = withFallback(() => store.appearance?.sidebarOpen, true)
 
     // Fixture builds offer it too, so e2e can switch it on. It stays off until switched on.
     const navigationAvailable =
@@ -725,13 +729,14 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
         setTabGrouping(value: "none" | "project" | "server") {
           setStore("appearance", "tabGrouping", value)
         },
-        sidebarOpen: withFallback(() => store.appearance?.sidebarOpen, true),
+        sidebarOpen: () => (conversationSidebar() && narrow() ? drawer() : docked()),
         conversationSidebarAvailable,
-        conversationSidebar: () => conversationSidebarAvailable && (store.appearance?.conversationSidebar ?? true),
+        conversationSidebar,
         setConversationSidebar(value: boolean) {
           setStore("appearance", "conversationSidebar", value)
         },
         setSidebarOpen(value: boolean) {
+          if (conversationSidebar() && narrow()) return void setDrawer(value)
           setStore("appearance", "sidebarOpen", value)
         },
         reduceMotion,

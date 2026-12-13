@@ -1,12 +1,13 @@
 import { expect, test, type Locator, type Page } from "@playwright/test"
 import type { OpenCodeEvent, SessionMessageInfo, WorktreeDirectory } from "@opencode/client/promise"
 import { timelinePresets } from "@opencode/session-ui/timeline/detail"
-import { draftHref, expectPath, holdRoute, NO_PROVIDER, project, provider, seed, sessionHref, T0 } from "../utils/app"
+import { draftHref, expectPath, holdRoute, NO_PROVIDER, project, provider, seed, SERVER, sessionHref, T0 } from "../utils/app"
 import { mockOpenCodeServer } from "../utils/mock-server"
 import {
   newSessionBaseBranch,
   newSessionLocation,
   newSessionWorktree,
+  mockWorkspace,
   openDraft,
   openSession,
   openWorktreeDraft,
@@ -83,6 +84,38 @@ test.use({
 test("the new session screen does not show session details", async ({ page }) => {
   await openDraft(page, { name: "Summary" })
   await expect(page.getByRole("button", { name: "Session details", exact: true })).toHaveCount(0)
+})
+
+test("desktop Home selects a project and sends, while New session omits recent conversations", async ({ page }) => {
+  const created: unknown[] = []
+  const prompts: { sessionID: string; body: unknown }[] = []
+  const alpha = project({ id: "proj_home_alpha", name: "Home Alpha", directory: "C:/OpenCode/HomeAlpha" })
+  const beta = project({ id: "proj_home_beta", name: "Home Beta", directory: "C:/OpenCode/HomeBeta" })
+  await mockWorkspace(page, {
+    name: "HomeAlpha",
+    project: alpha,
+    projects: () => [alpha, beta],
+    sessions: [{ id: "ses_home_existing", title: "Existing conversation" }],
+    onSessionCreate: (body) => void created.push(body),
+    onPrompt: (prompt) => void prompts.push(prompt),
+    seed: { usedProjects: { local: [alpha.id, beta.id] }, tabs: [] },
+  })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+  const recent = page.getByRole("region", { name: "Recent conversations", exact: true })
+  await expect(recent.getByRole("button", { name: /Existing conversation/ })).toBeVisible()
+  await newSessionLocation(page).click()
+  await page.getByRole("option").filter({ hasText: "Home Beta" }).click()
+  await expect(newSessionLocation(page)).toContainText("Home Beta")
+  await expect(editor(page)).toBeEditable()
+  await editor(page).fill("Start from Home")
+  await submit(page).click()
+  await expect.poll(() => created).toEqual([expect.objectContaining({ location: { directory: beta.worktree } })])
+  await expect.poll(() => prompts).toEqual([expect.objectContaining({ body: expect.objectContaining({ text: "Start from Home" }) })])
+  await expect(page.locator('[data-component="user-message"] [data-slot="user-message-text"]')).toHaveText("Start from Home")
+
+  await page.locator("#vertical-tabs-sidebar").getByRole("button", { name: "New conversation", exact: true }).click()
+  await expect(editor(page)).toBeEditable()
+  await expect(recent).toHaveCount(0)
 })
 
 test("the location shortcuts choose worktrees from every state and keep cycling", async ({ page }) => {
@@ -317,17 +350,17 @@ test("picker scrollbars overlay full-width rows and support dragging", async ({ 
 for (const row of [
   {
     name: "POSIX",
-    directory: "/Users/alice/.local/share/opencode/worktree/123456/my-project",
+    directory: "/Users/alice/.local/share/opencode/worktree/a-very-long-parent-directory-for-testing/123456/my-project",
     pattern: /^\/Users\/.*…\/123456\/my-project$/,
   },
   {
     name: "Windows",
-    directory: "C:\\Users\\alice\\Documents\\opencode\\worktree\\123456\\my-project",
+    directory: "C:\\Users\\alice\\Documents\\opencode\\worktree\\a-very-long-parent-directory-for-testing\\123456\\my-project",
     pattern: /^C:\\.*…\\123456\\my-project$/,
   },
 ]) {
   test(`the location path keeps its start and final two segments on ${row.name}`, async ({ page }) => {
-    await page.setViewportSize({ width: 600, height: 700 })
+    await page.setViewportSize({ width: 800, height: 700 })
     await openDraft(page, { name: "A project with a long name", directory: row.directory })
     const path = page.locator('[data-slot="new-session-location-path"]')
     await expect(path).toHaveText(row.pattern)
@@ -391,7 +424,7 @@ test("a new worktree uses the base branch chosen in the draft", async ({ page })
     { directory: view.directory, search: "release", limit: 50 },
   ])
 
-  await page.setViewportSize({ width: 390, height: 844 })
+  await page.setViewportSize({ width: 800, height: 844 })
   await expect(newSessionLocation(page)).toBeInViewport({ ratio: 1 })
   await expect(base).toBeInViewport({ ratio: 1 })
 
@@ -404,6 +437,9 @@ test("a new worktree uses the base branch chosen in the draft", async ({ page })
   await page.getByRole("option", { name: /^New worktree/, selected: true }).click()
   await expect(base).toHaveText("from release/base")
   await expect(view.editor).toBeFocused()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(newSessionLocation(page)).toContainText("BranchContext")
+  await expect(view.editor).toBeEditable()
   await view.editor.fill("Use the selected base")
   await submit(page).click()
   await expect
@@ -829,12 +865,13 @@ test("a variant picked on a worktree draft stays with the session it starts, eve
 test("a pending worktree session keeps Session as its mobile title until the generated title arrives", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 390, height: 844 })
   const mock = await openWorktreeDraft(page, { ...pendingDraft, createdSessionTitle: "" })
+  await page.setViewportSize({ width: 390, height: 844 })
   const label = page.locator('[data-slot="mobile-tab-title"]')
-  await expect(label).toHaveText("Session")
+  await expect(label).toHaveText("New conversation")
   const pending = await submitPending(page, mock)
   await expect(page.locator('[data-slot="mobile-working"]')).toBeVisible()
+  await expect(label).toHaveText("Session")
   mock.worktree.resolve({ status: 200, json: { directory: workspace } })
   await expect(pending.shimmer).toHaveCount(0)
   await expect(submit(page)).toBeEnabled()
