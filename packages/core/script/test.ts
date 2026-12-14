@@ -1,8 +1,12 @@
 import fs from "fs/promises"
+import os from "os"
 import path from "path"
 import { tmpdir } from "../test/fixture/tmpdir"
 
-await using directory = await tmpdir("oc-")
+// Config discovery walks every ancestor of a test directory. Windows puts os.tmpdir() under the
+// user profile, where that walk would load the real ~/.blackbean, so root the run on the system drive.
+const base = process.platform === "win32" ? path.parse(os.tmpdir()).root : os.tmpdir()
+await using directory = await tmpdir("oc-", base)
 const home = directory.path
 const temporary = path.join(home, "tmp")
 await fs.mkdir(temporary)

@@ -5,8 +5,8 @@ import { Effect } from "effect"
 
 type TempDir = { readonly path: string }
 
-export const tmpdir = async (prefix = "opencode-core-test-") => {
-  const dir = await make(prefix)
+export const tmpdir = async (prefix = "opencode-core-test-", base = os.tmpdir()) => {
+  const dir = await make(prefix, base)
   return {
     path: dir,
     [Symbol.asyncDispose]() {
@@ -28,7 +28,8 @@ export const withTempDir = <A, E, R>(body: (tmp: TempDir) => Effect.Effect<A, E,
     (dir) => Effect.tryPromise(() => remove(dir)).pipe(Effect.orDie),
   )
 
-const make = async (prefix: string) => fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), prefix)))
+const make = async (prefix: string, base = os.tmpdir()) =>
+  fs.realpath(await fs.mkdtemp(path.join(base, prefix)))
 
 // Bun's callback APIs expose short paths and can hang during recursive removal on Windows.
 async function remove(dir: string, retries = 30): Promise<void> {
