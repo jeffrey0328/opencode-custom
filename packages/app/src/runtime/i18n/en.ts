@@ -190,6 +190,8 @@ export const dict = {
   "command.context.addSelection.description": "Add selected lines from the current file",
   "command.input.focus": "Focus input",
   "command.review.toggle": "Toggle review",
+  "command.workspace.toggle": "Toggle workspace",
+  "command.workspace.close": "Close workspace",
   "command.sidebar.toggle": "Toggle sidebar",
   "command.sidebar.toggle.unread": "Toggle sidebar, unread sessions",
   "command.bottom.toggle": "Toggle bottom panel",
@@ -272,6 +274,9 @@ export const dict = {
 
   "dialog.model.select.title": "Select model",
   "dialog.model.search.placeholder": "Search models",
+  "dialog.model.keys.navigate": "↑↓ Navigate",
+  "dialog.model.keys.select": "Enter Select",
+  "dialog.model.keys.close": "Esc Close",
   "dialog.model.providers": "Model providers",
   "dialog.model.provider.count.one": "{{count}} model",
   "dialog.model.provider.count.other": "{{count}} models",

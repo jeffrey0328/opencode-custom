@@ -13,7 +13,7 @@ import { createMediaQuery } from "@solid-primitives/media"
 import { createResizeObserver } from "@solid-primitives/resize-observer"
 import type { MountedSession, SessionScreen } from "@opencode/plugin/gui"
 import { BuiltinPanel } from "@opencode/plugin/gui/builtin"
-import { SessionHeaderActions } from "@/session/header/session-header-actions"
+import { SessionWorkspaceClose } from "@/session/header/session-header-actions"
 import { useCommand } from "@/shell/commands/command"
 import {
   createPanelMotion,
@@ -25,6 +25,7 @@ import {
 import { useLanguage } from "@/runtime/i18n/language"
 import { useTabs } from "@/shell/tabs/tabs"
 import { createClosedTabs } from "@/runtime/plugin/closed-tabs"
+import { workspacePanelWidthMax } from "@/session/session-panel-width"
 import {
   createDraftLayout,
   createDraftStripState,
@@ -298,30 +299,6 @@ export function createDraftRegion(input: {
 
 export type DraftRegion = ReturnType<typeof createDraftRegion>
 
-/** The draft's review toggle, with the session toggle's icon, label and keybind. */
-export function DraftReviewToggle(props: { opened: Accessor<boolean>; onToggle: () => void }) {
-  const language = useLanguage()
-  const command = useCommand()
-  const conversations = useConversations()
-  // The region shows on wide screens only, as the session's does.
-  const isDesktop = createMediaQuery("(min-width: 768px)")
-
-  return (
-    <SessionHeaderActions
-      state={{
-        reviewLabel: language.t("command.review.toggle"),
-        reviewKeybind: command.keybindParts("review.toggle"),
-        reviewVisible: isDesktop(),
-        get reviewOpened() {
-          return props.opened()
-        },
-        onReviewToggle: props.onToggle,
-        highlight: !!conversations,
-      }}
-    />
-  )
-}
-
 /** The draft's side region beside its prompt, on the shared panel spring. */
 export function DraftSideRegion(props: { region: DraftRegion }) {
   const language = useLanguage()
@@ -353,7 +330,7 @@ export function DraftSideRegion(props: { region: DraftRegion }) {
   guardClosingFocus({
     root,
     closing: () => !shown() && motion.present(),
-    target: () => document.querySelector<HTMLElement>('[data-slot="session-review-toggle"] button') ?? undefined,
+    target: () => document.querySelector<HTMLElement>('[data-component="composer-editor"]') ?? undefined,
   })
 
   createRenderEffect(() => props.region.region.syncSideOpen(shown() && motion.present()))
@@ -380,7 +357,10 @@ export function DraftSideRegion(props: { region: DraftRegion }) {
             side="right"
             size={sideWidth() || props.region.conversations!.workspace.right()}
             min={304}
-            max={Math.max(304, Math.min(556, rowWidth() ? rowWidth() - 434 : 556))}
+            max={workspacePanelWidthMax({
+              viewport: window.innerWidth,
+              available: rowWidth() ? rowWidth() - 14 : undefined,
+            })}
             onResize={(width) => props.region.conversations!.workspace.setRight(width)}
             reset={() => props.region.conversations!.workspace.setRight(404)}
             onDraggingChange={setPanelResizing}
@@ -441,11 +421,7 @@ export function DraftSideRegion(props: { region: DraftRegion }) {
                         placeholder
                         fixed={!props.region.parity()}
                         actions={props.region.parity()}
-                        toggle={
-                          props.region.conversations ? undefined : (
-                            <DraftReviewToggle opened={props.region.opened} onToggle={props.region.toggle} />
-                          )
-                        }
+                        toggle={<SessionWorkspaceClose onClose={props.region.toggle} />}
                       />
                     </div>
                     <WorkspacePages model={props.region.workspace} />

@@ -82,7 +82,7 @@ const cases = {
     ...warm,
     async reset({ page, prepared }) {
       await page.click(tab(prepared.source), { until: prepared.sourceReady })
-      await page.click(review.toggle)
+      await openReview(page)
       await page.idle()
       await page.click(tab(prepared.target), { until: prepared.targetReady })
       await page.click(tab(prepared.source), { until: prepared.sourceReady })

@@ -13,7 +13,6 @@ import {
   createSignal,
   onCleanup,
   untrack,
-  type JSX,
 } from "solid-js"
 import { createStore } from "solid-js/store"
 import { createResizeObserver } from "@solid-primitives/resize-observer"
@@ -73,8 +72,6 @@ export function NewSessionView(props: {
   project: PromptProjectController
   workspace: NewSessionWorkspaceController
   location: ReturnType<typeof useNewSessionLocationDialog>
-  /** The side region's toggle, at the card's top-right corner. */
-  reviewToggle?: JSX.Element
 }) {
   const [onboarding, setOnboarding, , onboardingReady] = persisted(
     Persist.global("workspace-onboarding"),
@@ -120,21 +117,9 @@ export function NewSessionView(props: {
           active={props.composer.state.drag === "active"}
           input={props.composer.model.selection.current()?.capabilities.input}
         />
-        <Show when={props.reviewToggle}>
-          <div
-            data-slot="session-review-toggle"
-            class="absolute top-1 end-1 z-20"
-            onPointerDown={(event) => event.stopPropagation()}
-          >
-            {props.reviewToggle}
-          </div>
-        </Show>
         <Show when={conversations} keyed>
           {(model) => (
             <>
-              <h1 class="conversation-caption" data-tauri-drag-region>
-                {language.t(model.home() ? "desktop.home" : "phone.draft.title")}
-              </h1>
               <div class="desktop-welcome" data-draft={!model.home() || undefined} data-scrollable>
                 <div class="desktop-draft" data-home={model.home()}>
                   <DesktopBrand />
@@ -353,6 +338,7 @@ function NewSessionLocation(props: {
 }) {
   const language = useLanguage()
   const command = useCommand()
+  const conversations = useConversations()
   const [layout, setLayout] = createStore({ width: 0, font: "" })
 
   command.register("new-session-worktree", () => [
@@ -459,7 +445,7 @@ function NewSessionLocation(props: {
               <Icon name="chevron-down" class="shrink-0 text-v2-icon-icon-muted" />
             </button>
           </Tooltip>
-          <Show when={props.onWorktree}>
+          <Show when={props.onWorktree && !(props.desktop && conversations?.home()) ? props.onWorktree : undefined}>
             {(onWorktree) => (
               <Show
                 when={props.workspace.selection.value() !== "create"}

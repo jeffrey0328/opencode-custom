@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { clampSessionPanelWidth, fitsSidePane } from "./session-panel-width"
+import { clampSessionPanelWidth, fitsSidePane, workspacePanelWidthMax } from "./session-panel-width"
 
 test("an automatic side pane needs room in the row, excluding the sidebar", () => {
   expect(fitsSidePane(820 - 240)).toBe(false)
@@ -22,4 +22,14 @@ test.each([
   ["raises a width dragged below the hard chat minimum before it rose", 320, 1700, false, true, 400],
 ])("%s", (_name, width, available, split, resized, expected) => {
   expect(clampSessionPanelWidth({ width, available, split, resized })).toBe(expected)
+})
+
+test.each([
+  ["keeps the prototype cap at its reference window", 1286, 980, 556],
+  ["grows the cap with a wider window", 2572, 1966, 1112],
+  ["leaves the chat its minimum before the cap applies", 1286, 700, 304],
+  ["scales down on a narrower window and keeps the floor", 1000, 700, 304],
+  ["returns the scaled cap before the row is measured", 1286, undefined, 556],
+])("%s", (_name, viewport, available, expected) => {
+  expect(workspacePanelWidthMax({ viewport, available })).toBe(expected)
 })

@@ -4,7 +4,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test"
 import { expectPath, SERVER, sessionHref } from "../utils/app"
 import { currentSession } from "../utils/mock-server"
 import { assistantMessage, session, sessionID, setupTimeline, textPart, userMessage } from "../utils/timeline"
-import { storedStrips } from "../utils/side-panel"
+import { storedStrips, toggleReview } from "../utils/side-panel"
 import { expectSessionTitle } from "../utils/waits"
 import { mockWorkspace, type WorkspaceInput } from "../utils/workspace"
 import { base64Encode } from "@opencode/util/encode"
@@ -43,8 +43,6 @@ test("navigates to a subagent child session missing from the session list", asyn
 
   await expectSessionTitle(page, taskDescription)
   await expect(page.getByRole("heading", { name: parentTitle })).toHaveCount(0)
-
-  await expect(page.getByRole("button", { name: "Toggle review", exact: true })).toBeVisible()
 
   // Escape returns to the parent session.
   await page.keyboard.press("Escape")
@@ -239,14 +237,15 @@ test("restores the project name after closing review in a nested session", async
   const header = page.locator("[data-session-title]")
   const row = header.locator(".session-header-layout")
   const project = header.locator('[data-slot="session-location-project"]')
-  const review = page.getByRole("button", { name: "Toggle review", exact: true })
   await expect(project).toBeVisible()
   const width = await row.evaluate((element) => element.getBoundingClientRect().width)
   await header.screenshot({ path: test.info().outputPath("nested-header-before-review.png") })
 
-  await review.click()
-  await expect(project).toBeHidden()
-  await review.click()
+  await toggleReview(page)
+  // The header no longer carries a review button, so the project name keeps its space while the panel is open.
+  await expect(project).toBeVisible()
+  expect(await row.evaluate((element) => element.getBoundingClientRect().width)).toBeLessThan(width)
+  await toggleReview(page)
   await expect.poll(() => row.evaluate((element) => element.getBoundingClientRect().width)).toBe(width)
   await expect(project).toBeVisible()
   await expect(header.getByRole("heading", { name: "Review repository", exact: true })).toBeVisible()

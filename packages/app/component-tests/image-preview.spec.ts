@@ -155,3 +155,41 @@ test(
     expect(errors).toEqual([])
   },
 )
+
+test("the browser's back closes the image preview and stays on the page", async ({ mount, page }) => {
+  await mount("components-image-preview--from-message")
+  const url = page.url()
+  await open(page)
+  const preview = page.locator('[data-component="image-preview"]')
+  await expect(preview).toHaveAttribute("data-stage", "rest")
+
+  await page.goBack()
+  await expect(preview).toHaveCount(0)
+  expect(page.url()).toBe(url)
+  await expect(page.getByText("Here is the poster")).toBeVisible()
+})
+
+test("closing the image preview leaves no history entry of its own behind", async ({ mount, page }) => {
+  await mount("components-image-preview--from-message")
+  await open(page)
+  await expect(page.locator('[data-component="image-preview"]')).toHaveAttribute("data-stage", "rest")
+  await expect.poll(() => page.evaluate(() => history.state?.imagePreview)).toBeTruthy()
+
+  await page.keyboard.press("Escape")
+  await expect.poll(() => page.evaluate(() => history.state?.imagePreview)).toBeUndefined()
+})
+
+test("on a phone the image preview has a close button in the top corner", async ({ mount, page }) => {
+  await page.setViewportSize({ width: 390, height: 780 })
+  await mount("components-image-preview--from-message")
+  await open(page)
+  const preview = page.locator('[data-component="image-preview"]')
+  await expect(preview).toHaveAttribute("data-stage", "rest")
+
+  const dismiss = preview.locator('[data-slot="image-preview-dismiss"]')
+  const box = await dismiss.boundingBox()
+  expect(box?.y).toBeLessThan(60)
+  expect(box?.width).toBeGreaterThanOrEqual(40)
+  await dismiss.click()
+  await expect(preview).toHaveCount(0)
+})

@@ -13,16 +13,25 @@
 }
 
 [data-new-desktop] [data-component="dock-prompt"][data-kind="permission"] {
+  width: 698px;
+  max-width: 100%;
+  margin-inline: auto;
+  margin-block-end: 14px;
   max-height: 55dvh;
+  padding: 14px 20px 16px;
   border-radius: 23px;
-  border: 1px solid var(--v2-border-border-base);
+  border: 1px solid light-dark(#dedfe3, var(--v2-border-border-base));
   box-shadow: var(--v2-elevation-raised);
+  color: var(--v2-text-text-base);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 21px;
 
   box-shadow: 0 4px 20px #191b2209;
 
   [data-slot="permission-body"] {
     gap: 0;
-    padding: 14px 20px 0;
+    padding: 0;
   }
 
   [data-slot="permission-content"] {
@@ -33,7 +42,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    min-height: 30px;
+    min-height: 36px;
     font-size: 14px;
     color: var(--v2-state-fg-warning);
 
@@ -60,8 +69,20 @@
 
     button {
       margin-inline-start: auto;
-      border-radius: 4px;
-      padding: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 36px;
+      height: 36px;
+      min-height: 36px;
+      padding: 0;
+      margin-inline-end: -8px;
+      border-radius: 10px;
+      color: light-dark(#63656a, var(--v2-icon-icon-muted));
+      font-size: 13px;
+      font-weight: 400;
+      line-height: 19.5px;
+      gap: 8px;
       flex: none;
     }
 
@@ -93,8 +114,8 @@
   }
 
   [data-slot="permission-new-title"] {
-    margin: 10px 0 9px;
-    font-size: 18px;
+    margin: 10px 0 13px;
+    font-size: 16px;
     font-weight: 610;
     line-height: 26px;
     letter-spacing: -0.02em;
@@ -156,7 +177,7 @@
     min-height: 42px;
     padding: 8px 12px;
     border-radius: 12px;
-    font-size: 15px;
+    font-size: 14px;
 
     &:hover {
       background: var(--v2-background-bg-layer-01);
@@ -186,8 +207,8 @@
     align-items: center;
     flex-wrap: wrap;
     gap: 8px;
-    margin: 14px 20px 0;
-    padding: 12px 0 16px;
+    margin: 14px 0 0;
+    padding: 12px 0 0;
     border-top: 1px solid var(--v2-border-border-base);
     background: transparent;
     box-shadow: none;
@@ -197,14 +218,18 @@
     button {
       min-width: 86px;
       min-height: 36px;
-      padding-inline: 17px;
+      padding-inline: 14px;
       border-radius: 10px;
       background-image: none;
-      background-color: var(--v2-background-bg-contrast);
+      background-color: light-dark(#393b40, var(--v2-background-bg-contrast));
       color: var(--v2-text-text-contrast);
       box-shadow: none;
       text-shadow: none;
+      font-size: 13px;
       font-weight: 550;
+      line-height: 19.5px;
+      letter-spacing: normal;
+      gap: 8px;
     }
 
     button:disabled {
@@ -219,9 +244,10 @@
 
 [data-new-desktop][data-requests="both"] [data-component="dock-prompt"][data-kind="permission"] {
   max-height: 34dvh;
+  padding: 8px 16px;
 
   [data-slot="permission-body"] {
-    padding: 8px 16px 0;
+    padding: 0;
   }
 
   [data-slot="permission-new-header"] {
@@ -268,8 +294,8 @@
   }
 
   [data-slot="permission-footer"] {
-    margin: 8px 16px 0;
-    padding: 6px 0 8px;
+    margin: 8px 0 0;
+    padding: 6px 0 0;
 
     button {
       min-height: 30px;
@@ -282,6 +308,6 @@
     [data-slot="permission-new-header"] button[aria-expanded="false"]
   ) {
   [data-slot="permission-body"] {
-    padding-bottom: 12px;
+    padding-bottom: 0;
   }
 }

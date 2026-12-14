@@ -12,6 +12,7 @@ import {
   sessionPanelWidthCss,
   sessionPanelWidthMax,
   sidePanelWidthCss,
+  workspacePanelWidthMax,
 } from "./session-panel-width"
 
 /** Side region widths of panels that size themselves, by `${plugin}:${panel id}`. */
@@ -153,7 +154,8 @@ export function createSessionScreenLayout(
     side: {
       contentWidth: sideContentWidth,
       width: sideWidth,
-      max: () => Math.max(304, Math.min(556, (available() ?? 976) - 420)),
+      // The prototype's cap, scaled to this window and bounded by the room the chat panel needs.
+      max: () => workspacePanelWidthMax({ viewport: window.innerWidth, available: available() }),
       resize: (width: number) => workspace?.setRight(width),
       open: tabsOpen,
       tabs: { open: tabsOpen },

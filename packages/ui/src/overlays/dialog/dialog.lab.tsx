@@ -17,6 +17,7 @@ Compose with \`DialogHeader\`, \`DialogTitle\`, \`DialogTitleGroup\`, \`DialogBo
 - \`Dialog\`: \`size\`, \`variant\`, \`fit\`.
   - \`normal\`: 480px wide, for confirmations, sign-ins and small forms.
   - \`tall\`: 480×600, for a short form that reveals a list under a choice.
+  - \`picker\`: 518px wide, for a compact picker card.
   - \`large\`: 720×600, for palettes, pickers and lists.
   - \`x-large\`: 880×680, for long documents and settings-like panels.
   - Sizes clamp to the window. \`fit\` makes the height follow the content up to the size's height; tall and larger sizes keep their top edge, so only the bottom edge moves.

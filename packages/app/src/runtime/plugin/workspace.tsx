@@ -575,10 +575,9 @@ export function WorkspaceToolbar(props: { model: Workspace }) {
               when={model.independent()}
               fallback={
                 <>
-                  <Show
-                    when={!model.choosing() && current()}
-                    fallback={<strong class="workspace-title">{language.t("workspace.title")}</strong>}
-                  >
+                  {/* The chooser has no title of its own: only a tool head names what is open. Its top-right action
+                      opens the page full size; the strip's end button closes the panel. */}
+                  <Show when={!model.choosing() && current()}>
                     {(choice) => <WorkspaceSwitchMenu model={model} choice={choice()} />}
                   </Show>
                   <span class="flex-1" />
@@ -591,14 +590,6 @@ export function WorkspaceToolbar(props: { model: Workspace }) {
                     onClick={() =>
                       model.selected() ? model.detach(model.selected()) : model.detachChooser()
                     }
-                  />
-                  <IconButton
-                    icon={<Icon name="close" />}
-                    variant="ghost-muted"
-                    size="large"
-                    aria-label={language.t("common.close")}
-                    title={language.t("common.close")}
-                    onClick={model.toggle}
                   />
                 </>
               }

@@ -46,7 +46,7 @@ import { SessionIdentityHeader } from "./session-identity-header"
 import { SessionHeaderDrag, windowDragEnabled } from "./header/drag-area"
 import { usePlatform } from "@/runtime/platform/platform"
 import { useServer } from "@/runtime/server/current"
-import { reviewGlyphFill, SessionReviewToggle } from "./header/session-header-actions"
+import { SessionWorkspaceClose, SessionWorkspaceToggle } from "./header/session-header-actions"
 import { createTimelineCache } from "./timeline/cache"
 import { createPanelMotion, holdLandingWidth, panelOpacity, setPanelResizing } from "@/shell/panel-motion"
 import { createWorkspace } from "@/runtime/plugin/workspace"
@@ -166,7 +166,6 @@ function SessionScreenContent(props: {
   // Once opened, the side region stays mounted and is skipped by content-visibility when a close settles, so neither
   // direction mounts its contents mid-flight, and a reopen reuses their style and layout.
   let sideContent: HTMLDivElement | undefined
-  let sideGlyph: SVGPathElement | undefined
   // While the left sidebar moves the side panel's edge, its contents keep the width they land at, and centred content,
   // like a Markdown preview, keeps its place rather than jumping by half the change. The side region's content box is
   // the one element whose own width reads the hold.
@@ -175,16 +174,12 @@ function SessionScreenContent(props: {
     "blocks",
     () => sideContent?.querySelector<HTMLElement>('[data-slot="session-review-content"]'),
   )
-  // The toggle's pane fills from the panel's edge as far as the panel is open.
-  const paintSideGlyph = (closed: number) => sideGlyph?.setAttribute("transform", reviewGlyphFill(1 - closed))
 
   const sideMotion = createPanelMotion({
     open: sideVisible,
     identity: session.layout.tabKey,
     // The chat's real width moves the side panel's edge, whose contents keep their open width pinned to it.
     paint: (closed) => {
-      paintSideGlyph(closed)
-
       // Dims the contents as they leave and fades them in as they arrive.
       if (sideContent) sideContent.style.opacity = panelOpacity(closed)
 
@@ -273,6 +268,7 @@ function SessionScreenContent(props: {
 
   const platform = usePlatform()
   const [headerGap, setHeaderGap] = createSignal<HTMLElement>()
+  const [titlebar, setTitlebar] = createSignal<HTMLElement>()
 
   const registerHeaderGap = (gap: HTMLElement) => {
     setHeaderGap(gap)
@@ -301,6 +297,7 @@ function SessionScreenContent(props: {
           <MessageTimeline
             active={active()}
             hideHeader={!isDesktop()}
+            titlebar={() => (newDesktop() ? titlebar() : undefined)}
             registerHeaderGap={registerHeaderGap}
             session={source}
             view={own()}
@@ -316,26 +313,6 @@ function SessionScreenContent(props: {
             onUserScroll={timeline.view.markUserScroll}
             onHistoryScroll={timeline.view.onHistoryScroll}
             centered={screen.centered()}
-            reserveReviewToggle={!sideVisible() || newDesktop()}
-            reviewToggle={
-              <div
-                data-slot="session-review-toggle"
-                classList={{ invisible: toggleInPanel() || newDesktop() }}
-                onPointerDown={(event) => {
-                  event.stopPropagation()
-                  hideTimelineScrollbar()
-                }}
-                onClick={hideTimelineScrollbar}
-              >
-                <SessionReviewToggle
-                  onToggle={region.toggle}
-                  glyph={(fill) => {
-                    sideGlyph = fill
-                    paintSideGlyph(sideMotion.closed())
-                  }}
-                />
-              </div>
-            }
             onContentResize={timeline.view.contentResized}
             bottomInset={timeline.inset()}
             setVisibleRef={timeline.view.setVisibleRef}
@@ -409,7 +386,7 @@ function SessionScreenContent(props: {
             )}
           </Match>
           <Match when={session.identity.params.id}>
-            <Show when={isDesktop() && !messagesReady()}>
+            <Show when={isDesktop() && !newDesktop() && !messagesReady()}>
               <SessionIdentityHeader sessionID={session.identity.params.id ?? ""} session={session.data.info()} />
             </Show>
             <Show when={messagesReady() && session.identity.params.id}>{timelineView()}</Show>
@@ -438,13 +415,27 @@ function SessionScreenContent(props: {
 
   return (
     <>
-      <div class="relative flex-1 min-h-0 flex flex-col gap-2 px-[var(--shell-inline-inset,8px)] pb-[var(--shell-bottom-inset,8px)] pt-[var(--shell-top-inset,8px)]">
-        <Show when={newDesktop()}>
-          <div
-            class="absolute top-[var(--shell-top-inset,8px)] end-[var(--shell-inline-inset,8px)] z-[80]"
-            data-slot="session-review-toggle"
-          >
-            <SessionReviewToggle highlight onToggle={() => workspace?.toggle()} />
+      <div
+        class="relative flex-1 min-h-0 flex flex-col px-[var(--shell-inline-inset,8px)] pb-[var(--shell-bottom-inset,8px)] pt-[var(--shell-top-inset,8px)]"
+        classList={{ "gap-2": !newDesktop() }}
+      >
+        <Show when={newDesktop() && !independent() && !!session.identity.params.id}>
+          <div data-slot="session-titlebar" class="session-titlebar" data-tauri-drag-region>
+            <div ref={setTitlebar} class="session-titlebar-content">
+              <Show when={!messagesReady()}>
+                <SessionIdentityHeader
+                  inline
+                  sessionID={session.identity.params.id ?? ""}
+                  session={session.data.info()}
+                />
+              </Show>
+            </div>
+            <div data-slot="session-workspace-toggle" class="session-titlebar-end">
+              <SessionWorkspaceToggle
+                opened={() => session.layout.view().side.opened()}
+                onToggle={() => (workspace ? workspace.toggle() : region.toggle())}
+              />
+            </div>
           </div>
         </Show>
         <div
@@ -542,11 +533,11 @@ function SessionScreenContent(props: {
                       toggle={
                         <div
                           data-slot="session-review-panel-toggle"
-                          classList={{ invisible: !toggleInPanel() || newDesktop() }}
+                          classList={{ invisible: !toggleInPanel() }}
                           onPointerDown={hideTimelineScrollbar}
                           onClick={hideTimelineScrollbar}
                         >
-                          <SessionReviewToggle onToggle={region.toggle} />
+                          <SessionWorkspaceClose onClose={region.toggle} />
                         </div>
                       }
                     />

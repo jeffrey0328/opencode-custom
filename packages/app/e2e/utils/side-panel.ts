@@ -1,4 +1,4 @@
-import type { Locator, Page } from "@playwright/test"
+import { expect, type Locator, type Page } from "@playwright/test"
 import { base64Encode } from "@opencode/util/encode"
 
 /** Opens the side panel's "Open file" launcher tab from the new tab view the strip's + opens. */
@@ -38,4 +38,27 @@ export function reviewTabs(directory: string, ...sessions: string[]) {
       ),
     },
   }
+}
+
+/** Opens or closes the session's side region with the review command, the header button's replacement. */
+export async function toggleReview(page: Page) {
+  // The session or draft screen registers the command as it mounts.
+  await expect(page.locator("[data-session-title], [data-component=new-session]").first()).toBeVisible()
+  await page.keyboard.press("ControlOrMeta+Shift+R")
+}
+
+/** The side region reports itself open. */
+export async function expectReviewOpened(page: Page) {
+  await expect(page.locator("#review-panel")).toHaveAttribute("aria-hidden", "false")
+}
+
+/** The side region reports itself closed, or has not mounted yet. */
+export async function expectReviewClosed(page: Page) {
+  await expect
+    .poll(async () => {
+      const panel = page.locator("#review-panel")
+
+      return (await panel.count()) === 0 ? "absent" : await panel.getAttribute("aria-hidden")
+    })
+    .not.toBe("false")
 }

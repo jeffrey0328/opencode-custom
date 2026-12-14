@@ -237,119 +237,121 @@ export function SessionFileBrowserTab(props: {
   // Keep the sidebar outside Kobalte Tabs.Content: a morphing content value
   // unmounts the whole panel on every file-tab switch and resets sidebar scroll.
   return (
-    <SessionFilePanelV2
-      toolbar={!props.mobile && !props.placeholder && !sidebarOpened()}
-      toolbarStart={<span class="truncate font-[530]">{title()}</span>}
-      toolbarEnd={openInShown() ? openInButton() : undefined}
-      sidebarCollapsed={!sidebarOpened()}
-      sidebarSide={props.mobile ? undefined : props.state.side()}
-      onSidebarSideChange={props.mobile ? undefined : props.state.move}
-      sidebarToggleGap={10}
-      sidebarToggle={
-        props.mobile ? undefined : (
-          <SessionReviewV2SidebarToggle
-            opened={sidebarOpened()}
-            disabled={props.placeholder}
-            onToggle={props.state.toggle}
-          />
-        )
-      }
-      sidebar={
-        <SessionReviewV2Sidebar
-          open={sidebarOpened()}
-          transition={props.state.transition()}
-          side={props.mobile ? undefined : props.state.side()}
-          title={<span class="truncate font-[530]">{title()}</span>}
-          actions={openInShown() ? openInButton() : undefined}
-          filter={filter()}
-          onFilterChange={setFilter}
-          onFilterKeyDown={onFilterKeyDown}
-          filterRef={(element) => setStore("input", element)}
-          filterControls={resultsID}
-          filterActiveDescendant={highlighted() ? optionID(highlighted()!) : undefined}
-          filterExpanded={query().length > 0 && files().length > 0}
-          width={props.state.width()}
-          onWidthChange={props.mobile ? undefined : props.state.resize}
-        >
-          <Switch
-            fallback={
-              <PierreFileTree
-                session={props.session}
-                screen={props.screen}
-                active={props.active}
-                kinds={props.kinds}
-                draggable={!props.mobile}
-                onFileClick={(node) => props.onSelect(node.path)}
-                onFileDoubleClick={(node) => props.onSelectPermanent(node.path)}
-              />
-            }
+    <div data-file-browser class="contents">
+      <SessionFilePanelV2
+        toolbar={!props.mobile && !props.placeholder && !sidebarOpened()}
+        toolbarStart={<span class="truncate font-[530]">{title()}</span>}
+        toolbarEnd={openInShown() ? openInButton() : undefined}
+        sidebarCollapsed={!sidebarOpened()}
+        sidebarSide={props.mobile ? undefined : props.state.side()}
+        onSidebarSideChange={props.mobile ? undefined : props.state.move}
+        sidebarToggleGap={10}
+        sidebarToggle={
+          props.mobile ? undefined : (
+            <SessionReviewV2SidebarToggle
+              opened={sidebarOpened()}
+              disabled={props.placeholder}
+              onToggle={props.state.toggle}
+            />
+          )
+        }
+        sidebar={
+          <SessionReviewV2Sidebar
+            open={sidebarOpened()}
+            transition={props.state.transition()}
+            side={props.mobile ? undefined : props.state.side()}
+            title={<span class="truncate font-[530]">{title()}</span>}
+            actions={openInShown() ? openInButton() : undefined}
+            filter={filter()}
+            onFilterChange={setFilter}
+            onFilterKeyDown={onFilterKeyDown}
+            filterRef={(element) => setStore("input", element)}
+            filterControls={resultsID}
+            filterActiveDescendant={highlighted() ? optionID(highlighted()!) : undefined}
+            filterExpanded={query().length > 0 && files().length > 0}
+            width={props.state.width()}
+            onWidthChange={props.mobile ? undefined : props.state.resize}
           >
-            <Match when={searchView().status === "loading"}>
-              <div role="status" class="px-2 py-2 text-12-regular text-text-weak">
-                {ctx.t("common.loading")}
-                {ctx.t("common.loading.ellipsis")}
-              </div>
-            </Match>
-            <Match when={searchView().status === "offline"}>
-              <div role="status" class="px-2 py-2 text-12-regular text-text-weak">
-                {ctx.t("search.offline")}
-              </div>
-            </Match>
-            <Match when={searchFailure()}>
-              {(failure) => (
-                <div role="alert" class="flex flex-col items-start gap-2 px-2 py-2">
-                  <div class="flex flex-col gap-0.5">
-                    <div class="text-12-medium text-text-strong">{ctx.t("search.failed")}</div>
-                    <div class="text-12-regular text-text-weak break-words">{failureText(failure())}</div>
-                  </div>
-                  <Button size="small" variant="outline" onClick={() => dispatchSearch({ type: "retry" })}>
-                    {ctx.t("common.retry")}
-                  </Button>
+            <Switch
+              fallback={
+                <PierreFileTree
+                  session={props.session}
+                  screen={props.screen}
+                  active={props.active}
+                  kinds={props.kinds}
+                  draggable={!props.mobile}
+                  onFileClick={(node) => props.onSelect(node.path)}
+                  onFileDoubleClick={(node) => props.onSelectPermanent(node.path)}
+                />
+              }
+            >
+              <Match when={searchView().status === "loading"}>
+                <div role="status" class="px-2 py-2 text-12-regular text-text-weak">
+                  {ctx.t("common.loading")}
+                  {ctx.t("common.loading.ellipsis")}
                 </div>
-              )}
-            </Match>
-            <Match when={results()}>
-              {(results) => (
-                <Show
-                  when={results().files.length > 0}
-                  fallback={
-                    <div role="status" class="px-2 py-2 text-12-regular text-text-weak">
-                      {ctx.t("palette.empty")}
+              </Match>
+              <Match when={searchView().status === "offline"}>
+                <div role="status" class="px-2 py-2 text-12-regular text-text-weak">
+                  {ctx.t("search.offline")}
+                </div>
+              </Match>
+              <Match when={searchFailure()}>
+                {(failure) => (
+                  <div role="alert" class="flex flex-col items-start gap-2 px-2 py-2">
+                    <div class="flex flex-col gap-0.5">
+                      <div class="text-12-medium text-text-strong">{ctx.t("search.failed")}</div>
+                      <div class="text-12-regular text-text-weak break-words">{failureText(failure())}</div>
                     </div>
-                  }
-                >
-                  {/* The previous query's results stay in place, dimmed and inert, while the next one loads. */}
-                  <div
-                    classList={{ "pointer-events-none opacity-60": results().stale }}
-                    inert={results().stale || undefined}
-                    aria-busy={results().stale || undefined}
-                  >
-                    <SessionFileList
-                      session={props.session}
-                      screen={props.screen}
-                      id={resultsID}
-                      role="listbox"
-                      optionID={optionID}
-                      files={results().files}
-                      kinds={props.kinds}
-                      active={props.active}
-                      highlighted={highlighted()}
-                      onFileClick={(path) => {
-                        setExplicitHighlight(path)
-                        props.onSelect(path)
-                      }}
-                      onFileDoubleClick={props.onSelectPermanent}
-                    />
+                    <Button size="small" variant="outline" onClick={() => dispatchSearch({ type: "retry" })}>
+                      {ctx.t("common.retry")}
+                    </Button>
                   </div>
-                </Show>
-              )}
-            </Match>
-          </Switch>
-        </SessionReviewV2Sidebar>
-      }
-    >
-      <SessionFileViews session={props.session} screen={props.screen} id={props.id} placeholder={props.placeholder} />
-    </SessionFilePanelV2>
+                )}
+              </Match>
+              <Match when={results()}>
+                {(results) => (
+                  <Show
+                    when={results().files.length > 0}
+                    fallback={
+                      <div role="status" class="px-2 py-2 text-12-regular text-text-weak">
+                        {ctx.t("palette.empty")}
+                      </div>
+                    }
+                  >
+                    {/* The previous query's results stay in place, dimmed and inert, while the next one loads. */}
+                    <div
+                      classList={{ "pointer-events-none opacity-60": results().stale }}
+                      inert={results().stale || undefined}
+                      aria-busy={results().stale || undefined}
+                    >
+                      <SessionFileList
+                        session={props.session}
+                        screen={props.screen}
+                        id={resultsID}
+                        role="listbox"
+                        optionID={optionID}
+                        files={results().files}
+                        kinds={props.kinds}
+                        active={props.active}
+                        highlighted={highlighted()}
+                        onFileClick={(path) => {
+                          setExplicitHighlight(path)
+                          props.onSelect(path)
+                        }}
+                        onFileDoubleClick={props.onSelectPermanent}
+                      />
+                    </div>
+                  </Show>
+                )}
+              </Match>
+            </Switch>
+          </SessionReviewV2Sidebar>
+        }
+      >
+        <SessionFileViews session={props.session} screen={props.screen} id={props.id} placeholder={props.placeholder} />
+      </SessionFilePanelV2>
+    </div>
   )
 }
 

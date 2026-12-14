@@ -360,3 +360,160 @@
     user-select: none;
   }
 }
+
+/* The fourth draft's model picker: a 518px card centred in the window, 20px of padding, one 41px search field,
+   provider rows at 46px, a full-width dark Add provider button and the keyboard legend under it. Its width, height
+   clamp and centring come from the Dialog `picker` size. */
+[data-component="dialog-v2"]:has([data-slot="dialog-content"].model-dialog) [data-slot="dialog-container"] {
+  padding: 20px;
+  border-radius: 20px;
+  background: #ffffff;
+  box-shadow: 0 25px 80px rgb(0 0 0 / 13.3%);
+  color: #202123;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 21px;
+}
+
+.model-dialog [data-slot="model-dialog-head"] {
+  flex: none;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 28px;
+  user-select: none;
+}
+
+.model-dialog [data-slot="model-dialog-head"] [data-slot="dialog-header-title"] {
+  margin: 0;
+  color: #202123;
+  font-size: 19px;
+  font-weight: 630;
+  line-height: 28.5px;
+  letter-spacing: -0.035em;
+  user-select: none;
+}
+
+.model-dialog [data-component="search-list"] [data-slot="search-list-search"] {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 0 8px;
+  padding: 0;
+}
+
+.model-dialog [data-component="search-list"] [data-slot="search-list-search"]::after {
+  display: none;
+}
+
+.model-dialog [data-component="search-list"] [data-slot="search-list-search"] [data-component="text-input-v2"],
+.model-dialog
+  [data-component="search-list"]
+  [data-slot="search-list-search"]
+  [data-component="text-input-v2"]:where(:hover, :focus-within):not([data-disabled], [data-invalid]) {
+  height: 41px;
+  min-height: 41px;
+  padding-inline: 12px;
+  gap: 8px;
+  border-radius: 13px;
+  background: #f4f4f5;
+  box-shadow: none;
+  color: #707279;
+}
+
+.model-dialog
+  [data-component="search-list"]
+  [data-slot="search-list-search"]
+  [data-component="text-input-v2"]
+  input::placeholder {
+  color: #707279;
+}
+
+.model-dialog [data-component="search-list"] [data-slot="search-list-search"] [data-slot="text-input-v2-leading-icon"] {
+  color: #707279;
+}
+
+.model-dialog [data-model-picker-view="providers"] [data-slot="search-list-row"] {
+  height: 46px;
+  min-height: 46px;
+  padding-inline: 12px;
+  gap: 12px;
+  border-radius: 11px;
+  color: #202123;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 19.5px;
+  letter-spacing: normal;
+  background: transparent;
+}
+
+.model-dialog [data-model-picker-view="providers"] [data-slot="search-list-row"]:is([data-active], :focus-visible, :hover) {
+  background: #f2f3f5;
+}
+
+.model-dialog [data-slot="model-dialog-provider-count"] {
+  color: #686a70;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 18px;
+  letter-spacing: normal;
+}
+
+/* The draft's provider rows name the provider, its model count and the way in; the row's selection is its aria-current. */
+.model-dialog [data-model-picker-view="providers"] [data-slot="model-dialog-check"] {
+  display: none;
+}
+
+.model-dialog [data-slot="model-dialog-connect-wrap"] {
+  padding: 0 4px;
+}
+
+.model-dialog [data-slot="model-dialog-connect"] {
+  width: 100%;
+  min-height: 44px;
+  margin: 12px 0 4px;
+  padding-inline: 17px;
+  gap: 8px;
+  border-radius: 10px;
+  background: #292a2d;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 19.5px;
+  justify-content: flex-start;
+  box-shadow: none;
+}
+
+.model-dialog [data-slot="model-dialog-connect"]:hover {
+  background: #202124;
+  color: #ffffff;
+}
+
+.model-dialog [data-slot="model-dialog-keys"] {
+  flex: none;
+  display: flex;
+  gap: 20px;
+  margin-top: 10px;
+  padding: 14px 6px 0;
+  border-top: 1px solid #e6e6e8;
+  color: #686a70;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 16px;
+}
+
+.model-dialog [data-component="search-list"] [data-slot="search-list-results"] {
+  padding-inline: 4px;
+}
+
+.model-dialog [data-model-picker-view="providers"] [data-component="search-list"] [data-slot="search-list-row"]:is([data-active], :focus-visible, :hover) {
+  background: #f2f3f5;
+}
+
+.model-dialog [data-slot="dialog-body"] [data-slot="model-dialog-connect"] {
+  margin-top: 16px;
+  background: #292a2d;
+  color: #ffffff;
+  letter-spacing: normal;
+}

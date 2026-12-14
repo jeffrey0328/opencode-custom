@@ -179,6 +179,16 @@
     width: min(calc(100vw - 32px), 480px);
   }
 
+  &[data-size="picker"] {
+    align-items: center;
+
+    [data-slot="dialog-container"] {
+      width: min(calc(100vw - 32px), 518px);
+      max-height: calc(100vh - 32px);
+      margin-top: 0;
+    }
+  }
+
   &[data-size="x-large"] [data-slot="dialog-container"] {
     --dialog-height: min(calc(100vh - 96px), 680px);
     width: min(calc(100vw - 32px), 880px);

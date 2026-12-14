@@ -7,6 +7,7 @@ import { ResizeHandle } from "@opencode/ui/resize-handle"
 import { setDeskIcons } from "@opencode/ui/icon"
 import { WorkspaceResizeHandle } from "@/shell/workspace-resize-handle"
 import { useDialog } from "@opencode/ui/context/dialog"
+import { closeImagePreviews } from "@opencode/ui/image-preview"
 import { prefersReducedMotion } from "@opencode/ui/motion"
 import { Titlebar } from "@/shell/titlebar/titlebar"
 import { ConversationSidebar } from "@/shell/conversation-sidebar"
@@ -188,6 +189,9 @@ function MainShell(props: ParentProps) {
       if (drawer()) setSidebarOpen(false)
     }),
   )
+
+  // An image opened in one conversation does not follow the reader into the next screen.
+  createEffect(on(route, closeImagePreviews, { defer: true }))
 
   // The browser extension and Hex are desktop tools, including for phones with a paired mouse.
   if (!phoneHub) createTipToasts()
@@ -447,7 +451,7 @@ function MainShell(props: ParentProps) {
                   class="absolute inset-y-0 end-0 contain-strict [overflow-clip-margin:var(--sidebar-divider-bleed,0px)] will-change-[opacity] flex min-h-0 flex-col bg-v2-background-bg-deep ps-[var(--sidebar-inset-start)] pe-[var(--sidebar-inset-end)] pb-[var(--shell-bottom-inset,8px)] pt-[var(--shell-top-inset,8px)]"
                   style={{
                     width: "var(--sidebar-peek-width)",
-                    "padding-bottom": "max(10px, var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)))",
+                    "padding-bottom": "max(12px, var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)))",
                   }}
                 />
               </div>

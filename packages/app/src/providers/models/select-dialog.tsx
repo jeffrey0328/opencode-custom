@@ -1352,7 +1352,7 @@ function ModelPickerDialog(props: {
           </Show>
           <Show when={row.provider.workspace}>{(workspace) => <Badge class="shrink-0">{workspace()}</Badge>}</Show>
         </span>
-        <span class="shrink-0 text-v2-text-text-muted tabular-nums">
+        <span data-slot="model-dialog-provider-count" class="shrink-0 text-v2-text-text-muted tabular-nums">
           {language.plural("dialog.model.provider.count", row.provider.count)}
         </span>
         <span data-slot="model-dialog-check">
@@ -1453,8 +1453,8 @@ function ModelPickerDialog(props: {
   }
 
   return (
-    <Dialog class="command-palette model-dialog" size="large" fit>
-      <div class="sr-only">
+    <Dialog class="command-palette model-dialog" size="picker" fit>
+      <div data-slot="model-dialog-head">
         <DialogTitle>{language.t("dialog.model.select.title")}</DialogTitle>
       </div>
       <DialogBody class="command-palette-body">
@@ -1707,7 +1707,7 @@ function ModelPickerDialog(props: {
               )
             }}
           </SearchList>
-          <div class="shrink-0 p-1.5">
+          <div data-slot="model-dialog-connect-wrap" class="shrink-0 p-1.5">
             <Button
               variant="ghost-muted"
               data-slot="model-dialog-connect"
@@ -1717,6 +1717,11 @@ function ModelPickerDialog(props: {
             >
               {language.t("settings.providerModels.add")}
             </Button>
+          </div>
+          <div data-slot="model-dialog-keys">
+            <span>{language.t("dialog.model.keys.navigate")}</span>
+            <span>{language.t("dialog.model.keys.select")}</span>
+            <span>{language.t("dialog.model.keys.close")}</span>
           </div>
         </div>
         <Show when={chatgptPlan()}>

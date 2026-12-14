@@ -56,3 +56,26 @@ export function clampSessionPanelWidth(input: {
 
   return Math.min(width, sessionPanelWidthMax({ ...input, available: input.available }))
 }
+
+/** The right panel never shrinks below the prototype's 304px. */
+export const WORKSPACE_PANEL_WIDTH_MIN = 304
+
+// The prototype's right panel cap at its 1286px reference window (`sizes.right.max` in the design), and the chat width
+// it always reserves. A wider window raises the cap in proportion; the chat minimum still bounds it.
+const WORKSPACE_PANEL_WIDTH_CAP = 556
+
+const WORKSPACE_PROTOTYPE_WIDTH = 1286
+
+const CHAT_MIN_WIDTH = 420
+
+/**
+ * The widest the right panel may be dragged: the prototype's cap scaled to the window, bounded by the room the chat
+ * panel needs. `available` is the pane row's width less its gap; undefined until the row is first measured.
+ */
+export function workspacePanelWidthMax(input: { viewport: number; available: number | undefined }) {
+  const cap = Math.round((WORKSPACE_PANEL_WIDTH_CAP * Math.max(0, input.viewport)) / WORKSPACE_PROTOTYPE_WIDTH)
+
+  if (input.available === undefined) return cap
+
+  return Math.max(WORKSPACE_PANEL_WIDTH_MIN, Math.min(cap, input.available - CHAT_MIN_WIDTH))
+}

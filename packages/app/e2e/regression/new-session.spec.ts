@@ -13,6 +13,7 @@ import {
   openWorktreeDraft,
   type WorkspaceInput,
 } from "../utils/workspace"
+import { toggleReview } from "../utils/side-panel"
 
 const directory = "C:/OpenCode/WorkspacePending"
 
@@ -99,7 +100,7 @@ test("desktop draft keeps its workspace through the first message", async ({ pag
   await expect(editor(page)).toBeEditable()
   await editor(page).fill("Keep this draft while inspecting the workspace")
 
-  await page.getByRole("button", { name: "Toggle review", exact: true }).click()
+  await toggleReview(page)
   const panel = page.locator("#review-panel")
   await expect(panel).toBeVisible()
   const toolbar = page.getByRole("navigation", { name: "Workspace tools" })

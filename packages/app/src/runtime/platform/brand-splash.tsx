@@ -27,15 +27,15 @@ export function BrandSplash(props: {
 }
 
 export function DesktopBrand() {
-  return <BrandLockup />
+  return <BrandLockup tight />
 }
 
-function BrandLockup(props: { onDrawEnd?: () => void }) {
+function BrandLockup(props: { onDrawEnd?: () => void; tight?: boolean }) {
   const [name, subtitle] = manifest.name.split(" · ")
 
   return (
     <div class="brand-lockup" dir="ltr">
-      <BeanMark />
+      <BeanMark tight={props.tight} />
       <b onAnimationEnd={() => props.onDrawEnd?.()}>
         {name}
         <span>{subtitle}</span>
@@ -44,11 +44,15 @@ function BrandLockup(props: { onDrawEnd?: () => void }) {
   )
 }
 
-export function BeanMark() {
+export function BeanMark(props: { tight?: boolean }) {
   const id = createUniqueId()
 
   return (
-    <svg viewBox="0 0 100 100" aria-hidden="true">
+    <svg
+      viewBox={props.tight ? "18.3 12.2 63.4 75.6" : "0 0 100 100"}
+      preserveAspectRatio={props.tight ? "none" : undefined}
+      aria-hidden="true"
+    >
       <defs>
         <linearGradient id={`${id}-left`} x1=".14" y1="0" x2=".83" y2=".85">
           <stop stop-color="#515153" />

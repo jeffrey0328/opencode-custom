@@ -106,7 +106,7 @@ test("after a reload, the close shortcut closes the restored terminal", async ({
     },
   })
 
-  await openSide(page)
+  await openSide(page, "Meta+Shift+R")
   await showTerminal(page, "Shell", "pty_shell")
   // Focus comes before the connection; a reload during its connect-token request would leave nothing connected.
   await expect.poll(() => persistentPty.sockets.map((socket) => socket.id)).toEqual(["pty_shell"])
@@ -631,8 +631,10 @@ function side(page: Page) {
   return page.getByRole("complementary", { name: "Review and files", exact: true })
 }
 
-async function openSide(page: Page) {
-  await page.getByRole("button", { name: "Toggle review", exact: true }).click()
+async function openSide(page: Page, shortcut = "ControlOrMeta+Shift+R") {
+  // The draft registers the command as its screen mounts; a test that fakes macOS also needs the mac key.
+  await expect(page.locator("[data-session-title], [data-component=new-session]").first()).toBeVisible()
+  await page.keyboard.press(shortcut)
   await expect(side(page)).toBeVisible()
 }
 

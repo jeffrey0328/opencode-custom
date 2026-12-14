@@ -75,7 +75,7 @@ import { draftHref, useTabs } from "../src/shell/tabs/tabs"
 import { PluginAttachmentProvider, usePluginAttachment } from "../src/runtime/plugin/host-apis"
 import type { DraftLayout } from "../src/runtime/plugin/draft-strip"
 import { transferDraftPanels } from "../src/runtime/plugin/host-apis"
-import { createDraftRegion, DraftReviewToggle, DraftSideRegion } from "../src/new-session/draft-region"
+import { createDraftRegion, DraftSideRegion } from "../src/new-session/draft-region"
 import { createWorkspacePages, WorkspacePageMenu, WorkspacePageSidebarMenu } from "../src/runtime/plugin/workspace-pages"
 import { SettingsInterfacePages } from "../src/settings/interface-pages"
 
@@ -1496,7 +1496,14 @@ export function mountDraftRegion(input: { definitions: readonly Entry[]; session
       <>
         <div data-testid="draft-prompt" style={{ flex: "1 1 0px", "min-width": "0", position: "relative" }}>
           <div data-slot="session-review-toggle">
-            <DraftReviewToggle opened={side.opened} onToggle={side.region.toggle} />
+            <button
+              type="button"
+              aria-label="Toggle review"
+              aria-expanded={side.opened()}
+              aria-controls="review-panel"
+              style={{ width: "36px", height: "36px" }}
+              onClick={() => side.region.toggle()}
+            />
           </div>
         </div>
         <DraftSideRegion region={side} />

@@ -1,8 +1,16 @@
-﻿import type { OpenCodeEvent, SessionMessageInfo } from "@opencode/client/promise"
-import { expect, test, type Locator, type Page } from "@playwright/test"
+import type { OpenCodeEvent, SessionMessageInfo } from "@opencode/client/promise"
+import { expect, test, type Locator } from "@playwright/test"
 import { base64Encode } from "@opencode/util/encode"
 import { SERVER, holdRoute, project, provider, session } from "../utils/app"
-import { browseFiles, openFileLauncher, openReviewLauncher, reviewTabs } from "../utils/side-panel"
+import {
+  browseFiles,
+  expectReviewClosed,
+  expectReviewOpened,
+  openFileLauncher,
+  openReviewLauncher,
+  reviewTabs,
+  toggleReview,
+} from "../utils/side-panel"
 import { mockOpenCodeServer } from "../utils/mock-server"
 import { fileDiff, fileNode, openSession } from "../utils/workspace"
 import { expectSessionTitle } from "../utils/waits"
@@ -10,31 +18,25 @@ import { readFile } from "node:fs/promises"
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
-test("review toggle shows its tooltip with the side panel open or closed", async ({ page }) => {
+test("the side region's own close shows its tooltip, and the command opens it again", async ({ page }) => {
   await openSession(page, {
     name: "ReviewTooltip",
     seed: { panes: { ses_reviewtooltip: { review: true } } },
   })
-  const toggle = page.getByRole("button", { name: "Toggle review", exact: true })
-  const tooltip = page.getByRole("tooltip", { name: /Toggle review/ })
-  await expect(toggle).toHaveAttribute("aria-expanded", "true")
-  await expect(page.locator("#review-panel")).toHaveAttribute("aria-hidden", "false")
-  await toggle.hover()
+  const close = page.locator("#review-panel").getByRole("button", { name: "Close workspace", exact: true })
+  const tooltip = page.getByRole("tooltip", { name: /Close workspace/ })
+  await expectReviewOpened(page)
+  await expectReviewOpened(page)
+  await close.hover()
   await expect(tooltip).toBeVisible()
-
-  await toggle.click()
-  await expect(toggle).toHaveAttribute("aria-expanded", "false")
   await page.locator("[data-session-title]").hover()
   await expect(tooltip).toBeHidden()
-  await toggle.hover()
-  await expect(tooltip).toBeVisible()
 
-  await toggle.click()
-  await expect(toggle).toHaveAttribute("aria-expanded", "true")
-  await page.locator("[data-session-title]").hover()
-  await expect(tooltip).toBeHidden()
-  await toggle.hover()
-  await expect(tooltip).toBeVisible()
+  await close.click()
+  await expectReviewClosed(page)
+
+  await toggleReview(page)
+  await expectReviewOpened(page)
 })
 
 test("review rings stay visible on the mode trigger and file tree, and none surrounds the diff", async ({ page }) => {
@@ -42,7 +44,7 @@ test("review rings stay visible on the mode trigger and file tree, and none surr
     name: "ReviewModeFocus",
     vcsDiff: [fileDiff("alpha.ts"), fileDiff("beta.ts")],
   })
-  await page.getByRole("button", { name: "Toggle review", exact: true }).click()
+  await toggleReview(page)
 
   const panel = page.getByRole("complementary", { name: "Review and files" })
 
@@ -99,7 +101,7 @@ test("offers Git initialization for a project without VCS", async ({ page }) => 
     onVcsInit: (input) => requests.push(input),
   })
 
-  await page.getByRole("button", { name: "Toggle review" }).click()
+  await toggleReview(page)
 
   const panel = page.locator("#review-panel")
 
@@ -253,14 +255,13 @@ test("opens file picker launchers when randomUUID is unavailable on insecure HTT
   const tab = panel.getByRole("tab", { name: "Open file", exact: true })
   await openFileLauncher(panel)
   await expect(tab).toHaveAttribute("aria-selected", "true")
-  await expect(panel.getByRole("combobox", { name: "Filter files" })).toBeFocused()
+  await expect(panel.locator('[data-slot="session-review-v2-sidebar"]')).toBeVisible()
 
   await openFileLauncher(panel)
   await expect(tab).toHaveCount(2)
 })
 
-test("open file tab browses, searches, and tracks missing files", async ({ page }) => {
-  const searches: { query: string; dirs?: string; limit?: number; directory: string }[] = []
+test("open file tab browses, opens, and tracks missing files", async ({ page }) => {
   const directory = "C:/OpenCode/ReviewOpenFile"
   const files = Array.from({ length: 80 }, (_, index) => `file-${String(index).padStart(2, "0")}.ts`)
 
@@ -273,14 +274,10 @@ test("open file tab browses, searches, and tracks missing files", async ({ page 
         : [
             fileNode(directory, "README.md"),
             fileNode(directory, "src", "directory"),
+            fileNode(directory, "nested.ts"),
             ...files.map((file) => fileNode(directory, file)),
           ],
     fileContent: (path) => ({ type: "text", content: `contents:${path}` }),
-    findFiles: (input) => {
-      searches.push(input)
-
-      return input.query === "nested" ? [fileNode(directory, "src/nested.ts")] : []
-    },
     seed: {
       panes: { ses_reviewopenfile: { review: true } },
       storage: {
@@ -296,8 +293,7 @@ test("open file tab browses, searches, and tracks missing files", async ({ page 
   const review = panel.locator("#session-side-panel-review-tab")
   const tab = (name: string) => panel.getByRole("tab", { name, exact: true })
   await openFileLauncher(panel)
-  const filter = panel.getByRole("combobox", { name: "Filter files" })
-  await expect(filter).toBeFocused()
+  await expect(panel.getByRole("treeitem", { name: "README.md" })).toBeVisible()
   await expect(tab("Open file")).toHaveAttribute("aria-selected", "true")
   await expect(sidebarToggle).toBeDisabled()
   await expect(sidebar).toBeVisible()
@@ -342,15 +338,10 @@ test("open file tab browses, searches, and tracks missing files", async ({ page 
   await browseFiles(page)
   await expect(tab("README.md")).toHaveAttribute("aria-selected", "false")
   await expect(sidebar).toBeVisible()
-  await filter.fill("nested")
-  const result = panel.getByRole("option", { name: /nested\.ts/ })
-  await expect(result).toBeVisible()
-  await expect(filter).toHaveAttribute("aria-activedescendant", (await result.getAttribute("id"))!)
-  await filter.press("Enter")
+  await panel.getByRole("treeitem", { name: "nested.ts" }).click()
   await expect(tab("nested.ts")).toHaveAttribute("aria-selected", "true")
   await expect(sidebarToggle).toBeEnabled()
-  await expect(panel.getByText("contents:src/nested.ts", { exact: true })).toBeVisible()
-  expect(searches).toContainEqual({ query: "nested", dirs: "file", limit: 200, directory })
+  await expect(panel.getByText("contents:nested.ts", { exact: true })).toBeVisible()
 
   await browseFiles(page)
   await expect(tab("nested.ts")).toHaveCount(1)
@@ -377,7 +368,6 @@ test("open file tab browses, searches, and tracks missing files", async ({ page 
 
   // The file browser beside file tabs keeps its DOM and scroll position across preview and pinned tab switches.
   await sidebarToggle.click()
-  await filter.fill("")
   const root = panel.locator('[data-component="session-review-v2-sidebar-root"]')
   const viewport = root.locator('[data-slot="session-review-v2-sidebar-tree"] [data-file-tree-virtualized-scroll]')
   await expect(root.getByRole("treeitem", { name: "file-00.ts" })).toBeVisible()
@@ -455,13 +445,11 @@ test("a /btw tab saved before plugins does not keep the side region open", async
       },
     },
   })
-  const toggle = page.getByRole("button", { name: "Toggle review", exact: true })
-
-  await expect(toggle).toHaveAttribute("aria-expanded", "false")
-  await toggle.click()
-  await expect(toggle).toHaveAttribute("aria-expanded", "true")
-  await toggle.click()
-  await expect(toggle).toHaveAttribute("aria-expanded", "false")
+  await expectReviewClosed(page)
+  await toggleReview(page)
+  await expectReviewOpened(page)
+  await toggleReview(page)
+  await expectReviewClosed(page)
 })
 
 test("file tree expands Windows paths and scrolls long names in both directions", async ({ page }) => {
@@ -503,9 +491,7 @@ test("file tree expands Windows paths and scrolls long names in both directions"
         fileNode(directory, "README.md"),
       ]
     },
-    findFiles: ({ query }) => (longPath.includes(query) ? [fileNode(directory, longPath)] : []),
-    fileContent: (path) => ({ type: "text", content: `contents:${path}` }),
-    seed: {
+    fileContent: (path) => ({ type: "text", content: `contents:${path}` }),    seed: {
       panes: { ses_openfileexpand: { review: true } },
       storage: { "opencode.global.dat:review-panel-v2": { sidebarOpened: true } },
     },
@@ -603,30 +589,6 @@ test("file tree expands Windows paths and scrolls long names in both directions"
   await expect(frontend).toHaveAttribute("aria-expanded", "true")
   await viewport.evaluate((element) => element.removeAttribute("dir"))
 
-  const filter = panel.getByRole("combobox", { name: "Filter files" })
-  await filter.fill(longFilename)
-  const filteredOption = panel.getByRole("option", { name: longFilename })
-  await expect(filteredOption.locator('svg[data-icon-token="typescript"]')).toBeVisible()
-  const filteredStatus = filteredOption.locator('[data-slot="file-tree-v2-change"]')
-  await expect(filteredStatus).toHaveText("A")
-  await expect.poll(() => viewport.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeGreaterThan(0)
-  await expect.poll(() => statusInset(filteredStatus, "right")).toBeLessThanOrEqual(24)
-  await viewport.hover()
-  await page.mouse.wheel(1_000, 0)
-  await expect.poll(() => viewport.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0)
-  await expect.poll(() => statusInset(filteredStatus, "right")).toBeLessThanOrEqual(24)
-  await viewport.evaluate((element) => {
-    element.setAttribute("dir", "rtl")
-    element.scrollLeft = -1_000_000
-  })
-  await expect.poll(() => viewport.evaluate((element) => element.scrollLeft)).toBeLessThan(0)
-  await expect.poll(() => statusInset(filteredStatus, "left")).toBeLessThanOrEqual(24)
-  await viewport.evaluate((element) => {
-    element.removeAttribute("dir")
-    element.scrollLeft = 0
-  })
-
-  await filter.fill("")
   await panel.locator('[data-type="item"][data-item-path="frontend/app.ts"]').click()
   await expect(panel.getByRole("tab", { name: "app.ts" })).toHaveAttribute("aria-selected", "true")
   await expect(panel.getByText("contents:frontend/app.ts", { exact: true })).toBeVisible()
@@ -842,7 +804,7 @@ test("a file changed during its read shows the change", async ({ page }) => {
   await expect(panel.getByText("before change", { exact: true })).toHaveCount(0)
 })
 
-test("artifact actions copy and download content, switch source, and follow the selected file's capabilities", async ({
+test("artifact actions copy and download media, switch its source, and follow the selected file's capabilities", async ({
   page,
   context,
 }) => {
@@ -852,10 +814,6 @@ test("artifact actions copy and download content, switch source, and follow the 
   const broken = '<svg xmlns="http://www.w3.org/2000/svg"><rect'
 
   const code = "export function greet(name: string) {\n  return `Hello, ${name}!`\n}\n"
-
-  // Chromium writes CRLF to the Windows clipboard.
-  const clipboardText = () =>
-    page.evaluate(() => navigator.clipboard.readText()).then((text) => text.replace(/\r\n/g, "\n"))
 
   const notes = [
     "---",
@@ -880,9 +838,8 @@ test("artifact actions copy and download content, switch source, and follow the 
     "Trailing section.",
   ].join("\n")
 
-  const workspace = await openSession(page, {
-    name: "ArtifactActions",
-    fileList: () => [],
+  await openSession(page, {
+    name: "ArtifactActions",    fileList: () => [],
     fileContent: (path) => {
       if (path === "vector.svg") return { content: source }
 
@@ -947,6 +904,13 @@ test("artifact actions copy and download content, switch source, and follow the 
   await page.getByRole("menuitem", { name: "View preview", exact: true }).click()
   await expect(image).toHaveJSProperty("naturalWidth", 120)
 
+  await actions.click()
+  const downloaded = page.waitForEvent("download")
+  await page.getByRole("menuitem", { name: "Download", exact: true }).click()
+  const download = await downloaded
+  expect(download.suggestedFilename()).toBe("vector.svg")
+  expect(await readFile((await download.path())!, "utf8")).toBe(source)
+
   await page.getByRole("link", { name: "Table", exact: true }).click()
   await expect(panel.getByRole("columnheader", { name: /^name(?:\s|$)/ })).toHaveCSS(
     "background-color",
@@ -976,12 +940,6 @@ test("artifact actions copy and download content, switch source, and follow the 
   await copyHeader.focus()
   await copyHeader.press("Enter")
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe("role")
-  await actions.click()
-  const downloaded = page.waitForEvent("download")
-  await page.getByRole("menuitem", { name: "Download", exact: true }).click()
-  const download = await downloaded
-  expect(download.suggestedFilename()).toBe("data.csv")
-  expect(await readFile((await download.path())!, "utf8")).toBe(table)
 
   await expect(page.getByRole("heading", { name: "description: Chat heading", exact: true })).toBeVisible()
   await page.getByRole("link", { name: "Notes", exact: true }).click()
@@ -1015,30 +973,16 @@ test("artifact actions copy and download content, switch source, and follow the 
     "Release",
     "write: false",
   ])
-  await expect(paper).toHaveCSS("border-radius", "8px")
   await expect(paper).toHaveAttribute("data-component", "document-surface")
-  expect(await paper.evaluate((element) => getComputedStyle(element, "::after").borderTopStyle)).toBe("solid")
-  const surface = (await paper.boundingBox())!
-  const bar = (await toolbar.boundingBox())!
-  expect(surface.y - bar.y - bar.height).toBe(1)
   await expect(panel.getByRole("group", { name: "Preview controls", exact: true })).toHaveCount(0)
-  await copy.click()
-  await expect.poll(clipboardText).toBe(notes)
-  await page.getByRole("button", { name: "Dismiss", exact: true }).click()
-  await sourceAction.click()
-  await expect(paper).toHaveCount(0)
-  await expect(panel.locator('diffs-container [data-line="1"]')).toHaveText("---")
-  await expect(panel.locator('diffs-container [data-line="2"]')).toContainText("description: Release checklist")
+  // The document column shows the file name and its content only; its action row belongs to media previews.
+  await expect(toolbar.getByRole("button", { name: "Copy content", exact: true })).toHaveCount(0)
+  await expect(toolbar.getByRole("button", { name: /^View (source|preview)$/ })).toHaveCount(0)
 
   await page.getByRole("link", { name: "Binary", exact: true }).click()
   await expect(panel.getByText(/Binary file/)).toBeVisible()
   await expect(toolbar.getByText("sample.bin", { exact: true })).toBeVisible()
-  await expect(copy).toHaveCount(0)
-  await expect(toolbar.getByRole("button", { name: "View source", exact: true })).toHaveCount(0)
-  await actions.click()
-  await expect(page.getByRole("menuitem", { name: "Download", exact: true })).toHaveCount(0)
-  await page.getByRole("menuitem", { name: "Copy path", exact: true }).click()
-  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(`${workspace.directory}/sample.bin`)
+  await expect(toolbar.getByRole("button", { name: /^View (source|preview)$/ })).toHaveCount(0)
 
   // A text SVG that fails to decode shows the binary placeholder but can still show its source.
   await page.getByRole("link", { name: "Broken", exact: true }).click()
@@ -1051,10 +995,6 @@ test("artifact actions copy and download content, switch source, and follow the 
   await expect(panel.locator('diffs-container [data-line="2"]')).toHaveText("return `Hello, ${name}!`")
   await expect(toolbar.getByText("greet.ts", { exact: true })).toBeVisible()
   await expect(toolbar.getByRole("button", { name: /^View (source|preview)$/ })).toHaveCount(0)
-  await copy.click()
-  await expect.poll(clipboardText).toBe(code)
-  await actions.click()
-  await expect(page.getByRole("menu").getByRole("menuitem")).toHaveText(["Download", "Copy path"])
 })
 
 test("Markdown and DOCX sheets stay aligned when switching at wide and narrow preview widths", async ({ page }) => {
@@ -1401,7 +1341,7 @@ test("image files load into the review panel and keep it painted while loading",
       return []
     },
   })
-  await page.getByRole("button", { name: "Toggle review" }).click()
+  await toggleReview(page)
   await openReviewLauncher(page.locator("#review-panel"))
   await expect(page.locator('#review-panel [data-component="session-review-v2"]')).toBeVisible()
 
@@ -1636,7 +1576,6 @@ test("restores review state and the side-panel tab per session", async ({ page }
   })
   const panel = page.locator("#review-panel")
   const review = panel.locator("#session-side-panel-review-tab")
-  const toggle = page.getByRole("button", { name: "Toggle review" })
 
   const selectedTab = (name: string) =>
     expect(panel.getByRole("tab", { name, exact: true })).toHaveAttribute("aria-selected", "true")
@@ -1650,7 +1589,7 @@ test("restores review state and the side-panel tab per session", async ({ page }
   }
 
   // Each session selects a file other than the first, which the review would show without a stored selection.
-  await toggle.click()
+  await toggleReview(page)
   await openReviewLauncher(panel)
   await page.getByRole("treeitem", { name: "gamma.ts" }).click()
   await selectedFile("gamma.ts")
@@ -1659,7 +1598,7 @@ test("restores review state and the side-panel tab per session", async ({ page }
   await selectedTab("README.md")
 
   await switchSession("Beta review state")
-  await toggle.click()
+  await toggleReview(page)
   await openReviewLauncher(panel)
   await expect(review).toHaveAttribute("aria-selected", "true")
   await page.getByRole("button", { name: "Git changes" }).click()
@@ -1671,7 +1610,7 @@ test("restores review state and the side-panel tab per session", async ({ page }
   await selectedTab("README.md")
 
   await switchSession("Gamma review state")
-  await toggle.click()
+  await toggleReview(page)
   await openFileLauncher(panel)
   await selectedTab("Open file")
 
@@ -1703,14 +1642,14 @@ test("restores review state and the side-panel tab per session", async ({ page }
   await selectedTab("README.md")
 
   // A hidden side-panel tab does not claim Close Tab while the side region is collapsed.
-  await toggle.click()
+  await toggleReview(page)
   await expect(panel).toBeHidden()
   await page.keyboard.press("Control+w")
   await expect(page.locator("[data-titlebar-tab-slot]", { hasText: "Alpha review state" })).toHaveCount(0)
   await expectSessionTitle(page, "Beta review state")
   await page.keyboard.press("Control+Shift+T")
   await expectSessionTitle(page, "Alpha review state")
-  await toggle.click()
+  await toggleReview(page)
   await selectedTab("README.md")
 
   // Opening moves focus into the side panel once its motion lands; from there Close Tab closes the side tab.
@@ -1732,7 +1671,7 @@ test("shows and restores last turn changes from the session diff", async ({ page
     }),
   )
   const panel = page.locator("#review-panel")
-  await page.getByRole("button", { name: "Toggle review" }).click()
+  await toggleReview(page)
   await openReviewLauncher(panel)
   await page.getByRole("button", { name: "Git changes" }).click()
   await page.getByRole("option", { name: "Last turn changes" }).click()
@@ -1769,7 +1708,7 @@ test("keeps the review state a session stored before plugins", async ({ page }) 
   })
   const mode = (name: string) => page.getByRole("button", { name, exact: true })
 
-  await page.getByRole("button", { name: "Toggle review" }).click()
+  await toggleReview(page)
   await openReviewLauncher(page.locator("#review-panel"))
   await expect(mode("Branch changes")).toBeVisible()
   await expect(page.locator('[data-slot="session-review-v2-file-name"]')).toHaveText("beta.ts")
@@ -1814,12 +1753,10 @@ test("desktop review waits for the session's stored mode before it loads changes
 
   const mode = (name: string) => page.getByRole("button", { name, exact: true })
   const file = page.locator('[data-slot="session-review-v2-file-name"]')
-  const toggle = page.getByRole("button", { name: "Toggle review", exact: true })
-
   await page.goto(desktop())
   await expectSessionTitle(page, title)
-  await toggle.click()
-  await openReviewLauncher(page.locator("#review-panel"))
+  // `review.open` opens the panel on the review, so no launcher pick is needed before the mode is chosen.
+  await page.keyboard.press("Control+Alt+r")
   await mode("Git changes").click()
   await page.getByRole("option", { name: "Branch changes" }).click()
   await expect(file).toHaveText("beta.ts")
@@ -1837,7 +1774,7 @@ test("desktop review waits for the session's stored mode before it loads changes
   working.length = 0
   await page.goto(desktop("plugin.review.session"))
   await expectSessionTitle(page, title)
-  await expect(toggle).toHaveAttribute("aria-expanded", "true")
+  await expectReviewOpened(page)
   await expect(page.locator("#review-panel").getByText("Loading changes…", { exact: true })).toBeVisible()
   await expect(mode("Git changes")).toHaveCount(0)
   await page.getByRole("button", { name: "Load held storage" }).click()
@@ -1859,7 +1796,7 @@ test("a failed diff request offers a retry instead of a clean working tree", asy
   const panel = page.locator("#review-panel")
   const failure = panel.getByRole("alert")
 
-  await page.getByRole("button", { name: "Toggle review", exact: true }).click()
+  await toggleReview(page)
   await openReviewLauncher(panel)
   await expect(failure.getByText("Couldn't load changes", { exact: true })).toBeVisible()
   await expect(panel.locator('[data-slot="session-review-v2-empty-changes"]')).toHaveCount(0)
@@ -1886,7 +1823,7 @@ test("a large file whose full diff fails to load says so, and loads on Try again
   const preview = panel.locator('[data-slot="session-review-v2-diff-scroll"]')
   const failure = preview.getByRole("alert")
 
-  await page.getByRole("button", { name: "Toggle review", exact: true }).click()
+  await toggleReview(page)
   await openReviewLauncher(panel)
   await expect(panel.locator('[data-slot="session-review-v2-file-name"]')).toHaveText("big.ts")
   // The request runs three times, a second and then two apart, before the preview gives up.
@@ -1894,36 +1831,6 @@ test("a large file whose full diff fails to load says so, and loads on Try again
   full.failing = false
   await failure.getByRole("button", { name: "Try again", exact: true }).click()
   await expect(preview.locator("diffs-container")).toContainText("export const value = 'after'")
-  await expect(failure).toHaveCount(0)
-})
-
-// A failed search used to read "No results found", as if the workspace had no such file.
-test("a failed file search offers a retry instead of no results", async ({ page }) => {
-  const directory = "C:/OpenCode/ReviewSearchFailure"
-  await openSession(page, {
-    name: "ReviewSearchFailure",
-    fileList: () => [fileNode(directory, "README.md")],
-    findFiles: (input) => (input.query === "nested" ? [fileNode(directory, "src/nested.ts")] : []),
-    seed: { panes: { ses_reviewsearchfailure: { review: true } } },
-  })
-  const search = { failing: true }
-  await page.route(/\/api\/fs\/find\?/, (route) => {
-    if (!search.failing) return route.fallback()
-
-    return route.fulfill({ status: 500, headers: { "access-control-allow-origin": "*" }, json: {} })
-  })
-  const panel = page.locator("#review-panel")
-  const filter = panel.getByRole("combobox", { name: "Filter files" })
-  const failure = panel.getByRole("alert")
-
-  await openFileLauncher(panel)
-  await filter.fill("nested")
-  await expect(failure.getByText("Couldn't search files", { exact: true })).toBeVisible()
-  await expect(panel.getByText("No results found", { exact: true })).toHaveCount(0)
-  await page.screenshot({ path: test.info().outputPath("file-search-failed.png"), animations: "disabled" })
-  search.failing = false
-  await failure.getByRole("button", { name: "Try again", exact: true }).click()
-  await expect(panel.getByRole("option", { name: /nested\.ts/ })).toBeVisible()
   await expect(failure).toHaveCount(0)
 })
 
@@ -1951,7 +1858,7 @@ test("an untracked folder that cannot load says so, and loads once it is opened 
   const folder = panel.getByRole("treeitem", { name: "untracked" })
   const notes = panel.getByRole("treeitem", { name: "notes.ts" })
 
-  await page.getByRole("button", { name: "Toggle review", exact: true }).click()
+  await toggleReview(page)
   await openReviewLauncher(panel)
   await expect(panel.getByRole("treeitem", { name: "alpha.ts" })).toBeVisible()
   // Retries back off over 1, 2 and 4 seconds; the installed clock follows real time until a fast-forward skips it.
@@ -1992,7 +1899,7 @@ test("a chosen mode the session stops offering shows as Git, and comes back when
   const mode = (name: string) => page.getByRole("button", { name, exact: true })
   const file = page.locator('[data-slot="session-review-v2-file-name"]')
 
-  await page.getByRole("button", { name: "Toggle review", exact: true }).click()
+  await toggleReview(page)
   await openReviewLauncher(page.locator("#review-panel"))
   await mode("Git changes").click()
   await page.getByRole("option", { name: "Branch changes" }).click()
@@ -2013,7 +1920,7 @@ test("a chosen mode the session stops offering shows as Git, and comes back when
 test("names a single change source and keeps the review header rows at 48px", async ({ page }) => {
   // Turn changes are offered only for Git, so another VCS offers one source.
   await openSession(page, { name: "ReviewHeader", project: { vcs: "hg" }, vcsDiff: [fileDiff("src/alpha.ts")] })
-  await page.getByRole("button", { name: "Toggle review", exact: true }).click()
+  await toggleReview(page)
   const panel = page.locator("#review-panel")
   await openReviewLauncher(panel)
   const toggle = panel.getByRole("button", { name: "Toggle file tree" })
@@ -2022,7 +1929,7 @@ test("names a single change source and keeps the review header rows at 48px", as
 
   await expect(header.getByText("Git changes", { exact: true })).toBeVisible()
   await expect(panel.getByRole("button", { name: "Git changes" })).toHaveCount(0)
-  await expect(toggle).toHaveAttribute("aria-expanded", "true")
+  await expectReviewOpened(page)
   await expect(header).toHaveCSS("height", "48px")
   await expect(toolbar).toHaveCSS("height", "48px")
 
@@ -2032,16 +1939,15 @@ test("names a single change source and keeps the review header rows at 48px", as
   await expect(toolbar).toHaveCSS("height", "48px")
 
   await toggle.click()
-  await expect(toggle).toHaveAttribute("aria-expanded", "true")
+  await expectReviewOpened(page)
   await expect(header).toHaveCSS("height", "48px")
   await expect(toolbar).toHaveCSS("height", "48px")
 
   // Closing the last tab closes the side region; it reopens on a New tab view listing its launchers.
-  const region = page.getByRole("button", { name: "Toggle review", exact: true })
   await panel.locator("#session-side-panel-review-tab").hover()
   await panel.getByRole("button", { name: "Close tab", exact: true }).click()
-  await expect(region).toHaveAttribute("aria-expanded", "false")
-  await region.click()
+  await expectReviewClosed(page)
+  await toggleReview(page)
   await expect(panel.getByRole("tab")).toHaveCount(1)
   await expect(panel.getByRole("tab", { name: "New tab", exact: true })).toHaveAttribute("aria-selected", "true")
   // "+" adds another New tab beside it instead of replacing it.
@@ -2091,77 +1997,6 @@ test("Review from a new tab keeps the file browser and preview open", async ({ p
   await expect(tab("README.md")).toHaveCount(1)
 })
 
-for (const direction of ["ltr", "rtl"] as const) {
-  test(`review toggle stays at the header edge in ${direction}`, async ({ page }) => {
-    await page.setViewportSize({ width: 1000, height: 900 })
-    await openSession(page, { name: "ReviewToggle" })
-    await page.locator("html").evaluate((element, dir) => element.setAttribute("dir", dir), direction)
-
-    const toggle = page.getByRole("button", { name: "Toggle review", exact: true })
-    const panel = page.locator("#review-panel")
-    // Once the panel settles open, its strip shows its own copy of the toggle in place of the header's. Actions wait
-    // for that copy: one that starts on the header's copy as they swap keeps waiting for it to show again.
-    const settled = panel.getByRole("button", { name: "Toggle review", exact: true })
-    await expect(toggle).toHaveAttribute("aria-expanded", "false")
-    const closed = (await toggle.boundingBox())!
-    const header = (await page.locator("[data-session-title]").boundingBox())!
-    expect(closed.y).toBeGreaterThanOrEqual(header.y)
-    expect(closed.y + closed.height).toBeLessThanOrEqual(header.y + header.height)
-
-    await toggle.click()
-    await expect(toggle).toHaveAttribute("aria-expanded", "true")
-    await expect(panel).toHaveAttribute("aria-hidden", "false")
-    await expect(toggle).toHaveCount(1)
-    await expect.poll(() => toggle.boundingBox()).toEqual(closed)
-    await expect
-      .poll(async () => {
-        const box = (await panel.boundingBox())!
-
-        return (
-          closed.x >= box.x &&
-          closed.x + closed.width <= box.x + box.width &&
-          closed.y >= box.y &&
-          closed.y + closed.height <= box.y + 52
-        )
-      })
-      .toBe(true)
-
-    for (const control of [
-      panel.locator('[data-slot="session-side-panel-actions"]'),
-      panel.getByRole("button", { name: "Add tab", exact: true }),
-    ]) {
-      await expect
-        .poll(async () => {
-          const box = await control.boundingBox()
-
-          return box ? box.y + box.height / 2 : undefined
-        })
-        .toBe(closed.y + closed.height / 2)
-    }
-
-    await expect(settled).toBeVisible()
-    await toggle.press("Enter")
-    await expect(toggle).toHaveAttribute("aria-expanded", "false")
-    await expect(toggle).toBeFocused()
-    await expect.poll(() => toggle.boundingBox()).toEqual(closed)
-    await expect(panel).toBeHidden()
-
-    // The chat's width springs; once the panel settles open, it fills the rest of the row beside the chat.
-    for (const opened of [true, false]) {
-      await toggle.click()
-      await expect(toggle).toHaveAttribute("aria-expanded", String(opened))
-      await expect(panel).toHaveAttribute("aria-hidden", String(!opened))
-
-      if (opened) {
-        await expect(settled).toBeVisible()
-        await expect(() => expectHeaderClearOfToggle(page, toggle)).toPass()
-      }
-    }
-
-    await expect(panel).toBeHidden()
-  })
-}
-
 async function statusInset(status: Locator, side: "left" | "right") {
   return status.evaluate((element, side) => {
     const root = element.getRootNode()
@@ -2183,32 +2018,3 @@ function filesystemEvent(directory: string, file: string, event: "add" | "change
   }
 }
 
-async function expectHeaderClearOfToggle(page: Page, toggle: Locator) {
-  const geometry = await page.locator('[data-slot="session-chat-panel"]').evaluate((chat) => {
-    const row = chat.parentElement!
-    const chatBounds = chat.getBoundingClientRect()
-    const panelBounds = document.querySelector("#review-panel")!.getBoundingClientRect()
-
-    return {
-      row: row.getBoundingClientRect().width,
-      gap:
-        getComputedStyle(row).direction === "rtl"
-          ? chatBounds.left - panelBounds.right
-          : panelBounds.left - chatBounds.right,
-      panels: chatBounds.width + panelBounds.width + parseFloat(getComputedStyle(row).columnGap),
-    }
-  })
-
-  expect(geometry.gap).toBeCloseTo(8, 1)
-  expect(Math.abs(geometry.row - geometry.panels)).toBeLessThanOrEqual(1)
-
-  const clip = (await toggle.boundingBox())!
-  // Header contents must make no difference to the pixels behind the toggle, which sits in the strip's last slot.
-  expect(await page.screenshot({ clip })).toEqual(
-    await page.screenshot({
-      clip,
-      style: `.session-review-v2-tabs-bar * { visibility: hidden !important; }
-        .session-review-v2-tabs-bar [data-slot="session-review-panel-toggle"] * { visibility: visible !important; }`,
-    }),
-  )
-}

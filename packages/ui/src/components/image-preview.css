@@ -1,4 +1,4 @@
-[data-component="image-preview"] {
+﻿[data-component="image-preview"] {
   position: fixed;
   inset: 0;
   z-index: 50;
@@ -162,6 +162,32 @@
     border-radius: 8px;
     background: var(--v2-background-bg-layer-01);
     box-shadow: var(--v2-elevation-floating);
+  }
+
+  [data-slot="image-preview-dismiss"][data-size] {
+    display: none;
+    position: absolute;
+    top: calc(env(safe-area-inset-top, 0px) + 8px);
+    inset-inline-end: 8px;
+    width: 40px;
+    height: 40px;
+    border-radius: 999px;
+    background: var(--v2-background-bg-layer-01);
+    box-shadow: var(--v2-elevation-floating);
+  }
+
+  @media (max-width: 767px), (pointer: coarse) {
+    [data-slot="image-preview-dismiss"][data-size] {
+      display: inline-flex;
+    }
+
+    [data-slot="image-preview-controls"] {
+      /* The bar's own close is the same button as the one in the corner. */
+      [data-slot="image-preview-divider"],
+      [data-slot="image-preview-close"] {
+        display: none;
+      }
+    }
   }
 
   [data-slot="image-preview-zoom-level"] {

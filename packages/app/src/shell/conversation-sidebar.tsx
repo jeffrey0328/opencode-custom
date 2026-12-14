@@ -697,7 +697,7 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
                   }
                 }}
               />
-              <Show when={!state.query}><kbd aria-hidden="true">{command.keybind("sessions.search")}</kbd></Show>
+              <Show when={!state.query}><kbd aria-hidden="true">{command.keybind("sessions.search").replaceAll("+", " ")}</kbd></Show>
             </label>
             <button type="button" class="conversation-action" aria-current={model.draft() && !model.home() ? "page" : undefined}
               onClick={() => {
@@ -707,10 +707,10 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
                 command.trigger("tab.new")
               }}>
               <Icon name="edit" />{language.t("phone.draft.title")}
-              <kbd aria-hidden="true">{command.keybind("tab.new")}</kbd>
+              <kbd aria-hidden="true">{command.keybind("tab.new").replaceAll("+", " ")}</kbd>
             </button>
             <WorkspacePageSidebarMenu onOpen={openExtension} />
-            <div class="mt-3 min-h-0 flex-1 overflow-y-auto" data-scrollable data-focus-scope aria-busy={state.searching || inbox.loading()}>
+            <div class="mt-0.5 min-h-0 flex-1 overflow-y-auto" data-scrollable data-focus-scope aria-busy={state.searching || inbox.loading()}>
               <Show when={pinnedConversationKeys().length}>
                 <section aria-label={language.t("sidebar.conversations.pinned")}>
                   <h3 class="conversation-heading">{language.t("sidebar.recent.pin")}</h3>

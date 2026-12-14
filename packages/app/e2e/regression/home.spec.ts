@@ -54,6 +54,78 @@ test("desktop Home does not open a draft while the project list is still loading
   expect(failures).toEqual([])
 })
 
+test("the home brand glyph paints across its 82px frame in light and dark", async ({ page }) => {
+  await page.setViewportSize({ width: 1286, height: 852 })
+  await mockStressTimeline(page)
+  await seed(page, { usedProjects: { local: [fixture.project.id] }, tabs: [] })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: fixture.serverKey })}`)
+  await expect(page.locator('[data-component="new-session"]')).toBeVisible({ timeout: APP_READY_TIMEOUT })
+
+  const glyph = async () =>
+    page.evaluate(async () => {
+      const svg = document.querySelector('[data-component="new-session"] .brand-lockup svg')!
+      // SAFETY: the selector matches the SVG brand mark that BeanMark renders for the home lockup.
+      const clone = svg.cloneNode(true) as SVGSVGElement
+      clone.setAttribute("width", "82")
+      clone.setAttribute("height", "82")
+      const image = new Image()
+      image.src = URL.createObjectURL(
+        new Blob([new XMLSerializer().serializeToString(clone)], { type: "image/svg+xml" }),
+      )
+      await image.decode()
+      const canvas = document.createElement("canvas")
+      canvas.width = 82
+      canvas.height = 82
+      const context = canvas.getContext("2d")!
+      context.drawImage(image, 0, 0, 82, 82)
+      const data = context.getImageData(0, 0, 82, 82).data
+      let left = 82
+      let top = 82
+      let right = -1
+      let bottom = -1
+
+      for (let y = 0; y < 82; y++) {
+        for (let x = 0; x < 82; x++) {
+          if (data[(y * 82 + x) * 4 + 3] > 8) {
+            left = Math.min(left, x)
+            top = Math.min(top, y)
+            right = Math.max(right, x)
+            bottom = Math.max(bottom, y)
+          }
+        }
+      }
+
+      const box = svg.getBoundingClientRect()
+      const wordmark = svg.parentElement!.querySelector("b")!
+      const subtitle = wordmark.querySelector("span")!
+      const name = getComputedStyle(wordmark)
+      const small = getComputedStyle(subtitle)
+
+      return {
+        frame: [Math.round(box.width), Math.round(box.height)],
+        paint: [right - left + 1, bottom - top + 1],
+        wordmark: [name.fontSize, name.fontWeight],
+        subtitle: [small.fontSize, small.fontWeight, small.letterSpacing],
+        filter: getComputedStyle(svg).filter,
+      }
+    })
+
+  for (const scheme of ["light", "dark"] as const) {
+    await page.evaluate((scheme) => document.documentElement.setAttribute("data-color-scheme", scheme), scheme)
+    const result = await glyph()
+    const { filter, ...geometry } = result
+    expect(geometry).toEqual({
+      frame: [82, 82],
+      paint: [82, 82],
+      wordmark: ["31px", "650"],
+      subtitle: ["15px", "500", "0.525px"],
+    })
+    expect(filter).toContain(scheme === "light" ? "drop-shadow" : "invert(1)")
+
+    if (scheme === "light") expect(filter).not.toContain("invert")
+  }
+})
+
 test("desktop Home opens a usable composer when the server has no project", async ({ page }) => {
   // A fresh server lists nothing yet: the home draft still needs an agent and a model, so it opens the directory the
   // server runs in instead of a draft that cannot load either.
@@ -76,7 +148,71 @@ test("desktop Home opens a usable composer when the server has no project", asyn
   await expect(controls.locator('[data-action="composer-model"]')).toBeVisible()
 })
 
-test("desktop Home waits for a project choice before showing its conversations", async ({ page }) => {
+test("desktop Home opens the first server project when this client has used none", async ({ page }) => {
+  const alpha = project({
+    id: "proj_home_first",
+    name: "First Project",
+    directory: "C:/OpenCode/FirstProject",
+    time: { created: T0, updated: T0, active: T0 + 2 },
+  })
+
+  const beta = project({
+    id: "proj_home_second",
+    name: "Second Project",
+    directory: "C:/OpenCode/SecondProject",
+    time: { created: T0, updated: T0, active: T0 + 1 },
+  })
+
+  await mockOpenCodeServer(page, {
+    provider: provider(),
+    pageMessages: () => ({ items: [] }),
+    directory: alpha.worktree,
+    project: alpha,
+    projects: [alpha, beta],
+    sessions: [
+      session({
+        id: "ses_first_alpha",
+        title: "Alpha conversation",
+        directory: alpha.worktree,
+        projectID: alpha.id,
+        time: { created: T0, updated: T0 + 4 },
+      }),
+      session({
+        id: "ses_first_beta",
+        title: "Beta conversation",
+        directory: beta.worktree,
+        projectID: beta.id,
+        time: { created: T0, updated: T0 + 3 },
+      }),
+      session({
+        id: "ses_first_archived",
+        title: "Archived conversation",
+        directory: alpha.worktree,
+        projectID: alpha.id,
+        time: { created: T0, updated: T0 + 5, archived: T0 + 6 },
+      }),
+    ],
+  })
+  await seed(page, { usedProjects: { local: [] }, tabs: [], settings: { appearance: { conversationSidebar: true } } })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+
+  // No used project: Home opens the first project the server lists, with a usable composer rather than a landing page.
+  const draft = page.locator('[data-component="new-session"]')
+  await expect(draft).toBeVisible({ timeout: APP_READY_TIMEOUT })
+  await expect(newSessionLocation(page)).toContainText("First Project")
+  const controls = draft.locator('[data-slot="composer-controls"]')
+  await expect(controls.getByRole("button", { name: "Choose agent", exact: true })).toHaveText("build")
+  await expect(controls.locator('[data-action="composer-model"]')).toBeVisible()
+
+  // Recent conversations span the server's projects and leave archived ones out.
+  const recent = page.getByRole("region", { name: "Recent conversations", exact: true })
+  await expect(recent.getByRole("button")).toHaveCount(2)
+  await expect(recent.getByRole("button", { name: /Alpha conversation/ })).toBeVisible()
+  await expect(recent.getByRole("button", { name: /Beta conversation/ })).toBeVisible()
+  await expect(recent.getByRole("button", { name: /Archived conversation/ })).toHaveCount(0)
+})
+
+test("desktop Home opens the server's first project and lists conversations across projects", async ({ page }) => {
   const sessions = ["alpha", "beta"].map((name) =>
     session({
       id: `ses_first_home_${name}`,
@@ -94,25 +230,17 @@ test("desktop Home waits for a project choice before showing its conversations",
   const main = page.getByRole("main")
   const editor = main.locator('[data-component="composer-editor"]')
   const recent = main.getByRole("region", { name: "Recent conversations", exact: true })
-  await expect(main.getByRole("button", { name: "Add project", exact: true })).toBeVisible()
-  await expect(editor).toHaveCount(0)
-  await expect(recent).toHaveCount(0)
-  await expect(main.getByText("alpha private conversation", { exact: true })).toHaveCount(0)
-  await expect(main.getByText("beta private conversation", { exact: true })).toHaveCount(0)
 
-  await main.getByRole("button", { name: "Add project", exact: true }).click()
-  const menu = page.getByRole("menu")
-  await expect(menu.getByRole("menuitem", { name: "Add project", exact: true })).toBeVisible()
-  await expect(menu.getByRole("menuitem", { name: "alpha", exact: true })).toBeVisible()
-  await expect(menu.getByRole("menuitem", { name: "beta", exact: true })).toBeVisible()
-  await menu.getByRole("menuitem", { name: "beta", exact: true }).click()
+  // Home opens the draft directly for the project the server lists first, with its composer and the recent list.
   await expect(editor).toBeEditable({ timeout: APP_READY_TIMEOUT })
-  await expect(newSessionLocation(page)).toContainText("beta")
-  await expect(recent.getByRole("button")).toHaveText([/beta private conversation/])
-  await expect(main.getByText("alpha private conversation", { exact: true })).toHaveCount(0)
+  await expect(newSessionLocation(page)).toContainText("alpha")
+  await expect(main.getByRole("button", { name: "Add project", exact: true })).toHaveCount(0)
+  await expect(recent.getByRole("button")).toHaveCount(2)
+  await expect(recent.getByRole("button", { name: /alpha private conversation/ })).toBeVisible()
+  await expect(recent.getByRole("button", { name: /beta private conversation/ })).toBeVisible()
 })
 
-test("desktop Home lists the four newest open-project conversations and opens one", async ({ page }) => {
+test("desktop Home lists the four newest conversations across projects and opens one", async ({ page }) => {
   const listed = [entry("alpha", 3), entry("beta", 2), entry("closed", 1), entry("unused", 4)]
 
   const sessions = [
@@ -156,10 +284,10 @@ test("desktop Home lists the four newest open-project conversations and opens on
   await expect(page.locator('[data-component="composer-editor"]')).toBeEditable({ timeout: APP_READY_TIMEOUT })
   await page.locator("#vertical-tabs-sidebar").getByRole("button", { name: "Home", exact: true }).click()
   await expect(recent.getByRole("button")).toHaveText([
+    /unused conversation.*unused/,
     /Recent 1.*alpha/,
     /Recent 2.*beta/,
     /Recent 3.*alpha/,
-    /Recent 4.*beta/,
   ])
 })
 

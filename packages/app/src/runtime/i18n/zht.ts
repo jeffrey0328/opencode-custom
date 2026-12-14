@@ -104,6 +104,8 @@ export const dict = {
   "command.context.addSelection.description": "加入目前檔案中選取的行",
   "command.input.focus": "聚焦輸入框",
   "command.review.toggle": "切換檢閱",
+  "command.workspace.toggle": "切換工作區",
+  "command.workspace.close": "關閉工作區",
   "command.message.previous": "上一則訊息",
   "command.message.previous.description": "跳到上一則使用者訊息",
   "command.message.next": "下一則訊息",

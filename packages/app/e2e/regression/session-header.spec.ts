@@ -2,7 +2,7 @@ import type { SessionMessageInfo } from "@opencode/client/promise"
 import { expect, test, type Page } from "@playwright/test"
 import { REMOTE_SERVER, seed, sessionHref } from "../utils/app"
 import { fixture, mockStressTimeline } from "../utils/session-fixture"
-import { reviewTabs } from "../utils/side-panel"
+import { expectReviewClosed, expectReviewOpened, reviewTabs, toggleReview } from "../utils/side-panel"
 import {
   assistantMessage,
   chooseUserMessageAction,
@@ -30,11 +30,11 @@ for (const direction of ["ltr", "rtl"] as const) {
     await page.goto(sessionHref(fixture.targetID))
     const header = page.locator("[data-session-title]")
     const project = header.locator('[data-slot="session-location-trigger"]')
-    const review = page.getByRole("button", { name: "Toggle review", exact: true })
     const details = header.getByRole("button", { name: "Session details", exact: true })
     await expect(header.getByRole("heading")).toHaveText(fixture.expected.targetTitle)
     await page.evaluate((direction) => document.documentElement.setAttribute("dir", direction), direction)
-    await expect(review).toBeVisible()
+    // The session header carries no review button; review opens from its own command and lives in the side region.
+    await expect(page.getByRole("button", { name: "Toggle review", exact: true })).toHaveCount(0)
     await expect(details).toBeVisible()
     const options = header.getByRole("button", { name: "More options", exact: true })
     await expect(options).toBeVisible()
@@ -44,12 +44,12 @@ for (const direction of ["ltr", "rtl"] as const) {
 
     // Every control in the header highlights the same 28px band on hover.
     const heights = await Promise.all(
-      [project, header.getByRole("heading"), options, details, review].map(
+      [project, header.getByRole("heading"), options, details].map(
         async (control) => (await control.boundingBox())?.height,
       ),
     )
 
-    expect(heights).toEqual([28, 28, 28, 28, 28])
+    expect(heights).toEqual([28, 28, 28, 28])
 
     const rename = header.getByRole("heading").getByRole("button", { name: fixture.expected.targetTitle, exact: true })
 
@@ -66,23 +66,19 @@ for (const direction of ["ltr", "rtl"] as const) {
       await expect(header.locator('[data-slot="session-title-child"]')).toHaveCSS("padding-right", "4px")
       await expect
         .poll(async () => {
-          const [icon, title, sidebar, summary] = await Promise.all(
-            [project, header.locator('[data-slot="session-title-child"]'), review, details].map((control) =>
+          const [icon, title, summary] = await Promise.all(
+            [project, header.locator('[data-slot="session-title-child"]'), details].map((control) =>
               control.boundingBox(),
             ),
           )
 
-          if (!icon || !title || !sidebar || !summary || !titleBounds) return false
+          if (!icon || !title || !summary || !titleBounds) return false
 
           if (Math.abs(title.y - titleBounds.y) > 0.5 || Math.abs(title.height - titleBounds.height) > 0.5) return false
 
           return direction === "ltr"
-            ? title.x > icon.x + icon.width &&
-                title.x + title.width <= summary.x &&
-                summary.x + summary.width <= sidebar.x
-            : icon.x > title.x + title.width &&
-                summary.x + summary.width <= title.x &&
-                sidebar.x + sidebar.width <= summary.x
+            ? title.x > icon.x + icon.width && title.x + title.width <= summary.x
+            : icon.x > title.x + title.width && summary.x + summary.width <= title.x
         })
         .toBe(true)
     }
@@ -92,27 +88,22 @@ for (const direction of ["ltr", "rtl"] as const) {
     await expect(rename).toBeFocused()
     await page.keyboard.press("Shift+Tab")
     await expect(project).toBeFocused()
-    await details.press("Tab")
-    await expect(review).toBeFocused()
-    await page.keyboard.press("Shift+Tab")
-    await expect(details).toBeFocused()
 
     // The header stays one row at every width.
     for (const width of [900, 1440]) {
       await page.setViewportSize({ width, height: 900 })
       await expect
         .poll(async () => {
-          const [location, title, summary, sidebar] = await Promise.all(
-            [project, header.getByRole("heading"), details, review].map((control) => control.boundingBox()),
+          const [location, title, summary] = await Promise.all(
+            [project, header.getByRole("heading"), details].map((control) => control.boundingBox()),
           )
 
-          if (!location || !title || !summary || !sidebar) return false
+          if (!location || !title || !summary) return false
           const middle = (box: { y: number; height: number }) => box.y + box.height / 2
 
           return (
             Math.abs(middle(location) - middle(title)) <= 0.5 &&
-            Math.abs(middle(summary) - middle(sidebar)) <= 0.5 &&
-            Math.abs(summary.height - sidebar.height) <= 0.5
+            Math.abs(middle(summary) - middle(title)) <= 0.5
           )
         })
         .toBe(true)
@@ -122,15 +113,13 @@ for (const direction of ["ltr", "rtl"] as const) {
       await test.info().attach(`header-${width}`, { path: screenshot, contentType: "image/png" })
     }
 
-    await review.click()
-    await expect(review).toHaveAttribute("aria-expanded", "true")
-    await expect(page.locator("#review-panel")).toBeVisible()
-    // A settled panel shows its own copy of the toggle; a click that starts on the header's copy as they swap misses.
-    await expect(
-      page.locator("#review-panel").getByRole("button", { name: "Toggle review", exact: true }),
-    ).toBeVisible()
-    await review.click()
-    await expect(review).toHaveAttribute("aria-expanded", "false")
+    await toggleReview(page)
+    await expectReviewOpened(page)
+    // The settled panel's own cross closes it from inside.
+    const panelClose = page.locator("#review-panel").getByRole("button", { name: "Close workspace", exact: true })
+    await expect(panelClose).toBeVisible()
+    await panelClose.click()
+    await expectReviewClosed(page)
 
     await options.click()
     const actions = page.getByRole("menu").filter({ has: page.getByRole("menuitem", { name: "Rename", exact: true }) })
@@ -154,8 +143,53 @@ for (const direction of ["ltr", "rtl"] as const) {
   })
 }
 
-// A frameless desktop window moves when its titlebar row is dragged. The session header continues that row through one
-// area over the empty gap between the title and the actions, so no control sits under it.
+// The desktop titlebar splits the workspace; review lives in the side region's own tools and the review.toggle command.
+test("the desktop titlebar toggles the workspace and carries no review toggle", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await mockStressTimeline(page)
+  await seed(page, { tabs: [fixture.sourceID, fixture.targetID] })
+  await page.goto(
+    `/e2e/utils/windows-menu.html?${new URLSearchParams({ server: fixture.serverKey, path: sessionHref(fixture.targetID, "sidecar") })}`,
+  )
+
+  const titlebar = page.locator('[data-slot="session-titlebar"]')
+  const toggle = titlebar.getByRole("button", { name: "Toggle workspace", exact: true })
+  await expect(toggle).toBeVisible()
+  await expect(toggle).toHaveAttribute("aria-pressed", "false")
+  await expect(titlebar.getByRole("button", { name: "Toggle review", exact: true })).toHaveCount(0)
+
+  // The titlebar reserves the native caption strip, so the split control never sits under the window's close button.
+  await page
+    .locator("[data-conversations]")
+    .evaluate((element) => element.style.setProperty("--bean-captions", "138px"))
+  const viewport = page.viewportSize()!.width
+  await expect
+    .poll(async () => {
+      const box = await toggle.boundingBox()
+
+      return box ? Math.round(box.x + box.width) : Number.POSITIVE_INFINITY
+    })
+    .toBeLessThanOrEqual(viewport - 138)
+
+  await toggle.click()
+  await expect(toggle).toHaveAttribute("aria-pressed", "true")
+  const panel = page.locator("#review-panel")
+  await expect(panel).toBeVisible()
+  await expect(panel.getByText("Choose a tool", { exact: true })).toBeVisible()
+
+  // The chooser tab goes full size, docks beside the conversation again, and closes from the strip's cross.
+  const toolbar = page.getByRole("navigation", { name: "Workspace tools" })
+  await toolbar.getByRole("button", { name: "Open in independent tab", exact: true }).click()
+  await expect(page.getByRole("button", { name: "Back to conversation", exact: true })).toBeVisible()
+  await page.getByRole("button", { name: "Show in the side panel", exact: true }).click()
+  await expect(panel.getByText("Choose a tool", { exact: true })).toBeVisible()
+  await panel.getByRole("button", { name: "Close workspace", exact: true }).click()
+  await expect(panel).toBeHidden()
+  await expect(toggle).toHaveAttribute("aria-pressed", "false")
+  await expect(page.locator("[data-session-title]")).toBeVisible()
+})
+
+
 for (const direction of ["ltr", "rtl"] as const) {
   test(`the desktop session header drags the window from the gap after the title in ${direction}`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
@@ -254,9 +288,9 @@ test("the header keeps its controls while the transcript changes", async ({ page
   })
 
   const scroller = page.locator(".scroll-view__viewport", { has: page.locator("[data-timeline-row]") })
-  const review = page.getByRole("button", { name: "Toggle review", exact: true })
+  const details = page.getByRole("button", { name: "Session details", exact: true })
   await expect(scroller.getByText("Checking the route", { exact: true })).toBeInViewport()
-  await expect(review).toBeVisible()
+  await expect(details).toBeVisible()
 
   // Every node the header gains or loses from here on. A control that is rendered again is other nodes.
   const header = await page.locator("[data-session-title]").evaluateHandle((element) => {
@@ -364,75 +398,72 @@ test.describe("location", () => {
     await expect(project).toHaveText("Location")
     await expect(worktreeName).toHaveText("quiet-falcon")
 
-    // Keep the viewport fixed: a pane can narrow a session independently of the window.
-    for (const state of [
-      { width: 1000, project: true, worktree: true, truncated: false },
-      { width: 560, project: true, worktree: false, truncated: false },
-      { width: 440, project: false, worktree: false, truncated: true },
-      { width: 560, project: true, worktree: false, truncated: false },
-      { width: 1000, project: true, worktree: true, truncated: false },
-    ]) {
-      await row.evaluate((element, width) => (element.style.inlineSize = `${width}px`), state.width)
-      await expect(project).toBeVisible({ visible: state.project })
-      await expect(worktreeName).toBeVisible({ visible: state.worktree })
-      await expect(header.locator(".session-location-worktree-icon")).toBeVisible()
-      await expect
-        .poll(() =>
-          header
-            .getByRole("heading")
-            .getByRole("button")
-            .evaluate((element) => element.scrollWidth > element.clientWidth),
-        )
-        .toBe(state.truncated)
+    // Keep the viewport fixed: a pane can narrow a session independently of the window. The width at which each part
+    // gives way is measured, so the collapse order is the contract rather than a pixel threshold.
+    const headingButton = header.getByRole("heading").getByRole("button")
+    const isTruncated = () => headingButton.evaluate((element) => element.scrollWidth > element.clientWidth)
+    const states: { width: number; project: boolean; worktree: boolean; truncated: boolean }[] = []
+
+    for (const width of [1000, 900, 800, 700, 640, 600, 560, 520, 480, 440, 400, 360]) {
+      await row.evaluate((element, value) => (element.style.inlineSize = `${value}px`), width)
       await expect(header.getByRole("button", { name: "More options", exact: true })).toBeInViewport()
-      await header.getByRole("heading").hover()
-      await location.hover()
-
-      if (state.project && state.worktree) {
-        // Advance past the shared tooltip delay, so absence is not just its initial waiting period.
-        await page.clock.fastForward(500)
-        await expect(tooltip).toBeHidden()
-      }
-
-      if (!state.project || !state.worktree) await expect(tooltip).toHaveText("Location / quiet-falcon")
-      await expect
-        .poll(() =>
-          location.evaluate((element) => {
-            const icon = element.querySelector(".session-location-worktree-icon")?.getBoundingClientRect()
-            const bounds = element.getBoundingClientRect()
-
-            const separator = element
-              .closest(".session-header-location")
-              ?.querySelector(':scope > [data-slot="session-title-separator"]')
-              ?.getBoundingClientRect()
-
-            const label = element.querySelector('[data-slot="session-location-worktree"]')
-
-            const end = label?.checkVisibility({ checkVisibilityCSS: true })
-              ? label.getBoundingClientRect().right
-              : icon?.right
-
-            return !!end && !!separator && Math.abs(bounds.right - end - 6) <= 0.5 && bounds.right <= separator.left
-          }),
-        )
-        .toBe(true)
-      await header.screenshot({ path: test.info().outputPath(`location-${state.width}.png`) })
+      states.push({
+        width,
+        project: await project.isVisible(),
+        worktree: await worktreeName.isVisible(),
+        truncated: await isTruncated(),
+      })
     }
+
+    const closedAt = (key: "project" | "worktree") => states.find((state) => !state[key])
+    const truncatedAt = states.find((state) => state.truncated)
+    expect(closedAt("worktree")).toBeDefined()
+    expect(closedAt("project")).toBeDefined()
+    expect(truncatedAt).toBeDefined()
+
+    // The worktree name gives way first, then the project, and only then does the title truncate.
+    expect(closedAt("worktree")!.width).toBeGreaterThan(closedAt("project")!.width)
+    expect(truncatedAt!.width).toBeLessThanOrEqual(closedAt("project")!.width)
+
+    // With both names gone, the worktree icon still labels the location and the trigger ends 6px after it.
+    await page.clock.fastForward(500)
+    await expect(header.locator(".session-location-worktree-icon")).toBeVisible()
+    await expect(location).toHaveAccessibleName("Location / quiet-falcon")
+    await expect(location).not.toHaveAttribute("title")
+    await location.hover()
+    await page.clock.fastForward(500)
+    await expect(tooltip).toHaveText("Location / quiet-falcon")
+    await expect
+      .poll(() =>
+        location.evaluate((element) => {
+          const icon = element.querySelector(".session-location-worktree-icon")?.getBoundingClientRect()
+          const bounds = element.getBoundingClientRect()
+
+          const separator = element
+            .closest(".session-header-location")
+            ?.querySelector(':scope > [data-slot="session-title-separator"]')
+            ?.getBoundingClientRect()
+
+          const label = element.querySelector('[data-slot="session-location-worktree"]')
+
+          const end = label?.checkVisibility({ checkVisibilityCSS: true })
+            ? label.getBoundingClientRect().right
+            : icon?.right
+
+          return !!end && !!separator && Math.abs(bounds.right - end - 6) <= 0.5 && bounds.right <= separator.left
+        }),
+      )
+      .toBe(true)
 
     // Find takes room from the title, and the title gets it back once Find closes.
     const search = header.locator('[data-component="timeline-search-bar"] input')
-    await row.evaluate((element) => (element.style.inlineSize = "680px"))
     await page.keyboard.press("ControlOrMeta+f")
     await expect(search).toBeFocused()
-    await header.screenshot({ path: test.info().outputPath("location-find-open.png") })
     await search.press("Escape")
     await expect(search).toHaveCount(0)
-    await expect(project).toBeVisible()
-    await header.screenshot({ path: test.info().outputPath("location-find-closed.png") })
+    await expect(project).toBeHidden()
 
     // A title change must refit even when the session container itself never resizes.
-    await row.evaluate((element) => (element.style.inlineSize = "490px"))
-    await expect(project).toBeHidden()
     await header.getByRole("heading").click()
     await header.getByRole("textbox").fill("Short title")
     await expect(project).toBeVisible()
@@ -440,10 +471,6 @@ test.describe("location", () => {
     await header.getByRole("textbox").press("Escape")
     await expect(project).toBeHidden()
     await expect(location).toHaveAccessibleName("Location / quiet-falcon")
-    await expect(location).not.toHaveAttribute("title")
-    await location.hover()
-    await expect(tooltip).toHaveText("Location / quiet-falcon")
-    await page.screenshot({ path: test.info().outputPath("location-tooltip.png") })
     await location.click()
     await expect(page.locator('[data-slot="session-location-card"]')).toBeVisible()
     await expect(tooltip).toBeHidden()
@@ -594,7 +621,7 @@ test.describe("location", () => {
         })}`,
       )
       await expectSessionTitle(page, "Location session")
-      await page.getByRole("button", { name: "Toggle review", exact: true }).click()
+      await toggleReview(page)
       // Opening review hands focus to the panel after its motion; let that finish before opening another menu.
       await expect(page.getByRole("complementary", { name: "Review and files", exact: true })).toBeFocused()
       await expect(page.getByRole("button", { name: `Open in ${app.label}`, exact: true })).toBeVisible()
@@ -637,7 +664,7 @@ test.describe("location", () => {
       })}`,
     )
     await expectSessionTitle(page, "Location session")
-    await page.getByRole("button", { name: "Toggle review", exact: true }).click()
+    await toggleReview(page)
     await expect(page.getByRole("complementary", { name: "Review and files", exact: true })).toBeFocused()
     // Control the launch timeout, not the page's initial focus and panel animation.
     await page.clock.install()

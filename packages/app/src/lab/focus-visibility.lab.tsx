@@ -40,7 +40,6 @@ import { Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitle } from "@op
 import { Menu } from "@opencode/ui/menu"
 import { Popover } from "@kobalte/core/popover"
 import { WaitingButton } from "@/providers/connect/step-actions"
-import { SessionHeaderActions } from "@/session/header/session-header-actions"
 import { SettingsList } from "@/settings/list"
 import { SettingsRow } from "@/settings/row"
 import { SettingsSearchField } from "@/settings/search-field"
@@ -232,15 +231,6 @@ const surfaces: Surface[] = [
         render: () => (
           <div class="flex items-center gap-2">
             <IconButton variant="ghost-muted" icon={<Icon name="layout-left" />} aria-label="Session details" />
-            <SessionHeaderActions
-              state={{
-                reviewLabel: "Toggle review",
-                reviewKeybind: [],
-                reviewVisible: true,
-                reviewOpened: false,
-                onReviewToggle: () => undefined,
-              }}
-            />
           </div>
         ),
       },

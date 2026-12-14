@@ -4,6 +4,7 @@ import { openWithDirection } from "../utils/direction"
 import { mockOpenCodeServer } from "../utils/mock-server"
 import { fixture, installStressSessionTabs, mockStressTimeline, pageMessages } from "../utils/session-fixture"
 import { fileDiff, openSession } from "../utils/workspace"
+import { toggleReview } from "../utils/side-panel"
 
 const cors = { "access-control-allow-origin": "*" }
 
@@ -467,7 +468,7 @@ for (const direction of ["ltr", "rtl"] as const) {
     await page.keyboard.press("Escape")
     await expect(summary).toBeHidden()
 
-    await page.getByRole("button", { name: "Toggle review", exact: true }).click()
+    await toggleReview(page)
     await trigger.click()
     await expectAlignedWithHeader(page, direction)
     expect(warnings).toEqual([])

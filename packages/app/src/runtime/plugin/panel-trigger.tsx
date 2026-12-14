@@ -129,7 +129,7 @@ export function PanelTrigger(props: {
               value={props.value}
               id={props.tab.dom?.tab}
               aria-controls={props.active ? props.tab.dom?.panel : undefined}
-              aria-label={props.tab.missing ? props.tab.title : undefined}
+              aria-label={props.tab.title || undefined}
               onMiddleClick={props.tab.closable === false ? undefined : () => props.onClose(props.value)}
               onDblClick={() => {
                 if (props.preview) props.onPromote(props.value)
@@ -147,6 +147,7 @@ export function PanelTrigger(props: {
             value={props.value}
             id={props.tab.dom?.tab}
             aria-controls={props.active ? props.tab.dom?.panel : undefined}
+            aria-label={props.tab.title || undefined}
           >
             {content()}
           </Tabs.Trigger>
@@ -155,6 +156,7 @@ export function PanelTrigger(props: {
           <Tabs.Trigger
             value={props.value}
             id={props.tab.dom?.tab}
+            aria-label={props.tab.title || undefined}
             onMiddleClick={() => props.onClose(props.value)}
             closeButton={compactClose()}
             hideCloseButton
@@ -166,6 +168,7 @@ export function PanelTrigger(props: {
           <Tabs.Trigger
             value={props.value}
             id={props.tab.dom?.tab}
+            aria-label={props.tab.title || undefined}
             class="group"
             onMiddleClick={props.tab.closable === false ? undefined : () => props.onClose(props.value)}
             closeButton={close()}

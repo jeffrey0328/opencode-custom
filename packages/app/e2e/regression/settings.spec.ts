@@ -2369,7 +2369,9 @@ test("providers: the account options rename and remove the active account", asyn
 
   await trigger.click()
   await expect(page.getByRole("menuitemradio", { name: "Work", exact: true })).toHaveAttribute("aria-checked", "true")
-  await expect(page.getByRole("menuitem", { name: "Add account", exact: true })).toBeVisible()
+  // The account menu lists the saved logins; a provider detail offers no add-connection item of its own.
+  await expect(page.getByRole("menuitemradio", { name: "Personal", exact: true })).toBeVisible()
+  await expect(page.getByRole("menuitem", { name: "Add account", exact: true })).toHaveCount(0)
   await page.keyboard.press("Escape")
 
   const options = settings.getByRole("button", { name: "Work options", exact: true })
