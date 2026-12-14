@@ -657,6 +657,9 @@ export const make = Effect.fn("PluginHost.make")(function* (plugin: Pick<Interfa
           .interrupt(input.sessionID, { resume: input.resume })
           .pipe(Effect.map((interrupted) => ({ interrupted }))),
       wait: (input) => sessions.wait(input.sessionID),
+      watch: (input) => sessions.watch(input.sessionID, input.watched),
+      unwatch: (input) => sessions.unwatch(input.sessionID, input.watched),
+      watches: (input) => sessions.watches(input.sessionID),
       context: (input) => sessions.context(input.sessionID),
       instructions: {
         entry: {

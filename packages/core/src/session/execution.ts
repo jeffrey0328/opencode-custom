@@ -5,6 +5,7 @@ import { Bus } from "../bus.js"
 import { CodeModeJob } from "../codemode/job.js"
 import { Database } from "../database/database.js"
 import { Job } from "../job.js"
+import { KV } from "../kv.js"
 import { Instance } from "../instance/service.js"
 import { makeGlobalNode } from "@opencode/util/effect/app-node"
 import { SessionEvent } from "./event.js"
@@ -16,6 +17,7 @@ import { SessionSchema } from "./schema.js"
 import { SessionStore } from "./store.js"
 import { SessionSynthetic } from "./synthetic.js"
 import { toSessionError } from "./to-session-error.js"
+import { SessionWatch } from "./watch.js"
 
 export interface Interface {
   /** Snapshots active execution owned by this process. */
@@ -106,6 +108,13 @@ export const layer = Layer.effect(
         holder.coordinator ? holder.coordinator.draining : Effect.succeed(new Set<SessionSchema.ID>()),
       ),
     })
+    const watch = SessionWatch.make({
+      kv: yield* KV.Service,
+      store,
+      inbox,
+      wake,
+      suspended: store.listSuspended(),
+    })
     // Why a Session's execution is being interrupted, read from the coordinator once it exists.
     let interruption: (sessionID: SessionSchema.ID) => InterruptReason | undefined = () => undefined
     // Stops a running execution as a user's stop, retiring its doorbells without resuming steering.
@@ -188,6 +197,9 @@ export const layer = Layer.effect(
             yield* settlement.deliver.pipe(
               Effect.ignoreCause({ log: "Error", message: "Subagent report delivery failed" }),
             )
+            yield* watch.settle(sessionID, outcome).pipe(
+              Effect.ignoreCause({ log: "Error", message: "Session watch delivery failed" }),
+            )
           }),
         ),
     })
@@ -239,7 +251,7 @@ function publishTerminal(
 export const node = makeGlobalNode({
   service: Service,
   layer,
-  deps: [SessionStore.node, Instance.node, Bus.node, Database.node, Job.node, SessionInbox.node],
+  deps: [SessionStore.node, Instance.node, Bus.node, Database.node, Job.node, SessionInbox.node, KV.node],
 })
 
 /** Low-level compatibility layer for callers that only need durable Session recording. */

@@ -30,7 +30,8 @@ const document = (experimental?: ConstructorParameters<typeof ConfigExperimental
     info: new Info(experimental === undefined ? {} : { experimental: new ConfigExperimental.Info(experimental) }),
   })
 
-// todo is opt-in only, so the build defaults and both wildcards leave it off. draft_side_region is on in every build.
+// todo is opt-in only, so the build defaults and both wildcards leave it off. draft_side_region and session_watch are on
+// in every build.
 const every = (state: Flag.State, local: Flag.State = { enabled: false, source: "default" }): Record<Flag.Key, Flag.State> => ({
   ...Record.map(ConfigFlag.registry, () => state),
   todo: { enabled: false, source: "default" },
@@ -48,6 +49,7 @@ describe("Flag.resolve", () => {
     expect(Flag.resolve({ entries: [], channel })).toEqual({
       ...every({ enabled, source: "default" }, { enabled, source: "default" }),
       draft_side_region: { enabled: true, source: "default" },
+      session_watch: { enabled: true, source: "default" },
     })
   })
 
@@ -202,6 +204,7 @@ describe("Flag.resolve", () => {
     expect(Flag.resolve({ entries: [global, document({ all_flags: false })], channel: "latest" })).toEqual({
       ...every({ enabled: false, source: "default" }),
       draft_side_region: { enabled: true, source: "default" },
+      session_watch: { enabled: true, source: "default" },
     })
   })
 })

@@ -89,6 +89,14 @@ export class BusyError extends Schema.TaggedError<BusyError>()("Session.BusyErro
   sessionID: SessionSchema.ID,
 }) {}
 
+export class WatchSelfError extends Schema.TaggedError<WatchSelfError>()("Session.WatchSelfError", {
+  sessionID: SessionSchema.ID,
+}) {
+  override get message() {
+    return `A session cannot watch itself: ${this.sessionID}`
+  }
+}
+
 export class InboxConflictError extends Schema.TaggedError<InboxConflictError>()("Session.InboxConflictError", {
   sessionID: SessionSchema.ID,
   inboxID: SessionMessage.ID,
