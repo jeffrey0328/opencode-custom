@@ -1,0 +1,43 @@
+﻿bun : (node:13060) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instea
+d.
+所在位置 行:1 字符: 156
++ ... .0.1:3200"; bun x playwright test e2e/regression/zz-probe-tree.spec.t ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ((node:13060) [D...oks()` instead.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+[1A[2K(node:11568) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[1A[2K[1/1] [chromium] 鈥?e2e\regression\zz-probe-tree.spec.ts:17:1 鈥?probe tree structure
+[1A[2K[chromium] 鈥?e2e\regression\zz-probe-tree.spec.ts:17:1 鈥?probe tree structure
+{
+ "parent": null,
+ "tree": null,
+ "siblings": [],
+ "sidebar": {
+  "tag": "ASIDE",
+  "slot": "session-review-v2-sidebar",
+  "cls": "",
+  "rect": [
+   868,
+   183,
+   240,
+   655
+  ],
+  "w": "240px",
+  "display": "flex",
+  "flex": "0 0 auto",
+  "padding": "0px",
+  "overflow": "hidden",
+  "pos": "static"
+ },
+ "inside": []
+}
+
+[1A[2K  1 passed (9.4s)

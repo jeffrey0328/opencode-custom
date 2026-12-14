@@ -1,0 +1,92 @@
+﻿bun : (node:29128) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instea
+d.
+所在位置 行:1 字符: 156
++ ... .0.1:3200"; bun x playwright test e2e/regression/review.spec.ts --rep ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ((node:29128) [D...oks()` instead.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+Running 33 tests using 1 worker
+
+
+[1A[2K(node:44940) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[1A[2K[1/33] [chromium] 鈥?e2e\regression\review.spec.ts:21:1 鈥?the side region's own review toggle shows its tooltip, and the command opens it again
+[1A[2K[2/33] [chromium] 鈥?e2e\regression\review.spec.ts:42:1 鈥?review rings stay visible on the mode trigger and file tree, and none surrounds the diff
+[1A[2K[3/33] [chromium] 鈥?e2e\regression\review.spec.ts:95:1 鈥?offers Git initialization for a project without VCS
+[1A[2K[4/33] [chromium] 鈥?e2e\regression\review.spec.ts:124:1 鈥?Git initialization belongs to its session and refreshes after a session switch
+[1A[2K[5/33] [chromium] 鈥?e2e\regression\review.spec.ts:180:1 鈥?a rejected Git init releases its session's button without showing an error in another session
+[1A[2K[6/33] [chromium] 鈥?e2e\regression\review.spec.ts:211:1 鈥?a created Git repository whose project refresh fails still refreshes the session without an error
+[1A[2K[7/33] [chromium] 鈥?e2e\regression\review.spec.ts:243:1 鈥?opens file picker launchers when randomUUID is unavailable on insecure HTTP origins
+[1A[2K[8/33] [chromium] 鈥?e2e\regression\review.spec.ts:264:1 鈥?open file tab browses, searches, and tracks missing files
+[1A[2K[9/33] [chromium] 鈥?e2e\regression\review.spec.ts:417:3 鈥?the open file heading names a subfolder session after its folder
+[1A[2K[10/33] [chromium] 鈥?e2e\regression\review.spec.ts:417:3 鈥?the open file heading names a subfolder session after its sidebar project
+[1A[2K[11/33] [chromium] 鈥?e2e\regression\review.spec.ts:444:1 鈥?a /btw tab saved before plugins does not keep the side region open
+[1A[2K[12/33] [chromium] 鈥?e2e\regression\review.spec.ts:467:1 鈥?file tree expands Windows paths and scrolls long names in both directions
+[1A[2K[13/33] [chromium] 鈥?e2e\regression\review.spec.ts:635:1 鈥?the file tree follows a folder the review closes and lists a recreated folder's files
+[1A[2K[14/33] [chromium] 鈥?e2e\regression\review.spec.ts:693:1 鈥?rereads a file each time an artifact link opens it
+[1A[2K[15/33] [chromium] 鈥?e2e\regression\review.spec.ts:792:1 鈥?a file changed during its read shows the change
+[1A[2K[16/33] [chromium] 鈥?e2e\regression\review.spec.ts:845:1 鈥?artifact actions copy and download content, switch source, and follow the selected file's capabilities
+[1A[2K[17/33] [chromium] 鈥?e2e\regression\review.spec.ts:1060:1 鈥?Markdown and DOCX sheets stay aligned when switching at wide and narrow preview widths
+[1A[2K[18/33] [chromium] 鈥?e2e\regression\review.spec.ts:1168:1 鈥?diagram preview controls zoom the rendered diagram and fit it back into its pane
+[1A[2K[19/33] [chromium] 鈥?e2e\regression\review.spec.ts:1209:1 鈥?image gestures anchor zoom, pan, and reset independently of the pane
+[1A[2K[20/33] [chromium] 鈥?e2e\regression\review.spec.ts:1372:1 鈥?image files load into the review panel and keep it painted while loading
+[1A[2K[21/33] [chromium] 鈥?e2e\regression\review.spec.ts:1466:1 鈥?video files stream into the viewer behind a loading state, open into the preview, and come back on Escape without remounting
+[1A[2K[22/33] [chromium] 鈥?e2e\regression\review.spec.ts:1575:1 鈥?review file navigation focuses the arrow for the keyboard direction
+[1A[2K[23/33] [chromium] 鈥?e2e\regression\review.spec.ts:1618:1 鈥?restores review state and the side-panel tab per session
+[1A[2K  1) [chromium] 鈥?e2e\regression\review.spec.ts:1618:1 鈥?restores review state and the side-panel tab per session 
+
+    Error: [2mexpect([22m[31mlocator[39m[2m).[22mtoBeFocused[2m([22m[2m)[22m failed
+
+    Locator:  locator('#review-panel')
+    Expected: focused
+    Received: inactive
+    Timeout:  10000ms
+
+    Call log:
+    [2m  - Expect "toBeFocused" with timeout 10000ms[22m
+    [2m  - waiting for locator('#review-panel')[22m
+    [2m    23 脳 locator resolved to <aside tabindex="-1" id="review-panel" data-focus-scope="" aria-hidden="false" aria-label="Review and files" class="relative h-full shrink-0 min-w-0 flex overflow-hidden bg-v2-background-bg-base rounded-[10px] shadow-[var(--v2-elevation-raised)] outline-none flex-1">鈥?/aside>[22m
+    [2m       - unexpected value "inactive"[22m
+
+
+      1714 |
+      1715 |   // Opening moves focus into the side panel once its motion lands; from there Close Tab closes the side tab.
+    > 1716 |   await expect(panel).toBeFocused()
+           |                       ^
+      1717 |   await page.keyboard.press("Control+w")
+      1718 |   await expect(panel.getByRole("tab", { name: "README.md", exact: true })).toHaveCount(0)
+      1719 |   await expect(review).toHaveAttribute("aria-selected", "true")
+        at D:\ProductDev\opencode-custom\packages\app\e2e\regression\review.spec.ts:1716:23
+
+    attachment #1: screenshot (image/png) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    C:\Users\ADMINI~1\AppData\Local\Temp\pw-review2\regression-review-restores-aa664--side-panel-tab-per-session-chromium\test-failed-1.png
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    attachment #2: video (video/webm) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    C:\Users\ADMINI~1\AppData\Local\Temp\pw-review2\regression-review-restores-aa664--side-panel-tab-per-session-chromium\video.webm
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    Error Context: C:\Users\ADMINI~1\AppData\Local\Temp\pw-review2\regression-review-restores-aa664--side-panel-tab-per-session-chromium\error-context.md
+
+
+[1A[2K(node:18416) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+[1A[2K[24/33] [chromium] 鈥?e2e\regression\review.spec.ts:1723:1 鈥?shows and restores last turn changes from the session diff
+[1A[2K[25/33] [chromium] 鈥?e2e\regression\review.spec.ts:1747:1 鈥?keeps the review state a session stored before plugins
+[1A[2K[26/33] [chromium] 鈥?e2e\regression\review.spec.ts:1785:1 鈥?desktop review waits for the session's stored mode before it loads changes
+[1A[2K[27/33] [chromium] 鈥?e2e\regression\review.spec.ts:1847:1 鈥?a failed diff request offers a retry instead of a clean working tree
+[1A[2K[28/33] [chromium] 鈥?e2e\regression\review.spec.ts:1870:1 鈥?a large file whose full diff fails to load says so, and loads on Try again
+[1A[2K[29/33] [chromium] 鈥?e2e\regression\review.spec.ts:1898:1 鈥?a failed file search offers a retry instead of no results
+[1A[2K[30/33] [chromium] 鈥?e2e\regression\review.spec.ts:1928:1 鈥?an untracked folder that cannot load says so, and loads once it is opened again
+[1A[2K[31/33] [chromium] 鈥?e2e\regression\review.spec.ts:1979:1 鈥?a chosen mode the session stops offering shows as Git, and comes back when it is offered again
+[1A[2K[32/33] [chromium] 鈥?e2e\regression\review.spec.ts:2010:1 鈥?names a single change source and keeps the review header rows at 48px
+[1A[2K[33/33] [chromium] 鈥?e2e\regression\review.spec.ts:2051:1 鈥?Review from a new tab keeps the file browser and preview open
+[1A[2K  1 failed
+    [chromium] 鈥?e2e\regression\review.spec.ts:1618:1 鈥?restores review state and the side-panel tab per session 
+  32 passed (3.4m)

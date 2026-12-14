@@ -1,0 +1,824 @@
+﻿bun : (node:13000) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instea
+d.
+所在位置 行:1 字符: 156
++ ... .0.1:3200"; bun x playwright test e2e/regression/home.spec.ts e2e/reg ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ((node:13000) [D...oks()` instead.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+Running 278 tests using 10 workers
+
+
+[1A[2K(node:3156) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inste
+ad.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+[1A[2K(node:41472) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+[1A[2K(node:31088) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+[1A[2K(node:39204) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+[1A[2K(node:36008) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+[1A[2K(node:45476) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+[1A[2K(node:43384) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+[1A[2K(node:26964) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+[1A[2K(node:4164) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inste
+ad.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+[1A[2K(node:29260) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[1A[2K[1/278] [chromium] 鈥?e2e\regression\bean-providers.spec.ts:6:1 鈥?provider models are managed by source and a custom provider is added inside settings
+[1A[2K[2/278] [chromium] 鈥?e2e\regression\new-session.spec.ts:38:1 鈥?new-session project picker and provider tip show keyboard focus
+[1A[2K[3/278] [chromium] 鈥?e2e\regression\review.spec.ts:21:1 鈥?the side region's own review toggle shows its tooltip, and the command opens it again
+[1A[2K[4/278] [chromium] 鈥?e2e\regression\session-request-docks.spec.ts:15:3 鈥?keeps the question draft when permission is resolved first: once
+[1A[2K[5/278] [chromium] 鈥?e2e\regression\settings.spec.ts:27:1 鈥?prototype desktop settings navigation and draft return
+[1A[2K[6/278] [chromium] 鈥?e2e\regression\side-panels.spec.ts:16:1 鈥?review content stays aligned with the side region in both directions
+[1A[2K[7/278] [chromium] 鈥?e2e\regression\home.spec.ts:23:1 鈥?desktop Home does not open a draft while the project list is still loading
+[1A[2K[8/278] [chromium] 鈥?e2e\regression\panel-edges.spec.ts:42:1 鈥?the content beside a panel follows the panel's edge on every frame of a toggle
+[1A[2K[9/278] [chromium] 鈥?e2e\regression\shell-panel-spacing.spec.ts:21:5 鈥?home keeps the desktop gutter from the responsive breakpoint in ltr
+[1A[2K[10/278] [chromium] 鈥?e2e\regression\session-header.spec.ts:23:3 鈥?session header groups controls and exposes session details in ltr
+[1A[2K[11/278] [chromium] 鈥?e2e\regression\shell-panel-spacing.spec.ts:21:5 鈥?new-session keeps the desktop gutter from the responsive breakpoint in ltr
+[1A[2K[12/278] [chromium] 鈥?e2e\regression\new-session.spec.ts:85:1 鈥?the new session screen does not show session details
+[1A[2K[13/278] [chromium] 鈥?e2e\regression\review.spec.ts:42:1 鈥?review rings stay visible on the mode trigger and file tree, and none surrounds the diff
+[1A[2K[14/278] [chromium] 鈥?e2e\regression\bean-providers.spec.ts:81:1 鈥?provider detail shows the protocol, request URL and each model's context and thinking
+[1A[2K[15/278] [chromium] 鈥?e2e\regression\settings.spec.ts:77:1 鈥?prototype desktop More opens only the customization sections
+[1A[2K[16/278] [chromium] 鈥?e2e\regression\home.spec.ts:57:1 鈥?desktop Home opens a usable composer when the server has no project
+[1A[2K[17/278] [chromium] 鈥?e2e\regression\session-header.spec.ts:23:3 鈥?session header groups controls and exposes session details in rtl
+[1A[2K[18/278] [chromium] 鈥?e2e\regression\session-request-docks.spec.ts:15:3 鈥?keeps the question draft when permission is resolved first: reject
+[1A[2K[19/278] [chromium] 鈥?e2e\regression\panel-edges.spec.ts:78:1 鈥?desktop project panels restore their widths and open states independently
+[1A[2K[20/278] [chromium] 鈥?e2e\regression\shell-panel-spacing.spec.ts:21:5 鈥?session keeps the desktop gutter from the responsive breakpoint in ltr
+[1A[2K[21/278] [chromium] 鈥?e2e\regression\new-session.spec.ts:90:1 鈥?desktop draft keeps its workspace through the first message
+[1A[2K[22/278] [chromium] 鈥?e2e\regression\side-panels.spec.ts:45:1 鈥?the right panel scales its cap with the window and the chooser has no title row
+[1A[2K[23/278] [chromium] 鈥?e2e\regression\review.spec.ts:95:1 鈥?offers Git initialization for a project without VCS
+[1A[2K[24/278] [chromium] 鈥?e2e\regression\settings.spec.ts:135:1 鈥?settings has its own route and returns through app history
+[1A[2K[25/278] [chromium] 鈥?e2e\regression\home.spec.ts:79:1 鈥?desktop Home opens the first server project when this client has used none
+[1A[2K[26/278] [chromium] 鈥?e2e\regression\bean-providers.spec.ts:135:1 鈥?preset connection returns to settings and makes its model available in the composer
+[1A[2K[27/278] [chromium] 鈥?e2e\regression\session-header.spec.ts:149:3 鈥?the desktop session header drags the window from the gap after the title in ltr
+[1A[2K[28/278] [chromium] 鈥?e2e\regression\session-request-docks.spec.ts:63:1 鈥?keeps permission and composer when a question is answered first
+[1A[2K[29/278] [chromium] 鈥?e2e\regression\shell-panel-spacing.spec.ts:21:5 鈥?settings keeps the desktop gutter from the responsive breakpoint in ltr
+[1A[2K[30/278] [chromium] 鈥?e2e\regression\side-panels.spec.ts:75:1 鈥?new tab selection and closing stay in the focused pane
+[1A[2K[31/278] [chromium] 鈥?e2e\regression\review.spec.ts:124:1 鈥?Git initialization belongs to its session and refreshes after a session switch
+[1A[2K[32/278] [chromium] 鈥?e2e\regression\new-session.spec.ts:142:1 鈥?desktop Home selects a project and sends, while New session omits recent conversations
+[1A[2K[33/278] [chromium] 鈥?e2e\regression\settings.spec.ts:166:1 鈥?Ctrl+, opens settings as soon as the app loads
+[1A[2K[34/278] [chromium] 鈥?e2e\regression\home.spec.ts:143:1 鈥?desktop Home opens the server's first project and lists conversations across projects
+[1A[2K[35/278] [chromium] 鈥?e2e\regression\session-header.spec.ts:149:3 鈥?the desktop session header drags the window from the gap after the title in rtl
+[1A[2K[36/278] [chromium] 鈥?e2e\regression\shell-panel-spacing.spec.ts:45:3 鈥?the phone shell fills the screen below the responsive breakpoint in ltr
+[1A[2K[37/278] [chromium] 鈥?e2e\regression\bean-providers.spec.ts:193:1 鈥?hiding the selected model moves the composer to another visible provider
+[1A[2K[38/278] [chromium] 鈥?e2e\regression\session-request-docks.spec.ts:167:1 鈥?shows a pending question dock
+[1A[2K[39/278] [chromium] 鈥?e2e\regression\shell-panel-spacing.spec.ts:21:5 鈥?home keeps the desktop gutter from the responsive breakpoint in rtl
+[1A[2K[40/278] [chromium] 鈥?e2e\regression\settings.spec.ts:180:1 鈥?a settings page survives refresh
+[1A[2K[41/278] [chromium] 鈥?e2e\regression\side-panels.spec.ts:138:1 鈥?closing another pane's tab keeps the side pane's New tab
+[1A[2K[42/278] [chromium] 鈥?e2e\regression\review.spec.ts:180:1 鈥?a rejected Git init releases its session's button without showing an error in another session
+[1A[2K[43/278] [chromium] 鈥?e2e\regression\new-session.spec.ts:180:1 鈥?the location shortcuts choose worktrees from every state and keep cycling
+[1A[2K[44/278] [chromium] 鈥?e2e\regression\home.spec.ts:171:1 鈥?desktop Home lists the four newest conversations across projects and opens one
+[1A[2K[45/278] [chromium] 鈥?e2e\regression\session-header.spec.ts:217:1 鈥?the web session header leaves window dragging to the browser
+[1A[2K[46/278] [chromium] 鈥?e2e\regression\session-request-docks.spec.ts:229:1 鈥?replies with predefined choices and the edited custom multiselect answer
+[1A[2K[47/278] [chromium] 鈥?e2e\regression\bean-providers.spec.ts:230:1 鈥?desktop model connections: opens provider connection and returns after cancel
+[1A[2K[48/278] [chromium] 鈥?e2e\regression\shell-panel-spacing.spec.ts:21:5 鈥?new-session keeps the desktop gutter from the responsive breakpoint in rtl
+[1A[2K[49/278] [chromium] 鈥?e2e\regression\side-panels.spec.ts:184:1 鈥?closing the last New tab closes the side region, and only a New tab lists the launchers
+[1A[2K[50/278] [chromium] 鈥?e2e\regression\review.spec.ts:211:1 鈥?a created Git repository whose project refresh fails still refreshes the session without an error
+[1A[2K[51/278] [chromium] 鈥?e2e\regression\new-session.spec.ts:232:1 鈥?the main checkout shows its branch and is targeted when the draft opened in a worktree
+[1A[2K[52/278] [chromium] 鈥?e2e\regression\shell-panel-spacing.spec.ts:21:5 鈥?session keeps the desktop gutter from the responsive breakpoint in rtl
+[1A[2K[53/278] [chromium] 鈥?e2e\regression\session-header.spec.ts:228:1 鈥?the header keeps its controls while the transcript changes
+[1A[2K[54/278] [chromium] 鈥?e2e\regression\home.spec.ts:231:1 鈥?Home projects, utility rows, search and recent sessions show keyboard focus
+[1A[2K[55/278] [chromium] 鈥?e2e\regression\session-request-docks.spec.ts:313:3 鈥?question dock keys 鈥?Enter submits a multiselect answer, and Shift+Enter marks answers and breaks custom lines
+[1A[2K[56/278] [chromium] 鈥?e2e\regression\settings.spec.ts:201:1 鈥?a language switch keeps settings on screen and flips direction only with the new strings
+[1A[2K[57/278] [chromium] 鈥?e2e\regression\bean-providers.spec.ts:257:1 鈥?desktop model connections: cancelling a custom provider returns to the picker
+[1A[2K[58/278] [chromium] 鈥?e2e\regression\new-session.spec.ts:261:1 鈥?the main checkout trigger holds a placeholder while its branch loads, then reads No branch without one
+[1A[2K[59/278] [chromium] 鈥?e2e\regression\review.spec.ts:243:1 鈥?opens file picker launchers when randomUUID is unavailable on insecure HTTP origins
+[1A[2K[60/278] [chromium] 鈥?e2e\regression\side-panels.spec.ts:214:1 鈥?New tabs stay when a launcher in another one opens a tab, or when the tab before them closes
+[1A[2K[61/278] [chromium] 鈥?e2e\regression\home.spec.ts:311:1 鈥?Home keeps the session list in every interface mode
+[1A[2K[62/278] [chromium] 鈥?e2e\regression\shell-panel-spacing.spec.ts:21:5 鈥?settings keeps the desktop gutter from the responsive breakpoint in rtl
+[1A[2K[63/278] [chromium] 鈥?e2e\regression\session-request-docks.spec.ts:353:3 鈥?question dock keys 鈥?Enter on a highlighted answer submits the answers marked so far
+[1A[2K[64/278] [chromium] 鈥?e2e\regression\bean-providers.spec.ts:287:1 鈥?desktop model connections: saving a custom provider returns to the picker
+[1A[2K[65/278] [chromium] 鈥?e2e\regression\settings.spec.ts:217:1 鈥?a language whose chunk fails to load keeps English and says so
+[1A[2K[66/278] [chromium] 鈥?e2e\regression\new-session.spec.ts:289:3 鈥?the picker tooltips reflect custom shortcuts
+[1A[2K[67/278] [chromium] 鈥?e2e\regression\session-header.spec.ts:339:3 鈥?location 鈥?collapses the worktree name, then the project, and only then truncates the title
+[1A[2K[68/278] [chromium] 鈥?e2e\regression\home.spec.ts:336:1 鈥?choosing Customize replaces Home with Settings in desktop side tabs
+[1A[2K[69/278] [chromium] 鈥?e2e\regression\review.spec.ts:264:1 鈥?open file tab browses, searches, and tracks missing files
+[1A[2K[70/278] [chromium] 鈥?e2e\regression\side-panels.spec.ts:261:1 鈥?tabs in a narrow side strip shrink to keep their close buttons, and a tab's menu closes the others or those to its right
+[1A[2K[71/278] [chromium] 鈥?e2e\regression\shell-panel-spacing.spec.ts:45:3 鈥?the phone shell fills the screen below the responsive breakpoint in rtl
+[1A[2K[72/278] [chromium] 鈥?e2e\regression\session-request-docks.spec.ts:375:3 鈥?question dock keys 鈥?Enter on a single-choice answer picks it and submits
+[1A[2K[73/278] [chromium] 鈥?e2e\regression\bean-providers.spec.ts:325:1 鈥?desktop model connections: adds a named preset from the picker
+[1A[2K[74/278] [chromium] 鈥?e2e\regression\home.spec.ts:360:1 鈥?a working Home session keeps its project avatar and shows its activity ring at the end of the row
+[1A[2K[75/278] [chromium] 鈥?e2e\regression\new-session.spec.ts:289:3 鈥?the picker tooltips reflect none shortcuts
+[1A[2K[76/278] [chromium] 鈥?e2e\regression\session-header.spec.ts:436:3 鈥?location 鈥?collapses to the project avatar when there is no worktree
+[1A[2K[77/278] [chromium] 鈥?e2e\regression\side-panels.spec.ts:314:1 鈥?closing side tabs with the mouse keeps the next close button under the pointer until it leaves the strip
+[1A[2K[78/278] [chromium] 鈥?e2e\regression\settings.spec.ts:227:1 鈥?Questions settings default independently of old Permissions settings and survive reload
+[1A[2K[79/278] [chromium] 鈥?e2e\regression\review.spec.ts:417:3 鈥?the open file heading names a subfolder session after its folder
+[1A[2K[80/278] [chromium] 鈥?e2e\regression\session-request-docks.spec.ts:411:3 鈥?question dock keys 鈥?a number only picks a single-choice answer until Send is pressed
+[1A[2K[81/278] [chromium] 鈥?e2e\regression\home.spec.ts:382:1 鈥?Home lists projects and sessions when stored state hides every server
+[1A[2K[82/278] [chromium] 鈥?e2e\regression\bean-providers.spec.ts:402:1 鈥?desktop model connections: switches the provider connection without losing the draft
+[1A[2K[83/278] [chromium] 鈥?e2e\regression\new-session.spec.ts:344:1 鈥?the worktree picker shortcut is disabled for non-Git projects
+[1A[2K[84/278] [chromium] 鈥?e2e\regression\side-panels.spec.ts:382:1 鈥?a reopened side tab returns to where it closed
+[1A[2K[85/278] [chromium] 鈥?e2e\regression\session-header.spec.ts:459:3 鈥?location 鈥?names the project and worktree, and the card copies the full path
+[1A[2K[86/278] [chromium] 鈥?e2e\regression\home.spec.ts:395:1 鈥?the session context menu renames, exports, and deletes a Home session
+[1A[2K[87/278] [chromium] 鈥?e2e\regression\review.spec.ts:417:3 鈥?the open file heading names a subfolder session after its sidebar project
+[1A[2K[88/278] [chromium] 鈥?e2e\regression\session-request-docks.spec.ts:451:3 鈥?question dock keys 鈥?on the classic dock with Cmd/Ctrl+Enter set to submit, Enter marks answers and breaks custom lines
+[1A[2K[89/278] [chromium] 鈥?e2e\regression\home.spec.ts:468:1 鈥?Open in background and a middle click add a Home session's tab without leaving Home, and Open goes to it
+[1A[2K[90/278] [chromium] 鈥?e2e\regression\settings.spec.ts:282:1 鈥?request events use real Questions settings without disabling Permissions alerts
+[1A[2K[91/278] [chromium] 鈥?e2e\regression\new-session.spec.ts:358:1 鈥?picker scrollbars overlay full-width rows and support dragging
+[1A[2K[92/278] [chromium] 鈥?e2e\regression\session-header.spec.ts:485:3 鈥?location 鈥?names another server only in the card, not the breadcrumb
+[1A[2K[93/278] [chromium] 鈥?e2e\regression\side-panels.spec.ts:417:1 鈥?a session open in a shell tab keeps its side tabs when the layout forgets old sessions, at startup and after a scroll
+[1A[2K[94/278] [chromium] 鈥?e2e\regression\review.spec.ts:444:1 鈥?a /btw tab saved before plugins does not keep the side region open
+[1A[2K[95/278] [chromium] 鈥?e2e\regression\home.spec.ts:491:1 鈥?a failed session list says so and loads again on Try again, instead of showing the empty state
+[1A[2K[96/278] [chromium] 鈥?e2e\regression\session-request-docks.spec.ts:490:3 鈥?question dock keys 鈥?the New question UI sends with Enter whatever the submit key setting
+[1A[2K[97/278] [chromium] 鈥?e2e\regression\settings.spec.ts:371:3 鈥?background activity alignment stays physical and persists (en)
+[1A[2K[98/278] [chromium] 鈥?e2e\regression\home.spec.ts:519:1 鈥?tabbing out of session search closes its results, and tabbing back reopens them
+[1A[2K[99/278] [chromium] 鈥?e2e\regression\new-session.spec.ts:421:3 鈥?the location path keeps its start and final two segments on POSIX
+[1A[2K[100/278] [chromium] 鈥?e2e\regression\session-header.spec.ts:509:3 鈥?location 鈥?copies the branch name and opens its worktree in the right-panel terminal
+[1A[2K[101/278] [chromium] 鈥?e2e\regression\bean-providers.spec.ts:485:1 鈥?provider settings list every preset the server reports and search narrows them
+[1A[2K[102/278] [chromium] 鈥?e2e\regression\review.spec.ts:467:1 鈥?file tree expands Windows paths and scrolls long names in both directions
+[1A[2K[103/278] [chromium] 鈥?e2e\regression\session-request-docks.spec.ts:516:3 鈥?question dock keys 鈥?refits a wrapped custom answer when the dock narrows and widens
+[1A[2K[104/278] [chromium] 鈥?e2e\regression\home.spec.ts:556:1 鈥?picking a project from the picker in session search clears the search
+[1A[2K[105/278] [chromium] 鈥?e2e\regression\new-session.spec.ts:421:3 鈥?the location path keeps its start and final two segments on Windows
+[1A[2K[106/278] [chromium] 鈥?e2e\regression\session-header.spec.ts:557:5 鈥?location 鈥?uses the selected VS Code app in the path submenu
+[1A[2K[107/278] [chromium] 鈥?e2e\regression\home.spec.ts:581:1 鈥?Escape cancels an inline rename whose save does not answer
+[1A[2K  1) [chromium] 鈥?e2e\regression\side-panels.spec.ts:417:1 鈥?a session open in a shell tab keeps its side tabs when the layout forgets old sessions, at startup and after a scroll 
+
+    Error: [2mexpect([22m[31mreceived[39m[2m).[22mtoBeGreaterThan[2m([22m[32mexpected[39m[2m)[22m
+
+    Expected: > [32m0[39m
+    Received:   [31m0[39m
+
+    Call Log:
+    - Timeout 10000ms exceeded while waiting on the predicate
+
+      453 |   await expect(panel.getByRole("tab", { name: "long.txt", exact: true })).toHaveAttribute("aria-selected", "true")
+      454 |   const code = panel.locator("[data-scrollable]", { has: page.locator('[data-component="file"]') })
+    > 455 |   await expect.poll(() => code.evaluate((element) => element.scrollHeight - element.clientHeight)).toBeGreaterThan(0)
+          |                                                                                                    ^
+      456 |   await code.hover()
+      457 |   await page.mouse.wheel(0, 2_000)
+      458 |   await expect.poll(() => storedStrips(page)).toEqual([...closed.slice(3), key("ses_background"), key("ses_onscreen")])
+        at D:\ProductDev\opencode-custom\packages\app\e2e\regression\side-panels.spec.ts:455:100
+
+    attachment #1: screenshot (image/png) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    e2e\test-results-style\regression-side-panels-a-s-db5e9--startup-and-after-a-scroll-chromium\test-failed-1.png
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    attachment #2: video (video/webm) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    e2e\test-results-style\regression-side-panels-a-s-db5e9--startup-and-after-a-scroll-chromium\video.webm
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    Error Context: e2e\test-results-style\regression-side-panels-a-s-db5e9--startup-and-after-a-scroll-chromium\error-context.md
+
+
+[1A[2K[108/278] [chromium] 鈥?e2e\regression\bean-providers.spec.ts:513:1 鈥?removing a provider asks first and removes only the connection it shows
+
+[1A[2K(node:12372) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[1A[2K[109/278] [chromium] 鈥?e2e\regression\session-request-docks.spec.ts:547:1 鈥?keeps a choice when a custom answer with its value is turned off, and replies once
+[1A[2K[110/278] [chromium] 鈥?e2e\regression\home.spec.ts:607:1 鈥?the Home shortcut focuses session search, and the Home button leaves focus alone
+[1A[2K[111/278] [chromium] 鈥?e2e\regression\review.spec.ts:635:1 鈥?the file tree follows a folder the review closes and lists a recreated folder's files
+[1A[2K[112/278] [chromium] 鈥?e2e\regression\side-panels.spec.ts:484:1 鈥?the new tab view lists recently closed tabs, expands to the rest, and keeps them across a reload
+[1A[2K[113/278] [chromium] 鈥?e2e\regression\new-session.spec.ts:447:1 鈥?a new worktree uses the base branch chosen in the draft
+[1A[2K[114/278] [chromium] 鈥?e2e\regression\settings.spec.ts:371:3 鈥?background activity alignment stays physical and persists (ar)
+[1A[2K[115/278] [chromium] 鈥?e2e\regression\bean-providers.spec.ts:565:1 鈥?the last provider cannot be removed
+[1A[2K[116/278] [chromium] 鈥?e2e\regression\session-request-docks.spec.ts:603:1 鈥?shows a pending permission dock
+[1A[2K[117/278] [chromium] 鈥?e2e\regression\home.spec.ts:662:1 鈥?Home lists the used server projects by recent activity, hides them, and lists them again once used
+[1A[2K[118/278] [chromium] 鈥?e2e\regression\review.spec.ts:693:1 鈥?rereads a file each time an artifact link opens it
+[1A[2K[119/278] [chromium] 鈥?e2e\regression\new-session.spec.ts:513:1 鈥?the checkout branch opens the current project's worktree step
+[1A[2K  2) [chromium] 鈥?e2e\regression\session-header.spec.ts:557:5 鈥?location 鈥?uses the selected VS Code app in the path submenu 
+
+    Error: [2mexpect([22m[31mlocator[39m[2m).[22mtoBeVisible[2m([22m[2m)[22m failed
+
+    Locator: getByRole('button', { name: 'Open in VS Code', exact: true })
+    Expected: visible
+    Timeout: 10000ms
+    Error: element(s) not found
+
+    Call log:
+    [2m  - Expect "toBeVisible" with timeout 10000ms[22m
+    [2m  - waiting for getByRole('button', { name: 'Open in VS Code', exact: true })[22m
+
+
+      580 |       // Opening review hands focus to the panel after its motion; let that finish before opening another menu.
+      581 |       await expect(page.getByRole("complementary", { name: "Review and files", exact: true })).toBeFocused()
+    > 582 |       await expect(page.getByRole("button", { name: `Open in ${app.label}`, exact: true })).toBeVisible()
+          |                                                                                             ^
+      583 |       await trigger(page).click()
+      584 |       await page.getByRole("menuitem", { name: worktree, exact: true }).click()
+      585 |       const actions = page.getByRole("menu", { name: worktree, exact: true })
+        at D:\ProductDev\opencode-custom\packages\app\e2e\regression\session-header.spec.ts:582:93
+
+    attachment #1: screenshot (image/png) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    e2e\test-results-style\regression-session-header--e71dc-ode-app-in-the-path-submenu-chromium\test-failed-1.png
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    attachment #2: video (video/webm) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    e2e\test-results-style\regression-session-header--e71dc-ode-app-in-the-path-submenu-chromium\video.webm
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    Error Context: e2e\test-results-style\regression-session-header--e71dc-ode-app-in-the-path-submenu-chromium\error-context.md
+
+
+
+[1A[2K(node:34280) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[1A[2K[120/278] [chromium] 鈥?e2e\regression\session-request-docks.spec.ts:652:1 鈥?scrolls a long permission resource list within the dock
+[1A[2K[121/278] [chromium] 鈥?e2e\regression\home.spec.ts:713:1 鈥?opening a session keeps the project order until a prompt in it makes its project active
+[1A[2K[122/278] [chromium] 鈥?e2e\regression\new-session.spec.ts:597:1 鈥?the branch shortcut chooses a base branch and stays inactive on the main checkout
+[1A[2K[123/278] [chromium] 鈥?e2e\regression\side-panels.spec.ts:548:1 鈥?Mod+F finds in Markdown and HTML previews with the code view's find bar
+[1A[2K[124/278] [chromium] 鈥?e2e\regression\session-header.spec.ts:557:5 鈥?location 鈥?uses the selected Finder app in the path submenu
+[1A[2K[125/278] [chromium] 鈥?e2e\regression\settings.spec.ts:522:1 鈥?another server's settings page survives refresh
+[1A[2K[126/278] [chromium] 鈥?e2e\regression\session-request-docks.spec.ts:678:1 鈥?sends one permission reply and closes the dock when it lands, before permission.replied
+[1A[2K[127/278] [chromium] 鈥?e2e\regression\home.spec.ts:788:1 鈥?Home migrates the directories an older build listed to the server's current projects
+[1A[2K[128/278] [chromium] 鈥?e2e\regression\new-session.spec.ts:639:1 鈥?a pending branch picker can be dismissed before its results arrive
+[1A[2K[129/278] [chromium] 鈥?e2e\regression\home.spec.ts:812:1 鈥?selecting a Home project lists its worktrees once, however often the project updates
+[1A[2K  3) [chromium] 鈥?e2e\regression\review.spec.ts:693:1 鈥?rereads a file each time an artifact link opens it 
+
+    Error: [2mexpect([22m[31mreceived[39m[2m).[22mtoBeGreaterThan[2m([22m[32mexpected[39m[2m)[22m
+
+    Expected: > [32m0[39m
+    Received:   [31m0[39m
+
+    Call Log:
+    - Timeout 10000ms exceeded while waiting on the predicate
+
+      723 |   // earlier scroll position, so this starts from wherever the view is once its rows overflow.
+      724 |   const scrollToEnd = async () => {
+    > 725 |     await expect.poll(() => code.evaluate((element) => element.scrollHeight - element.clientHeight)).toBeGreaterThan(0)
+          |                                                                                                      ^
+      726 |     await code.hover()
+      727 |     await page.mouse.wheel(0, 100_000)
+      728 |     await expect
+        at scrollToEnd (D:\ProductDev\opencode-custom\packages\app\e2e\regression\review.spec.ts:725:102)
+        at D:\ProductDev\opencode-custom\packages\app\e2e\regression\review.spec.ts:737:9
+
+    attachment #1: screenshot (image/png) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    e2e\test-results-style\regression-review-rereads--0a18f-e-an-artifact-link-opens-it-chromium\test-failed-1.png
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    attachment #2: video (video/webm) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    e2e\test-results-style\regression-review-rereads--0a18f-e-an-artifact-link-opens-it-chromium\video.webm
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    Error Context: e2e\test-results-style\regression-review-rereads--0a18f-e-an-artifact-link-opens-it-chromium\error-context.md
+
+
+
+[1A[2K(node:38456) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[1A[2K[130/278] [chromium] 鈥?e2e\regression\session-request-docks.spec.ts:723:1 鈥?shows an auto-accepted permission in the dock once its replies stop answering
+[1A[2K[131/278] [chromium] 鈥?e2e\regression\new-session.spec.ts:669:1 鈥?reopening the branch picker shows branches created since it last opened
+[1A[2K[132/278] [chromium] 鈥?e2e\regression\home.spec.ts:851:1 鈥?Home keeps a restored remote selection while the desktop server list loads
+[1A[2K[133/278] [chromium] 鈥?e2e\regression\review.spec.ts:792:1 鈥?a file changed during its read shows the change
+[1A[2K[134/278] [chromium] 鈥?e2e\regression\settings.spec.ts:539:1 鈥?single-server settings expose scoped pages without a server picker
+[1A[2K[135/278] [chromium] 鈥?e2e\regression\session-request-docks.spec.ts:763:1 鈥?keeps a typed MCP elicitation answer across a session switch and submits it once
+[1A[2K[136/278] [chromium] 鈥?e2e\regression\new-session.spec.ts:687:1 鈥?branch search keeps results on screen while a query is pending
+[1A[2K  4) [chromium] 鈥?e2e\regression\session-header.spec.ts:557:5 鈥?location 鈥?uses the selected Finder app in the path submenu 
+
+    Error: [2mexpect([22m[31mlocator[39m[2m).[22mtoBeVisible[2m([22m[2m)[22m failed
+
+    Locator: getByRole('button', { name: 'Open in Finder', exact: true })
+    Expected: visible
+    Timeout: 10000ms
+    Error: element(s) not found
+
+    Call log:
+    [2m  - Expect "toBeVisible" with timeout 10000ms[22m
+    [2m  - waiting for getByRole('button', { name: 'Open in Finder', exact: true })[22m
+
+
+      580 |       // Opening review hands focus to the panel after its motion; let that finish before opening another menu.
+      581 |       await expect(page.getByRole("complementary", { name: "Review and files", exact: true })).toBeFocused()
+    > 582 |       await expect(page.getByRole("button", { name: `Open in ${app.label}`, exact: true })).toBeVisible()
+          |                                                                                             ^
+      583 |       await trigger(page).click()
+      584 |       await page.getByRole("menuitem", { name: worktree, exact: true }).click()
+      585 |       const actions = page.getByRole("menu", { name: worktree, exact: true })
+        at D:\ProductDev\opencode-custom\packages\app\e2e\regression\session-header.spec.ts:582:93
+
+    attachment #1: screenshot (image/png) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    e2e\test-results-style\regression-session-header--8f024-der-app-in-the-path-submenu-chromium\test-failed-1.png
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    attachment #2: video (video/webm) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    e2e\test-results-style\regression-session-header--8f024-der-app-in-the-path-submenu-chromium\video.webm
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    Error Context: e2e\test-results-style\regression-session-header--8f024-der-app-in-the-path-submenu-chromium\error-context.md
+
+
+
+[1A[2K(node:9232) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inste
+ad.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[1A[2K[137/278] [chromium] 鈥?e2e\regression\settings.spec.ts:563:1 鈥?several servers share one selected server across per-server pages
+[1A[2K[138/278] [chromium] 鈥?e2e\regression\review.spec.ts:845:1 鈥?artifact actions copy and download content, switch source, and follow the selected file's capabilities
+[1A[2K[139/278] [chromium] 鈥?e2e\regression\new-session.spec.ts:730:1 鈥?the empty branch search state is as tall as a single result
+[1A[2K[140/278] [chromium] 鈥?e2e\regression\session-request-docks.spec.ts:803:1 鈥?gives a Location elicitation's hung reply back after 30 s and closes it on form.replied
+[1A[2K[141/278] [chromium] 鈥?e2e\regression\session-header.spec.ts:601:3 鈥?location 鈥?an app launch that never answers releases the Open in controls
+[1A[2K[142/278] [chromium] 鈥?e2e\regression\settings.spec.ts:614:3 鈥?a project route on an unavailable server falls back to its Projects page (Signed-out box)
+[1A[2K[143/278] [chromium] 鈥?e2e\regression\new-session.spec.ts:747:1 鈥?backspacing keeps confirmed branch results until the broader search answers
+[1A[2K[144/278] [chromium] 鈥?e2e\regression\session-request-docks.spec.ts:852:1 鈥?names the MCP tool, the hook's message and the full input in the permission dock
+[1A[2K[145/278] [chromium] 鈥?e2e\regression\settings.spec.ts:614:3 鈥?a project route on an unavailable server falls back to its Projects page (Offline box)
+[1A[2K[146/278] [chromium] 鈥?e2e\regression\new-session.spec.ts:782:1 鈥?the dark new session panel exposes no lighter background at its rounded corners
+[1A[2K[147/278] [chromium] 鈥?e2e\regression\session-request-docks.spec.ts:886:1 鈥?loads a running subagent's question without polling idle subagents on every update
+[1A[2K[148/278] [chromium] 鈥?e2e\regression\home.spec.ts:901:1 鈥?Home shows loaded sessions before the location request resolves
+[1A[2K[149/278] [chromium] 鈥?e2e\regression\new-session.spec.ts:819:1 鈥?a pending worktree session shows immediately, keeps its draft, and hands off to the created session
+[1A[2K[150/278] [chromium] 鈥?e2e\regression\session-request-docks.spec.ts:947:1 鈥?recovers a running child session's permission on load and across reconnects without polling idle subagents
+[1A[2K[151/278] [chromium] 鈥?e2e\regression\settings.spec.ts:645:1 鈥?project list menus rename, edit, add, and stay inside the scrollport
+[1A[2K  5) [chromium] 鈥?e2e\regression\review.spec.ts:845:1 鈥?artifact actions copy and download content, switch source, and follow the selected file's capabilities 
+
+    Error: [2mexpect([22m[31mlocator[39m[2m).[22mtoBeVisible[2m([22m[2m)[22m failed
+
+    Locator:  locator('#review-panel').locator('[data-slot="artifact-toolbar"]:visible').getByText('vector.svg', { exact: true })
+    Expected: visible
+    Received: hidden
+    Timeout:  10000ms
+
+    Call log:
+    [2m  - Expect "toBeVisible" with timeout 10000ms[22m
+    [2m  - waiting for locator('#review-panel').locator('[data-slot="artifact-toolbar"]:visible').getByText('vector.svg', { exact: true })[22m
+    [2m    23 脳 locator resolved to <bdi data-slot="artifact-filename-name">vector.svg</bdi>[22m
+    [2m       - unexpected value "hidden"[22m
+
+
+      922 |   const image = panel.getByRole("img", { name: "vector.svg", exact: true })
+      923 |   await expect(image).toHaveJSProperty("naturalWidth", 120)
+    > 924 |   await expect(toolbar.getByText("vector.svg", { exact: true })).toBeVisible()
+          |                                                                  ^
+      925 |   await panel.getByRole("button", { name: "Toggle file tree", exact: true }).click()
+      926 |
+      927 |   // The source action stays visible at rest; only metadata needs hover or keyboard focus.
+        at D:\ProductDev\opencode-custom\packages\app\e2e\regression\review.spec.ts:924:66
+
+    attachment #1: screenshot (image/png) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    e2e\test-results-style\regression-review-artifact-f28fc-elected-file-s-capabilities-chromium\test-failed-1.png
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    attachment #2: video (video/webm) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    e2e\test-results-style\regression-review-artifact-f28fc-elected-file-s-capabilities-chromium\video.webm
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    Error Context: e2e\test-results-style\regression-review-artifact-f28fc-elected-file-s-capabilities-chromium\error-context.md
+
+
+[1A[2K[152/278] [chromium] 鈥?e2e\regression\home.spec.ts:908:1 鈥?Home and the directory picker load without newer browser APIs
+
+[1A[2K(node:23800) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[1A[2K[153/278] [chromium] 鈥?e2e\regression\home.spec.ts:930:1 鈥?adding a project to a signed-out server re-pairs it, then continues at the paired address
+[1A[2K[154/278] [chromium] 鈥?e2e\regression\review.spec.ts:1060:1 鈥?Markdown and DOCX sheets stay aligned when switching at wide and narrow preview widths
+[1A[2K[155/278] [chromium] 鈥?e2e\regression\settings.spec.ts:761:1 鈥?a project rename that hangs keeps its field focused, and Escape cancels it without leaving settings
+[1A[2K[156/278] [chromium] 鈥?e2e\regression\new-session.spec.ts:884:1 鈥?a variant picked on a worktree draft stays with the session it starts, even while another tab is open
+[1A[2K[157/278] [chromium] 鈥?e2e\regression\home.spec.ts:960:1 鈥?a server whose saved password changes works with the new password
+[1A[2K[158/278] [chromium] 鈥?e2e\regression\session-request-docks.spec.ts:1040:1 鈥?restores the draft caret before typing after a request dock closes
+[1A[2K[159/278] [chromium] 鈥?e2e\regression\settings.spec.ts:785:1 鈥?project settings open as a nested view that keeps its route
+[1A[2K[160/278] [chromium] 鈥?e2e\regression\home.spec.ts:1015:3 鈥?the session location card opens settings and Home for a local project
+[1A[2K  6) [chromium] 鈥?e2e\regression\side-panels.spec.ts:548:1 鈥?Mod+F finds in Markdown and HTML previews with the code view's find bar 
+
+    [31mTest timeout of 60000ms exceeded.[39m
+
+    Error: locator.click: Test timeout of 60000ms exceeded.
+    Call log:
+    [2m  - waiting for locator('[data-pane-content="side"]').getByText('One needle here.')[22m
+    [2m    - locator resolved to <p>One needle here.</p>[22m
+    [2m  - attempting click action[22m
+    [2m    2 脳 waiting for element to be visible, enabled and stable[22m
+    [2m      - element is not visible[22m
+    [2m    - retrying click action[22m
+    [2m    - waiting 20ms[22m
+    [2m    2 脳 waiting for element to be visible, enabled and stable[22m
+    [2m      - element is not visible[22m
+    [2m    - retrying click action[22m
+    [2m      - waiting 100ms[22m
+    [2m    101 脳 waiting for element to be visible, enabled and stable[22m
+    [2m        - element is not visible[22m
+    [2m      - retrying click action[22m
+    [2m        - waiting 500ms[22m
+
+
+      579 |   const find = page.getByRole("textbox", { name: "Find" })
+      580 |   const mod = await page.evaluate(() => (/(Mac|iPod|iPhone|iPad)/.test(navigator.platform) ? "Meta" : "Control"))
+    > 581 |   await side.getByText("One needle here.").click()
+          |                                            ^
+      582 |   await page.keyboard.press(`${mod}+f`)
+      583 |   await expect(find).toBeFocused()
+      584 |   await find.fill("needle")
+        at D:\ProductDev\opencode-custom\packages\app\e2e\regression\side-panels.spec.ts:581:44
+
+    attachment #1: screenshot (image/png) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    e2e\test-results-style\regression-side-panels-Mod-c59d4-th-the-code-view-s-find-bar-chromium\test-failed-1.png
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    attachment #2: video (video/webm) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    e2e\test-results-style\regression-side-panels-Mod-c59d4-th-the-code-view-s-find-bar-chromium\video.webm
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    Error Context: e2e\test-results-style\regression-side-panels-Mod-c59d4-th-the-code-view-s-find-bar-chromium\error-context.md
+
+
+[1A[2K[161/278] [chromium] 鈥?e2e\regression\new-session.spec.ts:924:1 鈥?a pending worktree session keeps Session as its mobile title until the generated title arrives
+[1A[2K[162/278] [chromium] 鈥?e2e\regression\settings.spec.ts:818:1 鈥?a project whose folder is gone opens its settings with a notice
+[1A[2K[163/278] [chromium] 鈥?e2e\regression\home.spec.ts:1015:3 鈥?the session location card opens settings and Home for a worktree project
+[1A[2K[164/278] [chromium] 鈥?e2e\regression\settings.spec.ts:852:1 鈥?a project plugin list that fails to load offers Retry instead of an empty list
+[1A[2K[165/278] [chromium] 鈥?e2e\regression\new-session.spec.ts:942:1 鈥?the title and folded message stay stable through worktree creation
+[1A[2K[166/278] [chromium] 鈥?e2e\regression\home.spec.ts:1015:3 鈥?the session location card opens settings and Home for a unopened worktree project
+[1A[2K[167/278] [chromium] 鈥?e2e\regression\settings.spec.ts:888:1 鈥?project extensions link Console MCPs and skills and offer sign-in as the server-wide page does
+[1A[2K  7) [chromium] 鈥?e2e\regression\review.spec.ts:1060:1 鈥?Markdown and DOCX sheets stay aligned when switching at wide and narrow preview widths 
+
+    Error: [2mexpect([22m[31mreceived[39m[2m).[22mtoBeCloseTo[2m([22m[32mexpected[39m[2m, [22mprecision[2m)[22m
+
+    Expected: [32m20[39m
+    Received: [31m12[39m
+
+    Expected precision:    1
+    Expected difference: < [32m0.05[39m
+    Received difference:   [31m8[39m
+
+    Call Log:
+    - Timeout 10000ms exceeded while waiting on the predicate
+
+      1130 |     await expect(markdown.getByRole("heading", { name: "Document spacing", exact: true })).toBeVisible()
+      1131 |     await toolbar.hover()
+    > 1132 |     await expect.poll(async () => (await edges(markdown)).inset).toBeCloseTo(size.gutter, 1)
+           |                                                                  ^
+      1133 |     const reference = await edges(markdown)
+      1134 |     const header = await toolbar.boundingBox()
+      1135 |
+        at D:\ProductDev\opencode-custom\packages\app\e2e\regression\review.spec.ts:1132:66
+
+    attachment #1: screenshot (image/png) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    e2e\test-results-style\regression-review-Markdown-e2dde-e-and-narrow-preview-widths-chromium\test-failed-1.png
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    attachment #2: video (video/webm) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    e2e\test-results-style\regression-review-Markdown-e2dde-e-and-narrow-preview-widths-chromium\video.webm
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    Error Context: e2e\test-results-style\regression-review-Markdown-e2dde-e-and-narrow-preview-widths-chromium\error-context.md
+
+
+
+[1A[2K(node:40816) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[1A[2K[168/278] [chromium] 鈥?e2e\regression\new-session.spec.ts:1040:1 鈥?the created session's composer keeps focus and a caret placed mid-draft
+[1A[2K[169/278] [chromium] 鈥?e2e\regression\review.spec.ts:1168:1 鈥?diagram preview controls zoom the rendered diagram and fit it back into its pane
+[1A[2K[170/278] [chromium] 鈥?e2e\regression\settings.spec.ts:963:1 鈥?a Console skill links to Console's home when no Console MCP names the workspace
+[1A[2K[171/278] [chromium] 鈥?e2e\regression\new-session.spec.ts:1060:1 鈥?a user who leaves the pending composer keeps focus there once the session is created
+[1A[2K[172/278] [chromium] 鈥?e2e\regression\settings.spec.ts:1002:3 鈥?project autosave keeps the final color when reverting during a save
+[1A[2K[173/278] [chromium] 鈥?e2e\regression\new-session.spec.ts:1085:3 鈥?a worktree failure restores the draft (follow-up: true)
+[1A[2K[174/278] [chromium] 鈥?e2e\regression\settings.spec.ts:1002:3 鈥?project autosave keeps the final name when reverting during a save
+[1A[2K  8) [chromium] 鈥?e2e\regression\session-header.spec.ts:601:3 鈥?location 鈥?an app launch that never answers releases the Open in controls 
+
+    [31mTest timeout of 60000ms exceeded.[39m
+
+    Error: locator.click: Test timeout of 60000ms exceeded.
+    Call log:
+    [2m  - waiting for getByRole('button', { name: 'Open in VS Code', exact: true })[22m
+
+
+      625 |     await page.clock.install()
+      626 |     const open = page.getByRole("button", { name: "Open in VS Code", exact: true })
+    > 627 |     await open.click()
+          |                ^
+      628 |     await expect(page.getByLabel("Opened paths")).toContainText("Visual Studio Code")
+      629 |     await expect(open).toBeDisabled()
+      630 |
+        at D:\ProductDev\opencode-custom\packages\app\e2e\regression\session-header.spec.ts:627:16
+
+    attachment #1: screenshot (image/png) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    e2e\test-results-style\regression-session-header--2b3ad-leases-the-Open-in-controls-chromium\test-failed-1.png
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    attachment #2: video (video/webm) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    e2e\test-results-style\regression-session-header--2b3ad-leases-the-Open-in-controls-chromium\video.webm
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    Error Context: e2e\test-results-style\regression-session-header--2b3ad-leases-the-Open-in-controls-chromium\error-context.md
+
+
+
+[1A[2K(node:39696) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[1A[2K[175/278] [chromium] 鈥?e2e\regression\settings.spec.ts:1002:3 鈥?project autosave keeps the final startup script when reverting during a save
+[1A[2K[176/278] [chromium] 鈥?e2e\regression\new-session.spec.ts:1085:3 鈥?a session failure restores the draft (follow-up: true)
+[1A[2K[177/278] [chromium] 鈥?e2e\regression\session-header.spec.ts:639:5 鈥?location 鈥?touch 鈥?shows the conversation and its project in the phone header without the desktop path bar
+[1A[2K[178/278] [chromium] 鈥?e2e\regression\settings.spec.ts:1046:1 鈥?clearing project fields sends explicit removal values
+[1A[2K[179/278] [chromium] 鈥?e2e\regression\new-session.spec.ts:1085:3 鈥?a prompt failure restores the draft (follow-up: true)
+[1A[2K[180/278] [chromium] 鈥?e2e\regression\session-header.spec.ts:671:5 鈥?rename 鈥?saves the session heading on Enter
+[1A[2K[181/278] [chromium] 鈥?e2e\regression\settings.spec.ts:1079:1 鈥?Enter removes a custom project icon, and a failed save stays marked until it is sent again
+[1A[2K[182/278] [chromium] 鈥?e2e\regression\new-session.spec.ts:1085:3 鈥?a worktree failure restores the draft (follow-up: false)
+[1A[2K[183/278] [chromium] 鈥?e2e\regression\settings.spec.ts:1118:1 鈥?shortcuts list Search sessions once and unbind a shortcut while recording it
+[1A[2K[184/278] [chromium] 鈥?e2e\regression\session-header.spec.ts:671:5 鈥?rename 鈥?saves the session heading on blur
+[1A[2K[185/278] [chromium] 鈥?e2e\regression\new-session.spec.ts:1122:1 鈥?retains the draft and reuses the created workspace after session creation fails
+[1A[2K[186/278] [chromium] 鈥?e2e\regression\settings.spec.ts:1141:3 鈥?shortcuts list a command that shares Close tab only with its own shortcut: false
+[1A[2K[187/278] [chromium] 鈥?e2e\regression\settings.spec.ts:1141:3 鈥?shortcuts list a command that shares Close tab only with its own shortcut: true
+[1A[2K[188/278] [chromium] 鈥?e2e\regression\new-session.spec.ts:1150:1 鈥?keeps the draft on the main checkout when session creation fails, then retries from it
+[1A[2K[189/278] [chromium] 鈥?e2e\regression\session-header.spec.ts:671:5 鈥?rename 鈥?saves the session heading on click outside
+[1A[2K[190/278] [chromium] 鈥?e2e\regression\settings.spec.ts:1152:1 鈥?typing in the shortcut search while recording filters instead of binding the key
+[1A[2K[191/278] [chromium] 鈥?e2e\regression\new-session.spec.ts:1181:1 鈥?a stalled session create returns to the draft, and the Session it creates later is deleted unused
+[1A[2K[192/278] [chromium] 鈥?e2e\regression\settings.spec.ts:1169:1 鈥?the new session shortcut waits for a shortcut recording, then leaves settings
+[1A[2K[193/278] [chromium] 鈥?e2e\regression\session-header.spec.ts:694:5 鈥?rename 鈥?keeps the session heading when the edit is cancelled with Escape
+[1A[2K[194/278] [chromium] 鈥?e2e\regression\new-session.spec.ts:1235:1 鈥?a new session's first prompt stays once its missed admission echo resyncs the session
+[1A[2K[195/278] [chromium] 鈥?e2e\regression\settings.spec.ts:1187:1 鈥?single extension rows stay aligned when switching tabs
+[1A[2K[196/278] [chromium] 鈥?e2e\regression\settings.spec.ts:1214:1 鈥?a settings page takes focus from a click on its text without a ring around the whole page
+[1A[2K[197/278] [chromium] 鈥?e2e\regression\new-session.spec.ts:1276:1 鈥?restores the draft after closing and revisiting a pending session that fails
+[1A[2K[198/278] [chromium] 鈥?e2e\regression\session-header.spec.ts:694:5 鈥?rename 鈥?keeps the session heading when the edit is left empty
+[1A[2K[199/278] [chromium] 鈥?e2e\regression\settings.spec.ts:1227:3 鈥?pages open before slow data 鈥?worktrees
+[1A[2K[200/278] [chromium] 鈥?e2e\regression\new-session.spec.ts:1315:1 鈥?executes a selected slash command after creating its worktree
+[1A[2K[201/278] [chromium] 鈥?e2e\regression\settings.spec.ts:1257:3 鈥?pages open before slow data 鈥?extensions keeps the empty MCP panel's keyboard ring inside the tabs
+[1A[2K[202/278] [chromium] 鈥?e2e\regression\session-header.spec.ts:706:3 鈥?rename 鈥?keeps the draft when saving the session heading fails
+[1A[2K[203/278] [chromium] 鈥?e2e\regression\settings.spec.ts:1273:3 鈥?pages open before slow data 鈥?extensions
+[1A[2K[204/278] [chromium] 鈥?e2e\regression\new-session.spec.ts:1367:1 鈥?the location dialog separates added projects from server projects and tags the remote ones
+[1A[2K[205/278] [chromium] 鈥?e2e\regression\session-header.spec.ts:722:3 鈥?rename 鈥?renames and closes the session tab from its context menu
+[1A[2K[206/278] [chromium] 鈥?e2e\regression\settings.spec.ts:1297:3 鈥?pages open before slow data 鈥?extensions show MCP status dots with sign-in, error, and switch controls
+[1A[2K  9) [chromium] 鈥?e2e\regression\review.spec.ts:1168:1 鈥?diagram preview controls zoom the rendered diagram and fit it back into its pane 
+
+    [31mTest timeout of 60000ms exceeded.[39m
+
+    Error: locator.hover: Test timeout of 60000ms exceeded.
+    Call log:
+    [2m  - waiting for locator('#review-panel').locator('[data-component="markdown-mermaid"] > svg')[22m
+    [2m    - locator resolved to <svg width="338" height="61" fill="var(--_fg)" viewBox="0 0 338 61" class="pele pele-flowchart" aria-roledescription="flowchart" role="graphics-document document" xmlns="http://www.w3.org/2000/svg">鈥?/svg>[22m
+    [2m  - attempting hover action[22m
+    [2m    2 脳 waiting for element to be visible and stable[22m
+    [2m      - element is not visible[22m
+    [2m    - retrying hover action[22m
+    [2m    - waiting 20ms[22m
+    [2m    2 脳 waiting for element to be visible and stable[22m
+    [2m      - element is not visible[22m
+    [2m    - retrying hover action[22m
+    [2m      - waiting 100ms[22m
+    [2m    115 脳 waiting for element to be visible and stable[22m
+    [2m        - element is not visible[22m
+    [2m      - retrying hover action[22m
+    [2m        - waiting 500ms[22m
+
+
+      1190 |   const fit = controls.getByRole("button", { name: "Fit", exact: true })
+      1191 |   await expect(panel.getByText("Finish", { exact: true })).toBeVisible()
+    > 1192 |   await diagram.hover()
+           |                 ^
+      1193 |   const initial = (await diagram.boundingBox())!
+      1194 |
+      1195 |   await expect(fit).toBeEnabled()
+        at D:\ProductDev\opencode-custom\packages\app\e2e\regression\review.spec.ts:1192:17
+
+    attachment #1: screenshot (image/png) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    e2e\test-results-style\regression-review-diagram--89963-d-fit-it-back-into-its-pane-chromium\test-failed-1.png
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    attachment #2: video (video/webm) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    e2e\test-results-style\regression-review-diagram--89963-d-fit-it-back-into-its-pane-chromium\video.webm
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    Error Context: e2e\test-results-style\regression-review-diagram--89963-d-fit-it-back-into-its-pane-chromium\error-context.md
+
+
+[1A[2K[207/278] [chromium] 鈥?e2e\regression\new-session.spec.ts:1555:3 鈥?the location dialog honors the Open project shortcut override: mod+alt+p
+
+[1A[2K(node:18476) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[1A[2K[208/278] [chromium] 鈥?e2e\regression\settings.spec.ts:1351:3 鈥?pages open before slow data 鈥?extensions list Console MCPs and skills with local ones
+[1A[2K[209/278] [chromium] 鈥?e2e\regression\review.spec.ts:1209:1 鈥?image gestures anchor zoom, pan, and reset independently of the pane
+[1A[2K[210/278] [chromium] 鈥?e2e\regression\session-header.spec.ts:749:3 鈥?rename 鈥?renames an inactive tab without switching sessions
+[1A[2K[211/278] [chromium] 鈥?e2e\regression\new-session.spec.ts:1555:3 鈥?the location dialog honors the Open project shortcut override: none
+[1A[2K[212/278] [chromium] 鈥?e2e\regression\settings.spec.ts:1446:5 鈥?pages open before slow data 鈥?about updates contributors later
+[1A[2K[213/278] [chromium] 鈥?e2e\regression\new-session.spec.ts:1594:3 鈥?keeps the user message grey for a managed worktree
+[1A[2K[214/278] [chromium] 鈥?e2e\regression\settings.spec.ts:1446:5 鈥?pages open before slow data 鈥?about keeps its fallback when contributors fail
+[1A[2K[215/278] [chromium] 鈥?e2e\regression\session-header.spec.ts:788:3 鈥?revert 鈥?reverts directly to the selected user message
+[1A[2K[216/278] [chromium] 鈥?e2e\regression\new-session.spec.ts:1594:3 鈥?keeps the user message grey for the main root written with Windows case and separators
+[1A[2K[217/278] [chromium] 鈥?e2e\regression\settings.spec.ts:1486:1 鈥?the version's Copied tooltip closes when another settings page opens
+[1A[2K[218/278] [chromium] 鈥?e2e\regression\session-header.spec.ts:816:3 鈥?revert 鈥?Undo on the Reverted toast clears the revert and puts the draft back before the staged event arrives
+[1A[2K[219/278] [chromium] 鈥?e2e\regression\settings.spec.ts:1500:1 鈥?worktrees follow inventory events, wait for session counts, and delete by project
+[1A[2K[220/278] [chromium] 鈥?e2e\regression\session-header.spec.ts:837:3 鈥?revert 鈥?a second /undo before the staged event rewinds one prompt further, and /redo retires the toast
+[1A[2K[221/278] [chromium] 鈥?e2e\regression\settings.spec.ts:1581:1 鈥?a failed worktree delete restores its row, and the next confirmation still deletes it
+[1A[2K[222/278] [chromium] 鈥?e2e\regression\session-header.spec.ts:877:3 鈥?revert 鈥?Undo after switching tabs restages the earlier revert in the Session it came from
+[1A[2K[223/278] [chromium] 鈥?e2e\regression\settings.spec.ts:1632:1 鈥?a failed worktree check offers Retry, and the passing retry enables Delete
+[1A[2K[224/278] [chromium] 鈥?e2e\regression\session-header.spec.ts:922:3 鈥?revert 鈥?redo restores every reverted message at once, as in the TUI
+[1A[2K[225/278] [chromium] 鈥?e2e\regression\settings.spec.ts:1682:5 鈥?worktrees prefetch 鈥?project Worktrees hover prefetches only its inventory and reuses the request
+[1A[2K[226/278] [chromium] 鈥?e2e\regression\session-header.spec.ts:947:3 鈥?revert 鈥?hides revert actions in a child session
+[1A[2K[227/278] [chromium] 鈥?e2e\regression\settings.spec.ts:1682:5 鈥?worktrees prefetch 鈥?project Worktrees focus prefetches only its inventory and reuses the request
+[1A[2K[228/278] [chromium] 鈥?e2e\regression\settings.spec.ts:1729:3 鈥?worktrees prefetch 鈥?server Worktrees hover only prefetches metadata
+[1A[2K[229/278] [chromium] 鈥?e2e\regression\settings.spec.ts:1790:3 鈥?project LSPs: configured
+[1A[2K[230/278] [chromium] 鈥?e2e\regression\settings.spec.ts:1790:3 鈥?project LSPs: disabled
+[1A[2K[231/278] [chromium] 鈥?e2e\regression\settings.spec.ts:1790:3 鈥?project LSPs: failure
+[1A[2K[232/278] [chromium] 鈥?e2e\regression\settings.spec.ts:1850:3 鈥?providers: a fresh install offers the Console sign-in
+[1A[2K[233/278] [chromium] 鈥?e2e\regression\settings.spec.ts:1850:3 鈥?providers: a stored Zen API key keeps the Console sign-in
+[1A[2K[234/278] [chromium] 鈥?e2e\regression\settings.spec.ts:1850:3 鈥?providers: a Console account hides the sign-in row
+[1A[2K[235/278] [chromium] 鈥?e2e\regression\settings.spec.ts:1915:1 鈥?providers: OpenCode Console signs in from its method list
+[1A[2K[236/278] [chromium] 鈥?e2e\regression\settings.spec.ts:1940:1 鈥?providers: OpenCode Go connects with its own methods, not the Console sign-in
+[1A[2K[237/278] [chromium] 鈥?e2e\regression\settings.spec.ts:1977:1 鈥?providers: a rejected API key shows the server error and can be sent again
+[1A[2K[238/278] [chromium] 鈥?e2e\regression\settings.spec.ts:2005:1 鈥?providers: Back during a pending API key request does not report the provider as connected
+[1A[2K[239/278] [chromium] 鈥?e2e\regression\settings.spec.ts:2051:1 鈥?providers: the free tier upsell opens OpenCode on its own, sized to its content
+[1A[2K[240/278] [chromium] 鈥?e2e\regression\settings.spec.ts:2082:1 鈥?providers: the connect dialog lists connected providers and manages their accounts
+[1A[2K  10) [chromium] 鈥?e2e\regression\review.spec.ts:1209:1 鈥?image gestures anchor zoom, pan, and reset independently of the pane 
+
+    [31mTest timeout of 60000ms exceeded.[39m
+
+    Error: locator.hover: Test timeout of 60000ms exceeded.
+    Call log:
+    [2m  - waiting for locator('#review-panel').getByRole('img', { name: 'first.svg', exact: true })[22m
+    [2m    - locator resolved to <img alt="first.svg" draggable="false" data-slot="artifact-media" class="absolute left-1/2 top-1/2 select-none" src="blob:http://127.0.0.1:3200/f581158e-f0ed-4a31-8c07-9b95db75a379"/>[22m
+    [2m  - attempting hover action[22m
+    [2m    2 脳 waiting for element to be visible and stable[22m
+    [2m      - element is not stable[22m
+    [2m    - retrying hover action[22m
+    [2m    - waiting 20ms[22m
+    [2m    2 脳 waiting for element to be visible and stable[22m
+    [2m      - element is not stable[22m
+    [2m    - retrying hover action[22m
+    [2m      - waiting 100ms[22m
+    [2m    - waiting for element to be visible and stable[22m
+    [2m    - element is not stable[22m
+    [2m  110 脳 retrying hover action[22m
+    [2m        - waiting 500ms[22m
+    [2m        - waiting for element to be visible and stable[22m
+    [2m        - element is visible and stable[22m
+    [2m        - scrolling into view if needed[22m
+    [2m        - done scrolling[22m
+    [2m        - <div data-slot="session-review-v2-preview">鈥?/div> intercepts pointer events[22m
+    [2m  - retrying hover action[22m
+    [2m    - waiting 500ms[22m
+
+
+      1258 |   await expect(fit).toBeEnabled()
+      1259 |   // Wait for the side pane's opening motion before choosing a gesture anchor.
+    > 1260 |   await image.hover()
+           |               ^
+      1261 |   const initial = (await image.boundingBox())!
+      1262 |   const pane = (await panel.boundingBox())!
+      1263 |   await panel.getByRole("button", { name: "Zoom in", exact: true }).click()
+        at D:\ProductDev\opencode-custom\packages\app\e2e\regression\review.spec.ts:1260:15
+
+    attachment #1: screenshot (image/png) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    e2e\test-results-style\regression-review-image-ge-8ac61-t-independently-of-the-pane-chromium\test-failed-1.png
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    attachment #2: video (video/webm) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    e2e\test-results-style\regression-review-image-ge-8ac61-t-independently-of-the-pane-chromium\video.webm
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    Error Context: e2e\test-results-style\regression-review-image-ge-8ac61-t-independently-of-the-pane-chromium\error-context.md
+
+
+
+[1A[2K(node:32464) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[1A[2K[241/278] [chromium] 鈥?e2e\regression\review.spec.ts:1372:1 鈥?image files load into the review panel and keep it painted while loading
+[1A[2K[242/278] [chromium] 鈥?e2e\regression\settings.spec.ts:2183:1 鈥?providers: adding an account starts a lone method once
+[1A[2K[243/278] [chromium] 鈥?e2e\regression\settings.spec.ts:2229:1 鈥?providers: Back from a pending sign-in cancels it and lets a backdrop click close the list
+[1A[2K[244/278] [chromium] 鈥?e2e\regression\review.spec.ts:1466:1 鈥?video files stream into the viewer behind a loading state, open into the preview, and come back on Escape without remounting
+[1A[2K[245/278] [chromium] 鈥?e2e\regression\settings.spec.ts:2266:1 鈥?providers: Back from a Claude Agent check started by Add account returns to its accounts
+[1A[2K[246/278] [chromium] 鈥?e2e\regression\settings.spec.ts:2293:1 鈥?providers: Back from a Console connection without models returns to its sign-in methods
+[1A[2K[247/278] [chromium] 鈥?e2e\regression\settings.spec.ts:2338:1 鈥?providers: the account options rename and remove the active account
+[1A[2K  11) [chromium] 鈥?e2e\regression\review.spec.ts:1466:1 鈥?video files stream into the viewer behind a loading state, open into the preview, and come back on Escape without remounting 
+
+    Error: [2mexpect([22m[31mlocator[39m[2m).[22mtoBeVisible[2m([22m[2m)[22m failed
+
+    Locator:  locator('#review-panel').locator('[data-slot="artifact-stage"]').locator('video[data-slot="artifact-media"]')
+    Expected: visible
+    Received: hidden
+    Timeout:  10000ms
+
+    Call log:
+    [2m  - Expect "toBeVisible" with timeout 10000ms[22m
+    [2m  - waiting for locator('#review-panel').locator('[data-slot="artifact-stage"]').locator('video[data-slot="artifact-media"]')[22m
+    [2m    23 脳 locator resolved to <video controls="" playsinline="" preload="metadata" class="w-full bg-black" data-slot="artifact-media" src="http://127.0.0.1:4096/api/fs/read/arcade-update-draft.mp4?location%5Bdirectory%5D=C%3A%2FOpenCode%2FReviewVideo&v=38400000-0"></video>[22m
+    [2m       - unexpected value "hidden"[22m
+
+
+      1536 |   release.resolve()
+      1537 |   await expect(loading).toHaveCount(0)
+    > 1538 |   await expect(video).toBeVisible()
+           |                       ^
+      1539 |   await expect(toolbar).toContainText("64 脳 36")
+      1540 |   await expect(toolbar).toContainText("0:01")
+      1541 |   await expect(toolbar).toContainText("38.4 MB")
+        at D:\ProductDev\opencode-custom\packages\app\e2e\regression\review.spec.ts:1538:23
+
+    attachment #1: screenshot (image/png) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    e2e\test-results-style\regression-review-video-fi-25b28-n-Escape-without-remounting-chromium\test-failed-1.png
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    attachment #2: video (video/webm) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    e2e\test-results-style\regression-review-video-fi-25b28-n-Escape-without-remounting-chromium\video.webm
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    Error Context: e2e\test-results-style\regression-review-video-fi-25b28-n-Escape-without-remounting-chromium\error-context.md
+
+
+
+[1A[2K(node:45232) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[1A[2K[248/278] [chromium] 鈥?e2e\regression\review.spec.ts:1575:1 鈥?review file navigation focuses the arrow for the keyboard direction
+[1A[2K[249/278] [chromium] 鈥?e2e\regression\review.spec.ts:1618:1 鈥?restores review state and the side-panel tab per session
+[1A[2K  12) [chromium] 鈥?e2e\regression\settings.spec.ts:2338:1 鈥?providers: the account options rename and remove the active account 
+
+    Error: [2mexpect([22m[31mlocator[39m[2m).[22mtoBeVisible[2m([22m[2m)[22m failed
+
+    Locator: getByRole('menuitem', { name: 'Add account', exact: true })
+    Expected: visible
+    Timeout: 10000ms
+    Error: element(s) not found
+
+    Call log:
+    [2m  - Expect "toBeVisible" with timeout 10000ms[22m
+    [2m  - waiting for getByRole('menuitem', { name: 'Add account', exact: true })[22m
+
+
+      2370 |   await trigger.click()
+      2371 |   await expect(page.getByRole("menuitemradio", { name: "Work", exact: true })).toHaveAttribute("aria-checked", "true")
+    > 2372 |   await expect(page.getByRole("menuitem", { name: "Add account", exact: true })).toBeVisible()
+           |                                                                                  ^
+      2373 |   await page.keyboard.press("Escape")
+      2374 |
+      2375 |   const options = settings.getByRole("button", { name: "Work options", exact: true })
+        at D:\ProductDev\opencode-custom\packages\app\e2e\regression\settings.spec.ts:2372:82
+
+    attachment #1: screenshot (image/png) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    e2e\test-results-style\regression-settings-provid-0c42c-d-remove-the-active-account-chromium\test-failed-1.png
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    attachment #2: video (video/webm) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    e2e\test-results-style\regression-settings-provid-0c42c-d-remove-the-active-account-chromium\video.webm
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    Error Context: e2e\test-results-style\regression-settings-provid-0c42c-d-remove-the-active-account-chromium\error-context.md
+
+
+
+[1A[2K(node:28652) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[1A[2K[250/278] [chromium] 鈥?e2e\regression\settings.spec.ts:2413:1 鈥?providers: a disconnect that finds no stored credentials keeps the provider connected
+[1A[2K[251/278] [chromium] 鈥?e2e\regression\settings.spec.ts:2442:3 鈥?providers: a Console sign-in without Go or workspace connections lists Paid Model at once
+[1A[2K[252/278] [chromium] 鈥?e2e\regression\settings.spec.ts:2442:3 鈥?providers: a Console sign-in without Go or workspace connections lists Free Model at once
+[1A[2K[253/278] [chromium] 鈥?e2e\regression\review.spec.ts:1723:1 鈥?shows and restores last turn changes from the session diff
+[1A[2K[254/278] [chromium] 鈥?e2e\regression\settings.spec.ts:2492:1 鈥?providers: switching to a Zen API key does not wait for a Console workspace
+[1A[2K[255/278] [chromium] 鈥?e2e\regression\settings.spec.ts:2552:1 鈥?providers: adding a Console account keeps the Console row in place
+[1A[2K[256/278] [chromium] 鈥?e2e\regression\review.spec.ts:1747:1 鈥?keeps the review state a session stored before plugins
+[1A[2K[257/278] [chromium] 鈥?e2e\regression\settings.spec.ts:2626:1 鈥?providers: switching Console accounts keeps the list until the new workspace loads
+[1A[2K[258/278] [chromium] 鈥?e2e\regression\settings.spec.ts:2723:1 鈥?providers: adding a custom provider lists it with its models
+[1A[2K[259/278] [chromium] 鈥?e2e\regression\settings.spec.ts:2762:1 鈥?providers: editing a custom provider starts from its saved entry and updates its row
+[1A[2K[260/278] [chromium] 鈥?e2e\regression\review.spec.ts:1785:1 鈥?desktop review waits for the session's stored mode before it loads changes
+[1A[2K[261/278] [chromium] 鈥?e2e\regression\settings.spec.ts:2784:1 鈥?providers: deleting a custom provider removes its row and its saved key
+[1A[2K[262/278] [chromium] 鈥?e2e\regression\settings.spec.ts:2820:1 鈥?providers: deleting a custom provider without a key removes its row without a failed request
+[1A[2K[263/278] [chromium] 鈥?e2e\regression\settings.spec.ts:2863:1 鈥?models: a Console provider picked on Providers opens its collapsed group, then the search types normally
+[1A[2K[264/278] [chromium] 鈥?e2e\regression\settings.spec.ts:2922:1 鈥?models: choosing a title generation model saves the model from the provider's list
+[1A[2K[265/278] [chromium] 鈥?e2e\regression\settings.spec.ts:2940:1 鈥?the add server dialog keeps focus above fullscreen settings
+[1A[2K[266/278] [chromium] 鈥?e2e\regression\settings.spec.ts:2962:1 鈥?the add server dialog pairs from a one-time link and explains a spent one
+[1A[2K[267/278] [chromium] 鈥?e2e\regression\settings.spec.ts:2998:1 鈥?a server check that answers after its dialog closed saves nothing and leaves the next dialog open
+[1A[2K[268/278] [chromium] 鈥?e2e\regression\settings.spec.ts:3036:1 鈥?a pairing code with several addresses keeps the first one that works with its token
+[1A[2K[269/278] [chromium] 鈥?e2e\regression\settings.spec.ts:3073:1 鈥?the Side tabs interface mode switches to vertical tabs and survives reload
+[1A[2K[270/278] [chromium] 鈥?e2e\regression\settings.spec.ts:3088:1 鈥?settings lines its sidebar and content up with Home's columns
+[1A[2K[271/278] [chromium] 鈥?e2e\regression\settings.spec.ts:3119:3 鈥?settings layout (desktop): every page scrolls inside settings with room below
+[1A[2K[272/278] [chromium] 鈥?e2e\regression\review.spec.ts:1847:1 鈥?a failed diff request offers a retry instead of a clean working tree
+[1A[2K[273/278] [chromium] 鈥?e2e\regression\review.spec.ts:1870:1 鈥?a large file whose full diff fails to load says so, and loads on Try again
+[1A[2K[274/278] [chromium] 鈥?e2e\regression\review.spec.ts:1898:1 鈥?a failed file search offers a retry instead of no results
+[1A[2K[275/278] [chromium] 鈥?e2e\regression\review.spec.ts:1928:1 鈥?an untracked folder that cannot load says so, and loads once it is opened again
+[1A[2K[276/278] [chromium] 鈥?e2e\regression\review.spec.ts:1979:1 鈥?a chosen mode the session stops offering shows as Git, and comes back when it is offered again
+[1A[2K[277/278] [chromium] 鈥?e2e\regression\review.spec.ts:2010:1 鈥?names a single change source and keeps the review header rows at 48px
+[1A[2K[278/278] [chromium] 鈥?e2e\regression\review.spec.ts:2051:1 鈥?Review from a new tab keeps the file browser and preview open
+[1A[2K  Slow test file: [chromium] 鈥?e2e\regression\new-session.spec.ts (6.0m)
+  Consider running tests from slow files in parallel. See: https://playwright.dev/docs/test-parallel
+  12 failed
+    [chromium] 鈥?e2e\regression\review.spec.ts:693:1 鈥?rereads a file each time an artifact link opens it 
+    [chromium] 鈥?e2e\regression\review.spec.ts:845:1 鈥?artifact actions copy and download content, switch source, and follow the selected file's capabilities 
+    [chromium] 鈥?e2e\regression\review.spec.ts:1060:1 鈥?Markdown and DOCX sheets stay aligned when switching at wide and narrow preview widths 
+    [chromium] 鈥?e2e\regression\review.spec.ts:1168:1 鈥?diagram preview controls zoom the rendered diagram and fit it back into its pane 
+    [chromium] 鈥?e2e\regression\review.spec.ts:1209:1 鈥?image gestures anchor zoom, pan, and reset independently of the pane 
+    [chromium] 鈥?e2e\regression\review.spec.ts:1466:1 鈥?video files stream into the viewer behind a loading state, open into the preview, and come back on Escape without remounting 
+    [chromium] 鈥?e2e\regression\session-header.spec.ts:557:5 鈥?location 鈥?uses the selected VS Code app in the path submenu 
+    [chromium] 鈥?e2e\regression\session-header.spec.ts:557:5 鈥?location 鈥?uses the selected Finder app in the path submenu 
+    [chromium] 鈥?e2e\regression\session-header.spec.ts:601:3 鈥?location 鈥?an app launch that never answers releases the Open in controls 
+    [chromium] 鈥?e2e\regression\settings.spec.ts:2338:1 鈥?providers: the account options rename and remove the active account 
+    [chromium] 鈥?e2e\regression\side-panels.spec.ts:417:1 鈥?a session open in a shell tab keeps its side tabs when the layout forgets old sessions, at startup and after a scroll 
+    [chromium] 鈥?e2e\regression\side-panels.spec.ts:548:1 鈥?Mod+F finds in Markdown and HTML previews with the code view's find bar 
+  266 passed (9.1m)

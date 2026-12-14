@@ -1,0 +1,53 @@
+﻿bun : (node:44312) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instea
+d.
+所在位置 行:1 字符: 265
++ ... .0.1:3200"; bun x playwright test e2e/regression/zz-measure-prod.spec ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ((node:44312) [D...oks()` instead.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+Running 9 tests using 1 worker
+
+[1A[2K(node:42528) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+[1A[2K[1/9] [chromium] 鈥?e2e\regression\zz-measure-prod.spec.ts:150:1 鈥?home
+[1A[2K[chromium] 鈥?e2e\regression\zz-measure-prod.spec.ts:150:1 鈥?home
+home missing [ [32m'win'[39m, [32m'winSvg'[39m ]
+
+[1A[2K[2/9] [chromium] 鈥?e2e\regression\zz-measure-prod.spec.ts:157:1 鈥?chat
+[1A[2K[chromium] 鈥?e2e\regression\zz-measure-prod.spec.ts:157:1 鈥?chat
+chat missing [ [32m'win'[39m, [32m'winSvg'[39m ]
+
+[1A[2K[3/9] [chromium] 鈥?e2e\regression\zz-measure-prod.spec.ts:164:1 鈥?side-chooser
+[1A[2K[chromium] 鈥?e2e\regression\zz-measure-prod.spec.ts:164:1 鈥?side-chooser
+side-chooser missing [ [32m'win'[39m, [32m'winSvg'[39m ]
+
+[1A[2K[4/9] [chromium] 鈥?e2e\regression\zz-measure-prod.spec.ts:174:1 鈥?side-files
+[1A[2K[chromium] 鈥?e2e\regression\zz-measure-prod.spec.ts:174:1 鈥?side-files
+side-files missing [ [32m'win'[39m, [32m'winSvg'[39m ]
+
+[1A[2K[5/9] [chromium] 鈥?e2e\regression\zz-measure-prod.spec.ts:189:1 鈥?overlay
+[1A[2K[chromium] 鈥?e2e\regression\zz-measure-prod.spec.ts:189:1 鈥?overlay
+overlay missing []
+
+[1A[2K[6/9] [chromium] 鈥?e2e\regression\zz-measure-prod.spec.ts:206:1 鈥?settings
+[1A[2K[chromium] 鈥?e2e\regression\zz-measure-prod.spec.ts:206:1 鈥?settings
+settings missing [ [32m'win'[39m, [32m'winSvg'[39m ]
+
+[1A[2K[7/9] [chromium] 鈥?e2e\regression\zz-measure-prod.spec.ts:216:1 鈥?picker
+[1A[2K[chromium] 鈥?e2e\regression\zz-measure-prod.spec.ts:216:1 鈥?picker
+picker missing [ [32m'win'[39m, [32m'winSvg'[39m ]
+
+[1A[2K[8/9] [chromium] 鈥?e2e\regression\zz-measure-prod.spec.ts:235:1 鈥?question
+[1A[2K[chromium] 鈥?e2e\regression\zz-measure-prod.spec.ts:235:1 鈥?question
+question missing [ [32m'win'[39m, [32m'winSvg'[39m ]
+
+[1A[2K[9/9] [chromium] 鈥?e2e\regression\zz-measure-prod.spec.ts:246:1 鈥?permission
+[1A[2K[chromium] 鈥?e2e\regression\zz-measure-prod.spec.ts:246:1 鈥?permission
+permission missing [ [32m'win'[39m, [32m'winSvg'[39m ]
+
+[1A[2K  9 passed (37.2s)

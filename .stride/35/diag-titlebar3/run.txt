@@ -1,0 +1,19 @@
+﻿home C:\bean35-diag3-fsdmsi0i pid 13340
+start alive True
+toggle rect (1215, 93, 36, 37) pressed false
+after open alive True
+pressed after open true
+close present True chooser open True
+after full page alive True
+full page back True dock True
+after dock alive True
+close after dock False title False
+after close alive True
+pressed after close false close gone True
+stderr 
+(electron) 'console-message' arguments are deprecated and will be removed. Please use Event<WebContentsConsoleMessageEventParams> object instead.
+[13340:1214/153742.712:INFO:CONSOLE:0] "Blocked aria-hidden on an element because its descendant retained focus. The focus must not be hidden from assistive technology users. Avoid using aria-hidden on a focused element or its ancestor. Consider using the inert attribute instead, which will also prevent focus. For more details, see the aria-hidden section of the WAI-ARIA specification at https://w3c.github.io/aria/#aria-hidden.
+Element with focus: <button>
+Ancestor with aria-hidden: <aside.relative h-full shrink-0 min-w-0 flex overflow-hidden bg-v2-background-bg-base rounded-[10px] shadow-[var(--v2-elevation-raised)] outline-none flex-1#review-panel>", source: oc://renderer/index.html (0)
+
+home C:\bean35-diag3-fsdmsi0i

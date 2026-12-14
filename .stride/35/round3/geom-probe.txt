@@ -1,0 +1,62 @@
+﻿bun : (node:31928) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instea
+d.
+所在位置 行:1 字符: 262
++ ... .0.1:3200"; bun x playwright test e2e/regression/zz-geom-probe.spec.t ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ((node:31928) [D...oks()` instead.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+[1A[2K(node:41616) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+[1A[2K[1/1] [chromium] 鈥?e2e\regression\zz-geom-probe.spec.ts:7:1 鈥?probe session geometry
+[1A[2K[chromium] 鈥?e2e\regression\zz-geom-probe.spec.ts:7:1 鈥?probe session geometry
+closed {"titlebar":{"rect":[278,0,1008,63],"padding":"0px 156px 0px 23px","margin":"0px","bg":"rgba(0, 0, 0, 0)","display":"flex","position":"relative"},"chat":{"rect":[278,63,1008,789],"padding":"0px","margin":"0px","bg":"rgba(0, 0, 0, 0)","display":"flex","position":"relative"},"panel":null,"presence":null,"content":null,"sideRegion":null,"sidePresence":null,"paneRow":{"rect":[278,63,1008,789],"padding":"0px","margin":"0px","bg":"rgba(0, 0, 0, 0)","display":"flex","position":"relative"},"shell":{"rect":[0,0,1286,852],"padding":"0px","margin":"0px","bg":"rgb(255, 255, 255)","display":"flex","position":"relative"},"toolbar":null,"pages":null,"brand":null,"composer":{"rect":[433,709,698,117],"padding":"14px 17px 10px","margin":"0px 12px","bg":"rgb(244, 244, 245)","display":"block","position":"relative"}}
+
+[1A[2Kopen {"titlebar":{"rect":[278,0,1008,63],"padding":"0px 156px 0px 23px","margin":"0px","bg":"rgba(0, 0, 0, 0)","display":"flex","position":"relative"},"chat":{"rect":[278,63,576,789],"padding":"0px","margin":"0px","bg":"rgba(0, 0, 0, 0)","display":"flex","position":"relative"},"panel":{"rect":[868,63,390,775],"padding":"0px","margin":"0px 14px 0px 0px","bg":"rgb(248, 248, 249)","display":"flex","position":"relative"},"presence":{"rect":[868,63,404,775],"padding":"0px","margin":"0px 0px 14px","bg":"rgba(0, 0, 0, 0)","display":"block","position":"relative"},"content":{"rect":[868,63,404,775],"padding":"0px","margin":"0px","bg":"rgba(0, 0, 0, 0)","display":"block","position":"absolute"},"sideRegion":{"rect":[868,63,404,775],"padding":"0px","margin":"0px","bg":"rgba(0, 0, 0, 0)","display":"block","position":"absolute"},"sidePresence":{"rect":[868,63,404,775],"padding":"0px","margin":"0px","bg":"rgba(0, 0, 0, 0)","display":"block","position":"absolute"},"paneRow":{"rect":[278,63,994,789],"padding":"0px","margin":"0px 14px 0px 0px","bg":"rgba(0, 0, 0, 0)","display":"flex","position":"relative"},"shell":{"rect":[0,0,1286,852],"padding":"0px","margin":"0px","bg":"rgb(255, 255, 255)","display":"flex","position":"relative"},"toolbar":{"rect":[880,133,392,44],"padding":"0px 0px 8px","margin":"0px","bg":"rgba(0, 0, 0, 0)","display":"flex","position":"static"},"pages":null,"brand":null,"composer":{"rect":[290,709,552,117],"padding":"14px 17px 10px","margin":"0px","bg":"rgb(244, 244, 245)","display":"block","position":"relative"}}
+
+[1A[2Kindependent {"titlebar":null,"chat":{"rect":[0,0,0,0],"padding":"0px","margin":"0px","bg":"rgba(0, 0, 0, 0)","display":"none","position":"relative"},"panel":{"rect":[278,0,994,852],"padding":"0px","margin":"0px 14px 0px 0px","bg":"rgb(248, 248, 249)","display":"flex","position":"relative"},"presence":{"rect":[278,0,1008,852],"padding":"0px","margin":"0px","bg":"rgb(255, 255, 255)","display":"block","position":"relative"},"content":{"rect":[278,0,1008,852],"padding":"0px","margin":"0px","bg":"rgba(0, 0, 0, 0)","display":"block","position":"absolute"},"sideRegion":{"rect":[278,0,1008,852],"padding":"0px","margin":"0px","bg":"rgba(0, 0, 0, 0)","display":"block","position":"absolute"},"sidePresence":{"rect":[278,0,1008,852],"padding":"0px","margin":"0px","bg":"rgba(0, 0, 0, 0)","display":"block","position":"absolute"},"paneRow":{"rect":[278,0,1008,852],"padding":"0px","margin":"0px","bg":"rgba(0, 0, 0, 0)","display":"flex","position":"relative"},"shell":{"rect":[0,0,1286,852],"padding":"0px","margin":"0px","bg":"rgb(255, 255, 255)","display":"flex","position":"relative"},"toolbar":{"rect":[290,70,982,63],"padding":"0px 18px 0px 15px","margin":"0px","bg":"rgba(0, 0, 0, 0)","display":"flex","position":"static"},"pages":null,"brand":null,"composer":null}
+
+[1A[2Kclosed again {"titlebar":{"rect":[278,0,1008,63],"padding":"0px 156px 0px 23px","margin":"0px","bg":"rgba(0, 0, 0, 0)","display":"flex","position":"relative"},"chat":{"rect":[278,63,1008,789],"padding":"0px","margin":"0px","bg":"rgba(0, 0, 0, 0)","display":"flex","position":"relative"},"panel":{"rect":[1286,63,0,775],"padding":"0px","margin":"0px 14px 0px 0px","bg":"rgb(248, 248, 249)","display":"flex","position":"relative"},"presence":{"rect":[1286,63,0,775],"padding":"0px","margin":"0px 0px 14px","bg":"rgba(0, 0, 0, 0)","display":"block","position":"absolute"},"content":{"rect":[1286,63,0,775],"padding":"0px","margin":"0px","bg":"rgba(0, 0, 0, 0)","display":"block","position":"absolute"},"sideRegion":{"rect":[1286,63,0,775],"padding":"0px","margin":"0px","bg":"rgba(0, 0, 0, 0)","display":"block","position":"absolute"},"sidePresence":{"rect":[1286,63,0,775],"padding":"0px","margin":"0px","bg":"rgba(0, 0, 0, 0)","display":"block","position":"absolute"},"paneRow":{"rect":[278,63,1008,789],"padding":"0px","margin":"0px","bg":"rgba(0, 0, 0, 0)","display":"flex","position":"relative"},"shell":{"rect":[0,0,1286,852],"padding":"0px","margin":"0px","bg":"rgb(255, 255, 255)","display":"flex","position":"relative"},"toolbar":{"rect":[1304,139,368,44],"padding":"0px 0px 8px","margin":"0px","bg":"rgba(0, 0, 0, 0)","display":"flex","position":"static"},"pages":null,"brand":null,"composer":{"rect":[433,709,698,117],"padding":"14px 17px 10px","margin":"0px 12px","bg":"rgb(244, 244, 245)","display":"block","position":"relative"}}
+
+[1A[2K  1) [chromium] 鈥?e2e\regression\zz-geom-probe.spec.ts:7:1 鈥?probe session geometry 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    Error: [2mexpect([22m[31mlocator[39m[2m).[22mtoBeVisible[2m([22m[2m)[22m failed
+
+    Locator: locator('[data-component="new-session"]')
+    Expected: visible
+    Timeout: 10000ms
+    Error: element(s) not found
+
+    Call log:
+    [2m  - Expect "toBeVisible" with timeout 10000ms[22m
+    [2m  - waiting for locator('[data-component="new-session"]')[22m
+
+
+      67 |   await dump("closed again")
+      68 |   await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: fixture.serverKey })}`)
+    > 69 |   await expect(page.locator('[data-component="new-session"]')).toBeVisible()
+         |                                                                ^
+      70 |   await page.waitForTimeout(600)
+      71 |   await dump("home")
+      72 |   await page.screenshot({ path: "../../.stride/35/round3/geom-home-after.png" })
+        at D:\ProductDev\opencode-custom\packages\app\e2e\regression\zz-geom-probe.spec.ts:69:64
+
+    attachment #1: screenshot (image/png) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    C:\Users\ADMINI~1\AppData\Local\Temp\pw-geomprobe\regression-zz-geom-probe-probe-session-geometry-chromium\test-failed-1.png
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    attachment #2: video (video/webm) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    C:\Users\ADMINI~1\AppData\Local\Temp\pw-geomprobe\regression-zz-geom-probe-probe-session-geometry-chromium\video.webm
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    Error Context: C:\Users\ADMINI~1\AppData\Local\Temp\pw-geomprobe\regression-zz-geom-probe-probe-session-geometry-chromium\error-context.md
+
+
+[1A[2K  1 failed
+    [chromium] 鈥?e2e\regression\zz-geom-probe.spec.ts:7:1 鈥?probe session geometry 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€

@@ -1,0 +1,55 @@
+﻿bun : (node:31224) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instea
+d.
+所在位置 行:1 字符: 156
++ ... .0.1:3200"; bun x playwright test e2e/regression/session-summary.spec ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ((node:31224) [D...oks()` instead.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+[1A[2K(node:40464) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+[1A[2K[1/1] [chromium] 鈥?e2e\regression\session-summary.spec.ts:478:1 鈥?summary catalogs load, refresh while cached, and tell errors from empty
+[1A[2K[chromium] 鈥?e2e\regression\session-summary.spec.ts:478:1 鈥?summary catalogs load, refresh while cached, and tell errors from empty
+OWNERSTACKS [] WARNCOUNT [33m-1[39m
+
+[1A[2K  1) [chromium] 鈥?e2e\regression\session-summary.spec.ts:478:1 鈥?summary catalogs load, refresh while cached, and tell errors from empty 
+
+    Error: [2mexpect([22m[31mreceived[39m[2m).[22mtoEqual[2m([22m[32mexpected[39m[2m) // deep equality[22m
+
+    [32m- Expected  - 1[39m
+    [31m+ Received  + 4[39m
+
+    [32m- Array [][39m
+    [31m+ Array [[39m
+    [31m+   "computations created outside a `createRoot` or `render` will never be disposed",[39m
+    [31m+   "computations created outside a `createRoot` or `render` will never be disposed",[39m
+    [31m+ ][39m
+
+      628 |
+      629 |   console.log("OWNERSTACKS", JSON.stringify(await page.evaluate(() => (window as unknown as { __ownerStacks?: string[] }).__ownerStacks ?? [])), "WARNCOUNT", await page.evaluate(() => (window as unknown as { __warnCount?: number }).__warnCount ?? -1))
+    > 630 |   expect(warnings).toEqual([])
+          |                    ^
+      631 | })
+      632 |
+      633 | test("MCP rows toggle once per action and keep sign-in, errors, and management available", async ({ page }) => {
+        at D:\ProductDev\opencode-custom\packages\app\e2e\regression\session-summary.spec.ts:630:20
+
+    attachment #1: screenshot (image/png) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    C:\Users\ADMINI~1\AppData\Local\Temp\pw-owner4\regression-session-summary-fbf8e--and-tell-errors-from-empty-chromium\test-failed-1.png
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    attachment #2: video (video/webm) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    C:\Users\ADMINI~1\AppData\Local\Temp\pw-owner4\regression-session-summary-fbf8e--and-tell-errors-from-empty-chromium\video.webm
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    Error Context: C:\Users\ADMINI~1\AppData\Local\Temp\pw-owner4\regression-session-summary-fbf8e--and-tell-errors-from-empty-chromium\error-context.md
+
+
+[1A[2K  1 failed
+    [chromium] 鈥?e2e\regression\session-summary.spec.ts:478:1 鈥?summary catalogs load, refresh while cached, and tell errors from empty 

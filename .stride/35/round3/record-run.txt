@@ -1,0 +1,24 @@
+﻿bun : (node:6868) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead
+.
+所在位置 行:1 字符: 364
++ ... .0.1:3200"; bun x playwright test e2e/regression/zz-record-style.spec ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ((node:6868) [DE...oks()` instead.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+Running 3 tests using 2 workers
+
+
+[1A[2K(node:11312) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[1A[2K(node:3344) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inste
+ad.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+[1A[2K[1/3] [chromium] 鈥?e2e\regression\zz-record-style.spec.ts:13:1 鈥?demo chat shell
+[1A[2K[2/3] [chromium] 鈥?e2e\regression\zz-record-side.spec.ts:23:1 鈥?demo side card and full-page overlay
+[1A[2K[3/3] [chromium] 鈥?e2e\regression\zz-record-style.spec.ts:66:1 鈥?demo request cards
+[1A[2K  3 passed (23.4s)

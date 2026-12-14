@@ -1,0 +1,8 @@
+﻿bun : $ bun check --no-script -b -p tsconfig.tests.json
+所在位置 行:1 字符: 107
++ ... am Files\Clai\bun-runtime;"+$env:PATH; bun run typecheck 2>&1 | Out-F ...
++                                            ~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ($ bun check --n...nfig.tests.json:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+鉁?No type errors in 2,092 files across 2 projects [4.67s]

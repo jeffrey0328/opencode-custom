@@ -1,0 +1,12 @@
+﻿bun test v1.4.4 (38afee6c8)
+bun : 
+所在位置 行:1 字符: 319
++ ... t-String -Width 200; bun test test/session-watch.test.ts 2>&1 | Out-F ...
++                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+ 7 pass
+ 0 fail
+ 20 expect() calls
+Ran 7 tests across 1 file. [1163.00ms]

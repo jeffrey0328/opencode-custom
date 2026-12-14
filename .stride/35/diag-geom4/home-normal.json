@@ -1,0 +1,412 @@
+[
+  {
+    "name": "黑豆 · BlackBean",
+    "role": "region",
+    "rect": [
+      120,
+      80,
+      1286,
+      852
+    ]
+  },
+  {
+    "name": "最小化",
+    "role": "button",
+    "rect": [
+      1269,
+      81,
+      45,
+      62
+    ]
+  },
+  {
+    "name": "最大化",
+    "role": "button",
+    "rect": [
+      1314,
+      81,
+      46,
+      62
+    ]
+  },
+  {
+    "name": "关闭",
+    "role": "button",
+    "rect": [
+      1360,
+      81,
+      46,
+      62
+    ]
+  },
+  {
+    "name": "黑豆 · BlackBean",
+    "role": "document",
+    "rect": [
+      120,
+      80,
+      1286,
+      852
+    ]
+  },
+  {
+    "name": "选择设备",
+    "role": "button",
+    "rect": [
+      135,
+      96,
+      112,
+      44
+    ]
+  },
+  {
+    "name": "本机",
+    "role": "description",
+    "rect": [
+      180,
+      109,
+      28,
+      17
+    ]
+  },
+  {
+    "name": "切换侧边栏",
+    "role": "button",
+    "rect": [
+      354,
+      104,
+      28,
+      28
+    ]
+  },
+  {
+    "name": "搜索标题或正文",
+    "role": "searchbox",
+    "rect": [
+      172,
+      165,
+      161,
+      23
+    ]
+  },
+  {
+    "name": "新对话",
+    "role": "button",
+    "rect": [
+      135,
+      207,
+      247,
+      42
+    ]
+  },
+  {
+    "name": "拓展",
+    "role": "button",
+    "rect": [
+      135,
+      251,
+      247,
+      42
+    ]
+  },
+  {
+    "name": "拓展",
+    "role": "description",
+    "rect": [
+      175,
+      263,
+      26,
+      17
+    ]
+  },
+  {
+    "name": "项目",
+    "role": "heading",
+    "rect": [
+      145,
+      309,
+      24,
+      18
+    ]
+  },
+  {
+    "name": "已归档",
+    "role": "button",
+    "rect": [
+      310,
+      306,
+      24,
+      24
+    ]
+  },
+  {
+    "name": "管理项目",
+    "role": "button",
+    "rect": [
+      334,
+      306,
+      24,
+      24
+    ]
+  },
+  {
+    "name": "排序",
+    "role": "button",
+    "rect": [
+      358,
+      306,
+      24,
+      24
+    ]
+  },
+  {
+    "name": "bean35-home5-f4fajq1n",
+    "role": "group",
+    "rect": [
+      135,
+      338,
+      247,
+      36
+    ]
+  },
+  {
+    "name": "bean35-home5-f4fajq1n",
+    "role": "button",
+    "rect": [
+      135,
+      338,
+      221,
+      36
+    ]
+  },
+  {
+    "name": "新建会话",
+    "role": "button",
+    "rect": [
+      358,
+      338,
+      24,
+      36
+    ]
+  },
+  {
+    "name": "几何复验",
+    "role": "button",
+    "rect": [
+      135,
+      376,
+      247,
+      38
+    ]
+  },
+  {
+    "name": "需要权限",
+    "role": "img",
+    "rect": [
+      172,
+      391,
+      8,
+      8
+    ]
+  },
+  {
+    "name": "对话",
+    "role": "navigation",
+    "rect": [
+      135,
+      871,
+      247,
+      49
+    ]
+  },
+  {
+    "name": "更多",
+    "role": "button",
+    "rect": [
+      135,
+      884,
+      82,
+      36
+    ]
+  },
+  {
+    "name": "通知",
+    "role": "button",
+    "rect": [
+      306,
+      884,
+      36,
+      36
+    ]
+  },
+  {
+    "name": "首页",
+    "role": "button",
+    "rect": [
+      346,
+      884,
+      36,
+      36
+    ]
+  },
+  {
+    "name": "调整左侧栏宽度",
+    "role": "separator",
+    "rect": [
+      391,
+      80,
+      14,
+      852
+    ]
+  },
+  {
+    "name": "首页",
+    "role": "heading",
+    "rect": [
+      398,
+      80,
+      811,
+      63
+    ]
+  },
+  {
+    "name": "切换工作区",
+    "role": "button",
+    "rect": [
+      1229,
+      97,
+      28,
+      29
+    ]
+  },
+  {
+    "name": "黑豆",
+    "role": "description",
+    "rect": [
+      909,
+      353,
+      62,
+      38
+    ]
+  },
+  {
+    "name": "BlackBean",
+    "role": "description",
+    "rect": [
+      909,
+      394,
+      81,
+      20
+    ]
+  },
+  {
+    "name": "bean35-home5-f4fajq1n",
+    "role": "button",
+    "rect": [
+      548,
+      451,
+      213,
+      36
+    ]
+  },
+  {
+    "name": "提示词",
+    "role": "textbox",
+    "rect": [
+      570,
+      511,
+      664,
+      56
+    ]
+  },
+  {
+    "name": "想做点什么？",
+    "role": "description",
+    "rect": [
+      576,
+      516,
+      90,
+      19
+    ]
+  },
+  {
+    "name": "添加图片和文件",
+    "role": "button",
+    "rect": [
+      570,
+      579,
+      36,
+      37
+    ]
+  },
+  {
+    "name": "选择智能体",
+    "role": "button",
+    "rect": [
+      616,
+      579,
+      65,
+      37
+    ]
+  },
+  {
+    "name": "Big Pickle 免费",
+    "role": "button",
+    "rect": [
+      684,
+      579,
+      133,
+      37
+    ]
+  },
+  {
+    "name": "Voice input",
+    "role": "button",
+    "rect": [
+      1148,
+      579,
+      36,
+      37
+    ]
+  },
+  {
+    "name": "发送",
+    "role": "button",
+    "rect": [
+      1193,
+      577,
+      41,
+      41
+    ]
+  },
+  {
+    "name": "最近对话",
+    "role": "region",
+    "rect": [
+      553,
+      660,
+      698,
+      72
+    ]
+  },
+  {
+    "name": "最近对话",
+    "role": "heading",
+    "rect": [
+      563,
+      660,
+      678,
+      18
+    ]
+  },
+  {
+    "name": "几何复验 bean35-home5-f4fajq1n 刚刚",
+    "role": "button",
+    "rect": [
+      553,
+      686,
+      698,
+      46
+    ]
+  }
+]

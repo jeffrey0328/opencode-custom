@@ -1,0 +1,62 @@
+[
+  {
+    "name": "黑豆 · BlackBean",
+    "role": "window",
+    "rect": [
+      112,
+      80,
+      1302,
+      860
+    ],
+    "enabled": true,
+    "offscreen": true
+  },
+  {
+    "name": "黑豆 · BlackBean",
+    "role": "region",
+    "rect": [
+      120,
+      80,
+      1286,
+      852
+    ],
+    "enabled": true,
+    "offscreen": false
+  },
+  {
+    "name": "最小化",
+    "role": "button",
+    "rect": [
+      1269,
+      81,
+      45,
+      62
+    ],
+    "enabled": true,
+    "offscreen": false
+  },
+  {
+    "name": "最大化",
+    "role": "button",
+    "rect": [
+      1314,
+      81,
+      46,
+      62
+    ],
+    "enabled": true,
+    "offscreen": false
+  },
+  {
+    "name": "关闭",
+    "role": "button",
+    "rect": [
+      1360,
+      81,
+      46,
+      62
+    ],
+    "enabled": true,
+    "offscreen": false
+  }
+]

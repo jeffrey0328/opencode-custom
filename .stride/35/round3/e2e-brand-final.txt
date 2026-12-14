@@ -1,0 +1,94 @@
+﻿bun : (node:10680) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instea
+d.
+所在位置 行:1 字符: 366
++ ... .0.1:3200"; bun x playwright test e2e/regression/home.spec.ts e2e/reg ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ((node:10680) [D...oks()` instead.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+Running 73 tests using 2 workers
+
+[1A[2K(node:13800) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+[1A[2K(node:41676) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+[1A[2K[1/73] [chromium] 鈥?e2e\regression\new-session.spec.ts:38:1 鈥?new-session project picker and provider tip show keyboard focus
+[1A[2K[2/73] [chromium] 鈥?e2e\regression\home.spec.ts:23:1 鈥?desktop Home does not open a draft while the project list is still loading
+[1A[2K[3/73] [chromium] 鈥?e2e\regression\new-session.spec.ts:85:1 鈥?the new session screen does not show session details
+[1A[2K[4/73] [chromium] 鈥?e2e\regression\home.spec.ts:57:1 鈥?the home brand glyph paints across its 82px frame in light and dark
+[1A[2K[5/73] [chromium] 鈥?e2e\regression\new-session.spec.ts:90:1 鈥?desktop draft keeps its workspace through the first message
+[1A[2K[6/73] [chromium] 鈥?e2e\regression\home.spec.ts:123:1 鈥?desktop Home opens a usable composer when the server has no project
+[1A[2K[7/73] [chromium] 鈥?e2e\regression\home.spec.ts:145:1 鈥?desktop Home opens the first server project when this client has used none
+[1A[2K[8/73] [chromium] 鈥?e2e\regression\home.spec.ts:209:1 鈥?desktop Home opens the server's first project and lists conversations across projects
+[1A[2K[9/73] [chromium] 鈥?e2e\regression\new-session.spec.ts:142:1 鈥?desktop Home selects a project and sends, while New session omits recent conversations
+[1A[2K[10/73] [chromium] 鈥?e2e\regression\home.spec.ts:237:1 鈥?desktop Home lists the four newest conversations across projects and opens one
+[1A[2K[11/73] [chromium] 鈥?e2e\regression\home.spec.ts:297:1 鈥?Home projects, utility rows, search and recent sessions show keyboard focus
+[1A[2K[12/73] [chromium] 鈥?e2e\regression\new-session.spec.ts:180:1 鈥?the location shortcuts choose worktrees from every state and keep cycling
+[1A[2K[13/73] [chromium] 鈥?e2e\regression\home.spec.ts:377:1 鈥?Home keeps the session list in every interface mode
+[1A[2K[14/73] [chromium] 鈥?e2e\regression\new-session.spec.ts:232:1 鈥?the main checkout shows its branch and is targeted when the draft opened in a worktree
+[1A[2K[15/73] [chromium] 鈥?e2e\regression\home.spec.ts:402:1 鈥?choosing Customize replaces Home with Settings in desktop side tabs
+[1A[2K[16/73] [chromium] 鈥?e2e\regression\new-session.spec.ts:261:1 鈥?the main checkout trigger holds a placeholder while its branch loads, then reads No branch without one
+[1A[2K[17/73] [chromium] 鈥?e2e\regression\new-session.spec.ts:289:3 鈥?the picker tooltips reflect custom shortcuts
+[1A[2K[18/73] [chromium] 鈥?e2e\regression\home.spec.ts:426:1 鈥?a working Home session keeps its project avatar and shows its activity ring at the end of the row
+[1A[2K[19/73] [chromium] 鈥?e2e\regression\home.spec.ts:448:1 鈥?Home lists projects and sessions when stored state hides every server
+[1A[2K[20/73] [chromium] 鈥?e2e\regression\home.spec.ts:461:1 鈥?the session context menu renames, exports, and deletes a Home session
+[1A[2K[21/73] [chromium] 鈥?e2e\regression\new-session.spec.ts:289:3 鈥?the picker tooltips reflect none shortcuts
+[1A[2K[22/73] [chromium] 鈥?e2e\regression\home.spec.ts:534:1 鈥?Open in background and a middle click add a Home session's tab without leaving Home, and Open goes to it
+[1A[2K[23/73] [chromium] 鈥?e2e\regression\new-session.spec.ts:344:1 鈥?the worktree picker shortcut is disabled for non-Git projects
+[1A[2K[24/73] [chromium] 鈥?e2e\regression\home.spec.ts:557:1 鈥?a failed session list says so and loads again on Try again, instead of showing the empty state
+[1A[2K[25/73] [chromium] 鈥?e2e\regression\new-session.spec.ts:358:1 鈥?picker scrollbars overlay full-width rows and support dragging
+[1A[2K[26/73] [chromium] 鈥?e2e\regression\home.spec.ts:585:1 鈥?tabbing out of session search closes its results, and tabbing back reopens them
+[1A[2K[27/73] [chromium] 鈥?e2e\regression\home.spec.ts:622:1 鈥?picking a project from the picker in session search clears the search
+[1A[2K[28/73] [chromium] 鈥?e2e\regression\home.spec.ts:647:1 鈥?Escape cancels an inline rename whose save does not answer
+[1A[2K[29/73] [chromium] 鈥?e2e\regression\new-session.spec.ts:421:3 鈥?the location path keeps its start and final two segments on POSIX
+[1A[2K[30/73] [chromium] 鈥?e2e\regression\home.spec.ts:673:1 鈥?the Home shortcut focuses session search, and the Home button leaves focus alone
+[1A[2K[31/73] [chromium] 鈥?e2e\regression\new-session.spec.ts:421:3 鈥?the location path keeps its start and final two segments on Windows
+[1A[2K[32/73] [chromium] 鈥?e2e\regression\home.spec.ts:728:1 鈥?Home lists the used server projects by recent activity, hides them, and lists them again once used
+[1A[2K[33/73] [chromium] 鈥?e2e\regression\home.spec.ts:779:1 鈥?opening a session keeps the project order until a prompt in it makes its project active
+[1A[2K[34/73] [chromium] 鈥?e2e\regression\new-session.spec.ts:447:1 鈥?a new worktree uses the base branch chosen in the draft
+[1A[2K[35/73] [chromium] 鈥?e2e\regression\home.spec.ts:854:1 鈥?Home migrates the directories an older build listed to the server's current projects
+[1A[2K[36/73] [chromium] 鈥?e2e\regression\new-session.spec.ts:513:1 鈥?the checkout branch opens the current project's worktree step
+[1A[2K[37/73] [chromium] 鈥?e2e\regression\home.spec.ts:878:1 鈥?selecting a Home project lists its worktrees once, however often the project updates
+[1A[2K[38/73] [chromium] 鈥?e2e\regression\home.spec.ts:917:1 鈥?Home keeps a restored remote selection while the desktop server list loads
+[1A[2K[39/73] [chromium] 鈥?e2e\regression\new-session.spec.ts:597:1 鈥?the branch shortcut chooses a base branch and stays inactive on the main checkout
+[1A[2K[40/73] [chromium] 鈥?e2e\regression\new-session.spec.ts:639:1 鈥?a pending branch picker can be dismissed before its results arrive
+[1A[2K[41/73] [chromium] 鈥?e2e\regression\new-session.spec.ts:669:1 鈥?reopening the branch picker shows branches created since it last opened
+[1A[2K[42/73] [chromium] 鈥?e2e\regression\new-session.spec.ts:687:1 鈥?branch search keeps results on screen while a query is pending
+[1A[2K[43/73] [chromium] 鈥?e2e\regression\new-session.spec.ts:730:1 鈥?the empty branch search state is as tall as a single result
+[1A[2K[44/73] [chromium] 鈥?e2e\regression\new-session.spec.ts:747:1 鈥?backspacing keeps confirmed branch results until the broader search answers
+[1A[2K[45/73] [chromium] 鈥?e2e\regression\new-session.spec.ts:782:1 鈥?the dark new session panel exposes no lighter background at its rounded corners
+[1A[2K[46/73] [chromium] 鈥?e2e\regression\new-session.spec.ts:819:1 鈥?a pending worktree session shows immediately, keeps its draft, and hands off to the created session
+[1A[2K[47/73] [chromium] 鈥?e2e\regression\home.spec.ts:967:1 鈥?Home shows loaded sessions before the location request resolves
+[1A[2K[48/73] [chromium] 鈥?e2e\regression\new-session.spec.ts:884:1 鈥?a variant picked on a worktree draft stays with the session it starts, even while another tab is open
+[1A[2K[49/73] [chromium] 鈥?e2e\regression\home.spec.ts:974:1 鈥?Home and the directory picker load without newer browser APIs
+[1A[2K[50/73] [chromium] 鈥?e2e\regression\home.spec.ts:996:1 鈥?adding a project to a signed-out server re-pairs it, then continues at the paired address
+[1A[2K[51/73] [chromium] 鈥?e2e\regression\home.spec.ts:1026:1 鈥?a server whose saved password changes works with the new password
+[1A[2K[52/73] [chromium] 鈥?e2e\regression\new-session.spec.ts:924:1 鈥?a pending worktree session keeps Session as its mobile title until the generated title arrives
+[1A[2K[53/73] [chromium] 鈥?e2e\regression\home.spec.ts:1081:3 鈥?the session location card opens settings and Home for a local project
+[1A[2K[54/73] [chromium] 鈥?e2e\regression\new-session.spec.ts:942:1 鈥?the title and folded message stay stable through worktree creation
+[1A[2K[55/73] [chromium] 鈥?e2e\regression\home.spec.ts:1081:3 鈥?the session location card opens settings and Home for a worktree project
+[1A[2K[56/73] [chromium] 鈥?e2e\regression\new-session.spec.ts:1040:1 鈥?the created session's composer keeps focus and a caret placed mid-draft
+[1A[2K[57/73] [chromium] 鈥?e2e\regression\home.spec.ts:1081:3 鈥?the session location card opens settings and Home for a unopened worktree project
+[1A[2K[58/73] [chromium] 鈥?e2e\regression\new-session.spec.ts:1060:1 鈥?a user who leaves the pending composer keeps focus there once the session is created
+[1A[2K[59/73] [chromium] 鈥?e2e\regression\new-session.spec.ts:1085:3 鈥?a worktree failure restores the draft (follow-up: true)
+[1A[2K[60/73] [chromium] 鈥?e2e\regression\new-session.spec.ts:1085:3 鈥?a session failure restores the draft (follow-up: true)
+[1A[2K[61/73] [chromium] 鈥?e2e\regression\new-session.spec.ts:1085:3 鈥?a prompt failure restores the draft (follow-up: true)
+[1A[2K[62/73] [chromium] 鈥?e2e\regression\new-session.spec.ts:1085:3 鈥?a worktree failure restores the draft (follow-up: false)
+[1A[2K[63/73] [chromium] 鈥?e2e\regression\new-session.spec.ts:1122:1 鈥?retains the draft and reuses the created workspace after session creation fails
+[1A[2K[64/73] [chromium] 鈥?e2e\regression\new-session.spec.ts:1150:1 鈥?keeps the draft on the main checkout when session creation fails, then retries from it
+[1A[2K[65/73] [chromium] 鈥?e2e\regression\new-session.spec.ts:1181:1 鈥?a stalled session create returns to the draft, and the Session it creates later is deleted unused
+[1A[2K[66/73] [chromium] 鈥?e2e\regression\new-session.spec.ts:1235:1 鈥?a new session's first prompt stays once its missed admission echo resyncs the session
+[1A[2K[67/73] [chromium] 鈥?e2e\regression\new-session.spec.ts:1276:1 鈥?restores the draft after closing and revisiting a pending session that fails
+[1A[2K[68/73] [chromium] 鈥?e2e\regression\new-session.spec.ts:1315:1 鈥?executes a selected slash command after creating its worktree
+[1A[2K[69/73] [chromium] 鈥?e2e\regression\new-session.spec.ts:1367:1 鈥?the location dialog separates added projects from server projects and tags the remote ones
+[1A[2K[70/73] [chromium] 鈥?e2e\regression\new-session.spec.ts:1555:3 鈥?the location dialog honors the Open project shortcut override: mod+alt+p
+[1A[2K[71/73] [chromium] 鈥?e2e\regression\new-session.spec.ts:1555:3 鈥?the location dialog honors the Open project shortcut override: none
+[1A[2K[72/73] [chromium] 鈥?e2e\regression\new-session.spec.ts:1594:3 鈥?keeps the user message grey for a managed worktree
+[1A[2K[73/73] [chromium] 鈥?e2e\regression\new-session.spec.ts:1594:3 鈥?keeps the user message grey for the main root written with Windows case and separators
+[1A[2K  73 passed (2.4m)

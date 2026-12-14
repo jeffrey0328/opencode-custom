@@ -1,0 +1,117 @@
+﻿bun : (node:9656) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead
+.
+所在位置 行:1 字符: 156
++ ... .0.1:3200"; bun x playwright test e2e/regression/side-panels.spec.ts  ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ((node:9656) [DE...oks()` instead.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+Running 88 tests using 4 workers
+
+
+[1A[2K(node:44812) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+[1A[2K(node:38036) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+[1A[2K(node:17684) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[1A[2K(node:29784) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+[1A[2K[1/88] [chromium] 鈥?e2e\regression\side-panels.spec.ts:16:1 鈥?review content stays aligned with the side region in both directions
+[1A[2K[2/88] [chromium] 鈥?e2e\regression\new-session.spec.ts:38:1 鈥?new-session project picker and provider tip show keyboard focus
+[1A[2K[3/88] [chromium] 鈥?e2e\regression\panel-edges.spec.ts:42:1 鈥?the content beside a panel follows the panel's edge on every frame of a toggle
+[1A[2K[4/88] [chromium] 鈥?e2e\regression\session-header.spec.ts:23:3 鈥?session header groups controls and exposes session details in ltr
+[1A[2K[5/88] [chromium] 鈥?e2e\regression\new-session.spec.ts:85:1 鈥?the new session screen does not show session details
+[1A[2K[6/88] [chromium] 鈥?e2e\regression\session-header.spec.ts:23:3 鈥?session header groups controls and exposes session details in rtl
+[1A[2K[7/88] [chromium] 鈥?e2e\regression\new-session.spec.ts:90:1 鈥?desktop draft keeps its workspace through the first message
+[1A[2K[8/88] [chromium] 鈥?e2e\regression\side-panels.spec.ts:45:1 鈥?the right panel scales its cap with the window and the chooser has no title row
+[1A[2K[9/88] [chromium] 鈥?e2e\regression\panel-edges.spec.ts:78:1 鈥?desktop project panels restore their widths and open states independently
+[1A[2K[10/88] [chromium] 鈥?e2e\regression\side-panels.spec.ts:75:1 鈥?the draft titlebar toggles the workspace and carries no review toggle
+[1A[2K[11/88] [chromium] 鈥?e2e\regression\session-header.spec.ts:147:1 鈥?the desktop titlebar toggles the workspace and carries no review toggle
+[1A[2K[12/88] [chromium] 鈥?e2e\regression\new-session.spec.ts:142:1 鈥?desktop Home selects a project and sends, while New session omits recent conversations
+[1A[2K[13/88] [chromium] 鈥?e2e\regression\side-panels.spec.ts:107:1 鈥?new tab selection and closing stay in the focused pane
+[1A[2K[14/88] [chromium] 鈥?e2e\regression\session-header.spec.ts:194:3 鈥?the desktop session header drags the window from the gap after the title in ltr
+[1A[2K[15/88] [chromium] 鈥?e2e\regression\new-session.spec.ts:180:1 鈥?the location shortcuts choose worktrees from every state and keep cycling
+[1A[2K[16/88] [chromium] 鈥?e2e\regression\side-panels.spec.ts:170:1 鈥?closing another pane's tab keeps the side pane's New tab
+[1A[2K[17/88] [chromium] 鈥?e2e\regression\session-header.spec.ts:194:3 鈥?the desktop session header drags the window from the gap after the title in rtl
+[1A[2K[18/88] [chromium] 鈥?e2e\regression\new-session.spec.ts:232:1 鈥?the main checkout shows its branch and is targeted when the draft opened in a worktree
+[1A[2K[19/88] [chromium] 鈥?e2e\regression\side-panels.spec.ts:216:1 鈥?closing the last New tab closes the side region, and only a New tab lists the launchers
+[1A[2K[20/88] [chromium] 鈥?e2e\regression\new-session.spec.ts:261:1 鈥?the main checkout trigger holds a placeholder while its branch loads, then reads No branch without one
+[1A[2K[21/88] [chromium] 鈥?e2e\regression\session-header.spec.ts:262:1 鈥?the web session header leaves window dragging to the browser
+[1A[2K[22/88] [chromium] 鈥?e2e\regression\side-panels.spec.ts:246:1 鈥?New tabs stay when a launcher in another one opens a tab, or when the tab before them closes
+[1A[2K[23/88] [chromium] 鈥?e2e\regression\new-session.spec.ts:289:3 鈥?the picker tooltips reflect custom shortcuts
+[1A[2K[24/88] [chromium] 鈥?e2e\regression\session-header.spec.ts:273:1 鈥?the header keeps its controls while the transcript changes
+[1A[2K[25/88] [chromium] 鈥?e2e\regression\side-panels.spec.ts:293:1 鈥?tabs in a narrow side strip shrink to keep their close buttons, and a tab's menu closes the others or those to its right
+[1A[2K[26/88] [chromium] 鈥?e2e\regression\new-session.spec.ts:289:3 鈥?the picker tooltips reflect none shortcuts
+[1A[2K[27/88] [chromium] 鈥?e2e\regression\side-panels.spec.ts:349:1 鈥?closing side tabs with the mouse moves the next close button under the pointer
+[1A[2K[28/88] [chromium] 鈥?e2e\regression\new-session.spec.ts:344:1 鈥?the worktree picker shortcut is disabled for non-Git projects
+[1A[2K[29/88] [chromium] 鈥?e2e\regression\side-panels.spec.ts:405:1 鈥?a reopened side tab returns to where it closed
+[1A[2K[30/88] [chromium] 鈥?e2e\regression\session-header.spec.ts:384:3 鈥?location 鈥?collapses the worktree name, then the project, and only then truncates the title
+[1A[2K[31/88] [chromium] 鈥?e2e\regression\new-session.spec.ts:358:1 鈥?picker scrollbars overlay full-width rows and support dragging
+[1A[2K[32/88] [chromium] 鈥?e2e\regression\side-panels.spec.ts:443:1 鈥?a session open in a shell tab keeps its side tabs when the layout forgets old sessions, at startup and after a scroll
+[1A[2K[33/88] [chromium] 鈥?e2e\regression\session-header.spec.ts:481:3 鈥?location 鈥?collapses to the project avatar when there is no worktree
+[1A[2K[34/88] [chromium] 鈥?e2e\regression\new-session.spec.ts:421:3 鈥?the location path keeps its start and final two segments on POSIX
+[1A[2K[35/88] [chromium] 鈥?e2e\regression\session-header.spec.ts:504:3 鈥?location 鈥?names the project and worktree, and the card copies the full path
+[1A[2K[36/88] [chromium] 鈥?e2e\regression\side-panels.spec.ts:510:1 鈥?the new tab view lists recently closed tabs, expands to the rest, and keeps them across a reload
+[1A[2K[37/88] [chromium] 鈥?e2e\regression\new-session.spec.ts:421:3 鈥?the location path keeps its start and final two segments on Windows
+[1A[2K[38/88] [chromium] 鈥?e2e\regression\session-header.spec.ts:530:3 鈥?location 鈥?names another server only in the card, not the breadcrumb
+[1A[2K[39/88] [chromium] 鈥?e2e\regression\session-header.spec.ts:554:3 鈥?location 鈥?copies the branch name and opens its worktree in the right-panel terminal
+[1A[2K[40/88] [chromium] 鈥?e2e\regression\new-session.spec.ts:447:1 鈥?a new worktree uses the base branch chosen in the draft
+[1A[2K[41/88] [chromium] 鈥?e2e\regression\side-panels.spec.ts:574:1 鈥?Mod+F finds in Markdown and HTML previews with the code view's find bar
+[1A[2K[42/88] [chromium] 鈥?e2e\regression\session-header.spec.ts:602:5 鈥?location 鈥?uses the selected VS Code app in the path submenu
+[1A[2K[43/88] [chromium] 鈥?e2e\regression\new-session.spec.ts:513:1 鈥?the checkout branch opens the current project's worktree step
+[1A[2K[44/88] [chromium] 鈥?e2e\regression\new-session.spec.ts:597:1 鈥?the branch shortcut chooses a base branch and stays inactive on the main checkout
+[1A[2K[45/88] [chromium] 鈥?e2e\regression\session-header.spec.ts:602:5 鈥?location 鈥?uses the selected Finder app in the path submenu
+[1A[2K[46/88] [chromium] 鈥?e2e\regression\new-session.spec.ts:639:1 鈥?a pending branch picker can be dismissed before its results arrive
+[1A[2K[47/88] [chromium] 鈥?e2e\regression\session-header.spec.ts:646:3 鈥?location 鈥?an app launch that never answers releases the Open in controls
+[1A[2K[48/88] [chromium] 鈥?e2e\regression\new-session.spec.ts:669:1 鈥?reopening the branch picker shows branches created since it last opened
+[1A[2K[49/88] [chromium] 鈥?e2e\regression\session-header.spec.ts:684:5 鈥?location 鈥?touch 鈥?shows the conversation and its project in the phone header without the desktop path bar
+[1A[2K[50/88] [chromium] 鈥?e2e\regression\new-session.spec.ts:687:1 鈥?branch search keeps results on screen while a query is pending
+[1A[2K[51/88] [chromium] 鈥?e2e\regression\session-header.spec.ts:716:5 鈥?rename 鈥?saves the session heading on Enter
+[1A[2K[52/88] [chromium] 鈥?e2e\regression\new-session.spec.ts:730:1 鈥?the empty branch search state is as tall as a single result
+[1A[2K[53/88] [chromium] 鈥?e2e\regression\new-session.spec.ts:747:1 鈥?backspacing keeps confirmed branch results until the broader search answers
+[1A[2K[54/88] [chromium] 鈥?e2e\regression\session-header.spec.ts:716:5 鈥?rename 鈥?saves the session heading on blur
+[1A[2K[55/88] [chromium] 鈥?e2e\regression\new-session.spec.ts:782:1 鈥?the dark new session panel exposes no lighter background at its rounded corners
+[1A[2K[56/88] [chromium] 鈥?e2e\regression\session-header.spec.ts:716:5 鈥?rename 鈥?saves the session heading on click outside
+[1A[2K[57/88] [chromium] 鈥?e2e\regression\new-session.spec.ts:819:1 鈥?a pending worktree session shows immediately, keeps its draft, and hands off to the created session
+[1A[2K[58/88] [chromium] 鈥?e2e\regression\new-session.spec.ts:884:1 鈥?a variant picked on a worktree draft stays with the session it starts, even while another tab is open
+[1A[2K[59/88] [chromium] 鈥?e2e\regression\session-header.spec.ts:739:5 鈥?rename 鈥?keeps the session heading when the edit is cancelled with Escape
+[1A[2K[60/88] [chromium] 鈥?e2e\regression\session-header.spec.ts:739:5 鈥?rename 鈥?keeps the session heading when the edit is left empty
+[1A[2K[61/88] [chromium] 鈥?e2e\regression\new-session.spec.ts:924:1 鈥?a pending worktree session keeps Session as its mobile title until the generated title arrives
+[1A[2K[62/88] [chromium] 鈥?e2e\regression\new-session.spec.ts:942:1 鈥?the title and folded message stay stable through worktree creation
+[1A[2K[63/88] [chromium] 鈥?e2e\regression\session-header.spec.ts:751:3 鈥?rename 鈥?keeps the draft when saving the session heading fails
+[1A[2K[64/88] [chromium] 鈥?e2e\regression\new-session.spec.ts:1040:1 鈥?the created session's composer keeps focus and a caret placed mid-draft
+[1A[2K[65/88] [chromium] 鈥?e2e\regression\session-header.spec.ts:767:3 鈥?rename 鈥?renames and closes the session tab from its context menu
+[1A[2K[66/88] [chromium] 鈥?e2e\regression\new-session.spec.ts:1060:1 鈥?a user who leaves the pending composer keeps focus there once the session is created
+[1A[2K[67/88] [chromium] 鈥?e2e\regression\new-session.spec.ts:1085:3 鈥?a worktree failure restores the draft (follow-up: true)
+[1A[2K[68/88] [chromium] 鈥?e2e\regression\session-header.spec.ts:794:3 鈥?rename 鈥?renames an inactive tab without switching sessions
+[1A[2K[69/88] [chromium] 鈥?e2e\regression\new-session.spec.ts:1085:3 鈥?a session failure restores the draft (follow-up: true)
+[1A[2K[70/88] [chromium] 鈥?e2e\regression\session-header.spec.ts:833:3 鈥?revert 鈥?reverts directly to the selected user message
+[1A[2K[71/88] [chromium] 鈥?e2e\regression\new-session.spec.ts:1085:3 鈥?a prompt failure restores the draft (follow-up: true)
+[1A[2K[72/88] [chromium] 鈥?e2e\regression\session-header.spec.ts:861:3 鈥?revert 鈥?Undo on the Reverted toast clears the revert and puts the draft back before the staged event arrives
+[1A[2K[73/88] [chromium] 鈥?e2e\regression\new-session.spec.ts:1085:3 鈥?a worktree failure restores the draft (follow-up: false)
+[1A[2K[74/88] [chromium] 鈥?e2e\regression\new-session.spec.ts:1122:1 鈥?retains the draft and reuses the created workspace after session creation fails
+[1A[2K[75/88] [chromium] 鈥?e2e\regression\session-header.spec.ts:882:3 鈥?revert 鈥?a second /undo before the staged event rewinds one prompt further, and /redo retires the toast
+[1A[2K[76/88] [chromium] 鈥?e2e\regression\session-header.spec.ts:922:3 鈥?revert 鈥?Undo after switching tabs restages the earlier revert in the Session it came from
+[1A[2K[77/88] [chromium] 鈥?e2e\regression\new-session.spec.ts:1150:1 鈥?keeps the draft on the main checkout when session creation fails, then retries from it
+[1A[2K[78/88] [chromium] 鈥?e2e\regression\new-session.spec.ts:1181:1 鈥?a stalled session create returns to the draft, and the Session it creates later is deleted unused
+[1A[2K[79/88] [chromium] 鈥?e2e\regression\session-header.spec.ts:967:3 鈥?revert 鈥?redo restores every reverted message at once, as in the TUI
+[1A[2K[80/88] [chromium] 鈥?e2e\regression\session-header.spec.ts:992:3 鈥?revert 鈥?hides revert actions in a child session
+[1A[2K[81/88] [chromium] 鈥?e2e\regression\new-session.spec.ts:1235:1 鈥?a new session's first prompt stays once its missed admission echo resyncs the session
+[1A[2K[82/88] [chromium] 鈥?e2e\regression\new-session.spec.ts:1276:1 鈥?restores the draft after closing and revisiting a pending session that fails
+[1A[2K[83/88] [chromium] 鈥?e2e\regression\new-session.spec.ts:1315:1 鈥?executes a selected slash command after creating its worktree
+[1A[2K[84/88] [chromium] 鈥?e2e\regression\new-session.spec.ts:1367:1 鈥?the location dialog separates added projects from server projects and tags the remote ones
+[1A[2K[85/88] [chromium] 鈥?e2e\regression\new-session.spec.ts:1555:3 鈥?the location dialog honors the Open project shortcut override: mod+alt+p
+[1A[2K[86/88] [chromium] 鈥?e2e\regression\new-session.spec.ts:1555:3 鈥?the location dialog honors the Open project shortcut override: none
+[1A[2K[87/88] [chromium] 鈥?e2e\regression\new-session.spec.ts:1594:3 鈥?keeps the user message grey for a managed worktree
+[1A[2K[88/88] [chromium] 鈥?e2e\regression\new-session.spec.ts:1594:3 鈥?keeps the user message grey for the main root written with Windows case and separators
+[1A[2K  88 passed (2.7m)

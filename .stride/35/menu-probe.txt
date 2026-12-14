@@ -1,0 +1,80 @@
+﻿bun : (node:32464) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instea
+d.
+所在位置 行:1 字符: 156
++ ... .0.1:3200"; bun x playwright test e2e/regression/zz-probe-menu.spec.t ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ((node:32464) [D...oks()` instead.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+
+[1A[2K(node:6524) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inste
+ad.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[1A[2K[1/1] [chromium] 鈥?e2e\regression\zz-probe-menu.spec.ts:7:1 鈥?probe windows menu shell
+[1A[2K[chromium] 鈥?e2e\regression\zz-probe-menu.spec.ts:7:1 鈥?probe windows menu shell
+{
+ "bar": "<header data-slot=\"titlebar-v2\" data-focus-scope=\"\" data-tauri-drag-region=\"\" hidden=\"\" class=\"shrink-0 relative flex flex-row h-9 bg-v2-background-bg-deep overflow-visible\" style=\"padding-top: env(safe-area-inset-top, 0px); padding-bottom: 0px; min-height: env(titlebar-area-height, 44px); padding-l",
+ "buttons": [
+  {
+   "label": "Choose a device",
+   "slot": null,
+   "comp": null,
+   "rect": [
+    15,
+    17,
+    182,
+    43
+   ]
+  },
+  {
+   "label": "Toggle sidebar",
+   "slot": null,
+   "comp": "icon-button-v2",
+   "rect": [
+    234,
+    24,
+    28,
+    28
+   ]
+  },
+  {
+   "label": "Toggle review",
+   "slot": null,
+   "comp": "icon-button-v2",
+   "rect": [
+    1262,
+    18,
+    28,
+    28
+   ]
+  },
+  {
+   "label": "Toggle sidebar",
+   "slot": null,
+   "comp": "icon-button-v2",
+   "rect": [
+    10,
+    18,
+    28,
+    28
+   ]
+  },
+  {
+   "label": "",
+   "slot": null,
+   "comp": null,
+   "rect": [
+    0,
+    0,
+    1,
+    1
+   ]
+  }
+ ]
+}
+
+[1A[2K  1 passed (6.8s)

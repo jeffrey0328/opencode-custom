@@ -1,0 +1,53 @@
+﻿bun : (node:31944) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instea
+d.
+所在位置 行:1 字符: 156
++ ... .0.1:3200"; bun x playwright test e2e/regression/bean-providers.spec. ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ((node:31944) [D...oks()` instead.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+Running 32 tests using 2 workers
+
+
+[1A[2K(node:43056) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[1A[2K(node:7112) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inste
+ad.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+[1A[2K[1/32] [chromium] 鈥?e2e\regression\bean-providers.spec.ts:6:1 鈥?provider models are managed by source and a custom provider is added inside settings
+[1A[2K[2/32] [chromium] 鈥?e2e\regression\mobile-model-pickers.spec.ts:10:5 鈥?mobile model and variant pickers use drawers with paid models in ltr
+[1A[2K[3/32] [chromium] 鈥?e2e\regression\bean-providers.spec.ts:81:1 鈥?provider detail shows the protocol, request URL and each model's context and thinking
+[1A[2K[4/32] [chromium] 鈥?e2e\regression\mobile-model-pickers.spec.ts:10:5 鈥?mobile model and variant pickers use drawers with free models in ltr
+[1A[2K[5/32] [chromium] 鈥?e2e\regression\bean-providers.spec.ts:135:1 鈥?preset connection returns to settings and makes its model available in the composer
+[1A[2K[6/32] [chromium] 鈥?e2e\regression\bean-providers.spec.ts:193:1 鈥?hiding the selected model moves the composer to another visible provider
+[1A[2K[7/32] [chromium] 鈥?e2e\regression\mobile-model-pickers.spec.ts:123:3 鈥?desktop model button opens the model dialog in ltr
+[1A[2K[8/32] [chromium] 鈥?e2e\regression\mobile-model-pickers.spec.ts:140:3 鈥?model dialog flyout applies a model and variant in ltr
+[1A[2K[9/32] [chromium] 鈥?e2e\regression\bean-providers.spec.ts:230:1 鈥?desktop model connections: opens provider connection and returns after cancel
+[1A[2K[10/32] [chromium] 鈥?e2e\regression\mobile-model-pickers.spec.ts:159:3 鈥?model dialog arrow keys choose a variant in the flyout in ltr
+[1A[2K[11/32] [chromium] 鈥?e2e\regression\bean-providers.spec.ts:257:1 鈥?desktop model connections: cancelling a custom provider returns to the picker
+[1A[2K[12/32] [chromium] 鈥?e2e\regression\mobile-model-pickers.spec.ts:203:3 鈥?model shortcut opens the model dialog in ltr
+[1A[2K[13/32] [chromium] 鈥?e2e\regression\bean-providers.spec.ts:287:1 鈥?desktop model connections: saving a custom provider returns to the picker
+[1A[2K[14/32] [chromium] 鈥?e2e\regression\mobile-model-pickers.spec.ts:10:5 鈥?mobile model and variant pickers use drawers with paid models in rtl
+[1A[2K[15/32] [chromium] 鈥?e2e\regression\bean-providers.spec.ts:325:1 鈥?desktop model connections: adds a named preset from the picker
+[1A[2K[16/32] [chromium] 鈥?e2e\regression\bean-providers.spec.ts:402:1 鈥?desktop model connections: switches the provider connection without losing the draft
+[1A[2K[17/32] [chromium] 鈥?e2e\regression\mobile-model-pickers.spec.ts:10:5 鈥?mobile model and variant pickers use drawers with free models in rtl
+[1A[2K[18/32] [chromium] 鈥?e2e\regression\bean-providers.spec.ts:485:1 鈥?provider settings list every preset the server reports and search narrows them
+[1A[2K[19/32] [chromium] 鈥?e2e\regression\mobile-model-pickers.spec.ts:123:3 鈥?desktop model button opens the model dialog in rtl
+[1A[2K[20/32] [chromium] 鈥?e2e\regression\bean-providers.spec.ts:513:1 鈥?removing a provider asks first and removes only the connection it shows
+[1A[2K[21/32] [chromium] 鈥?e2e\regression\mobile-model-pickers.spec.ts:140:3 鈥?model dialog flyout applies a model and variant in rtl
+[1A[2K[22/32] [chromium] 鈥?e2e\regression\mobile-model-pickers.spec.ts:159:3 鈥?model dialog arrow keys choose a variant in the flyout in rtl
+[1A[2K[23/32] [chromium] 鈥?e2e\regression\bean-providers.spec.ts:565:1 鈥?the last provider cannot be removed
+[1A[2K[24/32] [chromium] 鈥?e2e\regression\mobile-model-pickers.spec.ts:203:3 鈥?model shortcut opens the model dialog in rtl
+[1A[2K[25/32] [chromium] 鈥?e2e\regression\mobile-model-pickers.spec.ts:228:1 鈥?desktop model button shows only the choose-model hint, not the model details
+[1A[2K[26/32] [chromium] 鈥?e2e\regression\mobile-model-pickers.spec.ts:237:1 鈥?model dialog flyout follows the arrow keys, waits while one is held, and cools down after it closes
+[1A[2K[27/32] [chromium] 鈥?e2e\regression\mobile-model-pickers.spec.ts:284:1 鈥?model dialog has no flyout for models without variants
+[1A[2K[28/32] [chromium] 鈥?e2e\regression\mobile-model-pickers.spec.ts:294:1 鈥?thinking switch restores the level after reopening and sends off
+[1A[2K[29/32] [chromium] 鈥?e2e\regression\mobile-model-pickers.spec.ts:340:1 鈥?model dialog browsing needs two steps and search selects in one
+[1A[2K[30/32] [chromium] 鈥?e2e\regression\mobile-model-pickers.spec.ts:368:1 鈥?model dialog Escape returns to providers before closing
+[1A[2K[31/32] [chromium] 鈥?e2e\regression\mobile-model-pickers.spec.ts:397:1 鈥?model dialog opens Manage models from its search row with Enter
+[1A[2K[32/32] [chromium] 鈥?e2e\regression\mobile-model-pickers.spec.ts:413:3 鈥?touch composer pickers 鈥?model and thinking level choose with one tap
+[1A[2K  32 passed (1.2m)

@@ -1,0 +1,171 @@
+﻿bun : (node:38020) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instea
+d.
+所在位置 行:1 字符: 245
++ ... .0.1:3200"; bun x playwright test e2e/regression/side-panels.spec.ts  ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ((node:38020) [D...oks()` instead.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+Running 16 tests using 3 workers
+
+
+[1A[2K(node:24020) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[1A[2K(node:33012) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+
+[1A[2K(node:19792) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[1A[2K[1/16] [chromium] 鈥?e2e\regression\side-panels.spec.ts:16:1 鈥?review content stays aligned with the side region in both directions
+[1A[2K[2/16] [chromium] 鈥?e2e\regression\session-panel-scrollbar.spec.ts:6:3 鈥?suppresses the scrollbar from toggle press until timeline interaction (reduced motion: false)
+[1A[2K[3/16] [chromium] 鈥?e2e\regression\panel-edges.spec.ts:42:1 鈥?the content beside a panel follows the panel's edge on every frame of a toggle
+[1A[2K[4/16] [chromium] 鈥?e2e\regression\session-panel-scrollbar.spec.ts:6:3 鈥?suppresses the scrollbar from toggle press until timeline interaction (reduced motion: true)
+[1A[2K[5/16] [chromium] 鈥?e2e\regression\side-panels.spec.ts:45:1 鈥?the right panel scales its cap with the window and the chooser has no title row
+[1A[2K[6/16] [chromium] 鈥?e2e\regression\panel-edges.spec.ts:78:1 鈥?desktop project panels restore their widths and open states independently
+[1A[2K[7/16] [chromium] 鈥?e2e\regression\side-panels.spec.ts:75:1 鈥?new tab selection and closing stay in the focused pane
+[1A[2K[8/16] [chromium] 鈥?e2e\regression\side-panels.spec.ts:138:1 鈥?closing another pane's tab keeps the side pane's New tab
+[1A[2K[9/16] [chromium] 鈥?e2e\regression\side-panels.spec.ts:184:1 鈥?closing the last New tab closes the side region, and only a New tab lists the launchers
+[1A[2K[10/16] [chromium] 鈥?e2e\regression\side-panels.spec.ts:214:1 鈥?New tabs stay when a launcher in another one opens a tab, or when the tab before them closes
+[1A[2K[11/16] [chromium] 鈥?e2e\regression\side-panels.spec.ts:261:1 鈥?tabs in a narrow side strip shrink to keep their close buttons, and a tab's menu closes the others or those to its right
+[1A[2K  1) [chromium] 鈥?e2e\regression\side-panels.spec.ts:261:1 鈥?tabs in a narrow side strip shrink to keep their close buttons, and a tab's menu closes the others or those to its right 
+
+    Error: [2mexpect([22m[31mlocator[39m[2m).[22mtoHaveText[2m([22m[32mexpected[39m[2m)[22m failed
+
+    Locator: locator('[data-pane-content="side"]').getByRole('tab')
+    Timeout: 10000ms
+    [32m- Expected  - 2[39m
+    [31m+ Received  + 2[39m
+
+    [2m  Array [[22m
+    [32m-   "a.md",[39m
+    [32m-   "a-file-name-long-enough-to-overflow-the-side-strip-by-itself.md",[39m
+    [31m+   "Files",[39m
+    [31m+   "Files",[39m
+    [2m  ][22m
+
+    Call log:
+    [2m  - Expect "toHaveText" with timeout 10000ms[22m
+    [2m  - waiting for locator('[data-pane-content="side"]').getByRole('tab')[22m
+    [2m    23 脳 locator resolved to 2 elements[22m
+
+
+      297 |   await side.getByRole("tab", { name: files[1], exact: true }).click({ button: "right" })
+      298 |   await page.getByRole("menuitem", { name: "Close tabs to the right", exact: true }).click()
+    > 299 |   await expect(side.getByRole("tab")).toHaveText(["a.md", files[1]])
+          |                                       ^
+      300 |
+      301 |   await side.getByRole("tab", { name: "a.md", exact: true }).click({ button: "right" })
+      302 |   await page.getByRole("menuitem", { name: "Close other tabs", exact: true }).click()
+        at D:\ProductDev\opencode-custom\packages\app\e2e\regression\side-panels.spec.ts:299:39
+
+    attachment #1: screenshot (image/png) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    C:\Users\ADMINI~1\AppData\Local\Temp\pw-r4a\regression-side-panels-tab-768bc-thers-or-those-to-its-right-chromium\test-failed-1.png
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    attachment #2: video (video/webm) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    C:\Users\ADMINI~1\AppData\Local\Temp\pw-r4a\regression-side-panels-tab-768bc-thers-or-those-to-its-right-chromium\video.webm
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    Error Context: C:\Users\ADMINI~1\AppData\Local\Temp\pw-r4a\regression-side-panels-tab-768bc-thers-or-those-to-its-right-chromium\error-context.md
+
+
+
+[1A[2K(node:46520) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[1A[2K[12/16] [chromium] 鈥?e2e\regression\side-panels.spec.ts:314:1 鈥?closing side tabs with the mouse keeps the next close button under the pointer until it leaves the strip
+[1A[2K  2) [chromium] 鈥?e2e\regression\side-panels.spec.ts:314:1 鈥?closing side tabs with the mouse keeps the next close button under the pointer until it leaves the strip 
+
+    Error: [2mexpect([22m[31mreceived[39m[2m).[22mtoBe[2m([22m[32mexpected[39m[2m) // Object.is equality[22m
+
+    Expected: [32m"file://b.md"[39m
+    Received: [31mundefined[39m
+
+    Call Log:
+    - Timeout 10000ms exceeded while waiting on the predicate
+
+      373 |   await page.mouse.click(last.x, last.y)
+      374 |   await expect(tabs).toHaveCount(files.length - 2)
+    > 375 |   await expect.poll(() => under(last)).toBe("file://b.md")
+          |                                        ^
+      376 |
+      377 |   // Once the pointer leaves the strip, the tabs fill it again.
+      378 |   await page.mouse.move(middle.x, middle.y + 200)
+        at D:\ProductDev\opencode-custom\packages\app\e2e\regression\side-panels.spec.ts:375:40
+
+    attachment #1: screenshot (image/png) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    C:\Users\ADMINI~1\AppData\Local\Temp\pw-r4a\regression-side-panels-clo-e2d82-r-until-it-leaves-the-strip-chromium\test-failed-1.png
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    attachment #2: video (video/webm) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    C:\Users\ADMINI~1\AppData\Local\Temp\pw-r4a\regression-side-panels-clo-e2d82-r-until-it-leaves-the-strip-chromium\video.webm
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    Error Context: C:\Users\ADMINI~1\AppData\Local\Temp\pw-r4a\regression-side-panels-clo-e2d82-r-until-it-leaves-the-strip-chromium\error-context.md
+
+
+[1A[2K(node:45168) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[1A[2K[13/16] [chromium] 鈥?e2e\regression\side-panels.spec.ts:382:1 鈥?a reopened side tab returns to where it closed
+[1A[2K  3) [chromium] 鈥?e2e\regression\side-panels.spec.ts:382:1 鈥?a reopened side tab returns to where it closed 
+
+    Error: [2mexpect([22m[31mlocator[39m[2m).[22mtoHaveText[2m([22m[32mexpected[39m[2m)[22m failed
+
+    Locator: locator('[data-pane-content="side"]').getByRole('tab')
+    Timeout: 10000ms
+    [32m- Expected  - 2[39m
+    [31m+ Received  + 2[39m
+
+    [2m  Array [[22m
+    [32m-   "a.md",[39m
+    [32m-   "c.md",[39m
+    [31m+   "Files",[39m
+    [31m+   "Files",[39m
+    [2m  ][22m
+
+    Call log:
+    [2m  - Expect "toHaveText" with timeout 10000ms[22m
+    [2m  - waiting for locator('[data-pane-content="side"]').getByRole('tab')[22m
+    [2m    23 脳 locator resolved to 2 elements[22m
+
+
+      405 |   await page.getByRole("textbox", { name: "Prompt", exact: true }).click()
+      406 |   await page.keyboard.press("ControlOrMeta+w")
+    > 407 |   await expect(side.getByRole("tab")).toHaveText(["a.md", "c.md"])
+          |                                       ^
+      408 |
+      409 |   await page.keyboard.press("ControlOrMeta+Shift+t")
+      410 |   await expect(side.getByRole("tab")).toHaveText(["a.md", "b.md", "c.md"])
+        at D:\ProductDev\opencode-custom\packages\app\e2e\regression\side-panels.spec.ts:407:39
+
+    attachment #1: screenshot (image/png) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    C:\Users\ADMINI~1\AppData\Local\Temp\pw-r4a\regression-side-panels-a-r-9a922--returns-to-where-it-closed-chromium\test-failed-1.png
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    attachment #2: video (video/webm) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    C:\Users\ADMINI~1\AppData\Local\Temp\pw-r4a\regression-side-panels-a-r-9a922--returns-to-where-it-closed-chromium\video.webm
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    Error Context: C:\Users\ADMINI~1\AppData\Local\Temp\pw-r4a\regression-side-panels-a-r-9a922--returns-to-where-it-closed-chromium\error-context.md
+
+
+[1A[2K(node:2052) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inste
+ad.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+[1A[2K[14/16] [chromium] 鈥?e2e\regression\side-panels.spec.ts:417:1 鈥?a session open in a shell tab keeps its side tabs when the layout forgets old sessions, at startup and after a scroll
+[1A[2K[15/16] [chromium] 鈥?e2e\regression\side-panels.spec.ts:484:1 鈥?the new tab view lists recently closed tabs, expands to the rest, and keeps them across a reload
+[1A[2K[16/16] [chromium] 鈥?e2e\regression\side-panels.spec.ts:548:1 鈥?Mod+F finds in Markdown and HTML previews with the code view's find bar
+[1A[2K  3 failed
+    [chromium] 鈥?e2e\regression\side-panels.spec.ts:261:1 鈥?tabs in a narrow side strip shrink to keep their close buttons, and a tab's menu closes the others or those to its right 
+    [chromium] 鈥?e2e\regression\side-panels.spec.ts:314:1 鈥?closing side tabs with the mouse keeps the next close button under the pointer until it leaves the strip 
+    [chromium] 鈥?e2e\regression\side-panels.spec.ts:382:1 鈥?a reopened side tab returns to where it closed 
+  13 passed (1.4m)

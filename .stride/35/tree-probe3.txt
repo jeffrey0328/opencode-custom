@@ -1,0 +1,274 @@
+﻿bun : (node:32024) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instea
+d.
+所在位置 行:1 字符: 156
++ ... .0.1:3200"; bun x playwright test e2e/regression/zz-probe-tree.spec.t ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ((node:32024) [D...oks()` instead.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+
+[1A[2K(node:32492) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[1A[2K[1/1] [chromium] 鈥?e2e\regression\zz-probe-tree.spec.ts:17:1 鈥?probe tree structure
+[1A[2K[chromium] 鈥?e2e\regression\zz-probe-tree.spec.ts:17:1 鈥?probe tree structure
+[
+ {
+  "d": 0,
+  "tag": "ASIDE",
+  "slot": "session-review-v2-sidebar",
+  "comp": null,
+  "cls": "",
+  "rect": [
+   868,
+   183,
+   132,
+   655
+  ],
+  "text": "smoke-project"
+ },
+ {
+  "d": 1,
+  "tag": "DIV",
+  "slot": "session-review-v2-sidebar-header",
+  "comp": null,
+  "cls": "",
+  "rect": [
+   874,
+   193,
+   120,
+   48
+  ],
+  "text": "smoke-project"
+ },
+ {
+  "d": 2,
+  "tag": "DIV",
+  "slot": "session-review-v2-sidebar-title",
+  "comp": null,
+  "cls": "",
+  "rect": [
+   928,
+   207,
+   0,
+   20
+  ],
+  "text": "smoke-project"
+ },
+ {
+  "d": 3,
+  "tag": "SPAN",
+  "slot": null,
+  "comp": null,
+  "cls": "truncate font-[530]",
+  "rect": [
+   928,
+   207,
+   0,
+   20
+  ],
+  "text": "smoke-project"
+ },
+ {
+  "d": 2,
+  "tag": "DIV",
+  "slot": null,
+  "comp": "split-button-v2",
+  "cls": "session-review-v2-open-in-app",
+  "rect": [
+   936,
+   203,
+   48,
+   28
+  ],
+  "text": ""
+ },
+ {
+  "d": 3,
+  "tag": "DIV",
+  "slot": null,
+  "comp": "tooltip-v2-trigger",
+  "cls": "flex items-center",
+  "rect": [
+   936,
+   203,
+   28,
+   28
+  ],
+  "text": ""
+ },
+ {
+  "d": 4,
+  "tag": "BUTTON",
+  "slot": null,
+  "comp": "split-button-v2-action",
+  "cls": "",
+  "rect": [
+   936,
+   203,
+   28,
+   28
+  ],
+  "text": ""
+ },
+ {
+  "d": 3,
+  "tag": "BUTTON",
+  "slot": null,
+  "comp": "split-button-v2-menu-trigger",
+  "cls": "",
+  "rect": [
+   964,
+   203,
+   20,
+   28
+  ],
+  "text": ""
+ },
+ {
+  "d": 4,
+  "tag": "svg",
+  "slot": "icon-svg",
+  "comp": null,
+  "cls": "",
+  "rect": [
+   966,
+   209,
+   16,
+   16
+  ],
+  "text": ""
+ },
+ {
+  "d": 1,
+  "tag": "DIV",
+  "slot": "session-review-v2-sidebar-filter",
+  "comp": null,
+  "cls": "",
+  "rect": [
+   874,
+   241,
+   120,
+   35
+  ],
+  "text": ""
+ },
+ {
+  "d": 2,
+  "tag": "DIV",
+  "slot": null,
+  "comp": "text-input-v2",
+  "cls": "",
+  "rect": [
+   882,
+   244,
+   104,
+   28
+  ],
+  "text": ""
+ },
+ {
+  "d": 3,
+  "tag": "DIV",
+  "slot": "text-input-v2-value",
+  "comp": null,
+  "cls": "",
+  "rect": [
+   882,
+   244,
+   96,
+   28
+  ],
+  "text": ""
+ },
+ {
+  "d": 4,
+  "tag": "SPAN",
+  "slot": "text-input-v2-leading-icon",
+  "comp": null,
+  "cls": "",
+  "rect": [
+   882,
+   251,
+   22,
+   14
+  ],
+  "text": ""
+ },
+ {
+  "d": 4,
+  "tag": "INPUT",
+  "slot": "text-input-v2-input",
+  "comp": null,
+  "cls": "",
+  "rect": [
+   910,
+   244,
+   68,
+   28
+  ],
+  "text": ""
+ },
+ {
+  "d": 1,
+  "tag": "DIV",
+  "slot": "session-review-v2-sidebar-tree",
+  "comp": null,
+  "cls": "group/file-tree-v2",
+  "rect": [
+   874,
+   276,
+   120,
+   552
+  ],
+  "text": ""
+ },
+ {
+  "d": 2,
+  "tag": "DIV",
+  "slot": "session-review-v2-sidebar-viewport",
+  "comp": null,
+  "cls": "",
+  "rect": [
+   880,
+   286,
+   108,
+   532
+  ],
+  "text": ""
+ },
+ {
+  "d": 3,
+  "tag": "DIV",
+  "slot": "file-tree-v2-context-trigger",
+  "comp": null,
+  "cls": "h-full w-full flex flex-col min-h-0 flex-1 min-w-0",
+  "rect": [
+   880,
+   286,
+   108,
+   532
+  ],
+  "text": ""
+ },
+ {
+  "d": 4,
+  "tag": "DIV",
+  "slot": null,
+  "comp": "file-tree-v2",
+  "cls": "group/file-tree-v2",
+  "rect": [
+   880,
+   286,
+   108,
+   532
+  ],
+  "text": ""
+ }
+]
+
+[1A[2K  1 passed (9.5s)

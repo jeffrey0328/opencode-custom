@@ -1,0 +1,470 @@
+[
+  {
+    "name": "几何复验 · 黑豆 · BlackBean",
+    "role": "window",
+    "rect": [
+      112,
+      80,
+      1302,
+      860
+    ],
+    "enabled": true,
+    "offscreen": true
+  },
+  {
+    "name": "几何复验 · 黑豆 · BlackBean",
+    "role": "region",
+    "rect": [
+      120,
+      80,
+      1286,
+      852
+    ],
+    "enabled": true,
+    "offscreen": false
+  },
+  {
+    "name": "最小化",
+    "role": "button",
+    "rect": [
+      1269,
+      81,
+      45,
+      62
+    ],
+    "enabled": true,
+    "offscreen": false
+  },
+  {
+    "name": "最大化",
+    "role": "button",
+    "rect": [
+      1314,
+      81,
+      46,
+      62
+    ],
+    "enabled": true,
+    "offscreen": false
+  },
+  {
+    "name": "关闭",
+    "role": "button",
+    "rect": [
+      1360,
+      81,
+      46,
+      62
+    ],
+    "enabled": true,
+    "offscreen": false
+  },
+  {
+    "name": "几何复验 · 黑豆 · BlackBean",
+    "role": "document",
+    "rect": [
+      120,
+      80,
+      1286,
+      852
+    ],
+    "enabled": true,
+    "offscreen": false
+  },
+  {
+    "name": "选择设备",
+    "role": "button",
+    "rect": [
+      135,
+      96,
+      112,
+      44
+    ],
+    "enabled": true,
+    "offscreen": false
+  },
+  {
+    "name": "本机",
+    "role": "description",
+    "rect": [
+      180,
+      109,
+      28,
+      17
+    ],
+    "enabled": true,
+    "offscreen": false
+  },
+  {
+    "name": "切换侧边栏",
+    "role": "button",
+    "rect": [
+      354,
+      104,
+      28,
+      28
+    ],
+    "enabled": true,
+    "offscreen": false
+  },
+  {
+    "name": "搜索标题或正文",
+    "role": "searchbox",
+    "rect": [
+      172,
+      165,
+      161,
+      23
+    ],
+    "enabled": true,
+    "offscreen": false
+  },
+  {
+    "name": "新对话",
+    "role": "button",
+    "rect": [
+      135,
+      207,
+      247,
+      42
+    ],
+    "enabled": true,
+    "offscreen": false
+  },
+  {
+    "name": "拓展",
+    "role": "button",
+    "rect": [
+      135,
+      251,
+      247,
+      42
+    ],
+    "enabled": true,
+    "offscreen": false
+  },
+  {
+    "name": "拓展",
+    "role": "description",
+    "rect": [
+      175,
+      263,
+      26,
+      17
+    ],
+    "enabled": true,
+    "offscreen": false
+  },
+  {
+    "name": "项目",
+    "role": "heading",
+    "rect": [
+      145,
+      309,
+      24,
+      18
+    ],
+    "enabled": true,
+    "offscreen": false
+  },
+  {
+    "name": "已归档",
+    "role": "button",
+    "rect": [
+      310,
+      306,
+      24,
+      24
+    ],
+    "enabled": true,
+    "offscreen": false
+  },
+  {
+    "name": "管理项目",
+    "role": "button",
+    "rect": [
+      334,
+      306,
+      24,
+      24
+    ],
+    "enabled": true,
+    "offscreen": false
+  },
+  {
+    "name": "排序",
+    "role": "button",
+    "rect": [
+      358,
+      306,
+      24,
+      24
+    ],
+    "enabled": true,
+    "offscreen": false
+  },
+  {
+    "name": "bean35-geom4-8x7u3nzj",
+    "role": "group",
+    "rect": [
+      135,
+      338,
+      247,
+      36
+    ],
+    "enabled": true,
+    "offscreen": false
+  },
+  {
+    "name": "bean35-geom4-8x7u3nzj",
+    "role": "button",
+    "rect": [
+      135,
+      338,
+      221,
+      36
+    ],
+    "enabled": true,
+    "offscreen": false
+  },
+  {
+    "name": "新建会话",
+    "role": "button",
+    "rect": [
+      358,
+      338,
+      24,
+      36
+    ],
+    "enabled": true,
+    "offscreen": false
+  },
+  {
+    "name": "几何复验",
+    "role": "button",
+    "rect": [
+      135,
+      376,
+      247,
+      38
+    ],
+    "enabled": true,
+    "offscreen": false
+  },
+  {
+    "name": "需要权限",
+    "role": "img",
+    "rect": [
+      172,
+      391,
+      8,
+      8
+    ],
+    "enabled": true,
+    "offscreen": false
+  },
+  {
+    "name": "对话",
+    "role": "navigation",
+    "rect": [
+      135,
+      871,
+      247,
+      49
+    ],
+    "enabled": true,
+    "offscreen": false
+  },
+  {
+    "name": "更多",
+    "role": "button",
+    "rect": [
+      135,
+      884,
+      82,
+      36
+    ],
+    "enabled": true,
+    "offscreen": false
+  },
+  {
+    "name": "通知",
+    "role": "button",
+    "rect": [
+      306,
+      884,
+      36,
+      36
+    ],
+    "enabled": true,
+    "offscreen": false
+  },
+  {
+    "name": "首页",
+    "role": "button",
+    "rect": [
+      346,
+      884,
+      36,
+      36
+    ],
+    "enabled": true,
+    "offscreen": false
+  },
+  {
+    "name": "调整左侧栏宽度",
+    "role": "separator",
+    "rect": [
+      391,
+      80,
+      14,
+      852
+    ],
+    "enabled": true,
+    "offscreen": false
+  },
+  {
+    "name": "审查和文件",
+    "role": "complementary",
+    "rect": [
+      398,
+      80,
+      1008,
+      852
+    ],
+    "enabled": true,
+    "offscreen": false
+  },
+  {
+    "name": "工作区工具",
+    "role": "navigation",
+    "rect": [
+      398,
+      80,
+      1008,
+      63
+    ],
+    "enabled": true,
+    "offscreen": false
+  },
+  {
+    "name": "返回对话",
+    "role": "button",
+    "rect": [
+      413,
+      93,
+      93,
+      36
+    ],
+    "enabled": true,
+    "offscreen": false
+  },
+  {
+    "name": "工作区",
+    "role": "description",
+    "rect": [
+      514,
+      102,
+      42,
+      18
+    ],
+    "enabled": true,
+    "offscreen": false
+  },
+  {
+    "name": "在右侧并排显示",
+    "role": "button",
+    "rect": [
+      1352,
+      93,
+      36,
+      36
+    ],
+    "enabled": true,
+    "offscreen": false
+  },
+  {
+    "name": "新页面",
+    "role": "tabpanel",
+    "rect": [
+      398,
+      143,
+      1008,
+      789
+    ],
+    "enabled": true,
+    "offscreen": false
+  },
+  {
+    "name": "选择要打开的页面",
+    "role": "region",
+    "rect": [
+      398,
+      143,
+      1008,
+      789
+    ],
+    "enabled": true,
+    "offscreen": false
+  },
+  {
+    "name": "选择要打开的页面",
+    "role": "description",
+    "rect": [
+      436,
+      173,
+      96,
+      15
+    ],
+    "enabled": true,
+    "offscreen": false
+  },
+  {
+    "name": "文件",
+    "role": "button",
+    "rect": [
+      426,
+      197,
+      952,
+      40
+    ],
+    "enabled": true,
+    "offscreen": false
+  },
+  {
+    "name": "网页",
+    "role": "button",
+    "rect": [
+      426,
+      237,
+      952,
+      40
+    ],
+    "enabled": true,
+    "offscreen": false
+  },
+  {
+    "name": "终端",
+    "role": "button",
+    "rect": [
+      426,
+      277,
+      952,
+      40
+    ],
+    "enabled": true,
+    "offscreen": false
+  },
+  {
+    "name": "审查",
+    "role": "button",
+    "rect": [
+      426,
+      317,
+      952,
+      40
+    ],
+    "enabled": true,
+    "offscreen": false
+  }
+]

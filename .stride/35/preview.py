@@ -18,7 +18,7 @@ from build_tree import inventory, plain
 from requests_check import check_pending
 
 HERE = Path(__file__).resolve().parent
-SLOT = os.environ.get("BEAN35_BUILD_SLOT", "preview-fix")
+SLOT = os.environ.get("BEAN35_BUILD_SLOT", "preview-ship5")
 if not re.fullmatch(r"preview(?:-[a-z0-9]+)*", SLOT):
     raise ValueError("试用构建目录名称无效")
 ROOT = HERE / SLOT

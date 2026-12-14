@@ -1,0 +1,7 @@
+﻿packages/app/e2e/regression/home.spec.ts:86:3  anti-slop(require-readable-spacing)  Expected blank line before this statement.
+packages/app/e2e/regression/home.spec.ts:92:3  anti-slop(require-readable-spacing)  Expected blank line before this statement.
+packages/app/e2e/regression/session-header.spec.ts:396:11  anti-slop(require-readable-spacing)  Expected blank line before this statement.
+packages/app/e2e/regression/session-header.spec.ts:400:11  anti-slop(require-readable-spacing)  Expected blank line before this statement.
+packages/app/e2e/regression/session-header.spec.ts:401:11  anti-slop(require-readable-spacing)  Expected blank line before this statement.
+packages/app/e2e/regression/side-panels.spec.ts:74:1  anti-slop(require-readable-spacing)  Expected blank line before this statement.
+lint:changed: 6 problem(s) in 3 of 36 changed files since 948169b98b

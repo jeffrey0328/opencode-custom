@@ -1,10 +1,10 @@
-# 黑豆电脑端免安装版试装报告（#35，2026-12-14）
+# 黑豆电脑端免安装版试装报告（#35，2026-12-14 最终轮）
 
 ## 本次试装对象
 - 版本：2.4.9（高于已发布最新 2.4.8；未发布更新渠道、未替用户安装）。
-- 免安装目录：`.stride/35/preview-fix/win-unpacked`（双击 `OpenCode.exe`）。
-- 安装包：`.stride/35/preview-fix/opencode-2.4.9.exe`，SHA256 `184ac768cd1311ed6374e50141bc5198701a2e2274760eb676cc397940d99d9d`（与构建记录一致）。
-- 包内 app.asar SHA256 `2e77ee48f66ecf362912dcaa8e1ff920fa13aabbc84a736ae54ff9c94a945195`；目录清单与构建源清单一致（build_tree 校验）。
+- 免安装目录：`.stride/35/preview-ship5/win-unpacked`（双击 `OpenCode.exe`）。
+- 安装包：`.stride/35/preview-ship5/opencode-2.4.9.exe`，SHA256 `a3568265d97069e37824c9ec09af0933f6712235fee48cb930b64b5898413564`（与构建记录一致）。
+- 包内 app.asar SHA256 `ea290903e3e1f6ef4bc18908b3e64264bc380405f17d3f4310205ce483e9ccff`；目录清单与构建源清单一致（build_tree 校验）。
 - 对照基准：`.stride/28/desktop.html` 第四稿（2026-12-14 00:32 生成）＋任务 #28 最新批注＋`.stride/35/workspace-handoff.md`。
 - 试用目录：`C:\bean35-trial-4k32hctu`（独立 home/配置/临时目录/专属后台，`OPENCODE_DESKTOP_TEST_ROOT` 隔离；不共用日常应用）。重开入口：`.stride/35/打开试用版.cmd`。
 
@@ -43,3 +43,12 @@ D1 首页输入区/最近对话、D2 拓展崩溃、D3 分栏图标与右栏标�
 - 手机宽度不显示独立档位按钮，档位经模型抽屉选择（既定移动路径）。
 - 构建自检临时目录清理偶发 EPERM（文件占用），不影响产物；残留目录可手动删除。
 - 交付核验脚本 `verify-preview.py` 的卡片文案期望已对齐第四稿定稿卡（定稿卡不显示原始操作值 read 与「操作」标签行）；其余文案、选项未选中、自填框为空、确认禁用均只读核验通过（试用主窗口 HWND 0x5904d4，简体中文）。
+
+## 最终轮补充（1:1 校准与标题栏修正）
+- 逐元素 1:1：以原型 1286×852 计算样式为基准（proto-styles.json，78+ 键），主对话出判断表（style-judgment.md），差异从 1008 项收敛；剩余为原生窗口控件、数据条数/文案宽度、映射伪差，清单见 round3/remaining.md。
+- 标题栏：右侧仅分栏开关（选中态、点击开右栏「新页面」选择标签）＋原生窗口控件；审查图标移除，审查走右栏工具与 review.toggle 命令；keeper 覆盖会话与草稿两态。会话标题栏为 Windows 原生窗口按钮预留 `--bean-captions` 避让区（此前分栏开关落在原生关闭命中区导致点它即退出应用，已修并以 keeper 断言按钮右缘不进入原生区）；右栏标签条右端为关闭面板 ×。
+- 选择器：518 居中卡片（标题/搜索/提供商行/底部深色添加钮/快捷键脚注）；右栏文件态：卡片内缩、标签条 58、sheet 36、树列 132 可拖拽＋省略号、文档列灰文件名＋直接内容。
+- 首页：恒为第四稿草稿形态（项目胶囊＋输入框含智能体/模型/档位＋最近对话跨项目排除归档）；零项目时「新建项目」入口；品牌黑豆 glyph 实渲 82×82（viewBox 收到笔画范围，keeper 以 canvas alpha bbox 断言浅/深两态）。
+- 检查：根 bun run check 37/37；lint:changed 0；side-panels/session-header/panel-edges/new-session/home 117/117；bean-providers+mobile-model-pickers 32/32；组件 draft-region 9/9；core session-watch 7/7。
+- 已知限制：session-summary 空列表 4 条 Solid「computations created outside」警告为开发构建限定（GUI 插件 bundle 经 new Function 求值、仅服务列表变空且打开服务组时出现），未定位到具体计算点，断言保留；core 会话 watch/execution 的既有未提交工作随本轮一并落盘提交。
+- 演示：preview-ship2/desktop.mp4（首页发送→双卡点击→分栏/选择标签→整页↔并排→设置/自定义/选择器→设备→首页）；首启 startup.mp4 349 帧/12 秒；标题栏变更录像 round3/titlebar-toggle.mp4。

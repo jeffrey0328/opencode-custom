@@ -1,0 +1,18 @@
+﻿bun : 41 | // In chunks: a renamed package lists hundreds of files, more than one Windows command line holds.
+所在位置 行:1 字符: 93
++ ... bun-runtime;"+$env:PATH; bun script/lint-changed.ts HEAD 2>&1 | Out-F ...
++                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (41 | // In chun...and line holds.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+42 | const chunks = Array.from({ length: Math.ceil(files.length / 100) }, (_, index) => files.slice(index * 100, index 
+* 100 + 100))
+43 | const report: { diagnostics: Diagnostic[] } = { diagnostics: [] }
+44 | 
+45 | for (const chunk of chunks) {
+46 |   const output = JSON.parse(await $`bunx oxlint --format json ${chunk}`.nothrow().quiet().text()) as {
+                           ^
+SyntaxError: JSON Parse error: Unexpected EOF
+      at D:\ProductDev\opencode-custom\script\lint-changed.ts:46:23
+
+Bun v1.4.4 (Windows x64)

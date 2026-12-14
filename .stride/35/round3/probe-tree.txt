@@ -1,0 +1,33 @@
+﻿bun : (node:21860) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instea
+d.
+所在位置 行:1 字符: 156
++ ... .0.1:3200"; bun x playwright test e2e/regression/zz-probe.spec.ts --r ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ((node:21860) [D...oks()` instead.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+
+[1A[2K(node:8692) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inste
+ad.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[1A[2K[1/1] [chromium] 鈥?e2e\regression\zz-probe.spec.ts:7:1 鈥?probe titlebar tree
+[1A[2K[chromium] 鈥?e2e\regression\zz-probe.spec.ts:7:1 鈥?probe titlebar tree
+<div class="session-titlebar" session-titlebar [278,0,1008x63] pad=0px/0px w=1008px
+  <div class="session-titlebar-content"  [301,0,789x63] pad=0px/0px w=789px
+    <div class=""  [301,0,789x63] pad=0px/0px w=789px
+      <div class="pointer-events-none sticky top-0 z-30 w-full pb-4"  [301,0,789x63] pad=0px/0px w=789px
+        <div class="pointer-events-auto flex items-center bg-v2-background-bg-base pe-[var(--session"  [301,0,789x63] pad=0px/0px w=789px
+          <div class="flex shrink-0 justify-end overflow-hidden "  [301,32,0x0] pad=0px/0px w=0px
+          <div class="min-w-0 flex-1"  [301,0,789x63] pad=0px/0px w=789px
+  <div class="session-titlebar-end" session-review-toggle [1098,14,36x36] pad=0px/0px w=36px
+    <div class="shrink-0"  [1098,14,36x36] pad=0px/0px w=36px
+      <button class="shrink-0"  [1098,14,36x36] pad=0px/0px w=36px
+        <svg class="[object SVGAnimatedString]" icon-svg [1108,24,16x16] pad=0px/0px w=16px
+          <use class="[object SVGAnimatedString]"  [1109,26,13x12] pad=0px/0px w=auto
+
+
+[1A[2K  1 passed (8.2s)

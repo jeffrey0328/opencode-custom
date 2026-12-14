@@ -4,7 +4,7 @@ import { cp, mkdir, writeFile } from "node:fs/promises"
 import { join, resolve } from "node:path"
 import { buildRelease } from "../../packages/desktop/script/release-build"
 
-const slot = process.env.BEAN35_BUILD_SLOT ?? "preview-fix"
+const slot = process.env.BEAN35_BUILD_SLOT ?? "preview-ship5"
 
 if (!/^preview(?:-[a-z0-9]+)*$/.test(slot)) throw new Error("Invalid isolated build directory name.")
 

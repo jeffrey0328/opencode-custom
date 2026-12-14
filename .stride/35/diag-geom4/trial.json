@@ -1,0 +1,16 @@
+{
+  "home": "C:\\bean35-geom4-8x7u3nzj",
+  "desktop": {
+    "parent": 34968,
+    "pid": 44464,
+    "path": "D:\\ProductDev\\opencode-custom\\.stride\\35\\preview-ship4\\win-unpacked\\OpenCode.exe",
+    "started": "2026-12-14T08:15:39.3652360Z"
+  },
+  "service": {
+    "parent": 44464,
+    "pid": 32256,
+    "path": "C:\\bean35-geom4-8x7u3nzj\\desktop\\cli\\2.4.9-x64\\opencode-cli.exe",
+    "started": "2026-12-14T08:15:40.4831170Z"
+  },
+  "service_id": "1f82c80e-1f7e-4e6f-b450-dcf479e408db"
+}

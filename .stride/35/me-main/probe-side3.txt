@@ -1,0 +1,230 @@
+﻿bun : (node:40240) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instea
+d.
+所在位置 行:1 字符: 156
++ ... .0.1:3200"; bun x playwright test e2e/regression/zz-probe.spec.ts --r ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ((node:40240) [D...oks()` instead.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+[1A[2K(node:24888) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+[1A[2K[1/1] [chromium] 鈥?e2e\regression\zz-probe.spec.ts:8:1 鈥?probe side computed
+[1A[2K[chromium] 鈥?e2e\regression\zz-probe.spec.ts:8:1 鈥?probe side computed
+{
+ "panel": {
+  "rect": [
+   868,
+   63,
+   404,
+   761
+  ],
+  "position": "relative",
+  "top": "0px",
+  "height": "761px",
+  "padding": [
+   "0px",
+   "0px",
+   "0px",
+   "0px"
+  ],
+  "gap": "normal",
+  "tabsHeight": "",
+  "bg": "rgb(248, 248, 249)",
+  "border": "0px solid rgb(0, 0, 0)",
+  "font": [
+   "13px",
+   "440",
+   "24px"
+  ]
+ },
+ "content": {
+  "rect": [
+   868,
+   63,
+   404,
+   761
+  ],
+  "position": "static",
+  "top": "auto",
+  "height": "761px",
+  "padding": [
+   "0px",
+   "0px",
+   "0px",
+   "0px"
+  ],
+  "gap": "normal",
+  "tabsHeight": "",
+  "bg": "rgb(247, 247, 248)",
+  "border": "0px solid rgb(0, 0, 0)",
+  "font": [
+   "13px",
+   "440",
+   "24px"
+  ]
+ },
+ "tabsbar": {
+  "rect": [
+   868,
+   63,
+   404,
+   58
+  ],
+  "position": "sticky",
+  "top": "0px",
+  "height": "58px",
+  "padding": [
+   "12px",
+   "12px",
+   "9px",
+   "12px"
+  ],
+  "gap": "4px",
+  "tabsHeight": "48px",
+  "bg": "rgb(255, 255, 255)",
+  "border": "1px solid rgba(0, 0, 0, 0.1)",
+  "font": [
+   "13px",
+   "440",
+   "24px"
+  ]
+ },
+ "triggerWrapper": {
+  "rect": [
+   892,
+   75,
+   89,
+   36
+  ],
+  "position": "relative",
+  "top": "0px",
+  "height": "36px",
+  "padding": [
+   "0px",
+   "4px",
+   "0px",
+   "10px"
+  ],
+  "gap": "8px",
+  "tabsHeight": "48px",
+  "bg": "rgb(238, 239, 241)",
+  "border": "0px none rgb(23, 23, 23)",
+  "font": [
+   "14px",
+   "550",
+   "21px"
+  ]
+ },
+ "toolbarWrapper": {
+  "rect": [
+   880,
+   133,
+   380,
+   44
+  ],
+  "position": "absolute",
+  "top": "70px",
+  "height": "44px",
+  "padding": [
+   "0px",
+   "0px",
+   "0px",
+   "0px"
+  ],
+  "gap": "normal",
+  "tabsHeight": "48px",
+  "bg": "rgba(0, 0, 0, 0)",
+  "border": "0px solid rgb(0, 0, 0)",
+  "font": [
+   "13px",
+   "440",
+   "24px"
+  ]
+ },
+ "toolbar": {
+  "rect": [
+   880,
+   133,
+   380,
+   44
+  ],
+  "position": "static",
+  "top": "auto",
+  "height": "44px",
+  "padding": [
+   "0px",
+   "0px",
+   "8px",
+   "0px"
+  ],
+  "gap": "4px",
+  "tabsHeight": "48px",
+  "bg": "rgba(0, 0, 0, 0)",
+  "border": "0px none rgb(104, 106, 112)",
+  "font": [
+   "13px",
+   "440",
+   "16px"
+  ]
+ },
+ "chooser": {
+  "rect": [
+   868,
+   121,
+   404,
+   703
+  ],
+  "position": "absolute",
+  "top": "0px",
+  "height": "703px",
+  "padding": [
+   "56px",
+   "12px",
+   "12px",
+   "12px"
+  ],
+  "gap": "2px",
+  "tabsHeight": "48px",
+  "bg": "rgb(247, 247, 248)",
+  "border": "0px solid rgb(0, 0, 0)",
+  "font": [
+   "13px",
+   "440",
+   "24px"
+  ]
+ },
+ "chooserLabel": {
+  "rect": [
+   880,
+   177,
+   380,
+   30
+  ],
+  "position": "static",
+  "top": "auto",
+  "height": "30px",
+  "padding": [
+   "6px",
+   "10px",
+   "8px",
+   "10px"
+  ],
+  "gap": "normal",
+  "tabsHeight": "48px",
+  "bg": "rgba(0, 0, 0, 0)",
+  "border": "0px solid rgb(104, 106, 112)",
+  "font": [
+   "12px",
+   "500",
+   "16px"
+  ]
+ }
+}
+
+[1A[2K  1 passed (6.5s)

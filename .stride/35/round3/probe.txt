@@ -1,0 +1,779 @@
+﻿bun : (node:31520) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instea
+d.
+所在位置 行:1 字符: 156
++ ... .0.1:3200"; bun x playwright test e2e/regression/zz-probe.spec.ts --r ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ((node:31520) [D...oks()` instead.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+
+[1A[2K(node:21960) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[1A[2K[1/1] [chromium] 鈥?e2e\regression\zz-probe.spec.ts:35:1 鈥?probe files page
+[1A[2K[chromium] 鈥?e2e\regression\zz-probe.spec.ts:35:1 鈥?probe files page
+{
+ "chain": [
+  {
+   "tag": "ASIDE",
+   "slot": null,
+   "comp": null,
+   "cls": "relative h-full w-full min-w-0 flex overflow-hidden bg-v2-ba",
+   "bg": "rgb(248, 248, 249)",
+   "radius": "18px",
+   "rect": [
+    868,
+    63,
+    404,
+    775
+   ]
+  },
+  {
+   "tag": "DIV",
+   "slot": "session-side-region-presence",
+   "comp": null,
+   "cls": "absolute inset-0",
+   "bg": "rgba(0, 0, 0, 0)",
+   "radius": "0px",
+   "rect": [
+    868,
+    63,
+    404,
+    775
+   ]
+  },
+  {
+   "tag": "DIV",
+   "slot": "session-side-region",
+   "comp": null,
+   "cls": "absolute inset-0 min-h-0 overflow-visible",
+   "bg": "rgba(0, 0, 0, 0)",
+   "radius": "0px",
+   "rect": [
+    868,
+    63,
+    404,
+    775
+   ]
+  },
+  {
+   "tag": "DIV",
+   "slot": "session-side-panel-content",
+   "comp": null,
+   "cls": "absolute inset-y-0 start-0 size-full [contain:layout_style] ",
+   "bg": "rgba(0, 0, 0, 0)",
+   "radius": "0px",
+   "rect": [
+    868,
+    63,
+    404,
+    775
+   ]
+  },
+  {
+   "tag": "DIV",
+   "slot": "session-side-panel-presence",
+   "comp": null,
+   "cls": "z-20 min-w-0 h-full overflow-visible relative shrink-0",
+   "bg": "rgba(0, 0, 0, 0)",
+   "radius": "0px",
+   "rect": [
+    868,
+    63,
+    404,
+    775
+   ]
+  },
+  {
+   "tag": "DIV",
+   "slot": null,
+   "comp": null,
+   "cls": "relative flex-1 min-h-0 flex flex-col md:flex-row gap-2",
+   "bg": "rgba(0, 0, 0, 0)",
+   "radius": "0px",
+   "rect": [
+    278,
+    63,
+    994,
+    789
+   ]
+  },
+  {
+   "tag": "DIV",
+   "slot": null,
+   "comp": null,
+   "cls": "flex-1 min-h-0 flex flex-col px-[var(--shell-inline-inset,8p",
+   "bg": "rgba(0, 0, 0, 0)",
+   "radius": "0px",
+   "rect": [
+    278,
+    63,
+    1008,
+    789
+   ]
+  },
+  {
+   "tag": "DIV",
+   "slot": null,
+   "comp": null,
+   "cls": "relative size-full overflow-hidden flex flex-col",
+   "bg": "rgba(0, 0, 0, 0)",
+   "radius": "0px",
+   "rect": [
+    278,
+    0,
+    1008,
+    852
+   ]
+  },
+  {
+   "tag": "DIV",
+   "slot": null,
+   "comp": null,
+   "cls": "flex size-full min-h-0 min-w-0 flex-col",
+   "bg": "rgba(0, 0, 0, 0)",
+   "radius": "0px",
+   "rect": [
+    278,
+    0,
+    1008,
+    852
+   ]
+  },
+  {
+   "tag": "DIV",
+   "slot": null,
+   "comp": null,
+   "cls": "relative flex size-full min-h-0 min-w-0 flex-col",
+   "bg": "rgba(0, 0, 0, 0)",
+   "radius": "0px",
+   "rect": [
+    278,
+    0,
+    1008,
+    852
+   ]
+  },
+  {
+   "tag": "MAIN",
+   "slot": null,
+   "comp": null,
+   "cls": "flex-1 min-h-0 min-w-0 overflow-x-hidden flex flex-col items",
+   "bg": "rgba(0, 0, 0, 0)",
+   "radius": "0px",
+   "rect": [
+    278,
+    0,
+    1008,
+    852
+   ]
+  },
+  {
+   "tag": "DIV",
+   "slot": null,
+   "comp": null,
+   "cls": "relative flex flex-1 min-h-0 min-w-0 flex-row",
+   "bg": "rgba(0, 0, 0, 0)",
+   "radius": "0px",
+   "rect": [
+    0,
+    0,
+    1286,
+    852
+   ]
+  },
+  {
+   "tag": "DIV",
+   "slot": null,
+   "comp": null,
+   "cls": "relative bg-v2-background-bg-deep flex-1 min-h-0 min-w-0 fle",
+   "bg": "rgb(255, 255, 255)",
+   "radius": "0px",
+   "rect": [
+    0,
+    0,
+    1286,
+    852
+   ]
+  },
+  {
+   "tag": "DIV",
+   "slot": null,
+   "comp": null,
+   "cls": "",
+   "bg": "rgba(0, 0, 0, 0)",
+   "radius": "0px",
+   "rect": [
+    0,
+    0,
+    1286,
+    852
+   ]
+  }
+ ],
+ "tabsBar": {
+  "text": "Files",
+  "bg": "rgba(0, 0, 0, 0)",
+  "radius": "0px",
+  "weight": "400",
+  "size": "14px",
+  "lineHeight": "21px",
+  "display": "flex",
+  "overflow": "visible",
+  "padding": "12px 12px 9px",
+  "margin": "0px",
+  "height": "58px",
+  "rect": [
+   868,
+   63,
+   404,
+   58
+  ],
+  "html": "<div class=\"session-review-v2-tabs-bar sticky top-0 shrink-0 flex items-center\"><div role=\"tablist\" aria-orientation=\"horizontal\" data-orientation=\"horizontal\" data-pane-strip=\"side\" data-slot=\"tabs-list\" style=\"--tab-strip-fade-start: 0px; --tab-strip-fade-end: 0px; --tab-strip-add: 28px;\"><div class=\"h-full flex items-center\" data-pane-tab=\"file://README.md\"><div class=\"relative min-w-0\"><div da"
+ },
+ "tabTrigger": {
+  "text": "Files",
+  "bg": "rgba(0, 0, 0, 0)",
+  "radius": "10px",
+  "weight": "400",
+  "size": "12px",
+  "lineHeight": "18px",
+  "display": "flex",
+  "overflow": "hidden",
+  "padding": "0px",
+  "margin": "0px",
+  "height": "36px",
+  "rect": [
+   900,
+   75,
+   48,
+   36
+  ],
+  "html": "<button id=\"tabs-cl-28-trigger-file://README.md\" role=\"tab\" aria-selected=\"true\" data-key=\"file://README.md\" data-orientation=\"horizontal\" data-selected=\"\" type=\"button\" aria-controls=\"session-side-panel-file-browser-tabpanel\" aria-label=\"README.md\" dir=\"auto\" data-slot=\"tabs-trigger\" data-value=\"file://README.md\" tabindex=\"0\" data-highlighted=\"\"><div class=\"flex items-center gap-1.5\"><svg data-sl"
+ },
+ "sidebar": {
+  "text": "smoke-project",
+  "bg": "rgba(0, 0, 0, 0)",
+  "radius": "0px",
+  "weight": "400",
+  "size": "13px",
+  "lineHeight": "19.5px",
+  "display": "flex",
+  "overflow": "hidden",
+  "padding": "10px 6px",
+  "margin": "0px",
+  "height": "637px",
+  "rect": [
+   886,
+   183,
+   132,
+   637
+  ],
+  "html": "<aside data-slot=\"session-review-v2-sidebar\" data-presence=\"open\" data-transition=\"\" style=\"--session-review-v2-sidebar-width: 240px;\"><div data-slot=\"session-review-v2-sidebar-header\"><div data-slot=\"session-review-v2-sidebar-title\"><span class=\"truncate font-[530]\">smoke-project</span></div><div data-component=\"split-button-v2\" class=\"session-review-v2-open-in-app\"><div data-closed=\"\" data-compo"
+ },
+ "sidebarRoot": {
+  "text": "smoke-project",
+  "bg": "rgba(0, 0, 0, 0)",
+  "radius": "0px",
+  "weight": "400",
+  "size": "14px",
+  "lineHeight": "21px",
+  "display": "flex",
+  "overflow": "hidden",
+  "padding": "0px",
+  "margin": "0px",
+  "height": "637px",
+  "rect": [
+   886,
+   183,
+   132,
+   637
+  ],
+  "html": "<div data-component=\"session-review-v2-sidebar-root\"><aside data-slot=\"session-review-v2-sidebar\" data-presence=\"open\" data-transition=\"\" style=\"--session-review-v2-sidebar-width: 240px;\"><div data-slot=\"session-review-v2-sidebar-header\"><div data-slot=\"session-review-v2-sidebar-title\"><span class=\"truncate font-[530]\">smoke-project</span></div><div data-component=\"split-button-v2\" class=\"session-"
+ },
+ "header": {
+  "text": "smoke-project",
+  "bg": "rgba(0, 0, 0, 0)",
+  "radius": "0px",
+  "weight": "400",
+  "size": "13px",
+  "lineHeight": "19.5px",
+  "display": "flex",
+  "overflow": "visible",
+  "padding": "4px 0px 0px",
+  "margin": "0px",
+  "height": "26px",
+  "rect": [
+   892,
+   193,
+   120,
+   26
+  ],
+  "html": "<div data-slot=\"session-review-v2-sidebar-header\"><div data-slot=\"session-review-v2-sidebar-title\"><span class=\"truncate font-[530]\">smoke-project</span></div><div data-component=\"split-button-v2\" class=\"session-review-v2-open-in-app\"><div data-closed=\"\" data-component=\"tooltip-v2-trigger\" type=\"button\" class=\"flex items-center\"><button type=\"button\" data-component=\"split-button-v2-action\" aria-la"
+ },
+ "title": {
+  "text": "smoke-project",
+  "bg": "rgba(0, 0, 0, 0)",
+  "radius": "0px",
+  "weight": "600",
+  "size": "12px",
+  "lineHeight": "18px",
+  "display": "flex",
+  "overflow": "visible",
+  "padding": "0px",
+  "margin": "0px",
+  "height": "18px",
+  "rect": [
+   892,
+   197,
+   84,
+   18
+  ],
+  "html": "<div data-slot=\"session-review-v2-sidebar-title\"><span class=\"truncate font-[530]\">smoke-project</span></div>"
+ },
+ "tree": {
+  "text": "",
+  "bg": "rgba(0, 0, 0, 0)",
+  "radius": "0px",
+  "weight": "400",
+  "size": "13px",
+  "lineHeight": "19.5px",
+  "display": "flex",
+  "overflow": "hidden",
+  "padding": "0px",
+  "margin": "0px",
+  "height": "591px",
+  "rect": [
+   892,
+   219,
+   120,
+   591
+  ],
+  "html": "<div data-slot=\"session-review-v2-sidebar-tree\" class=\"group/file-tree-v2\"><div data-slot=\"session-review-v2-sidebar-viewport\" data-scrollable=\"\"><div data-closed=\"\" id=\"contextmenu-cl-37-trigger\" class=\"h-full w-full flex flex-col min-h-0 flex-1 min-w-0\" data-slot=\"file-tree-v2-context-trigger\"><div data-component=\"file-tree-v2\" class=\"group/file-tree-v2\" data-total-rows=\"4\"><file-tree-container "
+ },
+ "preview": {
+  "text": "README.md50 bytesPanel\nA short document used by the style pr",
+  "bg": "rgba(0, 0, 0, 0)",
+  "radius": "0px",
+  "weight": "400",
+  "size": "13px",
+  "lineHeight": "25.9px",
+  "display": "flex",
+  "overflow": "hidden",
+  "padding": "12px 7px",
+  "margin": "0px",
+  "height": "637px",
+  "rect": [
+   1028,
+   183,
+   226,
+   637
+  ],
+  "html": "<div data-slot=\"session-review-v2-preview\"><div class=\"relative min-h-0 flex-1\"><div class=\"relative h-full min-h-0 flex flex-col\"><div data-slot=\"artifact-view\" class=\"flex min-h-0 flex-1 flex-col overflow-hidden\" data-artifact-kind=\"markdown\"><div data-slot=\"artifact-toolbar\"><div data-slot=\"artifact-filename\" title=\"README.md\"><bdi data-slot=\"artifact-filename-name\">README.md</bdi></div><div da"
+ },
+ "toolbar": {
+  "text": "README.md50 bytes",
+  "bg": "rgba(0, 0, 0, 0)",
+  "radius": "0px",
+  "weight": "400",
+  "size": "12px",
+  "lineHeight": "18px",
+  "display": "flex",
+  "overflow": "visible",
+  "padding": "0px 0px 8px",
+  "margin": "0px",
+  "height": "26px",
+  "rect": [
+   1035,
+   195,
+   212,
+   26
+  ],
+  "html": "<div data-slot=\"artifact-toolbar\"><div data-slot=\"artifact-filename\" title=\"README.md\"><bdi data-slot=\"artifact-filename-name\">README.md</bdi></div><div data-slot=\"artifact-toolbar-trailing\"><div data-slot=\"artifact-metadata\"><bdi class=\"truncate\" title=\"50 bytes\">50 bytes</bdi></div><div data-slot=\"artifact-toolbar-actions\"><div data-closed=\"\" data-component=\"tooltip-v2-trigger\" type=\"button\"><bu"
+ },
+ "toolbarTrailing": {
+  "text": "50 bytes",
+  "bg": "rgba(0, 0, 0, 0)",
+  "radius": "0px",
+  "weight": "400",
+  "size": "12px",
+  "lineHeight": "18px",
+  "display": "none",
+  "overflow": "visible",
+  "padding": "0px",
+  "margin": "0px",
+  "height": "auto",
+  "rect": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "html": "<div data-slot=\"artifact-toolbar-trailing\"><div data-slot=\"artifact-metadata\"><bdi class=\"truncate\" title=\"50 bytes\">50 bytes</bdi></div><div data-slot=\"artifact-toolbar-actions\"><div data-closed=\"\" data-component=\"tooltip-v2-trigger\" type=\"button\"><button type=\"button\" data-slot=\"artifact-mode-toggle\" aria-label=\"View source\" data-component=\"icon-button-v2\" data-size=\"large\" data-variant=\"ghost-m"
+ },
+ "docStage": {
+  "text": "Panel\nA short document used by the style probe.\n",
+  "bg": "rgba(0, 0, 0, 0)",
+  "radius": "0px",
+  "weight": "400",
+  "size": "13px",
+  "lineHeight": "25.9px",
+  "display": "block",
+  "overflow": "visible",
+  "padding": "0px",
+  "margin": "0px",
+  "height": "575px",
+  "rect": [
+   1035,
+   221,
+   204,
+   575
+  ],
+  "html": "<div data-slot=\"artifact-markdown-page\" data-component=\"document-surface\"><div data-slot=\"artifact-markdown-content\"><div data-component=\"markdown\" dir=\"auto\" data-local-links=\"\" data-markdown-ready=\"\"><div data-markdown-block=\"\" data-markdown-key=\"cl-47:sk9tqi:0:full\" data-markdown-hash=\"sk9tqi\" data-markdown-mode=\"full\" style=\"display: contents;\"><h1>Panel</h1>\n<p>A short document used by the st"
+ },
+ "documentStage": {
+  "text": "Panel\nA short document used by the style probe.\n",
+  "bg": "rgba(0, 0, 0, 0)",
+  "radius": "0px",
+  "weight": "400",
+  "size": "13px",
+  "lineHeight": "25.9px",
+  "display": "block",
+  "overflow": "auto",
+  "padding": "0px 0px 12px",
+  "margin": "0px",
+  "height": "587px",
+  "rect": [
+   1035,
+   221,
+   212,
+   587
+  ],
+  "html": "<div data-slot=\"artifact-document-stage\" data-kind=\"markdown\" data-file-find=\"document\" data-document-surface-inset=\"\" data-document-surface-scrollport=\"\" data-document-surface-column=\"\" class=\"min-h-0 flex-1 overflow-auto\" data-scrollable=\"\"><div data-slot=\"artifact-markdown-page\" data-component=\"document-surface\"><div data-slot=\"artifact-markdown-content\"><div data-component=\"markdown\" dir=\"auto"
+ },
+ "markdownContent": {
+  "text": "Panel\nA short document used by the style probe.\n",
+  "bg": "rgba(0, 0, 0, 0)",
+  "radius": "0px",
+  "weight": "400",
+  "size": "13px",
+  "lineHeight": "25.9px",
+  "display": "block",
+  "overflow": "visible",
+  "padding": "0px",
+  "margin": "0px",
+  "height": "82.3125px",
+  "rect": [
+   1035,
+   221,
+   204,
+   82
+  ],
+  "html": "<div data-slot=\"artifact-markdown-content\"><div data-component=\"markdown\" dir=\"auto\" data-local-links=\"\" data-markdown-ready=\"\"><div data-markdown-block=\"\" data-markdown-key=\"cl-47:sk9tqi:0:full\" data-markdown-hash=\"sk9tqi\" data-markdown-mode=\"full\" style=\"display: contents;\"><h1>Panel</h1>\n<p>A short document used by the style probe.</p>\n</div></div></div>"
+ },
+ "splitter": {
+  "text": "",
+  "bg": "rgba(0, 0, 0, 0)",
+  "radius": "0px",
+  "weight": "400",
+  "size": "14px",
+  "lineHeight": "21px",
+  "display": "grid",
+  "overflow": "visible",
+  "padding": "0px",
+  "margin": "0px",
+  "height": "775px",
+  "rect": [
+   854,
+   63,
+   14,
+   775
+  ],
+  "html": "<div role=\"separator\" tabindex=\"0\" aria-label=\"Resize workspace\" aria-orientation=\"vertical\" aria-valuemin=\"304\" aria-valuemax=\"556\" aria-valuenow=\"403.53125\" data-component=\"resize-handle\" data-direction=\"horizontal\" data-edge=\"start\" class=\"workspace-resize touch-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-v2-border-border-focus z-[100]\"></div>"
+ },
+ "shadowRoot": false,
+ "buttons": [
+  {
+   "name": "README.md",
+   "slot": "tabs-trigger",
+   "comp": null,
+   "cls": "",
+   "rect": [
+    900,
+    75,
+    48,
+    36
+   ]
+  },
+  {
+   "name": "Close tab",
+   "slot": null,
+   "comp": "icon-button-v2",
+   "cls": "",
+   "rect": [
+    948,
+    83,
+    20,
+    20
+   ]
+  },
+  {
+   "name": "Add tab",
+   "slot": null,
+   "comp": "icon-button-v2",
+   "cls": "",
+   "rect": [
+    976,
+    79,
+    28,
+    28
+   ]
+  },
+  {
+   "name": "Toggle review",
+   "slot": null,
+   "comp": "icon-button-v2",
+   "cls": "shrink-0",
+   "rect": [
+    1222,
+    79,
+    28,
+    28
+   ]
+  },
+  {
+   "name": "Switch workspace tool",
+   "slot": null,
+   "comp": null,
+   "cls": "workspace-switch",
+   "rect": [
+    886,
+    139,
+    92,
+    36
+   ]
+  },
+  {
+   "name": "Open in independent tab",
+   "slot": null,
+   "comp": "icon-button-v2",
+   "cls": "",
+   "rect": [
+    1218,
+    139,
+    36,
+    36
+   ]
+  },
+  {
+   "name": "Toggle file tree",
+   "slot": null,
+   "comp": "icon-button-v2",
+   "cls": "session-review-v2-sidebar-toggle",
+   "rect": [
+    1228,
+    193,
+    36,
+    28
+   ]
+  },
+  {
+   "name": "Open in File Explorer",
+   "slot": null,
+   "comp": "split-button-v2-action",
+   "cls": "",
+   "rect": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "Open options",
+   "slot": null,
+   "comp": "split-button-v2-menu-trigger",
+   "cls": "",
+   "rect": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "View source",
+   "slot": "artifact-mode-toggle",
+   "comp": "icon-button-v2",
+   "cls": "",
+   "rect": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "Copy content",
+   "slot": null,
+   "comp": "icon-button-v2",
+   "cls": "",
+   "rect": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "File actions",
+   "slot": null,
+   "comp": "icon-button-v2",
+   "cls": "",
+   "rect": [
+    0,
+    0,
+    0,
+    0
+   ]
+  }
+ ],
+ "atTabBar": [
+  {
+   "tag": "DIV",
+   "slot": "tabs-list",
+   "comp": null,
+   "cls": "",
+   "bg": "rgb(255, 255, 255)",
+   "rect": [
+    880,
+    69,
+    338,
+    48
+   ]
+  },
+  {
+   "tag": "DIV",
+   "slot": null,
+   "comp": null,
+   "cls": "session-review-v2-tabs-bar sticky top-0 shrink-0 flex items-",
+   "bg": "rgba(0, 0, 0, 0)",
+   "rect": [
+    868,
+    63,
+    404,
+    58
+   ]
+  },
+  {
+   "tag": "DIV",
+   "slot": null,
+   "comp": "tabs",
+   "cls": "",
+   "bg": "rgba(0, 0, 0, 0)",
+   "rect": [
+    868,
+    63,
+    404,
+    775
+   ]
+  },
+  {
+   "tag": "DIV",
+   "slot": "session-side-pane",
+   "comp": null,
+   "cls": "relative min-h-0 min-w-0 bg-v2-background-bg-base flex-1",
+   "bg": "rgba(0, 0, 0, 0)",
+   "rect": [
+    868,
+    63,
+    404,
+    775
+   ]
+  },
+  {
+   "tag": "DIV",
+   "slot": null,
+   "comp": null,
+   "cls": "relative min-h-0 flex-1 flex flex-col",
+   "bg": "rgb(247, 247, 248)",
+   "rect": [
+    868,
+    63,
+    404,
+    775
+   ]
+  },
+  {
+   "tag": "DIV",
+   "slot": "session-review-content",
+   "comp": null,
+   "cls": "h-full flex flex-col shrink-0 contain-strict",
+   "bg": "rgb(247, 247, 248)",
+   "rect": [
+    868,
+    63,
+    404,
+    775
+   ]
+  },
+  {
+   "tag": "ASIDE",
+   "slot": null,
+   "comp": null,
+   "cls": "relative h-full w-full min-w-0 flex overflow-hidden bg-v2-ba",
+   "bg": "rgb(248, 248, 249)",
+   "rect": [
+    868,
+    63,
+    404,
+    775
+   ]
+  },
+  {
+   "tag": "DIV",
+   "slot": "session-side-region-presence",
+   "comp": null,
+   "cls": "absolute inset-0",
+   "bg": "rgba(0, 0, 0, 0)",
+   "rect": [
+    868,
+    63,
+    404,
+    775
+   ]
+  },
+  {
+   "tag": "DIV",
+   "slot": "session-side-region",
+   "comp": null,
+   "cls": "absolute inset-0 min-h-0 overflow-visible",
+   "bg": "rgba(0, 0, 0, 0)",
+   "rect": [
+    868,
+    63,
+    404,
+    775
+   ]
+  }
+ ],
+ "toolbarGroups": [
+  {
+   "slot": null,
+   "cls": "workspace-toolbar",
+   "text": "Files",
+   "rect": [
+    886,
+    139,
+    368,
+    44
+   ]
+  }
+ ]
+}
+
+[1A[2K  1 passed (9.8s)

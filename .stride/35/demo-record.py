@@ -5,13 +5,14 @@ tab -> overlay -> dock round trip, settings/providers/custom form, devices, home
 """
 import ctypes
 import json
+import subprocess
 import threading
 import time
 from pathlib import Path
 
 import win32gui as g
 
-from preview import ROOT, check_service, checked_build, create_requests, process
+from preview import ROOT, check_service, checked_build, create_requests, process, start_isolated
 import importlib.util
 
 _spec = importlib.util.spec_from_file_location("record_startup_mod", Path(__file__).parent / "record-startup.py")
@@ -24,16 +25,23 @@ from window_ui import read_window
 ctypes.windll.user32.SetProcessDpiAwarenessContext(-4)
 OUT = ROOT / "desktop.mp4"
 DURATION = 120
+EN = {"首页": "Home", "网页": "Web", "文件": "Files", "在独立标签页打开": "Open in independent tab",
+      "在右侧并排显示": "Show in the side panel", "返回对话": "Back to conversation", "更多": "More",
+      "设置": "Settings", "提供商与模型": "Providers & models", "添加提供商": "Add provider",
+      "自定义": "Custom", "设备与连接": "Devices & connections", "进展": "Progress", "提交": "Submit",
+      "允许一次": "Allow once", "确认": "Confirm", "新页面": "New tab"}
 
 
 def main():
     build = checked_build()
-    state = json.loads((ROOT / "rehearsal.json").read_text(encoding="utf-8"))
+    rec = ROOT / "rehearsal.json"
+    state = json.loads(rec.read_text(encoding="utf-8")) if rec.exists() else None
+    if not state or not process(state["desktop"]["pid"]):
+        state, _ = start_isolated(build, ROOT / "demo-instance.json", "bean35-demo-")
+        time.sleep(3)
     registration, _ = check_service(state, build)
     home = Path(state["home"])
     pid = state["desktop"]["pid"]
-    if process(pid) != state["desktop"]:
-        raise RuntimeError("演练进程已变化")
     hwnd = main_window(pid)
     dismiss_notices(hwnd, pid)
     for _ in range(3):
@@ -49,13 +57,15 @@ def main():
         return [(n["role"], n["name"]) for n in read_window(hwnd) if n["name"] and not n["offscreen"]]
 
     def act(label, role="button", wait=1.0):
-        try:
-            click(hwnd, pid, label, role)
-            time.sleep(wait)
-            return True
-        except Exception as exc:
-            print("skip", label, str(exc)[:70], flush=True)
-            return False
+        for name in (label, EN.get(label, label)):
+            try:
+                click(hwnd, pid, name, role)
+                time.sleep(wait)
+                return True
+            except Exception:
+                continue
+        print("skip", label, flush=True)
+        return False
 
     def coord(x, y, wait=1.0):
         ox, oy = g.ClientToScreen(hwnd, (0, 0))
@@ -63,6 +73,13 @@ def main():
         time.sleep(wait)
 
     def split_icon():
+        for name in ("切换工作区", "Toggle workspace"):
+            try:
+                click(hwnd, pid, name, "button")
+                time.sleep(1.2)
+                return
+            except Exception:
+                continue
         ox, oy = g.ClientToScreen(hwnd, (0, 0))
         top = [n for n in read_window(hwnd) if n["role"] == "button" and n["rect"] and n["rect"][1] < oy + 70]
         unnamed = [n for n in top if not n["name"] and n["rect"][0] > ox + 1080]
@@ -123,6 +140,10 @@ def main():
     if not OUT.exists() or OUT.stat().st_size < 1000:
         raise RuntimeError("演示录像失败")
     print("demo recorded", OUT, OUT.stat().st_size, flush=True)
+    for key in ("desktop", "service"):
+        cur = process(state[key]["pid"])
+        if cur:
+            subprocess.run(["taskkill", "/PID", str(state[key]["pid"]), "/T", "/F"], capture_output=True)
 
 
 if __name__ == "__main__":

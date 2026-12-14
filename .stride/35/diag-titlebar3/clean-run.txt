@@ -1,0 +1,19 @@
+﻿home C:\bean35-clean3-0p2bg6yz pid 29812
+start alive True
+toggle (1215, 93, 36, 37) pressed false
+open alive True
+pressed true close (1342, 159, 28, 28) chooser True
+full page alive True
+back True dock (1338, 163, 36, 36)
+dock alive True
+after dock close (1342, 159, 28, 28) pressed true
+close alive True
+after close pressed false
+names ['鏈€灏忓寲', '鏈€澶у寲', '鍏抽棴', '閫夋嫨璁惧', '鍒囨崲渚ц竟鏍?, '鏂板璇?, '鎷撳睍', '宸插綊妗?, '绠＄悊椤圭洰', '鎺掑簭', 'bean35-clean3-0p2bg6yz', '鏂板缓浼氳瘽']
+stderr 
+(electron) 'console-message' arguments are deprecated and will be removed. Please use Event<WebContentsConsoleMessageEventParams> object instead.
+[29812:1214/154828.665:INFO:CONSOLE:0] "Blocked aria-hidden on an element because its descendant retained focus. The focus must not be hidden from assistive technology users. Avoid using aria-hidden on a focused element or its ancestor. Consider using the inert attribute instead, which will also prevent focus. For more details, see the aria-hidden section of the WAI-ARIA specification at https://w3c.github.io/aria/#aria-hidden.
+Element with focus: <button>
+Ancestor with aria-hidden: <aside.relative h-full shrink-0 min-w-0 flex overflow-hidden bg-v2-background-bg-base rounded-[10px] shadow-[var(--v2-elevation-raised)] outline-none flex-1#review-panel>", source: oc://renderer/index.html (0)
+
+home C:\bean35-clean3-0p2bg6yz
