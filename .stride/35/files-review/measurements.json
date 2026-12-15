@@ -1,0 +1,1601 @@
+{
+  "note": "Theme changed through emulated system setting, not app settings UI",
+  "light": {
+    "scheme": "light",
+    "nodes": [
+      {
+        "tag": "DIV",
+        "role": null,
+        "component": "tabs",
+        "slot": null,
+        "text": "Filesproject示例周报.txt94 bytes",
+        "rect": {
+          "x": 1022,
+          "y": 63,
+          "width": 404,
+          "height": 823
+        },
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(32, 33, 35)",
+        "border": "rgb(32, 33, 35)"
+      },
+      {
+        "tag": "DIV",
+        "role": "tablist",
+        "component": null,
+        "slot": "tabs-list",
+        "text": "Files",
+        "rect": {
+          "x": 1034,
+          "y": 75,
+          "width": 330,
+          "height": 36
+        },
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(32, 33, 35)",
+        "border": "rgb(32, 33, 35)"
+      },
+      {
+        "tag": "DIV",
+        "role": null,
+        "component": "tooltip-v2-trigger",
+        "slot": null,
+        "text": "",
+        "rect": {
+          "x": 1101.234375,
+          "y": 81,
+          "width": 24,
+          "height": 24
+        },
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(29, 30, 32)",
+        "border": "rgb(29, 30, 32)"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": "icon-button-v2",
+        "slot": null,
+        "text": "",
+        "rect": {
+          "x": 1101.234375,
+          "y": 81,
+          "width": 24,
+          "height": 24
+        },
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(99, 101, 106)",
+        "border": "rgb(99, 101, 106)"
+      },
+      {
+        "tag": "DIV",
+        "role": null,
+        "component": "tooltip-v2-trigger",
+        "slot": null,
+        "text": "",
+        "rect": {
+          "x": 1136.234375,
+          "y": 75,
+          "width": 36,
+          "height": 36
+        },
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(32, 33, 35)",
+        "border": "rgb(32, 33, 35)"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": "icon-button-v2",
+        "slot": null,
+        "text": "",
+        "rect": {
+          "x": 1136.234375,
+          "y": 75,
+          "width": 36,
+          "height": 36
+        },
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(99, 101, 106)",
+        "border": "rgb(99, 101, 106)"
+      },
+      {
+        "tag": "DIV",
+        "role": null,
+        "component": "tooltip-v2-trigger",
+        "slot": null,
+        "text": "",
+        "rect": {
+          "x": 1368,
+          "y": 75,
+          "width": 36,
+          "height": 36
+        },
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(32, 33, 35)",
+        "border": "rgb(32, 33, 35)"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": "icon-button-v2",
+        "slot": null,
+        "text": "",
+        "rect": {
+          "x": 1368,
+          "y": 75,
+          "width": 36,
+          "height": 36
+        },
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(99, 101, 106)",
+        "border": "rgb(99, 101, 106)"
+      },
+      {
+        "tag": "DIV",
+        "role": null,
+        "component": "session-review-v2",
+        "slot": null,
+        "text": "project示例周报.txt94 bytes",
+        "rect": {
+          "x": 1022,
+          "y": 121,
+          "width": 404,
+          "height": 765
+        },
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(32, 33, 35)",
+        "border": "rgb(32, 33, 35)"
+      },
+      {
+        "tag": "DIV",
+        "role": null,
+        "component": "session-review-v2-sidebar-root",
+        "slot": null,
+        "text": "project",
+        "rect": {
+          "x": 1022,
+          "y": 121,
+          "width": 132,
+          "height": 765
+        },
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(32, 33, 35)",
+        "border": "rgb(32, 33, 35)"
+      },
+      {
+        "tag": "DIV",
+        "role": null,
+        "component": "file-tree-v2",
+        "slot": null,
+        "text": "",
+        "rect": {
+          "x": 1028,
+          "y": 157,
+          "width": 119,
+          "height": 719
+        },
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(32, 33, 35)",
+        "border": "rgb(32, 33, 35)"
+      },
+      {
+        "tag": "DIV",
+        "role": null,
+        "component": "resize-handle",
+        "slot": null,
+        "text": "",
+        "rect": {
+          "x": 1150,
+          "y": 121,
+          "width": 8,
+          "height": 765
+        },
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(32, 33, 35)",
+        "border": "rgb(32, 33, 35)"
+      },
+      {
+        "tag": "DIV",
+        "role": null,
+        "component": null,
+        "slot": "artifact-filename",
+        "text": "示例周报.txt",
+        "rect": {
+          "x": 1161,
+          "y": 133,
+          "width": 258,
+          "height": 18
+        },
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(104, 106, 112)",
+        "border": "rgb(104, 106, 112)"
+      },
+      {
+        "tag": "BDI",
+        "role": null,
+        "component": null,
+        "slot": "artifact-filename-name",
+        "text": "示例周报.txt",
+        "rect": {
+          "x": 1161,
+          "y": 133,
+          "width": 66.09375,
+          "height": 18
+        },
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(104, 106, 112)",
+        "border": "rgb(104, 106, 112)"
+      },
+      {
+        "tag": "DIV",
+        "role": null,
+        "component": "file",
+        "slot": null,
+        "text": "",
+        "rect": {
+          "x": 1161,
+          "y": 159,
+          "width": 258,
+          "height": 120
+        },
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(32, 33, 35)",
+        "border": "rgb(32, 33, 35)"
+      }
+    ],
+    "shadows": [
+      {
+        "host": {
+          "tag": "FILE-TREE-CONTAINER",
+          "role": null,
+          "component": null,
+          "slot": null,
+          "text": "",
+          "rect": {
+            "x": 1028,
+            "y": 157,
+            "width": 119,
+            "height": 719
+          },
+          "background": "rgb(247, 247, 248)",
+          "color": "rgb(92, 92, 92)",
+          "border": "rgb(92, 92, 92)"
+        },
+        "descendants": [
+          {
+            "tag": "DIV",
+            "role": null,
+            "component": null,
+            "slot": null,
+            "text": "示例周报.txt",
+            "rect": {
+              "x": 1028,
+              "y": 157,
+              "width": 119,
+              "height": 719
+            },
+            "background": "rgba(0, 0, 0, 0)",
+            "color": "rgb(92, 92, 92)",
+            "border": "rgb(92, 92, 92)"
+          },
+          {
+            "tag": "DIV",
+            "role": "tree",
+            "component": null,
+            "slot": null,
+            "text": "示例周报.txt",
+            "rect": {
+              "x": 1028,
+              "y": 157,
+              "width": 119,
+              "height": 719
+            },
+            "background": "rgba(0, 0, 0, 0)",
+            "color": "rgb(92, 92, 92)",
+            "border": "rgb(92, 92, 92)"
+          },
+          {
+            "tag": "DIV",
+            "role": null,
+            "component": null,
+            "slot": null,
+            "text": "示例周报.txt",
+            "rect": {
+              "x": 1028,
+              "y": 161,
+              "width": 119,
+              "height": 715
+            },
+            "background": "rgba(0, 0, 0, 0)",
+            "color": "rgb(92, 92, 92)",
+            "border": "rgb(92, 92, 92)"
+          },
+          {
+            "tag": "DIV",
+            "role": null,
+            "component": null,
+            "slot": null,
+            "text": "示例周报.txt",
+            "rect": {
+              "x": 1032,
+              "y": 161,
+              "width": 105.609375,
+              "height": 707
+            },
+            "background": "rgb(247, 247, 248)",
+            "color": "rgb(92, 92, 92)",
+            "border": "rgb(92, 92, 92)"
+          },
+          {
+            "tag": "DIV",
+            "role": null,
+            "component": null,
+            "slot": null,
+            "text": "示例周报.txt",
+            "rect": {
+              "x": 1032,
+              "y": 161,
+              "width": 105.609375,
+              "height": 30
+            },
+            "background": "rgba(0, 0, 0, 0)",
+            "color": "rgb(92, 92, 92)",
+            "border": "rgb(92, 92, 92)"
+          },
+          {
+            "tag": "BUTTON",
+            "role": "treeitem",
+            "component": null,
+            "slot": null,
+            "text": "示例周报.txt",
+            "rect": {
+              "x": 1032,
+              "y": 161,
+              "width": 105.609375,
+              "height": 30
+            },
+            "background": "rgb(232, 233, 235)",
+            "color": "rgb(32, 33, 35)",
+            "border": "rgb(32, 33, 35)"
+          },
+          {
+            "tag": "DIV",
+            "role": null,
+            "component": null,
+            "slot": null,
+            "text": "",
+            "rect": {
+              "x": 1036,
+              "y": 168,
+              "width": 16,
+              "height": 16
+            },
+            "background": "rgba(0, 0, 0, 0)",
+            "color": "rgb(32, 33, 35)",
+            "border": "rgb(32, 33, 35)"
+          },
+          {
+            "tag": "svg",
+            "role": null,
+            "component": null,
+            "slot": null,
+            "text": "",
+            "rect": {
+              "x": 1036,
+              "y": 168,
+              "width": 16,
+              "height": 16
+            },
+            "background": "rgba(0, 0, 0, 0)",
+            "color": "rgb(132, 132, 138)",
+            "border": "rgb(132, 132, 138)"
+          },
+          {
+            "tag": "use",
+            "role": null,
+            "component": null,
+            "slot": null,
+            "text": "",
+            "rect": {
+              "x": 1038,
+              "y": 169,
+              "width": 12,
+              "height": 14
+            },
+            "background": "rgba(0, 0, 0, 0)",
+            "color": "rgb(132, 132, 138)",
+            "border": "rgb(132, 132, 138)"
+          },
+          {
+            "tag": "DIV",
+            "role": null,
+            "component": null,
+            "slot": null,
+            "text": "示例周报.txt",
+            "rect": {
+              "x": 1058,
+              "y": 161,
+              "width": 71.609375,
+              "height": 30
+            },
+            "background": "rgba(0, 0, 0, 0)",
+            "color": "rgb(32, 33, 35)",
+            "border": "rgb(32, 33, 35)"
+          }
+        ]
+      },
+      {
+        "host": {
+          "tag": "DIFFS-CONTAINER",
+          "role": null,
+          "component": null,
+          "slot": null,
+          "text": "",
+          "rect": {
+            "x": 1161,
+            "y": 159,
+            "width": 258,
+            "height": 120
+          },
+          "background": "rgb(252, 252, 252)",
+          "color": "rgb(111, 111, 111)",
+          "border": "rgb(111, 111, 111)"
+        },
+        "descendants": [
+          {
+            "tag": "PRE",
+            "role": null,
+            "component": null,
+            "slot": null,
+            "text": "12345示例周报\n本周工作：完成项目进展整理。下周计划：继续推进项目。",
+            "rect": {
+              "x": 1161,
+              "y": 159,
+              "width": 258,
+              "height": 120
+            },
+            "background": "rgb(255, 255, 255)",
+            "color": "rgb(111, 111, 111)",
+            "border": "rgb(111, 111, 111)"
+          },
+          {
+            "tag": "CODE",
+            "role": null,
+            "component": null,
+            "slot": null,
+            "text": "12345示例周报\n本周工作：完成项目进展整理。下周计划：继续推进项目。",
+            "rect": {
+              "x": 1161,
+              "y": 159,
+              "width": 258,
+              "height": 120
+            },
+            "background": "rgb(255, 255, 255)",
+            "color": "rgb(111, 111, 111)",
+            "border": "rgb(111, 111, 111)"
+          },
+          {
+            "tag": "DIV",
+            "role": null,
+            "component": null,
+            "slot": null,
+            "text": "12345",
+            "rect": {
+              "x": 1161,
+              "y": 159,
+              "width": 46.78125,
+              "height": 120
+            },
+            "background": "rgb(255, 255, 255)",
+            "color": "rgb(111, 111, 111)",
+            "border": "rgb(111, 111, 111)"
+          },
+          {
+            "tag": "DIV",
+            "role": null,
+            "component": null,
+            "slot": null,
+            "text": "1",
+            "rect": {
+              "x": 1161,
+              "y": 159,
+              "width": 46.78125,
+              "height": 24
+            },
+            "background": "rgb(255, 255, 255)",
+            "color": "rgb(128, 128, 128)",
+            "border": "rgb(128, 128, 128)"
+          },
+          {
+            "tag": "SPAN",
+            "role": null,
+            "component": null,
+            "slot": null,
+            "text": "1",
+            "rect": {
+              "x": 1176.59375,
+              "y": 159,
+              "width": 23.390625,
+              "height": 24
+            },
+            "background": "rgba(0, 0, 0, 0)",
+            "color": "rgb(128, 128, 128)",
+            "border": "rgb(128, 128, 128)"
+          },
+          {
+            "tag": "DIV",
+            "role": null,
+            "component": null,
+            "slot": null,
+            "text": "2",
+            "rect": {
+              "x": 1161,
+              "y": 183,
+              "width": 46.78125,
+              "height": 24
+            },
+            "background": "rgb(255, 255, 255)",
+            "color": "rgb(128, 128, 128)",
+            "border": "rgb(128, 128, 128)"
+          },
+          {
+            "tag": "SPAN",
+            "role": null,
+            "component": null,
+            "slot": null,
+            "text": "2",
+            "rect": {
+              "x": 1176.59375,
+              "y": 183,
+              "width": 23.390625,
+              "height": 24
+            },
+            "background": "rgba(0, 0, 0, 0)",
+            "color": "rgb(128, 128, 128)",
+            "border": "rgb(128, 128, 128)"
+          },
+          {
+            "tag": "DIV",
+            "role": null,
+            "component": null,
+            "slot": null,
+            "text": "3",
+            "rect": {
+              "x": 1161,
+              "y": 207,
+              "width": 46.78125,
+              "height": 24
+            },
+            "background": "rgb(255, 255, 255)",
+            "color": "rgb(128, 128, 128)",
+            "border": "rgb(128, 128, 128)"
+          },
+          {
+            "tag": "SPAN",
+            "role": null,
+            "component": null,
+            "slot": null,
+            "text": "3",
+            "rect": {
+              "x": 1176.59375,
+              "y": 207,
+              "width": 23.390625,
+              "height": 24
+            },
+            "background": "rgba(0, 0, 0, 0)",
+            "color": "rgb(128, 128, 128)",
+            "border": "rgb(128, 128, 128)"
+          },
+          {
+            "tag": "DIV",
+            "role": null,
+            "component": null,
+            "slot": null,
+            "text": "4",
+            "rect": {
+              "x": 1161,
+              "y": 231,
+              "width": 46.78125,
+              "height": 24
+            },
+            "background": "rgb(255, 255, 255)",
+            "color": "rgb(128, 128, 128)",
+            "border": "rgb(128, 128, 128)"
+          },
+          {
+            "tag": "SPAN",
+            "role": null,
+            "component": null,
+            "slot": null,
+            "text": "4",
+            "rect": {
+              "x": 1176.59375,
+              "y": 231,
+              "width": 23.390625,
+              "height": 24
+            },
+            "background": "rgba(0, 0, 0, 0)",
+            "color": "rgb(128, 128, 128)",
+            "border": "rgb(128, 128, 128)"
+          },
+          {
+            "tag": "DIV",
+            "role": null,
+            "component": null,
+            "slot": null,
+            "text": "5",
+            "rect": {
+              "x": 1161,
+              "y": 255,
+              "width": 46.78125,
+              "height": 24
+            },
+            "background": "rgb(255, 255, 255)",
+            "color": "rgb(128, 128, 128)",
+            "border": "rgb(128, 128, 128)"
+          },
+          {
+            "tag": "SPAN",
+            "role": null,
+            "component": null,
+            "slot": null,
+            "text": "5",
+            "rect": {
+              "x": 1176.59375,
+              "y": 255,
+              "width": 23.390625,
+              "height": 24
+            },
+            "background": "rgba(0, 0, 0, 0)",
+            "color": "rgb(128, 128, 128)",
+            "border": "rgb(128, 128, 128)"
+          },
+          {
+            "tag": "DIV",
+            "role": null,
+            "component": null,
+            "slot": null,
+            "text": "示例周报\n本周工作：完成项目进展整理。下周计划：继续推进项目。",
+            "rect": {
+              "x": 1207.78125,
+              "y": 159,
+              "width": 211.21875,
+              "height": 120
+            },
+            "background": "rgb(255, 255, 255)",
+            "color": "rgb(111, 111, 111)",
+            "border": "rgb(111, 111, 111)"
+          },
+          {
+            "tag": "DIV",
+            "role": null,
+            "component": null,
+            "slot": null,
+            "text": "示例周报",
+            "rect": {
+              "x": 1207.78125,
+              "y": 159,
+              "width": 211.21875,
+              "height": 24
+            },
+            "background": "rgb(255, 255, 255)",
+            "color": "rgb(0, 0, 0)",
+            "border": "rgb(0, 0, 0)"
+          },
+          {
+            "tag": "SPAN",
+            "role": null,
+            "component": null,
+            "slot": null,
+            "text": "示例周报",
+            "rect": {
+              "x": 1215.578125,
+              "y": 162,
+              "width": 52,
+              "height": 17
+            },
+            "background": "rgba(0, 0, 0, 0)",
+            "color": "rgb(111, 111, 111)",
+            "border": "rgb(111, 111, 111)"
+          },
+          {
+            "tag": "DIV",
+            "role": null,
+            "component": null,
+            "slot": null,
+            "text": "",
+            "rect": {
+              "x": 1207.78125,
+              "y": 183,
+              "width": 211.21875,
+              "height": 24
+            },
+            "background": "rgb(255, 255, 255)",
+            "color": "rgb(0, 0, 0)",
+            "border": "rgb(0, 0, 0)"
+          },
+          {
+            "tag": "DIV",
+            "role": null,
+            "component": null,
+            "slot": null,
+            "text": "本周工作：完成项目进展整理。",
+            "rect": {
+              "x": 1207.78125,
+              "y": 207,
+              "width": 211.21875,
+              "height": 24
+            },
+            "background": "rgb(255, 255, 255)",
+            "color": "rgb(0, 0, 0)",
+            "border": "rgb(0, 0, 0)"
+          },
+          {
+            "tag": "SPAN",
+            "role": null,
+            "component": null,
+            "slot": null,
+            "text": "本周工作：完成项目进展整理。",
+            "rect": {
+              "x": 1215.578125,
+              "y": 210,
+              "width": 182,
+              "height": 17
+            },
+            "background": "rgba(0, 0, 0, 0)",
+            "color": "rgb(111, 111, 111)",
+            "border": "rgb(111, 111, 111)"
+          },
+          {
+            "tag": "DIV",
+            "role": null,
+            "component": null,
+            "slot": null,
+            "text": "下周计划：继续推进项目。",
+            "rect": {
+              "x": 1207.78125,
+              "y": 231,
+              "width": 211.21875,
+              "height": 24
+            },
+            "background": "rgb(255, 255, 255)",
+            "color": "rgb(0, 0, 0)",
+            "border": "rgb(0, 0, 0)"
+          },
+          {
+            "tag": "SPAN",
+            "role": null,
+            "component": null,
+            "slot": null,
+            "text": "下周计划：继续推进项目。",
+            "rect": {
+              "x": 1215.578125,
+              "y": 234,
+              "width": 156,
+              "height": 17
+            },
+            "background": "rgba(0, 0, 0, 0)",
+            "color": "rgb(111, 111, 111)",
+            "border": "rgb(111, 111, 111)"
+          },
+          {
+            "tag": "DIV",
+            "role": null,
+            "component": null,
+            "slot": null,
+            "text": "",
+            "rect": {
+              "x": 1207.78125,
+              "y": 255,
+              "width": 211.21875,
+              "height": 24
+            },
+            "background": "rgb(255, 255, 255)",
+            "color": "rgb(0, 0, 0)",
+            "border": "rgb(0, 0, 0)"
+          }
+        ]
+      }
+    ]
+  },
+  "dark": {
+    "scheme": "dark",
+    "nodes": [
+      {
+        "tag": "DIV",
+        "role": null,
+        "component": "tabs",
+        "slot": null,
+        "text": "Filesproject示例周报.txt94 bytes",
+        "rect": {
+          "x": 1022,
+          "y": 63,
+          "width": 404,
+          "height": 823
+        },
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(250, 250, 250)",
+        "border": "rgb(250, 250, 250)"
+      },
+      {
+        "tag": "DIV",
+        "role": "tablist",
+        "component": null,
+        "slot": "tabs-list",
+        "text": "Files",
+        "rect": {
+          "x": 1034,
+          "y": 75,
+          "width": 330,
+          "height": 36
+        },
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(250, 250, 250)",
+        "border": "rgb(250, 250, 250)"
+      },
+      {
+        "tag": "DIV",
+        "role": null,
+        "component": "tooltip-v2-trigger",
+        "slot": null,
+        "text": "",
+        "rect": {
+          "x": 1101.234375,
+          "y": 81,
+          "width": 24,
+          "height": 24
+        },
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(250, 250, 250)",
+        "border": "rgb(250, 250, 250)"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": "icon-button-v2",
+        "slot": null,
+        "text": "",
+        "rect": {
+          "x": 1101.234375,
+          "y": 81,
+          "width": 24,
+          "height": 24
+        },
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(174, 174, 174)",
+        "border": "rgb(174, 174, 174)"
+      },
+      {
+        "tag": "DIV",
+        "role": null,
+        "component": "tooltip-v2-trigger",
+        "slot": null,
+        "text": "",
+        "rect": {
+          "x": 1136.234375,
+          "y": 75,
+          "width": 36,
+          "height": 36
+        },
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(250, 250, 250)",
+        "border": "rgb(250, 250, 250)"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": "icon-button-v2",
+        "slot": null,
+        "text": "",
+        "rect": {
+          "x": 1136.234375,
+          "y": 75,
+          "width": 36,
+          "height": 36
+        },
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(174, 174, 174)",
+        "border": "rgb(174, 174, 174)"
+      },
+      {
+        "tag": "DIV",
+        "role": null,
+        "component": "tooltip-v2-trigger",
+        "slot": null,
+        "text": "",
+        "rect": {
+          "x": 1368,
+          "y": 75,
+          "width": 36,
+          "height": 36
+        },
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(250, 250, 250)",
+        "border": "rgb(250, 250, 250)"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": "icon-button-v2",
+        "slot": null,
+        "text": "",
+        "rect": {
+          "x": 1368,
+          "y": 75,
+          "width": 36,
+          "height": 36
+        },
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(174, 174, 174)",
+        "border": "rgb(174, 174, 174)"
+      },
+      {
+        "tag": "DIV",
+        "role": null,
+        "component": "session-review-v2",
+        "slot": null,
+        "text": "project示例周报.txt94 bytes",
+        "rect": {
+          "x": 1022,
+          "y": 121,
+          "width": 404,
+          "height": 765
+        },
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(250, 250, 250)",
+        "border": "rgb(250, 250, 250)"
+      },
+      {
+        "tag": "DIV",
+        "role": null,
+        "component": "session-review-v2-sidebar-root",
+        "slot": null,
+        "text": "project",
+        "rect": {
+          "x": 1022,
+          "y": 121,
+          "width": 132,
+          "height": 765
+        },
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(250, 250, 250)",
+        "border": "rgb(250, 250, 250)"
+      },
+      {
+        "tag": "DIV",
+        "role": null,
+        "component": "file-tree-v2",
+        "slot": null,
+        "text": "",
+        "rect": {
+          "x": 1028,
+          "y": 157,
+          "width": 119,
+          "height": 719
+        },
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(250, 250, 250)",
+        "border": "rgb(250, 250, 250)"
+      },
+      {
+        "tag": "DIV",
+        "role": null,
+        "component": "resize-handle",
+        "slot": null,
+        "text": "",
+        "rect": {
+          "x": 1150,
+          "y": 121,
+          "width": 8,
+          "height": 765
+        },
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(250, 250, 250)",
+        "border": "rgb(250, 250, 250)"
+      },
+      {
+        "tag": "DIV",
+        "role": null,
+        "component": null,
+        "slot": "artifact-filename",
+        "text": "示例周报.txt",
+        "rect": {
+          "x": 1161,
+          "y": 133,
+          "width": 258,
+          "height": 18
+        },
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(174, 174, 174)",
+        "border": "rgb(174, 174, 174)"
+      },
+      {
+        "tag": "BDI",
+        "role": null,
+        "component": null,
+        "slot": "artifact-filename-name",
+        "text": "示例周报.txt",
+        "rect": {
+          "x": 1161,
+          "y": 133,
+          "width": 66.09375,
+          "height": 18
+        },
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(174, 174, 174)",
+        "border": "rgb(174, 174, 174)"
+      },
+      {
+        "tag": "DIV",
+        "role": null,
+        "component": "file",
+        "slot": null,
+        "text": "",
+        "rect": {
+          "x": 1161,
+          "y": 159,
+          "width": 258,
+          "height": 120
+        },
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(250, 250, 250)",
+        "border": "rgb(250, 250, 250)"
+      }
+    ],
+    "shadows": [
+      {
+        "host": {
+          "tag": "FILE-TREE-CONTAINER",
+          "role": null,
+          "component": null,
+          "slot": null,
+          "text": "",
+          "rect": {
+            "x": 1028,
+            "y": 157,
+            "width": 119,
+            "height": 719
+          },
+          "background": "rgb(36, 36, 36)",
+          "color": "rgb(174, 174, 174)",
+          "border": "rgb(174, 174, 174)"
+        },
+        "descendants": [
+          {
+            "tag": "DIV",
+            "role": null,
+            "component": null,
+            "slot": null,
+            "text": "示例周报.txt",
+            "rect": {
+              "x": 1028,
+              "y": 157,
+              "width": 119,
+              "height": 719
+            },
+            "background": "rgba(0, 0, 0, 0)",
+            "color": "rgb(174, 174, 174)",
+            "border": "rgb(174, 174, 174)"
+          },
+          {
+            "tag": "DIV",
+            "role": "tree",
+            "component": null,
+            "slot": null,
+            "text": "示例周报.txt",
+            "rect": {
+              "x": 1028,
+              "y": 157,
+              "width": 119,
+              "height": 719
+            },
+            "background": "rgba(0, 0, 0, 0)",
+            "color": "rgb(174, 174, 174)",
+            "border": "rgb(174, 174, 174)"
+          },
+          {
+            "tag": "DIV",
+            "role": null,
+            "component": null,
+            "slot": null,
+            "text": "示例周报.txt",
+            "rect": {
+              "x": 1028,
+              "y": 161,
+              "width": 119,
+              "height": 715
+            },
+            "background": "rgba(0, 0, 0, 0)",
+            "color": "rgb(174, 174, 174)",
+            "border": "rgb(174, 174, 174)"
+          },
+          {
+            "tag": "DIV",
+            "role": null,
+            "component": null,
+            "slot": null,
+            "text": "示例周报.txt",
+            "rect": {
+              "x": 1032,
+              "y": 161,
+              "width": 105.609375,
+              "height": 707
+            },
+            "background": "rgb(36, 36, 36)",
+            "color": "rgb(174, 174, 174)",
+            "border": "rgb(174, 174, 174)"
+          },
+          {
+            "tag": "DIV",
+            "role": null,
+            "component": null,
+            "slot": null,
+            "text": "示例周报.txt",
+            "rect": {
+              "x": 1032,
+              "y": 161,
+              "width": 105.609375,
+              "height": 30
+            },
+            "background": "rgba(0, 0, 0, 0)",
+            "color": "rgb(174, 174, 174)",
+            "border": "rgb(174, 174, 174)"
+          },
+          {
+            "tag": "BUTTON",
+            "role": "treeitem",
+            "component": null,
+            "slot": null,
+            "text": "示例周报.txt",
+            "rect": {
+              "x": 1032,
+              "y": 161,
+              "width": 105.609375,
+              "height": 30
+            },
+            "background": "rgb(46, 46, 46)",
+            "color": "rgb(250, 250, 250)",
+            "border": "rgb(250, 250, 250)"
+          },
+          {
+            "tag": "DIV",
+            "role": null,
+            "component": null,
+            "slot": null,
+            "text": "",
+            "rect": {
+              "x": 1036,
+              "y": 168,
+              "width": 16,
+              "height": 16
+            },
+            "background": "rgba(0, 0, 0, 0)",
+            "color": "rgb(250, 250, 250)",
+            "border": "rgb(250, 250, 250)"
+          },
+          {
+            "tag": "svg",
+            "role": null,
+            "component": null,
+            "slot": null,
+            "text": "",
+            "rect": {
+              "x": 1036,
+              "y": 168,
+              "width": 16,
+              "height": 16
+            },
+            "background": "rgba(0, 0, 0, 0)",
+            "color": "rgb(173, 173, 177)",
+            "border": "rgb(173, 173, 177)"
+          },
+          {
+            "tag": "use",
+            "role": null,
+            "component": null,
+            "slot": null,
+            "text": "",
+            "rect": {
+              "x": 1038,
+              "y": 169,
+              "width": 12,
+              "height": 14
+            },
+            "background": "rgba(0, 0, 0, 0)",
+            "color": "rgb(173, 173, 177)",
+            "border": "rgb(173, 173, 177)"
+          },
+          {
+            "tag": "DIV",
+            "role": null,
+            "component": null,
+            "slot": null,
+            "text": "示例周报.txt",
+            "rect": {
+              "x": 1058,
+              "y": 161,
+              "width": 71.609375,
+              "height": 30
+            },
+            "background": "rgba(0, 0, 0, 0)",
+            "color": "rgb(250, 250, 250)",
+            "border": "rgb(250, 250, 250)"
+          }
+        ]
+      },
+      {
+        "host": {
+          "tag": "DIFFS-CONTAINER",
+          "role": null,
+          "component": null,
+          "slot": null,
+          "text": "",
+          "rect": {
+            "x": 1161,
+            "y": 159,
+            "width": 258,
+            "height": 120
+          },
+          "background": "rgb(21, 21, 21)",
+          "color": "rgb(160, 160, 160)",
+          "border": "rgb(160, 160, 160)"
+        },
+        "descendants": [
+          {
+            "tag": "PRE",
+            "role": null,
+            "component": null,
+            "slot": null,
+            "text": "12345示例周报\n本周工作：完成项目进展整理。下周计划：继续推进项目。",
+            "rect": {
+              "x": 1161,
+              "y": 159,
+              "width": 258,
+              "height": 120
+            },
+            "background": "rgb(22, 22, 22)",
+            "color": "rgb(160, 160, 160)",
+            "border": "rgb(160, 160, 160)"
+          },
+          {
+            "tag": "CODE",
+            "role": null,
+            "component": null,
+            "slot": null,
+            "text": "12345示例周报\n本周工作：完成项目进展整理。下周计划：继续推进项目。",
+            "rect": {
+              "x": 1161,
+              "y": 159,
+              "width": 258,
+              "height": 120
+            },
+            "background": "rgb(22, 22, 22)",
+            "color": "rgb(160, 160, 160)",
+            "border": "rgb(160, 160, 160)"
+          },
+          {
+            "tag": "DIV",
+            "role": null,
+            "component": null,
+            "slot": null,
+            "text": "12345",
+            "rect": {
+              "x": 1161,
+              "y": 159,
+              "width": 46.78125,
+              "height": 120
+            },
+            "background": "rgb(22, 22, 22)",
+            "color": "rgb(160, 160, 160)",
+            "border": "rgb(160, 160, 160)"
+          },
+          {
+            "tag": "DIV",
+            "role": null,
+            "component": null,
+            "slot": null,
+            "text": "1",
+            "rect": {
+              "x": 1161,
+              "y": 159,
+              "width": 46.78125,
+              "height": 24
+            },
+            "background": "rgb(22, 22, 22)",
+            "color": "rgb(128, 128, 128)",
+            "border": "rgb(128, 128, 128)"
+          },
+          {
+            "tag": "SPAN",
+            "role": null,
+            "component": null,
+            "slot": null,
+            "text": "1",
+            "rect": {
+              "x": 1176.59375,
+              "y": 159,
+              "width": 23.390625,
+              "height": 24
+            },
+            "background": "rgba(0, 0, 0, 0)",
+            "color": "rgb(128, 128, 128)",
+            "border": "rgb(128, 128, 128)"
+          },
+          {
+            "tag": "DIV",
+            "role": null,
+            "component": null,
+            "slot": null,
+            "text": "2",
+            "rect": {
+              "x": 1161,
+              "y": 183,
+              "width": 46.78125,
+              "height": 24
+            },
+            "background": "rgb(22, 22, 22)",
+            "color": "rgb(128, 128, 128)",
+            "border": "rgb(128, 128, 128)"
+          },
+          {
+            "tag": "SPAN",
+            "role": null,
+            "component": null,
+            "slot": null,
+            "text": "2",
+            "rect": {
+              "x": 1176.59375,
+              "y": 183,
+              "width": 23.390625,
+              "height": 24
+            },
+            "background": "rgba(0, 0, 0, 0)",
+            "color": "rgb(128, 128, 128)",
+            "border": "rgb(128, 128, 128)"
+          },
+          {
+            "tag": "DIV",
+            "role": null,
+            "component": null,
+            "slot": null,
+            "text": "3",
+            "rect": {
+              "x": 1161,
+              "y": 207,
+              "width": 46.78125,
+              "height": 24
+            },
+            "background": "rgb(22, 22, 22)",
+            "color": "rgb(128, 128, 128)",
+            "border": "rgb(128, 128, 128)"
+          },
+          {
+            "tag": "SPAN",
+            "role": null,
+            "component": null,
+            "slot": null,
+            "text": "3",
+            "rect": {
+              "x": 1176.59375,
+              "y": 207,
+              "width": 23.390625,
+              "height": 24
+            },
+            "background": "rgba(0, 0, 0, 0)",
+            "color": "rgb(128, 128, 128)",
+            "border": "rgb(128, 128, 128)"
+          },
+          {
+            "tag": "DIV",
+            "role": null,
+            "component": null,
+            "slot": null,
+            "text": "4",
+            "rect": {
+              "x": 1161,
+              "y": 231,
+              "width": 46.78125,
+              "height": 24
+            },
+            "background": "rgb(22, 22, 22)",
+            "color": "rgb(128, 128, 128)",
+            "border": "rgb(128, 128, 128)"
+          },
+          {
+            "tag": "SPAN",
+            "role": null,
+            "component": null,
+            "slot": null,
+            "text": "4",
+            "rect": {
+              "x": 1176.59375,
+              "y": 231,
+              "width": 23.390625,
+              "height": 24
+            },
+            "background": "rgba(0, 0, 0, 0)",
+            "color": "rgb(128, 128, 128)",
+            "border": "rgb(128, 128, 128)"
+          },
+          {
+            "tag": "DIV",
+            "role": null,
+            "component": null,
+            "slot": null,
+            "text": "5",
+            "rect": {
+              "x": 1161,
+              "y": 255,
+              "width": 46.78125,
+              "height": 24
+            },
+            "background": "rgb(22, 22, 22)",
+            "color": "rgb(128, 128, 128)",
+            "border": "rgb(128, 128, 128)"
+          },
+          {
+            "tag": "SPAN",
+            "role": null,
+            "component": null,
+            "slot": null,
+            "text": "5",
+            "rect": {
+              "x": 1176.59375,
+              "y": 255,
+              "width": 23.390625,
+              "height": 24
+            },
+            "background": "rgba(0, 0, 0, 0)",
+            "color": "rgb(128, 128, 128)",
+            "border": "rgb(128, 128, 128)"
+          },
+          {
+            "tag": "DIV",
+            "role": null,
+            "component": null,
+            "slot": null,
+            "text": "示例周报\n本周工作：完成项目进展整理。下周计划：继续推进项目。",
+            "rect": {
+              "x": 1207.78125,
+              "y": 159,
+              "width": 211.21875,
+              "height": 120
+            },
+            "background": "rgb(22, 22, 22)",
+            "color": "rgb(160, 160, 160)",
+            "border": "rgb(160, 160, 160)"
+          },
+          {
+            "tag": "DIV",
+            "role": null,
+            "component": null,
+            "slot": null,
+            "text": "示例周报",
+            "rect": {
+              "x": 1207.78125,
+              "y": 159,
+              "width": 211.21875,
+              "height": 24
+            },
+            "background": "rgb(22, 22, 22)",
+            "color": "rgb(255, 255, 255)",
+            "border": "rgb(255, 255, 255)"
+          },
+          {
+            "tag": "SPAN",
+            "role": null,
+            "component": null,
+            "slot": null,
+            "text": "示例周报",
+            "rect": {
+              "x": 1215.578125,
+              "y": 162,
+              "width": 52,
+              "height": 17
+            },
+            "background": "rgba(0, 0, 0, 0)",
+            "color": "rgb(160, 160, 160)",
+            "border": "rgb(160, 160, 160)"
+          },
+          {
+            "tag": "DIV",
+            "role": null,
+            "component": null,
+            "slot": null,
+            "text": "",
+            "rect": {
+              "x": 1207.78125,
+              "y": 183,
+              "width": 211.21875,
+              "height": 24
+            },
+            "background": "rgb(22, 22, 22)",
+            "color": "rgb(255, 255, 255)",
+            "border": "rgb(255, 255, 255)"
+          },
+          {
+            "tag": "DIV",
+            "role": null,
+            "component": null,
+            "slot": null,
+            "text": "本周工作：完成项目进展整理。",
+            "rect": {
+              "x": 1207.78125,
+              "y": 207,
+              "width": 211.21875,
+              "height": 24
+            },
+            "background": "rgb(22, 22, 22)",
+            "color": "rgb(255, 255, 255)",
+            "border": "rgb(255, 255, 255)"
+          },
+          {
+            "tag": "SPAN",
+            "role": null,
+            "component": null,
+            "slot": null,
+            "text": "本周工作：完成项目进展整理。",
+            "rect": {
+              "x": 1215.578125,
+              "y": 210,
+              "width": 182,
+              "height": 17
+            },
+            "background": "rgba(0, 0, 0, 0)",
+            "color": "rgb(160, 160, 160)",
+            "border": "rgb(160, 160, 160)"
+          },
+          {
+            "tag": "DIV",
+            "role": null,
+            "component": null,
+            "slot": null,
+            "text": "下周计划：继续推进项目。",
+            "rect": {
+              "x": 1207.78125,
+              "y": 231,
+              "width": 211.21875,
+              "height": 24
+            },
+            "background": "rgb(22, 22, 22)",
+            "color": "rgb(255, 255, 255)",
+            "border": "rgb(255, 255, 255)"
+          },
+          {
+            "tag": "SPAN",
+            "role": null,
+            "component": null,
+            "slot": null,
+            "text": "下周计划：继续推进项目。",
+            "rect": {
+              "x": 1215.578125,
+              "y": 234,
+              "width": 156,
+              "height": 17
+            },
+            "background": "rgba(0, 0, 0, 0)",
+            "color": "rgb(160, 160, 160)",
+            "border": "rgb(160, 160, 160)"
+          },
+          {
+            "tag": "DIV",
+            "role": null,
+            "component": null,
+            "slot": null,
+            "text": "",
+            "rect": {
+              "x": 1207.78125,
+              "y": 255,
+              "width": 211.21875,
+              "height": 24
+            },
+            "background": "rgb(22, 22, 22)",
+            "color": "rgb(255, 255, 255)",
+            "border": "rgb(255, 255, 255)"
+          }
+        ]
+      }
+    ]
+  }
+}

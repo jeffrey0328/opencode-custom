@@ -1,6 +1,7 @@
 import { createMemo, createSignal, Match, onCleanup, Show, Switch, untrack, type JSX } from "solid-js"
 import { Loader } from "@opencode/ui/loader"
 import { Dynamic } from "solid-js/web"
+import { createResizeObserver } from "@solid-primitives/resize-observer"
 import type { FileDiffInfo } from "@opencode/client/promise"
 import {
   SESSION_REVIEW_V2_SIDEBAR_WIDTH_MAX,
@@ -31,6 +32,7 @@ import {
   type SessionScreen,
 } from "@opencode/plugin/gui"
 import { FileTree, OpenInApp } from "@opencode/plugin/gui/file"
+import { builtinContext } from "@opencode/plugin/gui/builtin"
 import type Review from "./index"
 import {
   applyFileListKeyDown,
@@ -66,6 +68,7 @@ type ReviewPanelState = {
 }
 
 type ReviewPanelProps = {
+  compact?: boolean
   session: MountedSession
   /** The session screen, whose workspace the panel reads files from. */
   screen: SessionScreen
@@ -106,13 +109,16 @@ export default function ReviewPanelContent(props: {
   onExpandModeChange: (mode: SessionReviewExpandMode) => void
 }) {
   const panel = usePanel()
+  const ctx = usePlugin<typeof Review>()
+  const compact = () => !!builtinContext(ctx).conversationSidebar?.()
 
   return (
     <ReviewPanel
       session={props.session}
       screen={props.review.screen}
       title={<ReviewTitle review={props.review} />}
-      empty={<ReviewPanelEmpty review={props.review} />}
+      empty={<ReviewPanelEmpty review={props.review} compact={compact()} />}
+      compact={compact()}
       diffs={props.review.renderable()}
       kinds={props.review.kinds()}
       folderLabels={props.review.folderLabels()}
@@ -145,6 +151,10 @@ export default function ReviewPanelContent(props: {
 
 function ReviewPanel(props: ReviewPanelProps) {
   const ctx = usePlugin<typeof Review>()
+  const [surface, setSurface] = createSignal<HTMLDivElement>()
+  const [width, setWidth] = createSignal(0)
+  createResizeObserver(surface, (rect) => setWidth(rect.width))
+  const diffStyle = () => (props.compact && width() < 800 ? "unified" : props.diffStyle)
 
   const openIn = () => {
     const live = ctx.use(OpenInApp)()
@@ -164,7 +174,20 @@ function ReviewPanel(props: ReviewPanelProps) {
 
   // A folder row opens in the change tree; searches and the preview list files only.
   const filteredFiles = createMemo(() => {
-    const files = diffs().map((diff) => diff.file)
+    const all = diffs().map((diff) => diff.file)
+    const folders = new Set(all.filter(isReviewFolder))
+
+    const files = props.compact
+      ? all.filter((file) => {
+          const parts = file.split("/").filter(Boolean)
+
+          return parts.slice(0, -1).every((_, index) => {
+            const parent = `${parts.slice(0, index + 1).join("/")}/`
+
+            return !folders.has(parent) || props.screen.file.tree.state(parent.slice(0, -1))?.expanded === true
+          })
+        })
+      : all
 
     if (!searching()) return files
 
@@ -314,78 +337,100 @@ function ReviewPanel(props: ReviewPanelProps) {
   }
 
   return (
-    <SessionReviewV2
-      title={props.title}
-      stats={<DiffChanges changes={diffs()} />}
-      empty={props.empty}
-      sidebarOpen={props.state.sidebar.opened()}
-      sidebarSide={props.state.sidebar.side()}
-      onSidebarSideChange={props.state.sidebar.move}
-      sidebarToggle={
-        <SessionReviewV2SidebarToggle opened={props.state.sidebar.opened()} onToggle={props.state.sidebar.toggle} />
-      }
-      toolbarAction={openInButton()}
-      sidebar={
-        // Always mounted: the sidebar header hosts the changes-mode dropdown,
-        // which must stay reachable when the current mode has zero diffs.
-        <ReviewPanelSidebar
-          screen={props.screen}
-          session={props.session}
+    <div ref={setSurface} data-review-workspace={props.compact ? "" : undefined} class="h-full min-h-0">
+      <Show
+        when={!props.compact || diffs().length > 0}
+        fallback={
+          <div class="h-full flex flex-col">
+            <Show when={props.status !== "no-vcs"}>
+              <div class="px-3 pt-3">{props.title}</div>
+            </Show>
+            <div class="min-h-0 flex-1">{props.empty}</div>
+          </div>
+        }
+      >
+        <SessionReviewV2
+          compact={props.compact}
           title={props.title}
-          state={props.state}
-          status={props.status}
+          stats={<DiffChanges changes={diffs()} />}
+          empty={props.empty}
+          sidebarOpen={props.compact || props.state.sidebar.opened()}
+          sidebarSide={props.compact ? "start" : props.state.sidebar.side()}
+          onSidebarSideChange={props.compact ? undefined : props.state.sidebar.move}
+          sidebarToggle={
+            <Show when={!props.compact}>
+              <SessionReviewV2SidebarToggle
+                opened={props.state.sidebar.opened()}
+                onToggle={props.state.sidebar.toggle}
+              />
+            </Show>
+          }
+          toolbarAction={openInButton()}
+          sidebar={
+            // Always mounted: the sidebar header hosts the changes-mode dropdown,
+            // which must stay reachable when the current mode has zero diffs.
+            <ReviewPanelSidebar
+              screen={props.screen}
+              compact={props.compact}
+              session={props.session}
+              title={props.title}
+              state={props.state}
+              status={props.status}
+              onSelectFile={props.onSelectFile}
+              diffs={diffs()}
+              filteredFiles={filteredFiles()}
+              searching={searching()}
+              kinds={treeKinds()}
+              folderLabels={props.folderLabels}
+              activeDiff={activeDiff()}
+              // Without diffs, the preview has no header while the tree is open.
+              actions={diffs().length === 0 ? openInButton() : undefined}
+            />
+          }
+          activeFile={activeDiff()}
+          files={navigationFiles()}
           onSelectFile={props.onSelectFile}
-          diffs={diffs()}
-          filteredFiles={filteredFiles()}
-          searching={searching()}
-          kinds={treeKinds()}
-          folderLabels={props.folderLabels}
-          activeDiff={activeDiff()}
-          // Without diffs, the preview has no header while the tree is open.
-          actions={diffs().length === 0 ? openInButton() : undefined}
-        />
-      }
-      activeFile={activeDiff()}
-      files={navigationFiles()}
-      onSelectFile={props.onSelectFile}
-      diffStyle={props.diffStyle}
-      onDiffStyleChange={props.onDiffStyleChange}
-      expandMode={props.state.expandMode()}
-      onExpandModeChange={props.state.setExpandMode}
-      hasDiffs={diffs().length > 0}
-      preview={
-        // Key on the file path, not the diff object identity, so refreshed diff data
-        // updates the mounted preview instead of remounting the whole viewer.
-        <Show when={activeDiff()} keyed>
-          {(file) => (
-            <Show when={activeItem()}>
-              {(diff) => (
-                <SessionReviewFilePreviewV2
-                  file={file}
-                  diff={diff()}
-                  placeholder={placeholder()}
-                  diffStyle={props.diffStyle}
-                  expandMode={props.state.expandMode()}
-                  readFile={props.readFile}
-                  onLineComment={props.onLineComment}
-                  onLineCommentUpdate={props.onLineCommentUpdate}
-                  onLineCommentDelete={props.onLineCommentDelete}
-                  lineCommentActions={props.lineCommentActions}
-                  lineCommentSend={props.lineCommentSend}
-                  comments={props.comments}
-                  focusedComment={props.focusedComment}
-                  onFocusedCommentChange={props.onFocusedCommentChange}
-                />
+          diffStyle={diffStyle()}
+          onDiffStyleChange={props.compact && width() < 800 ? undefined : props.onDiffStyleChange}
+          expandMode={props.state.expandMode()}
+          onExpandModeChange={props.state.setExpandMode}
+          hasDiffs={diffs().length > 0}
+          preview={
+            // Key on the file path, not the diff object identity, so refreshed diff data
+            // updates the mounted preview instead of remounting the whole viewer.
+            <Show when={activeDiff()} keyed>
+              {(file) => (
+                <Show when={activeItem()}>
+                  {(diff) => (
+                    <SessionReviewFilePreviewV2
+                      file={file}
+                      diff={diff()}
+                      placeholder={placeholder()}
+                      diffStyle={diffStyle()}
+                      expandMode={props.state.expandMode()}
+                      readFile={props.readFile}
+                      onLineComment={props.onLineComment}
+                      onLineCommentUpdate={props.onLineCommentUpdate}
+                      onLineCommentDelete={props.onLineCommentDelete}
+                      lineCommentActions={props.lineCommentActions}
+                      lineCommentSend={props.lineCommentSend}
+                      comments={props.comments}
+                      focusedComment={props.focusedComment}
+                      onFocusedCommentChange={props.onFocusedCommentChange}
+                    />
+                  )}
+                </Show>
               )}
             </Show>
-          )}
-        </Show>
-      }
-    />
+          }
+        />
+      </Show>
+    </div>
   )
 }
 
 function ReviewPanelSidebar(props: {
+  compact?: boolean
   screen: SessionScreen
   session: MountedSession
   title?: JSX.Element
@@ -433,17 +478,17 @@ function ReviewPanelSidebar(props: {
 
   return (
     <SessionReviewV2Sidebar
-      open={props.state.sidebar.opened()}
-      transition={props.state.sidebar.transition()}
-      side={props.state.sidebar.side()}
+      open={props.compact || props.state.sidebar.opened()}
+      transition={props.compact ? false : props.state.sidebar.transition()}
+      side={props.compact ? "start" : props.state.sidebar.side()}
       title={props.title}
-      stats={<DiffChanges changes={props.diffs} />}
+      stats={props.compact ? undefined : <DiffChanges changes={props.diffs} />}
       actions={props.actions}
       filter={props.state.filter()}
       onFilterChange={props.state.setFilter}
       onFilterKeyDown={onFilterKeyDown}
-      width={props.state.sidebar.width()}
-      onWidthChange={props.state.sidebar.resize}
+      width={props.compact ? undefined : props.state.sidebar.width()}
+      onWidthChange={props.compact ? undefined : props.state.sidebar.resize}
       minWidth={SESSION_REVIEW_V2_SIDEBAR_WIDTH_MIN}
       maxWidth={SESSION_REVIEW_V2_SIDEBAR_WIDTH_MAX}
     >
@@ -461,14 +506,18 @@ function ReviewPanelSidebar(props: {
           <div class="px-2 py-2 text-12-regular text-text-weak">{ctx.t("load.failed")}</div>
         </Match>
         <Match when={!props.diffs.length}>
-          <div role="status" class="px-2 py-2 text-12-regular text-text-weak">{ctx.t("sidebar.noChanges")}</div>
+          <div role="status" class="px-2 py-2 text-12-regular text-text-weak">
+            {ctx.t("sidebar.noChanges")}
+          </div>
         </Match>
         <Match when={!views()}>
-          <div role="status" class="px-2 py-2 text-12-regular text-text-weak">{ctx.t("sidebar.unavailable")}</div>
+          <div role="status" class="px-2 py-2 text-12-regular text-text-weak">
+            {ctx.t("sidebar.unavailable")}
+          </div>
         </Match>
         <Match when={true}>
           <Show
-            when={props.searching}
+            when={props.searching || props.compact}
             fallback={
               <Show when={views()}>
                 {(views) => (
@@ -502,6 +551,16 @@ function ReviewPanelSidebar(props: {
                     highlighted={highlightedPath()}
                     onFileClick={(path: string) => {
                       setExplicitHighlight(path)
+
+                      if (props.compact && isReviewFolder(path)) {
+                        const folder = path.replace(/\/+$/, "")
+
+                        if (props.screen.file.tree.state(folder)?.expanded) props.screen.file.tree.collapse(folder)
+                        else props.screen.file.tree.expand(folder)
+
+                        return
+                      }
+
                       props.onSelectFile(path)
                     }}
                   />

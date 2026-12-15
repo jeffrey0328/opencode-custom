@@ -677,9 +677,27 @@
 }
 
 /* The tree is a flat column, not an inner card: no rounded sheet, and the project name directly above its rows. */
+:root body #review-panel [data-file-browser] [data-slot="session-review-v2-body"] {
+  padding: 0;
+  gap: 0;
+  background: light-dark(#fff, var(--v2-background-bg-base));
+  border-end-start-radius: 18px;
+  border-end-end-radius: 18px;
+}
+
 :root body #review-panel [data-file-browser] [data-slot="session-review-v2-sidebar"]:has([data-slot="session-review-v2-sidebar-tree"]) {
-  background: #f7f7f8;
+  background: light-dark(#f7f7f8, var(--v2-background-bg-layer-01));
   border-radius: 0;
+  border-inline-end: 1px solid var(--v2-border-border-base);
+}
+
+:root body #review-panel [data-file-browser] [data-sidebar-side="end"] [data-slot="session-review-v2-sidebar"]:has([data-slot="session-review-v2-sidebar-tree"]) {
+  border-inline-end: 0;
+  border-inline-start: 1px solid var(--v2-border-border-base);
+}
+
+:root body #review-panel [data-file-browser] [data-sidebar-side] [data-slot="session-review-v2-sidebar"][data-presence="closing"]:has([data-slot="session-review-v2-sidebar-tree"]) {
+  border-inline-width: 0;
 }
 
 :root body #review-panel [data-file-browser] [data-slot="session-review-v2-sidebar-header"] {
@@ -690,7 +708,7 @@
 
 :root body #review-panel [data-file-browser] [data-slot="session-review-v2-sidebar-title"] {
   margin: 0;
-  color: #202123;
+  color: light-dark(#202123, var(--v2-text-text-base));
   font-size: 12px;
   font-weight: 600;
   line-height: 18px;
@@ -705,7 +723,7 @@
   padding: 0 0 8px;
   border-block-end: 0;
   background: transparent;
-  color: #686a70;
+  color: light-dark(#686a70, var(--v2-text-text-muted));
   font-size: 12px;
   font-weight: 400;
   line-height: 18px;
@@ -713,7 +731,7 @@
 
 :root body #review-panel [data-slot="artifact-view"]:not([data-artifact-kind="image"]):not([data-artifact-kind="svg"]):not([data-artifact-kind="video"]):not([data-artifact-kind="audio"]) [data-slot="artifact-filename"] {
   gap: 0;
-  color: #686a70;
+  color: light-dark(#686a70, var(--v2-text-text-muted));
   font-size: 12px;
   font-weight: 400;
   line-height: 18px;
@@ -726,6 +744,10 @@
 
 :root body #review-panel [data-file-browser] [data-slot="artifact-view"] {
   background: transparent;
+}
+
+:root body #review-panel [data-file-browser] [data-slot="artifact-view"]:not([data-artifact-kind="image"]):not([data-artifact-kind="svg"]):not([data-artifact-kind="video"]):not([data-artifact-kind="audio"]) {
+  --opencode-diffs-bg: light-dark(#fff, var(--v2-background-bg-base));
 }
 
 :root body #review-panel [data-file-browser] [data-component="document-surface"] {
@@ -744,16 +766,6 @@
 
 :root body #review-panel [data-file-browser] [data-slot="artifact-view"][data-artifact-kind="markdown"] [data-slot="artifact-document-stage"] {
   padding-block-start: 0;
-}
-
-:root body #review-panel [data-file-browser] [data-slot="session-review-v2-sidebar-toggle"] {
-  inset-inline-start: auto;
-  inset-inline-end: 8px;
-}
-
-/* The files page's toggle sits on the panel, not in a fill of its own. */
-:root body #review-panel [data-file-browser] [data-slot="session-review-v2-sidebar-toggle"] [data-component="icon-button-v2"][aria-expanded="true"] {
-  background-color: transparent;
 }
 
 :root body #review-panel [data-slot="session-review-v2-preview"],

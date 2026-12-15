@@ -8,7 +8,7 @@ import { mediaKindFromPath } from "../../pierre/media"
 import { previewSelectedLines } from "../../pierre/selection-bridge"
 import type { FileDiffInfo } from "@opencode/client/promise"
 import type { PresentationFileContent, PresentationFileDiff } from "../../file-presentation"
-import { children, createMemo, Show, type JSX } from "solid-js"
+import { children, createMemo, Show, useContext, type JSX } from "solid-js"
 import { Dynamic } from "solid-js/web"
 import { normalize, text, type ViewDiff } from "../../components/session-diff"
 import type {
@@ -20,7 +20,7 @@ import type {
   SessionReviewFocus,
   SessionReviewLineComment,
 } from "../../components/session-review"
-import type { SessionReviewExpandMode } from "./session-review-v2"
+import { SessionReviewV2HeaderContext, type SessionReviewExpandMode } from "./session-review-v2"
 import { createLineCommentControllerV2, type LineCommentSendAction } from "./line-comment-annotations-v2"
 import { createReviewFocusDriver } from "../../components/review-focus-driver"
 import { shouldVirtualizeReviewDiff } from "./session-review-file-preview-v2-virtualize"
@@ -107,6 +107,7 @@ function ReviewCommentMenu(props: {
 export function SessionReviewFilePreviewV2(props: SessionReviewFilePreviewV2Props) {
   const i18n = useI18n()
   const fileComponent = useFileComponent()
+  const header = useContext(SessionReviewV2HeaderContext)
   let scrollRef: HTMLDivElement | undefined
 
   const view = createMemo(() => ({
@@ -222,20 +223,25 @@ export function SessionReviewFilePreviewV2(props: SessionReviewFilePreviewV2Prop
 
   return (
     <>
-      <div data-slot="session-review-v2-file-header">
-        <div data-slot="session-review-v2-file-title">
-          <div data-slot="session-review-v2-file-status" data-type={statusType(view().status)}>
-            {statusLabel(view().status)}
-          </div>
-          <FileIcon node={{ path: props.file, type: "file" }} />
+      <div data-slot="session-review-v2-file-header" data-compact={header ? "" : undefined}>
+        <div data-slot="session-review-v2-file-title" title={header ? props.file : undefined}>
+          <Show when={!header}>
+            <div data-slot="session-review-v2-file-status" data-type={statusType(view().status)}>
+              {statusLabel(view().status)}
+            </div>
+            <FileIcon node={{ path: props.file, type: "file" }} />
+          </Show>
           <span data-slot="session-review-v2-file-name">{getFilename(props.file)}</span>
-          <Show when={props.file.includes("/")}>
+          <Show when={!header && props.file.includes("/")}>
             <span data-slot="session-review-v2-file-path">{getDirectory(props.file)}</span>
           </Show>
         </div>
         <div data-slot="session-review-v2-file-diff">
           <DiffChanges changes={view()} />
         </div>
+        <Show when={header}>
+          {(value) => <div data-slot="session-review-v2-compact-actions">{value().actions()}</div>}
+        </Show>
       </div>
       <div
         ref={(el) => {

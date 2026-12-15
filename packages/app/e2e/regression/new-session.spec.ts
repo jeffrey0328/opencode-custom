@@ -103,7 +103,6 @@ test("desktop draft keeps its workspace through the first message", async ({ pag
   await toggleReview(page)
   const panel = page.locator("#review-panel")
   await expect(panel).toBeVisible()
-  const toolbar = page.getByRole("navigation", { name: "Workspace tools" })
   const strip = page.locator('[data-pane-strip="side"]')
   const chooser = panel.locator(".workspace-chooser")
   const tools = ["Files", "Browser", "Terminal", "Review"]
@@ -114,10 +113,10 @@ test("desktop draft keeps its workspace through the first message", async ({ pag
   for (const tool of tools) await expect(chooser.getByRole("button", { name: tool, exact: true })).toBeVisible()
 
   await chooser.getByRole("button", { name: "Review", exact: true }).click()
-  const switcher = toolbar.getByRole("button", { name: "Switch workspace tool", exact: true })
-  await expect(switcher).toContainText("Review")
   await expect(strip.getByRole("tab")).toHaveText(["Review"])
-  await toolbar.getByRole("button", { name: "Open in independent tab", exact: true }).click()
+  await expect(panel.getByRole("navigation", { name: "Workspace tools" })).toHaveCount(0)
+  await strip.getByRole("tab", { name: "Review", exact: true }).click({ button: "right" })
+  await page.getByRole("menuitem", { name: "Open in independent tab", exact: true }).click()
   await expect(page.getByRole("button", { name: "Back to conversation", exact: true })).toBeVisible()
   await expect(editor(page)).toBeHidden()
   await page.getByRole("button", { name: "Back to conversation", exact: true }).click()
@@ -133,7 +132,7 @@ test("desktop draft keeps its workspace through the first message", async ({ pag
     "Keep this draft while inspecting the workspace",
   )
   await expect(panel).toBeVisible()
-  await expect(switcher).toContainText("Review")
+  await expect(panel.getByRole("navigation", { name: "Workspace tools" })).toHaveCount(0)
   await expect(strip.getByRole("tab")).toHaveText(["Review"])
   await strip.getByRole("button", { name: "Close tab", exact: true }).click()
   await expect(strip.getByRole("tab")).toHaveCount(0)

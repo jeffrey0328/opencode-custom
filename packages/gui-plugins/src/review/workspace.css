@@ -1,0 +1,76 @@
+:root body #review-panel [data-review-workspace] [data-slot="session-review-v2-body"] {
+  padding: 0;
+  gap: 0;
+  background: light-dark(#fff, var(--v2-background-bg-base));
+}
+
+:root
+  body
+  #review-panel
+  [data-review-workspace]
+  [data-component="session-review-v2-sidebar-root"]:has([data-slot="session-review-v2-sidebar-tree"]) {
+  width: clamp(128px, 30%, 240px);
+  flex: 0 0 clamp(128px, 30%, 240px);
+  min-width: 0;
+}
+
+:root body #review-panel [data-review-workspace] [data-slot="session-review-v2-sidebar"][data-presence] {
+  width: 100%;
+  padding: 10px 6px;
+  border-radius: 0;
+  border-inline-end: 1px solid var(--v2-border-border-base);
+  background: light-dark(#f7f7f8, var(--v2-background-bg-layer-01));
+}
+
+:root body #review-panel [data-review-workspace] [data-slot="session-review-v2-preview"] {
+  padding: 0;
+  background: light-dark(#fff, var(--v2-background-bg-base));
+}
+
+:root body #review-panel [data-review-workspace] [data-slot="file-tree-v2-label"] {
+  min-width: 0;
+  flex-shrink: 1;
+  overflow: hidden;
+  margin-inline-end: 0;
+}
+
+:root body #review-panel [data-review-workspace] [data-slot="file-tree-v2-row"] {
+  min-width: 0;
+  height: 100%;
+}
+
+:root body #review-panel [data-review-workspace] [data-compact-duplicate] [data-slot="file-tree-v2-label"] {
+  flex-direction: column;
+  align-items: stretch;
+  line-height: 16px;
+}
+
+:root body #review-panel [data-review-workspace] [data-slot="file-list-directory"] {
+  flex: none;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--v2-text-text-muted);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+}
+
+:root body #review-panel [data-review-workspace] [data-slot="file-list-name"] {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--v2-text-text-base);
+}
+
+:root body #review-panel [data-review-workspace] [data-slot="file-tree-v2-change"]::before,
+:root body #review-panel [data-review-workspace] [data-slot="file-tree-v2-change"]::after,
+:root body #review-panel [data-review-workspace] [data-slot="file-tree-v2-end"]::before,
+:root body #review-panel [data-review-workspace] [data-slot="file-tree-v2-end"]::after {
+  content: none;
+}
+
+:root body #review-panel [data-review-workspace] [data-slot="session-review-v2-sidebar-header"] {
+  padding-inline: 0;
+}

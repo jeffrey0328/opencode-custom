@@ -79,7 +79,7 @@ export function ReviewEmpty(props: { review: ReviewModel; loadingClass: string }
   )
 }
 
-export function ReviewPanelEmpty(props: { review: ReviewModel }) {
+export function ReviewPanelEmpty(props: { review: ReviewModel; compact?: boolean }) {
   const ctx = usePlugin()
 
   return (
@@ -88,7 +88,29 @@ export function ReviewPanelEmpty(props: { review: ReviewModel }) {
         <div class="px-6 py-4 text-text-weak">{ctx.t("loadingChanges")}</div>
       </Match>
       <Match when={props.review.diff().status === "no-vcs"}>
-        <SessionReviewEmptyNoGitV2 pending={props.review.initializingGit()} onInitGit={props.review.initializeGit} />
+        <Show
+          when={props.compact}
+          fallback={
+            <SessionReviewEmptyNoGitV2
+              pending={props.review.initializingGit()}
+              onInitGit={props.review.initializeGit}
+            />
+          }
+        >
+          <div class="h-full flex flex-col items-center justify-center gap-3 text-center">
+            <div class="text-13-regular text-text-weak">{ctx.t("ui.sessionReviewV2.empty.noGit.description")}</div>
+            <Button
+              variant="neutral"
+              size="normal"
+              disabled={props.review.initializingGit()}
+              onClick={props.review.initializeGit}
+            >
+              {props.review.initializingGit()
+                ? ctx.t("ui.sessionReviewV2.empty.noGit.actionLoading")
+                : ctx.t("ui.sessionReviewV2.empty.noGit.action")}
+            </Button>
+          </div>
+        </Show>
       </Match>
       <Match when={props.review.diff().status === "offline" || props.review.diff().status === "error"}>
         <div class="h-full flex flex-col items-center justify-center">
@@ -96,7 +118,9 @@ export function ReviewPanelEmpty(props: { review: ReviewModel }) {
         </div>
       </Match>
       <Match when={true}>
-        <SessionReviewEmptyChangesV2 />
+        <Show when={props.compact} fallback={<SessionReviewEmptyChangesV2 />}>
+          <div class="h-full flex items-center justify-center text-13-regular text-text-weak">{ctx.t("noChanges")}</div>
+        </Show>
       </Match>
     </Switch>
   )

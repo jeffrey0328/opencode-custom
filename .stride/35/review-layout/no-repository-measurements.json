@@ -1,0 +1,474 @@
+{
+  "light404": {
+    "panel": {
+      "tag": "ASIDE",
+      "role": null,
+      "component": null,
+      "slot": null,
+      "label": "审查和文件",
+      "text": "审查在此项目中跟踪、审查和撤销更改创建 Git 仓库",
+      "rect": {
+        "x": 1022,
+        "y": 63,
+        "width": 404,
+        "height": 823
+      },
+      "scrollWidth": 404,
+      "clientWidth": 404,
+      "background": "rgb(248, 248, 249) none repeat scroll 0% 0% / auto padding-box border-box",
+      "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+      "afterContent": "none"
+    },
+    "nodes": [
+      {
+        "tag": "BUTTON",
+        "role": "tab",
+        "component": null,
+        "slot": "tabs-trigger",
+        "label": "审查",
+        "text": "审查",
+        "rect": {
+          "x": 1034,
+          "y": 75,
+          "width": 62,
+          "height": 36
+        },
+        "scrollWidth": 62,
+        "clientWidth": 62,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": "icon-button-v2",
+        "slot": null,
+        "label": "关闭标签页",
+        "text": "",
+        "rect": {
+          "x": 1091,
+          "y": 81,
+          "width": 24,
+          "height": 24
+        },
+        "scrollWidth": 24,
+        "clientWidth": 24,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": "icon-button-v2",
+        "slot": null,
+        "label": "添加标签页",
+        "text": "",
+        "rect": {
+          "x": 1126,
+          "y": 75,
+          "width": 36,
+          "height": 36
+        },
+        "scrollWidth": 36,
+        "clientWidth": 36,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": "icon-button-v2",
+        "slot": null,
+        "label": "关闭工作区",
+        "text": "",
+        "rect": {
+          "x": 1368,
+          "y": 75,
+          "width": 36,
+          "height": 36
+        },
+        "scrollWidth": 36,
+        "clientWidth": 36,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": "button-v2",
+        "slot": null,
+        "label": null,
+        "text": "创建 Git 仓库",
+        "rect": {
+          "x": 1174.921875,
+          "y": 506,
+          "width": 98.140625,
+          "height": 28
+        },
+        "scrollWidth": 98,
+        "clientWidth": 98,
+        "background": "rgb(255, 255, 255) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      }
+    ]
+  },
+  "light550": {
+    "panel": {
+      "tag": "ASIDE",
+      "role": null,
+      "component": null,
+      "slot": null,
+      "label": "审查和文件",
+      "text": "审查在此项目中跟踪、审查和撤销更改创建 Git 仓库",
+      "rect": {
+        "x": 876,
+        "y": 63,
+        "width": 550,
+        "height": 823
+      },
+      "scrollWidth": 550,
+      "clientWidth": 550,
+      "background": "rgb(248, 248, 249) none repeat scroll 0% 0% / auto padding-box border-box",
+      "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+      "afterContent": "none"
+    },
+    "nodes": [
+      {
+        "tag": "BUTTON",
+        "role": "tab",
+        "component": null,
+        "slot": "tabs-trigger",
+        "label": "审查",
+        "text": "审查",
+        "rect": {
+          "x": 888,
+          "y": 75,
+          "width": 62,
+          "height": 36
+        },
+        "scrollWidth": 62,
+        "clientWidth": 62,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": "icon-button-v2",
+        "slot": null,
+        "label": "关闭标签页",
+        "text": "",
+        "rect": {
+          "x": 945,
+          "y": 81,
+          "width": 24,
+          "height": 24
+        },
+        "scrollWidth": 24,
+        "clientWidth": 24,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": "icon-button-v2",
+        "slot": null,
+        "label": "添加标签页",
+        "text": "",
+        "rect": {
+          "x": 980,
+          "y": 75,
+          "width": 36,
+          "height": 36
+        },
+        "scrollWidth": 36,
+        "clientWidth": 36,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": "icon-button-v2",
+        "slot": null,
+        "label": "关闭工作区",
+        "text": "",
+        "rect": {
+          "x": 1368,
+          "y": 75,
+          "width": 36,
+          "height": 36
+        },
+        "scrollWidth": 36,
+        "clientWidth": 36,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": "button-v2",
+        "slot": null,
+        "label": null,
+        "text": "创建 Git 仓库",
+        "rect": {
+          "x": 1101.921875,
+          "y": 506,
+          "width": 98.140625,
+          "height": 28
+        },
+        "scrollWidth": 98,
+        "clientWidth": 98,
+        "background": "rgb(255, 255, 255) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      }
+    ]
+  },
+  "dark550": {
+    "panel": {
+      "tag": "ASIDE",
+      "role": null,
+      "component": null,
+      "slot": null,
+      "label": "审查和文件",
+      "text": "审查在此项目中跟踪、审查和撤销更改创建 Git 仓库",
+      "rect": {
+        "x": 876,
+        "y": 63,
+        "width": 550,
+        "height": 823
+      },
+      "scrollWidth": 550,
+      "clientWidth": 550,
+      "background": "color(srgb 0.122039 0.122039 0.122039) none repeat scroll 0% 0% / auto padding-box border-box",
+      "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+      "afterContent": "none"
+    },
+    "nodes": [
+      {
+        "tag": "BUTTON",
+        "role": "tab",
+        "component": null,
+        "slot": "tabs-trigger",
+        "label": "审查",
+        "text": "审查",
+        "rect": {
+          "x": 888,
+          "y": 75,
+          "width": 62,
+          "height": 36
+        },
+        "scrollWidth": 62,
+        "clientWidth": 62,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": "icon-button-v2",
+        "slot": null,
+        "label": "关闭标签页",
+        "text": "",
+        "rect": {
+          "x": 945,
+          "y": 81,
+          "width": 24,
+          "height": 24
+        },
+        "scrollWidth": 24,
+        "clientWidth": 24,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": "icon-button-v2",
+        "slot": null,
+        "label": "添加标签页",
+        "text": "",
+        "rect": {
+          "x": 980,
+          "y": 75,
+          "width": 36,
+          "height": 36
+        },
+        "scrollWidth": 36,
+        "clientWidth": 36,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": "icon-button-v2",
+        "slot": null,
+        "label": "关闭工作区",
+        "text": "",
+        "rect": {
+          "x": 1368,
+          "y": 75,
+          "width": 36,
+          "height": 36
+        },
+        "scrollWidth": 36,
+        "clientWidth": 36,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": "button-v2",
+        "slot": null,
+        "label": null,
+        "text": "创建 Git 仓库",
+        "rect": {
+          "x": 1101.921875,
+          "y": 506,
+          "width": 98.140625,
+          "height": 28
+        },
+        "scrollWidth": 98,
+        "clientWidth": 98,
+        "background": "rgba(255, 255, 255, 0.06) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      }
+    ]
+  },
+  "dark404": {
+    "panel": {
+      "tag": "ASIDE",
+      "role": null,
+      "component": null,
+      "slot": null,
+      "label": "审查和文件",
+      "text": "审查在此项目中跟踪、审查和撤销更改创建 Git 仓库",
+      "rect": {
+        "x": 1022,
+        "y": 63,
+        "width": 404,
+        "height": 823
+      },
+      "scrollWidth": 404,
+      "clientWidth": 404,
+      "background": "color(srgb 0.122039 0.122039 0.122039) none repeat scroll 0% 0% / auto padding-box border-box",
+      "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+      "afterContent": "none"
+    },
+    "nodes": [
+      {
+        "tag": "BUTTON",
+        "role": "tab",
+        "component": null,
+        "slot": "tabs-trigger",
+        "label": "审查",
+        "text": "审查",
+        "rect": {
+          "x": 1034,
+          "y": 75,
+          "width": 62,
+          "height": 36
+        },
+        "scrollWidth": 62,
+        "clientWidth": 62,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": "icon-button-v2",
+        "slot": null,
+        "label": "关闭标签页",
+        "text": "",
+        "rect": {
+          "x": 1091,
+          "y": 81,
+          "width": 24,
+          "height": 24
+        },
+        "scrollWidth": 24,
+        "clientWidth": 24,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": "icon-button-v2",
+        "slot": null,
+        "label": "添加标签页",
+        "text": "",
+        "rect": {
+          "x": 1126,
+          "y": 75,
+          "width": 36,
+          "height": 36
+        },
+        "scrollWidth": 36,
+        "clientWidth": 36,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": "icon-button-v2",
+        "slot": null,
+        "label": "关闭工作区",
+        "text": "",
+        "rect": {
+          "x": 1368,
+          "y": 75,
+          "width": 36,
+          "height": 36
+        },
+        "scrollWidth": 36,
+        "clientWidth": 36,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": "button-v2",
+        "slot": null,
+        "label": null,
+        "text": "创建 Git 仓库",
+        "rect": {
+          "x": 1174.921875,
+          "y": 506,
+          "width": 98.140625,
+          "height": 28
+        },
+        "scrollWidth": 98,
+        "clientWidth": 98,
+        "background": "rgba(255, 255, 255, 0.06) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      }
+    ]
+  }
+}
