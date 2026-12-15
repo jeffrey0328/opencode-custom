@@ -49,6 +49,7 @@ const layer = Layer.effect(
                   git: location.vcs?.type === "git" ? "yes" : "no",
                   platform: process.platform,
                   temporary: global.tmp,
+                  config: global.config,
                 }),
               ),
               render: {
@@ -66,7 +67,7 @@ const layer = Layer.effect(
 
 /**
  * The environment block. A cwd on a paired machine is a different computer, so this server's
- * workspace, repository and platform are left out rather than claimed for it.
+ * workspace, repository, platform and config directory are left out rather than claimed for it.
  */
 function environment(
   cwd: Cwd | undefined,
@@ -76,6 +77,7 @@ function environment(
     readonly git: string
     readonly platform: string
     readonly temporary: string
+    readonly config: string
   },
 ) {
   if (!cwd || (cwd.machine === undefined && cwd.path === local.directory))
@@ -84,6 +86,7 @@ function environment(
       `  Workspace root folder: ${local.projectDirectory}`,
       `  Is directory a git repo: ${local.git}`,
       `  Platform: ${local.platform}`,
+      `  Global config directory: ${local.config}`,
       preferTemporary(local.temporary),
     ])
   if (cwd.machine)
@@ -92,7 +95,12 @@ function environment(
       `  Machine: ${cwd.machine}`,
       `  Commands and relative paths run on ${cwd.machine}, not on this server.`,
     ])
-  return box([`  Working directory: ${cwd.path}`, `  Platform: ${local.platform}`, preferTemporary(local.temporary)])
+  return box([
+    `  Working directory: ${cwd.path}`,
+    `  Platform: ${local.platform}`,
+    `  Global config directory: ${local.config}`,
+    preferTemporary(local.temporary),
+  ])
 }
 
 const box = (lines: ReadonlyArray<string>) => ["<env>", ...lines, "</env>"].join("\n")
