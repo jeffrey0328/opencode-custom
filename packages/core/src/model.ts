@@ -1,14 +1,16 @@
 import { Model } from "@opencode/schema/model"
+import type { ConfigProvider } from "@opencode/schema/config/provider"
 import { Provider } from "./provider.js"
 import type { DeepMutable } from "./schema.js"
 import { Context, Effect, Layer, Stream } from "effect"
-import { and, desc, isNotNull, isNull } from "drizzle-orm"
+import { and, desc, isNotNull, isNull, sql } from "drizzle-orm"
 import { makeLocationNode } from "@opencode/util/effect/app-node"
 import { Bus } from "./bus.js"
 import { State } from "./state.js"
 import { Location } from "./location.js"
 import { Database } from "./database/database.js"
-import { SessionTable } from "./session/sql.js"
+import { SessionMessageTable, SessionTable } from "./session/sql.js"
+import { Config } from "./config.js"
 import { freeze } from "immer"
 import { AISDKNative } from "./aisdk-native.js"
 
@@ -88,6 +90,104 @@ export interface Interface extends State.Transformable<Editor> {
 }
 
 export class Service extends Context.Service<Service, Interface>()("@opencode/Model") {}
+
+// Only the picker is restricted. Explicit model references in old sessions and background jobs
+// still resolve against the complete catalog, including models the user has since hidden.
+export const listed = Effect.fn("Model.listed")(function* (models: Interface, types?: readonly Type[]) {
+  const available = yield* models.available(types)
+  if (types?.length && !types.includes("chat")) return available
+  const config = yield* Config.Service
+  const entries = yield* config.entries()
+  const saved = Config.modelList(entries)
+  const database = yield* Database.Service
+  const speeds = available.flatMap((model) => {
+    const base = model.experimental?.speed?.base
+    if (!base || base === model.id || !available.some((item) => item.providerID === model.providerID && item.id === base)) return []
+    return [{ provider: model.providerID, id: model.id, base }]
+  })
+  const history = Effect.fnUntraced(function* () {
+    // Switching a model or creating a draft doesn't count as using it. Ignore failures before any response.
+    return yield* database.db
+      .all<{ provider: string; id: string }>(
+        sql`
+        SELECT DISTINCT json_extract(data, '$.model.providerID') AS provider, json_extract(data, '$.model.id') AS id
+        FROM ${SessionMessageTable}
+        WHERE type = 'assistant' AND json_valid(data) AND json_type(data, '$.model.providerID') = 'text'
+          AND json_type(data, '$.model.id') = 'text'
+          AND (json_extract(data, '$.finish') NOT IN ('error', 'unknown') OR json_extract(data, '$.time.firstToken') IS NOT NULL
+            OR json_array_length(data, '$.content') > 0
+            OR json_extract(data, '$.tokens.input') > 0 OR json_extract(data, '$.tokens.output') > 0)
+      `,
+      )
+      .pipe(Effect.orDie)
+  })
+  const initialize = Effect.fnUntraced(function* () {
+    if (
+      !database.persistent ||
+      !config.update ||
+      !entries.some((entry) => entry.type === "directory" && entry.experimental?.global)
+    )
+      return
+    const used = yield* history()
+    const list = Object.fromEntries(
+      Array.from(
+        Map.groupBy(used, (row) => row.provider),
+        ([provider, rows]) => [
+          provider,
+          Object.fromEntries(
+            rows.map((row) => [
+              speeds.find((model) => model.provider === provider && model.id === row.id)?.base ?? row.id,
+              { visible: true },
+            ]),
+          ),
+        ],
+      ),
+    )
+    yield* config
+      .update({ experimental: { model_list: list } }, true)
+      .pipe(Effect.catch(() => Effect.logWarning("Could not persist the initial model list")))
+    return Config.modelList(yield* config.entries()) ?? list
+  })
+  let list: ConfigProvider.ModelList | undefined = saved ?? (yield* initialize())
+  if (!list) return available
+  const pending = speeds.filter((speed) => {
+    const entry = list?.[speed.provider]?.[speed.id]
+    return entry && entry.parameters === undefined
+  })
+  if (pending.length && database.persistent && config.groupModelSpeeds) {
+    const used = yield* history()
+    const historical = pending.filter((speed) => used.some((row) => row.provider === speed.provider && row.id === speed.id))
+    if (historical.length) {
+      yield* config.groupModelSpeeds(historical).pipe(Effect.catch(() => Effect.logWarning("Could not group model speeds")))
+      list = Config.modelList(yield* config.entries()) ?? list
+    }
+  }
+  const bases = new Map<string, Set<string>>()
+  for (const model of available) {
+    if (model.type && model.type !== "chat") continue
+    const entries = list[model.providerID]
+    const base = model.experimental?.speed?.base ?? model.id
+    const free = model.providerID === Provider.ID.opencode && !model.cost.some((cost) => cost.input > 0)
+    if (!(entries?.[base]?.visible ?? entries?.[model.id]?.visible ?? free)) continue
+    const ids = bases.get(model.providerID) ?? new Set<string>()
+    ids.add(base)
+    bases.set(model.providerID, ids)
+  }
+  return available.flatMap((model) => {
+    if (model.type && model.type !== "chat") return [model]
+    if (!bases.get(model.providerID)?.has(model.experimental?.speed?.base ?? model.id)) return []
+    return [{ ...model, experimental: { ...model.experimental, listed: true } }]
+  })
+})
+
+export const listedDefault = Effect.fn("Model.listedDefault")(function* (models: Interface) {
+  const items = yield* listed(models)
+  const current = yield* models.default()
+  return (
+    items.find((model) => model.providerID === current?.providerID && model.id === current.id) ??
+    items.find(supportsText)
+  )
+})
 
 type Data = {
   models: Map<Provider.ID, ReadonlyMap<ID, Info>>
@@ -359,11 +459,7 @@ export const node = makeLocationNode({
 
 // Signed out, only free OpenCode models are enabled. Clients default to the first available model, so keep
 // these free models ahead of each new free launch instead of letting release order pick the default.
-const PREFERRED_FREE = [
-  "big-pickle",
-  "deepseek-v4.1-flash-free",
-  "muse-spark-1.3-contributor-free",
-]
+const PREFERRED_FREE = ["big-pickle", "deepseek-v4.1-flash-free", "muse-spark-1.3-contributor-free"]
 
 function preferFree(models: Info[]) {
   const freeOnly = models.every(

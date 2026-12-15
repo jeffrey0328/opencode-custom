@@ -126,6 +126,10 @@ export const PatchProviders = Schema.Record(Schema.String, Schema.NullOr(ConfigP
 export type PatchProviders = typeof PatchProviders.Type
 
 export const Patch = Schema.Struct({
+  experimental: Schema.Struct({
+    model_list: ConfigProvider.ModelList.pipe(optional),
+    model_parameters: Schema.Record(Schema.String, Schema.NullOr(ConfigProvider.ModelParameters)).pipe(optional),
+  }).pipe(optional),
   shell: Schema.NullOr(Schema.String).pipe(optional),
   agents: Schema.Struct({
     title: Schema.Struct({

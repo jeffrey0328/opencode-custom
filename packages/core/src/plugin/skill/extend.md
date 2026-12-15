@@ -167,6 +167,9 @@ catalog, under `providers.<id>`; models are then `<id>/<model>`.
 }
 ```
 
+To show the registered model in selectors, add a visible entry under
+`experimental.model_list.acme["qwen3-coder"]`. See [model list](https://opencode.ai/docs/config#model-list).
+
 ## Formatter
 
 [Docs](https://opencode.ai/docs/formatters). Formatters are off by default.

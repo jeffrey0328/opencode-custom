@@ -145,7 +145,7 @@ export const Info = Schema.Struct({
   capabilities: Capabilities,
   variants: Schema.Array(Variant),
   /** Experimental: may change without compatibility guarantees. */
-  experimental: Schema.Struct({ speed: Speed.pipe(optional) }).pipe(optional),
+  experimental: Schema.Struct({ speed: Speed.pipe(optional), listed: Schema.Boolean.pipe(optional) }).pipe(optional),
   time: Schema.Struct({
     released: Schema.Finite,
   }),

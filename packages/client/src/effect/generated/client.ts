@@ -121,6 +121,10 @@ import type {
   ModelListOutput,
   ModelDefaultInput,
   ModelDefaultOutput,
+  ExperimentalModelDiscoverInput,
+  ExperimentalModelDiscoverOutput,
+  ExperimentalModelSuggestInput,
+  ExperimentalModelSuggestOutput,
   ExperimentalGenerateTextInput,
   ExperimentalGenerateTextOutput,
   ExperimentalGenerateImageInput,
@@ -1011,6 +1015,32 @@ const EndpointModelDefault = (raw: RawClient["server.model"]) => (input?: ModelD
 const adaptGroupModel = (raw: RawClient["server.model"]) => ({
   list: EndpointModelList(raw),
   default: EndpointModelDefault(raw),
+})
+
+const EndpointExperimentalModelDiscover = (raw: RawClient["server.model"]) => (input: ExperimentalModelDiscoverInput) =>
+  preserveEffect<ExperimentalModelDiscoverOutput>()(
+    raw["experimental.model.discover"]({
+      query: { location: input["location"] },
+      payload: {
+        providerID: input["providerID"],
+        baseURL: input["baseURL"],
+        apiKey: input["apiKey"],
+        protocol: input["protocol"],
+      },
+    }).pipe(Effect.mapError(mapClientError)),
+  )
+
+const EndpointExperimentalModelSuggest = (raw: RawClient["server.model"]) => (input: ExperimentalModelSuggestInput) =>
+  preserveEffect<ExperimentalModelSuggestOutput>()(
+    raw["experimental.model.suggest"]({
+      query: { location: input["location"] },
+      payload: { providerID: input["providerID"], id: input["id"] },
+    }).pipe(Effect.mapError(mapClientError)),
+  )
+
+const adaptGroupExperimentalModel = (raw: RawClient["server.model"]) => ({
+  discover: EndpointExperimentalModelDiscover(raw),
+  suggest: EndpointExperimentalModelSuggest(raw),
 })
 
 const EndpointExperimentalGenerateText =
@@ -2349,7 +2379,12 @@ const adaptGroupConfig = (raw: RawClient["server.config"]) => ({
 const EndpointExperimentalConfigUpdate = (raw: RawClient["server.config"]) => (input?: ExperimentalConfigUpdateInput) =>
   preserveEffect<ExperimentalConfigUpdateOutput>()(
     raw["config.update"]({
-      payload: { shell: input?.["shell"], agents: input?.["agents"], providers: input?.["providers"] },
+      payload: {
+        experimental: input?.["experimental"],
+        shell: input?.["shell"],
+        agents: input?.["agents"],
+        providers: input?.["providers"],
+      },
     }).pipe(Effect.mapError(mapClientError)),
   )
 
@@ -2367,6 +2402,7 @@ const adaptClient = (raw: RawClient) => {
     experimental: {
       ...adaptGroupExperimental(raw["server.experimental"]),
       session: adaptGroupExperimentalSession(raw["server.session"]),
+      model: adaptGroupExperimentalModel(raw["server.model"]),
       generate: adaptGroupExperimentalGenerate(raw["server.generate"]),
       voice: adaptGroupExperimentalVoice(raw["server.voice"]),
       integration: adaptGroupExperimentalIntegration(raw["server.integration"]),

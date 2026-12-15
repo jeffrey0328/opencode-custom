@@ -5,7 +5,34 @@ import { Money } from "../money.js"
 import { Capabilities, Compatibility, Family, ID, Model, Type, VariantID } from "../model.js"
 import { ProviderCompatibility } from "../model-compatibility.js"
 import { Provider } from "../provider.js"
-import { optional } from "../schema.js"
+import { PositiveInt, optional } from "../schema.js"
+
+/** Portable hints only: credentials, request headers and endpoints belong to providers. */
+export interface ModelParameters extends Schema.Schema.Type<typeof ModelParameters> {}
+export const ModelParameters = Schema.Struct({
+  name: Schema.String.pipe(optional),
+  context: PositiveInt.pipe(optional),
+  output: PositiveInt.pipe(optional),
+  input: Schema.Array(Schema.String).pipe(optional),
+  levels: Schema.Array(Schema.String).pipe(optional),
+}).annotate({ identifier: "Config.Provider.ModelParameters" })
+
+export interface ModelSuggestion extends Schema.Schema.Type<typeof ModelSuggestion> {}
+export const ModelSuggestion = Schema.Struct({
+  id: Schema.NonEmptyString,
+  ...ModelParameters.fields,
+}).annotate({ identifier: "Config.Provider.ModelSuggestion" })
+
+export interface ModelEntry extends Schema.Schema.Type<typeof ModelEntry> {}
+export const ModelEntry = Schema.Struct({
+  visible: Schema.Boolean,
+  parameters: ModelParameters.pipe(optional),
+}).annotate({ identifier: "Config.Provider.ModelEntry" })
+
+export const ModelList = Schema.Record(Schema.String, Schema.Record(Schema.String, ModelEntry)).annotate({
+  identifier: "Config.Provider.ModelList",
+})
+export type ModelList = typeof ModelList.Type
 
 export const Settings = Schema.StructWithRest(Schema.Struct(Provider.Settings.schema.fields), [
   Schema.Record(Schema.String, Schema.UndefinedOr(Schema.Json)),

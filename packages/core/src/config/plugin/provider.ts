@@ -21,7 +21,7 @@ export const Plugin = define({
     const loaded = yield* ConfigEntryObserver.observe(
       config,
       ctx.event,
-      ctx.integration.reload().pipe(Effect.andThen(ctx.provider.reload())),
+      ctx.integration.reload().pipe(Effect.andThen(ctx.provider.reload()), Effect.andThen(ctx.model.reload())),
     )
     yield* ctx.integration.transform((integrations) => {
       for (const [id, provider] of configuredProviders(loaded.entries)) {
@@ -135,6 +135,31 @@ export const Plugin = define({
                 }),
               ]
             })
+        }
+      }
+      // A manual ID adds a model to an already available provider. A history-only entry
+      // has no parameters and must never recreate a removed model or enable a provider.
+      for (const [providerID, items] of Object.entries(Config.modelList(loaded.entries) ?? {})) {
+        for (const [id, entry] of Object.entries(items)) {
+          const params = entry.parameters
+          if (!params) continue
+          models.update(providerID, id, (model) => {
+            if (params.name) model.name = params.name
+            if (params.context) model.limit.context = params.context
+            if (params.output) model.limit.output = params.output
+            if (params.input) model.capabilities.input = [...params.input]
+          })
+          if (!params.levels) continue
+          const effort = params.levels.filter((level) => level !== "none" && level !== "thinking")
+          const toggle = params.levels.includes("none") || params.levels.includes("thinking")
+          models.update(providerID, id, (model) => {
+            model.variants = [
+              ...Variant.resolve(
+                { ...model, package: model.package ?? models.provider.get(providerID)?.provider.package },
+                Variant.supports({ supported: true, toggle, effort: effort.length ? effort : undefined }),
+              ),
+            ]
+          })
         }
       }
     })
