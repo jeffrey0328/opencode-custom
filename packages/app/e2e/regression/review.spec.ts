@@ -1952,7 +1952,8 @@ test("names a single change source and keeps the review header rows at 48px", as
   await expect(panel.getByRole("tab", { name: "New tab", exact: true })).toHaveAttribute("aria-selected", "true")
   // "+" adds another New tab beside it instead of replacing it.
   await panel.getByRole("button", { name: "Add tab", exact: true }).click()
-  await expect(panel.getByRole("tab", { name: "New tab", exact: true })).toHaveCount(2)
+  await expect(panel.getByRole("tab", { name: /^New tab(?: \d+)?$/, exact: true })).toHaveCount(2)
+  await expect(panel.getByRole("tab", { name: "New tab 2", exact: true })).toHaveAttribute("aria-selected", "true")
   // Only its launchers: "Recently closed" lists files, not the closed Review.
   await expect(panel.getByRole("button", { name: /^Review/ })).toBeVisible()
   await expect(panel.getByRole("region", { name: "Recently closed", exact: true })).toHaveCount(0)
@@ -1970,13 +1971,13 @@ test("Review from a new tab keeps the file browser and preview open", async ({ p
     },
   })
   const panel = page.locator("#review-panel")
-  const tab = (name: string) => panel.getByRole("tab", { name, exact: true })
+  const tab = (name: string | RegExp) => panel.getByRole("tab", { name, exact: true })
 
   await openFileLauncher(panel)
   await expect(tab("Open file")).toHaveAttribute("aria-selected", "true")
   // The empty panel's own New tab stays beside the one the file browser replaced, so the added one is the last.
   await panel.getByRole("button", { name: "Add tab", exact: true }).click()
-  await expect(tab("New tab").last()).toHaveAttribute("aria-selected", "true")
+  await expect(tab(/^New tab(?: \d+)?$/).last()).toHaveAttribute("aria-selected", "true")
   await panel.getByRole("button", { name: /^Review/ }).click()
   await expect(tab("Review")).toHaveAttribute("aria-selected", "true")
   await expect(tab("Open file")).toHaveAttribute("aria-selected", "false")
@@ -1991,7 +1992,7 @@ test("Review from a new tab keeps the file browser and preview open", async ({ p
 
   // Choosing Review also leaves a single-click file preview open beside it.
   await panel.getByRole("button", { name: "Add tab", exact: true }).click()
-  await expect(tab("New tab").last()).toHaveAttribute("aria-selected", "true")
+  await expect(tab(/^New tab(?: \d+)?$/).last()).toHaveAttribute("aria-selected", "true")
   await panel.getByRole("button", { name: /^Review/ }).click()
   await expect(panel.locator("#session-side-panel-review-tab")).toHaveAttribute("aria-selected", "true")
   await expect(tab("README.md")).toHaveCount(1)

@@ -64,7 +64,7 @@ function PageMenu(props: { onOpen: (key: string) => void; side: "left" | "right"
         aria-pressed={props.selected}
         class={
           props.side === "left"
-            ? "conversation-action"
+            ? "conversation-action font-[550]"
             : "flex h-9 shrink-0 items-center gap-1.5 rounded-[10px] px-2 hover:bg-v2-overlay-simple-overlay-hover"
         }
         title={props.side === "right" ? language.t("desktop.extensions.openRight") : undefined}
@@ -72,7 +72,7 @@ function PageMenu(props: { onOpen: (key: string) => void; side: "left" | "right"
         <Icon name={props.side === "left" ? "grid-plus" : "plus"} />
         {language.t("desktop.extensions")}
         <Show when={props.side === "left"}>
-          <Icon name="chevron-down" class="ms-auto" />
+          <Icon name="chevron-right" class="ms-auto" />
         </Show>
       </Menu.Trigger>
       <Menu.Portal>

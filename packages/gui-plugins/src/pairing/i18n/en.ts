@@ -48,4 +48,6 @@ export default {
   "join.cancel": "Cancel",
   "join.failed": "Could not connect the device. Check the link and try again.",
   "join.timeout": "Connection timed out. Try again.",
+  "invite.description": "On another computer or phone, open Add device and paste this link. Each link works once.",
+  "invite.back": "Back to devices & connections",
 }

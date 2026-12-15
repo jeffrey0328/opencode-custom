@@ -18,9 +18,18 @@ export function TerminalTab(props: {
 }): JSX.Element {
   const plugin = usePlugin()
 
-  const rename = createInlineRename({ title: () => props.terminal.title, rename: () => props.rename })
+  const rename = createInlineRename({ title: () => props.terminal.userTitle ?? "", rename: () => props.rename })
 
-  const label = () => terminalTabLabel({ title: props.terminal.title, t: plugin.t })
+  const label = () => {
+    const index = props.session.all().findIndex((item) => item.id === props.terminal.id)
+
+    return terminalTabLabel({
+      title: props.terminal.title,
+      userTitle: props.terminal.userTitle,
+      number: index === -1 ? undefined : index + 1,
+      t: plugin.t,
+    })
+  }
 
   const close = () => props.session.close(props.terminal.id)
 

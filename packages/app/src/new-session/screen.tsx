@@ -4,6 +4,7 @@ import { useNewSessionLocationDialog } from "@/new-session/location/dialog"
 import { useTabs, type DraftTab } from "@/shell/tabs/tabs"
 import { useLayout } from "@/shell/state/layout"
 import { useConversations } from "@/shell/conversations"
+import { CollapsedDeviceBreadcrumb } from "@/shell/conversation-device"
 import { useLanguage } from "@/runtime/i18n/language"
 import { useSearchParams } from "@solidjs/router"
 import { createEffect, createMemo, createResource, on, Show, untrack } from "solid-js"
@@ -150,6 +151,7 @@ export default function NewSessionPage(props: { draftId: string }) {
       <Show when={conversations && !side.workspace?.independent()}>
         <h1 class="conversation-caption" data-tauri-drag-region>
           <span class="conversation-caption-line">
+            <CollapsedDeviceBreadcrumb />
             <span class="conversation-topic">
               {language.t(conversations?.home() ? "desktop.home" : "phone.draft.title")}
             </span>

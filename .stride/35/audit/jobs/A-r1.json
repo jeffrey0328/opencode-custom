@@ -1,0 +1,12 @@
+[
+{"out": "shots/A-r-devices.png", "steps": ["jsclick:[aria-label=\"首页\"]", "jsclick:.conversation-device", "dump"]},
+{"out": "shots/A-r-collapse.png", "steps": ["jsclick:[aria-label=\"首页\"]", "jsclick:[aria-label=\"切换侧边栏\"]", "dump"]},
+{"out": "shots/A-r-more.png", "steps": ["jsclick:[aria-label=\"首页\"]", "jsxy:60,821", "dump"]},
+{"out": "shots/A-r-notice.png", "steps": ["jsclick:[aria-label=\"首页\"]", "jsclick:[aria-label=\"通知\"]", "dump"]},
+{"out": "shots/A-r-ext.png", "steps": ["jsclick:[aria-label=\"首页\"]", "jsxy:60,191", "dump"]},
+{"out": "shots/A-r-draft.png", "steps": ["jsclick:[aria-label=\"首页\"]", "jsxy:70,148", "dump"]},
+{"out": "shots/A-r-search.png", "steps": ["jsclick:[aria-label=\"首页\"]", "eval:document.querySelector('input[type=search]').focus()", "type:黑豆", "dump"]},
+{"out": "shots/A-r-search0.png", "steps": ["jsclick:[aria-label=\"首页\"]", "eval:document.querySelector('input[type=search]').focus()", "type:zzzqq", "dump"]},
+{"out": "shots/A-r-projfold.png", "steps": ["jsclick:[aria-label=\"首页\"]", "jstext:黑豆", "dump"]},
+{"out": "shots/A-r-home-projsel.png", "steps": ["jsclick:[aria-label=\"首页\"]", "jsxy:440,302", "dump"]}
+]

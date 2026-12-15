@@ -20,6 +20,7 @@ export default {
   "tab.new": "New tab",
   "address.label": "Browser address",
   "address.search": "Search or enter address",
+  "address.go": "Go to page",
   "address.search.web": "Google Search",
   "address.suggestions": "Suggestions",
   "refused.web": "Only web pages can open here.",

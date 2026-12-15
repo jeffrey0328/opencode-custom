@@ -215,7 +215,15 @@ const setup: Plugin.Setup<typeof Terminal> = (ctx) => {
   const tab = (session: SessionRef, id: string): PanelTab => {
     const terminal = () => model.load(session)
     const info = () => terminal().get(id)
-    const label = () => terminalTabLabel({ title: info()?.title, t: ctx.t })
+
+    const position = () => {
+      const index = terminal().all().findIndex((item) => item.id === id)
+
+      return index === -1 ? undefined : index + 1
+    }
+
+    const label = () =>
+      terminalTabLabel({ title: info()?.title, userTitle: info()?.userTitle, number: position(), t: ctx.t })
 
     return {
       id,
@@ -231,7 +239,7 @@ const setup: Plugin.Setup<typeof Terminal> = (ctx) => {
       label: () => (
         <TerminalTabLabel
           label={label()}
-          title={info()?.title ?? ""}
+          title={info()?.userTitle ?? ""}
           // A tab shown for a list that failed has no terminal to rename yet.
           rename={info() ? (title) => terminal().rename(id, title) : undefined}
           close={() => terminal().close(id)}

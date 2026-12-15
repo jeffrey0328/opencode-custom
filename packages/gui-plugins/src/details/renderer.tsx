@@ -1,8 +1,9 @@
 import { lazy, onCleanup, Show, Suspense } from "solid-js"
 import { Panel, Slot, Style, usePanel, type Plugin } from "@opencode/plugin/gui"
 import type Details from "./index"
-import { DetailsHeader, type DetailsMenus } from "./popover"
+
 import { BuiltinSlot, onIdle } from "@opencode/plugin/gui/builtin"
+import { DetailsHeader, type DetailsMenus } from "./popover"
 import type { McpControllers } from "./server-panel"
 import type { WorkspaceMoveControllers } from "./workspace-menu"
 
@@ -36,14 +37,6 @@ const setup: Plugin.Setup<typeof Details> = (ctx) => {
   )
 
   ctx.add(Slot, {
-    at: "session.header",
-    order: 20,
-    render: (input) => (
-      <DetailsHeader menus={menus} session={input.session} active={input.active} panel={DetailsPanel} mcp={mcp} />
-    ),
-  })
-
-  ctx.add(Slot, {
     at: "session.location.menu",
     render: (input) => (
       <Suspense>
@@ -51,6 +44,17 @@ const setup: Plugin.Setup<typeof Details> = (ctx) => {
       </Suspense>
     ),
   })
+
+  // The desktop prototype has no extra titlebar details control; the details drawer remains available on narrow screens.
+  if (ctx.app.platform === "web") {
+    ctx.add(Slot, {
+      at: "session.header",
+      order: 20,
+      render: (input) => (
+        <DetailsHeader menus={menus} session={input.session} active={input.active} panel={DetailsPanel} mcp={mcp} />
+      ),
+    })
+  }
 
   ctx.add(BuiltinSlot, {
     at: "session.location.workspace",

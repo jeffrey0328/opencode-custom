@@ -36,6 +36,7 @@ import { Model } from "@opencode/schema/model"
 import { Permission } from "@opencode/schema/permission"
 import { Location } from "@opencode/schema/location"
 import { SessionEvent } from "@opencode/schema/session-event"
+import { SessionWatch } from "@opencode/schema/session-watch"
 import { EventLog } from "@opencode/schema/event-log"
 import { FileDiff } from "@opencode/schema/file-diff"
 import { Form } from "@opencode/schema/form"
@@ -537,6 +538,50 @@ export const makeSessionGroup = <I extends HttpApiMiddleware.AnyId, S, FormI ext
           summary: "Wait for session",
           description:
             "Wait until the session's agent stops running in this server process. Returns at once when idle. Experimental: may change without compatibility guarantees.",
+        }),
+      ),
+    )
+    .add(
+      HttpApiEndpoint.post("session.watch", "/api/experimental/session/:sessionID/watch", {
+        params: { sessionID: Session.ID },
+        payload: Schema.Struct({
+          watched: Session.ID.annotate({ description: "The session to watch. Must differ from the watcher." }),
+        }),
+        success: Schema.Struct({ data: SessionWatch.Watch }),
+        error: [InvalidRequestError, SessionNotFoundError],
+      }).annotateMerge(
+        OpenApi.annotations({
+          identifier: "experimental.session.watch",
+          summary: "Watch a session",
+          description:
+            "Arm a one-shot watch: when the watched session finishes a run (success, failure or interruption), the watcher receives one synthetic notice with the outcome and wakes. Durable across restarts; gone after it fires. Experimental: may change without compatibility guarantees.",
+        }),
+      ),
+    )
+    .add(
+      HttpApiEndpoint.delete("session.unwatch", "/api/experimental/session/:sessionID/watch", {
+        params: { sessionID: Session.ID },
+        query: Schema.Struct({ watched: Session.ID }),
+        success: HttpApiSchema.NoContent,
+      }).annotateMerge(
+        OpenApi.annotations({
+          identifier: "experimental.session.unwatch",
+          summary: "Cancel a watch",
+          description:
+            "Remove the watcher's watch of a session, if any. Experimental: may change without compatibility guarantees.",
+        }),
+      ),
+    )
+    .add(
+      HttpApiEndpoint.get("session.watches", "/api/experimental/session/:sessionID/watches", {
+        params: { sessionID: Session.ID },
+        success: Schema.Struct({ data: Schema.Array(SessionWatch.Watch) }),
+      }).annotateMerge(
+        OpenApi.annotations({
+          identifier: "experimental.session.watches",
+          summary: "List watches",
+          description:
+            "The session's armed watches. Experimental: may change without compatibility guarantees.",
         }),
       ),
     )

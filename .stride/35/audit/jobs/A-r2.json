@@ -1,0 +1,10 @@
+[
+{"out": "shots/A-r-search.png", "steps": ["jsclick:[aria-label=\"首页\"]", "eval:document.querySelector('input[type=search]').focus()", "type:黑豆", "wait:1500", "dump"]},
+{"out": "shots/A-r-search0.png", "steps": ["jsclick:[aria-label=\"首页\"]", "eval:document.querySelector('input[type=search]').focus()", "type:zzzqq", "wait:1500", "dump"]},
+{"out": "shots/A-r-rowhover.png", "steps": ["jsclick:[aria-label=\"首页\"]", "eval:(()=>{const r=document.querySelector('.conversation-row');r.dispatchEvent(new PointerEvent('pointerover',{bubbles:true}));r.dispatchEvent(new MouseEvent('mouseover',{bubbles:true}));r.dispatchEvent(new MouseEvent('mouseenter',{}));const p=r.parentElement;return [...p.querySelectorAll('button')].map(b=>(b.getAttribute('aria-label')||'')+'|'+b.title+'|'+b.innerText.trim()+'|'+b.getBoundingClientRect().x+','+b.getBoundingClientRect().y)})()"]},
+{"out": "shots/A-r-more-settings.png", "steps": ["jsclick:[aria-label=\"首页\"]", "jsxy:60,821", "wait:500", "jsxy:90,709", "wait:1500", "dump"]},
+{"out": "shots/A-r-more-auto.png", "steps": ["jsclick:[aria-label=\"首页\"]", "jsxy:60,821", "wait:500", "jsxy:90,621", "wait:1500", "dump"]},
+{"out": "shots/A-r-more-custom.png", "steps": ["jsclick:[aria-label=\"首页\"]", "jsxy:60,821", "wait:500", "jsxy:90,665", "wait:1500", "dump"]},
+{"out": "shots/A-r-more-updates.png", "steps": ["jsclick:[aria-label=\"首页\"]", "jsxy:60,821", "wait:500", "jsxy:90,768", "wait:1500", "dump"]},
+{"out": "shots/A-r-projrow.png", "steps": ["jsclick:[aria-label=\"首页\"]", "eval:(()=>{const r=[...document.querySelectorAll('button')].find(b=>(b.innerText||'').trim()==='设计工作室');r.dispatchEvent(new PointerEvent('pointerover',{bubbles:true}));return r.parentElement.innerText.slice(0,80)})()", "dump"]}
+]

@@ -589,6 +589,32 @@ export type ExperimentalSessionWaitOperation<E = never> = (
   input: ExperimentalSessionWaitInput,
 ) => Effect.Effect<ExperimentalSessionWaitOutput, E>
 
+export type ExperimentalSessionWatchInput = { readonly sessionID: Session.ID; readonly watched: Session.ID }
+export type ExperimentalSessionWatchOutput = {
+  readonly watcher: Session.ID
+  readonly watched: Session.ID
+  readonly armed: number
+}
+export type ExperimentalSessionWatchOperation<E = never> = (
+  input: ExperimentalSessionWatchInput,
+) => Effect.Effect<ExperimentalSessionWatchOutput, E>
+
+export type ExperimentalSessionUnwatchInput = { readonly sessionID: Session.ID; readonly watched: Session.ID }
+export type ExperimentalSessionUnwatchOutput = void
+export type ExperimentalSessionUnwatchOperation<E = never> = (
+  input: ExperimentalSessionUnwatchInput,
+) => Effect.Effect<ExperimentalSessionUnwatchOutput, E>
+
+export type ExperimentalSessionWatchesInput = { readonly sessionID: Session.ID }
+export type ExperimentalSessionWatchesOutput = ReadonlyArray<{
+  readonly watcher: Session.ID
+  readonly watched: Session.ID
+  readonly armed: number
+}>
+export type ExperimentalSessionWatchesOperation<E = never> = (
+  input: ExperimentalSessionWatchesInput,
+) => Effect.Effect<ExperimentalSessionWatchesOutput, E>
+
 export type ExperimentalSessionInstructionsEntryListInput = { readonly sessionID: Session.ID }
 export type ExperimentalSessionInstructionsEntryListOutput = ReadonlyArray<InstructionEntry.Info>
 export type ExperimentalSessionInstructionsEntryListOperation<E = never> = (
@@ -1448,6 +1474,9 @@ export interface ExperimentalSessionApi<E = never> {
   readonly export: ExperimentalSessionExportOperation<E>
   readonly skill: ExperimentalSessionSkillOperation<E>
   readonly wait: ExperimentalSessionWaitOperation<E>
+  readonly watch: ExperimentalSessionWatchOperation<E>
+  readonly unwatch: ExperimentalSessionUnwatchOperation<E>
+  readonly watches: ExperimentalSessionWatchesOperation<E>
   readonly instructions: {
     readonly entry: {
       readonly list: ExperimentalSessionInstructionsEntryListOperation<E>

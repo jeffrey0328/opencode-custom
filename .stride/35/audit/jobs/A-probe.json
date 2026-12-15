@@ -1,0 +1,3 @@
+[
+{"out": "-", "steps": ["jsclick:[aria-label=\"首页\"]", "wait:800", "eval:[...document.querySelectorAll('button,div,span')].filter(e => (e.innerText||'').trim()==='更多').map(e => e.tagName + ' ' + e.className.toString().slice(0,30) + ' ' + e.getBoundingClientRect().width)", "eval:[...document.querySelectorAll('input')].map(i => i.type + ' ' + i.placeholder + ' ' + i.getAttribute('aria-label'))"]}
+]

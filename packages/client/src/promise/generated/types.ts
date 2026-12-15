@@ -471,6 +471,8 @@ export type PermissionRule = { action: string; resource: string; effect: Permiss
 
 export type PluginInfo = { id?: PluginID; source: PluginSource; features: PluginFeatures; state: PluginState }
 
+export type SessionWatch = { watcher: SessionID; watched: SessionID; armed: number }
+
 export type AutomationTarget = { session: SessionID; subagent?: never } | { subagent: AgentID; session?: never }
 
 export type SessionForkBoundary =
@@ -2861,6 +2863,7 @@ export type ConfigEntry =
           google_ai_plan?: boolean
           browser_stream_tunnel?: boolean
           draft_side_region?: boolean
+          session_watch?: boolean
           video_generate?:
             | boolean
             | { model?: ConfigModelShort | { providerID: string; model: string; variant?: string } }
@@ -4256,6 +4259,18 @@ export type ExperimentalSessionSkillOutput = void
 export type ExperimentalSessionWaitInput = { readonly sessionID: string }
 
 export type ExperimentalSessionWaitOutput = void
+
+export type ExperimentalSessionWatchInput = { readonly sessionID: string; readonly watched: string }
+
+export type ExperimentalSessionWatchOutput = { data: SessionWatch }["data"]
+
+export type ExperimentalSessionUnwatchInput = { readonly sessionID: string; readonly watched: string }
+
+export type ExperimentalSessionUnwatchOutput = void
+
+export type ExperimentalSessionWatchesInput = { readonly sessionID: string }
+
+export type ExperimentalSessionWatchesOutput = { data: Array<SessionWatch> }["data"]
 
 export type ExperimentalSessionInstructionsEntryListInput = { readonly sessionID: string }
 

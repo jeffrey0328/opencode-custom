@@ -1,0 +1,3 @@
+[
+{"out": "shots/A-r-selrow5.png", "steps": ["jsclick:[aria-label=\"首页\"]", "wait:800", "eval:(()=>{const i=document.querySelector('input[type=search]');const s=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;s.call(i,'');i.dispatchEvent(new Event('input',{bubbles:true}));return 'cleared'})()", "wait:1000", "eval:(()=>{const r=[...document.querySelectorAll('.conversation-row')].find(e=>(e.innerText||'').startsWith('多设备连接方案'));if(!r)return 'NO ROW';r.click();return 'clicked'})()", "wait:1500", "dump"]}
+]

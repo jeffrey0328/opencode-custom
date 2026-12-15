@@ -1,0 +1,8 @@
+[
+ {"out": "shots/D-r-project-detail.png", "steps": ["sec:项目", "wait:300", "row:黑豆", "wait:800", "dump"]},
+ {"out": "shots/D-r-project-tab2.png", "steps": ["sec:项目", "wait:300", "row:黑豆", "wait:500", "secl:界面拓展", "wait:600", "dump"]},
+ {"out": "shots/D-r-project-tab3.png", "steps": ["sec:项目", "wait:300", "row:黑豆", "wait:500", "secl:语言服务器", "wait:600", "dump"]},
+ {"out": "shots/D-r-pair.png", "steps": ["sec:设备与连接", "wait:400", "sec:添加设备", "wait:1200", "dump"]},
+ {"out": "shots/D-r-invite.png", "steps": ["sec:设备与连接", "wait:400", "sec:邀请设备", "wait:1200", "dump"]},
+ {"out": "shots/D-r-custom-model.png", "steps": ["sec:提供商与模型", "sec:添加提供商", "sec:自定义", "wait:300", "sec:添加模型", "wait:400", "dump"]}
+]

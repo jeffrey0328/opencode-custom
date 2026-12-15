@@ -1124,7 +1124,7 @@ test("shortcuts list Search sessions once and unbind a shortcut while recording 
 
   const binding = settings.locator('[data-keybind-id="settings.open"]')
   const unbind = settings.getByRole("button", { name: "Unbind", exact: true })
-  await expect(binding).toHaveText("Ctrl+,")
+  await expect(binding).toHaveText("Ctrl ,")
   await expect(unbind).toHaveCount(0)
   await binding.click()
   await expect(binding).toHaveText("Press keys")
@@ -1145,7 +1145,7 @@ for (const own of [false, true]) {
 
     await settings.getByRole("tab", { name: "Shortcuts", exact: true }).click()
     await expect(settings.locator('[data-keybind-id="terminal.new"]')).toBeVisible()
-    await expect(settings.locator('[data-keybind-id="terminal.close"]')).toHaveText(own ? ["Ctrl+Alt+E"] : [])
+    await expect(settings.locator('[data-keybind-id="terminal.close"]')).toHaveText(own ? ["Ctrl Alt E"] : [])
   })
 }
 
@@ -1173,7 +1173,7 @@ test("the new session shortcut waits for a shortcut recording, then leaves setti
   await binding.click()
   await expect(binding).toHaveText("Press keys")
   await page.keyboard.press("Control+t")
-  await expect(binding).toHaveText("Ctrl+T")
+  await expect(binding).toHaveText("Ctrl T")
   await expect(page).toHaveURL("/settings?tab=shortcuts")
   await expect(page.locator("[data-titlebar-tab]")).toHaveCount(0)
 
@@ -2730,14 +2730,15 @@ test("providers: adding a custom provider lists it with its models", async ({ pa
   await connected.getByRole("button", { name: "Add custom provider", exact: true }).click()
 
   const dialog = page.getByRole("dialog", { name: "Add custom provider", exact: true })
-  await dialog.getByLabel("Display name", { exact: true }).fill("Acme")
+  await expect(dialog.getByRole("group", { name: "Protocol type", exact: true })).toBeVisible()
+  await dialog.getByLabel("Name", { exact: true }).fill("Acme")
   await dialog.getByLabel("Request URL", { exact: true }).fill("https://acme.test/v1")
   await dialog.getByLabel("API key", { exact: true }).fill("sk-acme")
   await dialog.getByLabel("Model ID", { exact: true }).fill("acme-large")
   await dialog.getByLabel("Display name (optional)", { exact: true }).fill("Acme Large")
 
   const patched = configPatch(page)
-  await dialog.getByRole("button", { name: "Save", exact: true }).click()
+  await dialog.getByRole("button", { name: "Add", exact: true }).click()
   expect((await patched).postDataJSON()).toEqual({
     providers: {
       acme: {
@@ -2770,17 +2771,21 @@ test("providers: editing a custom provider starts from its saved entry and updat
   await page.getByRole("menuitem", { name: "Edit", exact: true }).click()
 
   const dialog = page.getByRole("dialog", { name: "Edit custom provider", exact: true })
-  await expect(dialog.getByLabel("Display name", { exact: true })).toHaveValue("Acme")
+  await expect(dialog.getByLabel("Name", { exact: true })).toHaveValue("Acme")
+  await expect(dialog.getByRole("group", { name: "Protocol type", exact: true })).toBeVisible()
   await expect(dialog.getByLabel("Request URL", { exact: true })).toHaveValue("https://acme.test/v1")
   await expect(dialog.getByLabel("Model ID", { exact: true })).toHaveValue("acme-large")
   await expect(dialog.getByLabel("Display name (optional)", { exact: true })).toHaveValue("Acme Large")
 
-  await dialog.getByLabel("Display name", { exact: true }).fill("Acme Cloud")
+  await dialog.getByLabel("Name", { exact: true }).fill("Acme Cloud")
   const patched = configPatch(page)
   await dialog.getByRole("button", { name: "Save", exact: true }).click()
   await patched
   await expect(dialog).toHaveCount(0)
-  await expect(settings.locator(".settings-provider-row", { hasText: "Acme Cloud" })).toBeVisible()
+  const updated = settings.locator(".settings-provider-row", { hasText: "Acme Cloud" })
+  await expect(updated).toBeVisible()
+  await expect(updated.getByText("Custom", { exact: true })).toBeVisible()
+  await expect(updated.getByText("acme-large", { exact: true })).toBeVisible()
 })
 
 test("providers: deleting a custom provider removes its row and its saved key", async ({ page }) => {

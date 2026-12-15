@@ -13,11 +13,12 @@ import { Updater } from "@opencode/plugin/gui/updater"
 import { useLanguage } from "@/runtime/i18n/language"
 import { createIpcClients } from "@/runtime/plugin/ipc"
 import { usePlatform } from "@/runtime/platform/platform"
-import { ServerConnection, useServers } from "@/runtime/server/registry"
+import { ServerConnection } from "@/runtime/server/registry"
 import { useGlobal } from "@/runtime/server/runtime"
 import { useSettingsCommand, useSettingsDialog } from "@/settings/command"
 import { useCommand } from "@/shell/commands/command"
 import { compareConversations } from "@/shell/conversation-order"
+import { ConversationDeviceMenu } from "@/shell/conversation-device"
 import { SidebarToggle } from "@/shell/sidebar-toggle"
 import { useTabs } from "@/shell/tabs/tabs"
 import { WorkspacePageSidebarMenu } from "@/runtime/plugin/workspace-pages"
@@ -121,7 +122,6 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
   const language = useLanguage()
   const command = useCommand()
   const dialog = useDialog()
-  const servers = useServers()
   const global = useGlobal()
   const tabs = useTabs()
   const openSettings = useSettingsCommand()
@@ -145,9 +145,6 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
 
     if (page) tabs.togglePage({ plugin: page.plugin, page: page.value.id })
   }
-
-  const deviceName = (conn: ServerConnection.Any) =>
-    servers.current(conn) ? language.t("titlebar.mobile.device.local") : servers.label(conn)
 
   const [state, setState] = createStore<{
     archived: boolean
@@ -484,63 +481,87 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
     const entry = () => inbox.byKey().get(props.entryKey)!
     const dot = () => status(entry())
 
+    const menuItems = () => (
+      <>
+        {pinMenu("pinnedSessions", props.entryKey, pinnedConversationKeys)}
+        <Menu.Separator />
+        <Menu.Item
+          onSelect={() => void (inboxArchived(entry()) ? inbox.unarchive(entry()) : inbox.archive(entry()))}
+        >
+          {language.t(
+            inboxArchived(entry())
+              ? "sidebar.conversations.session.unarchive"
+              : "sidebar.conversations.session.archive",
+          )}
+        </Menu.Item>
+        <Menu.Item
+          onSelect={() => {
+            const target = entry()
+            void dialog.show(() => (
+              <DeleteInboxSessionDialog title={target.session.title} onConfirm={() => void inbox.remove(target)} />
+            ))
+          }}
+        >
+          {language.t("sidebar.conversations.session.delete")}
+        </Menu.Item>
+      </>
+    )
+
     return (
       <Menu.Context modal={false}>
-        <Menu.Context.Trigger
-          as="button"
-          type="button"
-          aria-current={inbox.selected(entry()) ? "page" : undefined}
-          draggable={!!props.pinned}
-          onDragStart={(event: DragEvent) => dragPin("pinnedSessions", props.entryKey, event)}
-          onDragOver={(event: DragEvent) => allowPinDrop("pinnedSessions", props.entryKey, event)}
-          onDrop={(event: DragEvent & { currentTarget: HTMLElement }) =>
-            dropPin("pinnedSessions", pinnedConversationKeys(), props.entryKey, event, event.currentTarget)
-          }
-          class="conversation-row"
-          aria-label={title(entry())}
-          data-pinned={props.pinned ? "" : undefined}
-          onClick={() => open(entry())}
-        >
-          <Show when={dot() === "ready" ? undefined : dot()}>
-            {(visible) => (
-              <span
-                class="size-2 shrink-0 rounded-full"
-                role="img"
-                aria-label={language.t(noticeLabels[visible()])}
-                classList={{
-                  "bg-v2-state-fg-warning": dot() === "approval" || dot() === "input",
-                  "bg-v2-state-fg-danger": dot() === "failed",
-                  "bg-v2-state-fg-success": dot() === "done",
-                  "bg-[#526fe0] motion-safe:animate-pulse": dot() === "working",
-                }}
-              />
-            )}
-          </Show>
-          <Show when={props.pinned}><Icon name="pin" class="shrink-0" /></Show>
-          <bdi class="truncate" title={title(entry())}>
-            {title(entry())}
-          </bdi>
-          <time aria-hidden="true">{model.time(entry())}</time>
+        <Menu.Context.Trigger as="div" class="conversation-row-wrap">
+          <button
+            type="button"
+            aria-current={inbox.selected(entry()) ? "page" : undefined}
+            draggable={!!props.pinned}
+            onDragStart={(event: DragEvent) => dragPin("pinnedSessions", props.entryKey, event)}
+            onDragOver={(event: DragEvent) => allowPinDrop("pinnedSessions", props.entryKey, event)}
+            onDrop={(event: DragEvent & { currentTarget: HTMLElement }) =>
+              dropPin("pinnedSessions", pinnedConversationKeys(), props.entryKey, event, event.currentTarget)
+            }
+            class="conversation-row"
+            aria-label={title(entry())}
+            data-pinned={props.pinned ? "" : undefined}
+            onClick={() => open(entry())}
+          >
+            <Show when={dot() === "ready" ? undefined : dot()}>
+              {(visible) => (
+                <span
+                  class="size-2 shrink-0 rounded-full"
+                  role="img"
+                  aria-label={language.t(noticeLabels[visible()])}
+                  classList={{
+                    "bg-v2-state-fg-warning": dot() === "approval" || dot() === "input",
+                    "bg-v2-state-fg-danger": dot() === "failed",
+                    "bg-v2-state-fg-success": dot() === "done",
+                    "bg-[#526fe0] motion-safe:animate-pulse": dot() === "working",
+                  }}
+                />
+              )}
+            </Show>
+            <Show when={props.pinned}><Icon name="pin" class="shrink-0" /></Show>
+            <bdi class="truncate" title={title(entry())}>
+              {title(entry())}
+            </bdi>
+            <time aria-hidden="true">{model.time(entry())}</time>
+          </button>
+          <Menu placement="bottom-end" gutter={4} modal={false}>
+            <Menu.Trigger
+              as={IconButton}
+              type="button"
+              variant="ghost-muted"
+              size="small"
+              class="conversation-row-more"
+              icon={<Icon name="outline-dots" />}
+              aria-label={language.t("common.moreOptions")}
+            />
+            <Menu.Portal>
+              <Menu.Content>{menuItems()}</Menu.Content>
+            </Menu.Portal>
+          </Menu>
         </Menu.Context.Trigger>
         <Menu.Context.Portal>
-          <Menu.Context.Content>
-            {pinMenu("pinnedSessions", props.entryKey, pinnedConversationKeys)}
-            <Menu.Item
-              onSelect={() => void (inboxArchived(entry()) ? inbox.unarchive(entry()) : inbox.archive(entry()))}
-            >
-              {language.t(inboxArchived(entry()) ? "command.session.unarchive" : "command.session.archive")}
-            </Menu.Item>
-            <Menu.Item
-              onSelect={() => {
-                const target = entry()
-                void dialog.show(() => (
-                  <DeleteInboxSessionDialog title={target.session.title} onConfirm={() => void inbox.remove(target)} />
-                ))
-              }}
-            >
-              {language.t("command.session.delete")}
-            </Menu.Item>
-          </Menu.Context.Content>
+          <Menu.Context.Content>{menuItems()}</Menu.Context.Content>
         </Menu.Context.Portal>
       </Menu.Context>
     )
@@ -553,7 +574,7 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
             <Icon name="outline-dots" />{language.t("desktop.more")}
           </Menu.Trigger>
           <Menu.Portal>
-            <Menu.Content class="min-w-48">
+            <Menu.Content class="bean-more-menu !min-w-[218px] text-[13px] [&_[role=menuitem]]:!min-h-11">
               <Menu.Item onSelect={() => command.trigger("automations.open")}>
                 <Icon name="clock" />{language.t("automations.title")}
               </Menu.Item>
@@ -638,46 +659,12 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
         {(mount) => (
           <Portal mount={mount} ref={(element) => (element.className = "conversation-sidebar")}>
             <div class="flex h-[76px] shrink-0 items-center justify-between gap-2" data-tauri-drag-region>
-              <Menu placement="bottom-start" gutter={7}>
-                <Menu.Trigger class="conversation-device" aria-label={language.t("titlebar.mobile.devices")}>
-                  <span class="relative">
-                    <Icon name="phone-monitor" class="size-5" />
-                    <span class="absolute -end-0.5 bottom-0 size-2 rounded-full" classList={{
-                      "bg-v2-state-fg-success": model.ctx()?.sdk.connection.status() === "connected",
-                      "bg-v2-state-fg-warning": model.ctx()?.sdk.connection.status() !== "connected",
-                    }} />
-                  </span>
-                  <Show when={model.connection()}>{(conn) => <bdi class="truncate">{deviceName(conn())}</bdi>}</Show>
-                  <Icon name="chevron-down" />
-                </Menu.Trigger>
-                <Menu.Portal>
-                  <Menu.Content class="bean-flyout bean-flyout-devices">
-                    <Menu.Group>
-                      <Menu.GroupLabel>{language.t("titlebar.mobile.devices")}</Menu.GroupLabel>
-                      <MenuScroll viewportClass="p-[7px] pt-0">
-                        <For each={servers.visible}>
-                          {(conn) => (
-                            <Menu.Item data-current={ServerConnection.key(conn) === model.server() || undefined} onSelect={() => {
-                              if (ServerConnection.key(conn) === model.server()) return
-                              setState({ query: "", archived: false, selectedProjects: undefined, selectionAnchor: undefined })
-                              model.openHome(ServerConnection.key(conn))
-                            }}>
-                              <Icon name="phone-monitor" />
-                              <span class="min-w-0 flex-1">
-                                <bdi class="block truncate font-medium">{deviceName(conn)}</bdi>
-                                <Show when={servers.current(conn)}>
-                                  <span class="block text-xs text-v2-text-text-muted">{language.t("titlebar.mobile.device.current")}</span>
-                                </Show>
-                              </span>
-                              <Show when={ServerConnection.key(conn) === model.server()}><Icon name="phone-check" /></Show>
-                            </Menu.Item>
-                          )}
-                        </For>
-                      </MenuScroll>
-                    </Menu.Group>
-                  </Menu.Content>
-                </Menu.Portal>
-              </Menu>
+              <ConversationDeviceMenu
+                model={model}
+                onBeforeSelect={() =>
+                  setState({ query: "", archived: false, selectedProjects: undefined, selectionAnchor: undefined })
+                }
+              />
               <SidebarToggle />
             </div>
             <label class="conversation-search">
@@ -720,7 +707,15 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
                 </section>
               </Show>
             <div class="conversation-heading group">
-              <h3 class="me-auto truncate">{language.t(state.archived ? "sidebar.inbox.section.archived" : "home.projects")}</h3>
+              <h3 class="me-auto truncate">
+                {language.t(
+                  term()
+                    ? "sidebar.conversations.search.results"
+                    : state.archived
+                      ? "sidebar.inbox.section.archived"
+                      : "home.projects",
+                )}
+              </h3>
               <IconButton type="button" variant="ghost-muted" icon={<Icon name="archive" />}
                 aria-label={language.t(state.archived ? "sidebar.conversations.active" : "sidebar.inbox.section.archived")}
                 title={language.t(state.archived ? "sidebar.conversations.active" : "sidebar.inbox.section.archived")}

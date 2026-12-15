@@ -38,6 +38,8 @@ export const registry = {
     "Stream remote desktop browser TCP traffic over one prewarmed, ticket-authenticated binary WebSocket per live browser attachment instead of per-chunk RPC.",
   draft_side_region:
     "Give the new-conversation screen's side region the session's New tab view: launcher rows, the browser address bar and recent pages, and recently closed tabs, with browser and terminal working on drafts and open tabs carrying over when the first prompt promotes the draft.",
+  session_watch:
+    "Let a session watch another session with opencode.session.watch: when the watched session finishes a run (success, failure or interruption), the watcher gets one notice with the outcome and wakes. One-shot and durable across restarts.",
 } as const satisfies Record<string, string>
 export type Key = keyof typeof registry
 
@@ -47,7 +49,7 @@ export const ui: readonly Key[] = ["full_codemode", "draft_side_region"]
 export const optInOnly: ReadonlySet<Key> = new Set(["todo"])
 
 /** Flags that default to on in every build, releases included. `OPENCODE_FLAGS` and `experimental.<key>` still turn them off. */
-export const onEverywhere: ReadonlySet<Key> = new Set(["draft_side_region"])
+export const onEverywhere: ReadonlySet<Key> = new Set(["draft_side_region", "session_watch"])
 
 /** Flags that stay off outside local and dev builds, whatever `OPENCODE_FLAGS` or config say. */
 export const localOnly: ReadonlySet<Key> = new Set(["opencode_api", "google_ai_plan"])

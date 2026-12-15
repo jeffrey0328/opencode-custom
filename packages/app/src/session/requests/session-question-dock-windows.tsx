@@ -1,4 +1,4 @@
-import { createEffect, createMemo, For, Show } from "solid-js"
+import { createEffect, createMemo, For, on, Show } from "solid-js"
 import { createStore } from "solid-js/store"
 import type { FormInfo } from "@opencode/client/promise"
 import { DockPrompt } from "@opencode/session-ui/dock-prompt"
@@ -15,15 +15,37 @@ import { questionEnter } from "./question-keys"
 import { fitCustomAnswer } from "./question-submit"
 import "./session-question-dock-windows.css"
 
-export function SessionQuestionDockWindows(props: { request: FormInfo; onSubmit: () => void }) {
+export function SessionQuestionDockWindows(props: {
+  request: FormInfo
+  onSubmit: () => void
+  active?: boolean
+  onActivate?: () => void
+}) {
   const language = useLanguage()
   const sdk = useServerSDK()
   const settings = useSettings()
   const form = createQuestionDock({ sdk, language, request: () => props.request, onSubmit: props.onSubmit })
   const [store, setStore] = createStore<{ minimized: boolean; checked?: number }>({ minimized: false })
   const question = createMemo(() => form.questions()[form.tab()])
+  const active = () => props.active !== false
+  const minimized = () => !active() || store.minimized
   let content: HTMLDivElement | undefined
   let customInput: HTMLTextAreaElement | undefined
+
+  createEffect(
+    on(
+      active,
+      (isActive, wasActive) => {
+        if (isActive && wasActive === false) setStore("minimized", false)
+      },
+      { defer: true },
+    ),
+  )
+
+  const activate = () => {
+    setStore("minimized", false)
+    props.onActivate?.()
+  }
 
   createEffect(() => {
     form.tab()
@@ -66,6 +88,7 @@ export function SessionQuestionDockWindows(props: { request: FormInfo; onSubmit:
   const disabled = () => form.busy() || offline()
   const last = () => form.tab() >= form.questions().length - 1
   const submitKey = () => (settings.general.questionComposer() ? "enter" : settings.general.questionSubmitKey())
+  const advanceLabel = () => (last() ? language.t("ui.common.submit") : language.t("ui.common.next"))
 
   const next = () => {
     if (disabled()) return
@@ -88,35 +111,47 @@ export function SessionQuestionDockWindows(props: { request: FormInfo; onSubmit:
   }
 
   return (
-    <div data-component="session-question-dock" data-variant="windows" data-minimized={store.minimized || undefined}>
+    <div data-component="session-question-dock" data-variant="windows" data-minimized={minimized() || undefined}>
       <DockPrompt
         kind="question"
+        collapsed={minimized()}
         header={
-          <div data-slot="question-header-top">
-            <div data-slot="question-header-title">
-              <Icon name="help" size="normal" />
-              <span>
-                {language.t("session.question.progress", { current: form.tab() + 1, total: form.questions().length })}
-              </span>
-              <Show when={question()?.options.length}>
-                <span data-slot="question-type">
-                  {language.t(question()?.multiple ? "session.question.multiple" : "session.question.single")}
+          <>
+            <div data-slot="question-header-top" onClick={() => minimized() && activate()}>
+              <div data-slot="question-header-title">
+                <Icon name="help" size="normal" />
+                <span>
+                  {language.t("session.question.progress", { current: form.tab() + 1, total: form.questions().length })}
                 </span>
-              </Show>
+                <Show when={question()?.options.length}>
+                  <span data-slot="question-type">
+                    {language.t(question()?.multiple ? "session.question.multiple" : "session.question.single")}
+                  </span>
+                </Show>
+              </div>
+              <IconButton
+                icon={<Icon name="chevron-down" size="normal" />}
+                variant="ghost"
+                size="normal"
+                style={{ transform: minimized() ? "rotate(180deg)" : undefined }}
+                aria-expanded={!minimized()}
+                aria-label={language.t(minimized() ? "session.question.restore" : "session.question.minimize")}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  if (!active()) return activate()
+                  setStore("minimized", (value) => !value)
+                }}
+              />
             </div>
-            <IconButton
-              icon={<Icon name="chevron-down" size="normal" />}
-              variant="ghost"
-              size="normal"
-              style={{ transform: store.minimized ? "rotate(180deg)" : undefined }}
-              aria-expanded={!store.minimized}
-              aria-label={language.t(store.minimized ? "session.question.restore" : "session.question.minimize")}
-              onClick={() => setStore("minimized", !store.minimized)}
-            />
-          </div>
+            <Show when={minimized()}>
+              <div data-slot="question-collapsed-title" onClick={activate}>
+                {question()?.question ?? ""}
+              </div>
+            </Show>
+          </>
         }
         footer={
-          <Show when={!store.minimized}>
+          <Show when={!minimized()}>
             <Button variant="ghost" size="normal" disabled={disabled()} onClick={() => !disabled() && form.dismiss()}>
               {language.t("provider.connect.form.skip")}
             </Button>
@@ -138,13 +173,13 @@ export function SessionQuestionDockWindows(props: { request: FormInfo; onSubmit:
                 disabled={disabled() || unanswered()}
                 onClick={next}
               >
-                {language.t(last() ? "ui.common.submit" : "ui.common.next")}
+                {advanceLabel()}
               </Button>
             </div>
           </Show>
         }
       >
-        <Show when={!store.minimized}>
+        <Show when={!minimized()}>
           <div ref={(el) => (content = el)} data-slot="windows-question-content" data-scrollable>
             <div data-slot="question-text">
               <Markdown text={question()?.question ?? ""} />

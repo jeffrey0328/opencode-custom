@@ -1,19 +1,17 @@
-/* Page actions have their own wrapping row so a narrow address bar keeps its navigation controls. */
-[data-component="browser-page-actions"] {
+/* The bar's actions share its single row with the address: two 32px icon buttons beside it. */
+[data-slot="browser-actions"] {
   display: flex;
   flex: none;
-  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
-  padding: 4px 12px;
-  border-block-end: 0.5px solid var(--v2-border-border-muted);
-}
 
-#browser-panel[data-modern] [data-component="browser-page-actions"] {
-  padding: 4px 12px 8px;
-  border: 0;
+  [data-component="browser-bar"] [data-component="icon-button-v2"] {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+  }
 
-  button[aria-pressed="true"] {
+  [data-component="icon-button-v2"][aria-pressed="true"] {
     background: var(--v2-background-bg-inverse);
     color: var(--v2-text-text-inverse) !important;
   }
@@ -28,10 +26,10 @@
   gap: 6px;
   flex: 1 1 0;
   min-width: 0;
-  height: 28px;
-  padding-inline: 8px;
-  border-radius: 6px;
-  background-color: var(--v2-background-bg-layer-01);
+  height: 34px;
+  padding-inline: 9px 1px;
+  border-radius: 10px;
+  background-color: light-dark(#f3f3f5, var(--v2-background-bg-layer-01));
   outline: 1px solid transparent;
   outline-offset: 0;
   transition: outline-color 85ms ease-out;
@@ -42,24 +40,24 @@
   letter-spacing: -0.04px;
   cursor: text;
 
-  /* The site button keeps 4px on every side, and the address still starts 32px in. */
+  /* The site button keeps a few pixels around its globe, and the address starts beside it. */
   &[data-site] {
-    gap: 8px;
-    padding-inline-start: 4px;
+    gap: 6px;
+    padding-inline-start: 3px;
   }
 
   &:hover:not([data-editing]) {
-    background-color: var(--v2-background-bg-layer-02);
+    background-color: light-dark(#eeeff1, var(--v2-background-bg-layer-02));
   }
 
   &[data-editing] {
-    padding-inline-start: 8px;
+    padding-inline-start: 9px;
     outline-color: var(--v2-border-border-focus);
   }
 
-  /* A focused page address sits where it sat at rest, 32px in; typed text and the placeholder sit at 30px. */
+  /* A focused page address sits where it sat at rest; typed text and the placeholder start at the icon's end. */
   &[data-editing][data-address] {
-    gap: 8px;
+    gap: 6px;
   }
 
   [data-slot="browser-address-text"] {
@@ -159,6 +157,36 @@
 
     &:hover {
       color: var(--v2-text-text-base);
+    }
+  }
+
+  /* The independent submit arrow at the address bar's end. */
+  [data-slot="browser-address-go"] {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--v2-icon-icon-muted);
+    cursor: default;
+
+    &:hover:not(:disabled) {
+      background: var(--v2-overlay-simple-overlay-hover);
+      color: var(--v2-icon-icon-base);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--v2-border-border-focus);
+      outline-offset: -2px;
+    }
+
+    &:disabled {
+      opacity: 0.45;
     }
   }
 

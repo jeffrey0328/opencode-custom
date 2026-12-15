@@ -60,18 +60,17 @@ export function make(input: Partial<Interface> = {}): Interface {
   }
 }
 
-// Only the first launch in a default home imports the previous configuration. Publish the
-// entire copy at once so a parallel CLI/server start cannot load half a plugin tree.
-async function prepareConfig(service: Interface) {
-  const target = service.config
-  if (target !== path.join(service.home, ".blackbean") || fs.existsSync(target)) return
-  const source = path.join(service.home, ".config", app)
+// Only the first launch in a default home imports the previous directories. Publish each
+// entire copy at once so a parallel CLI/server start cannot load half a plugin tree or database.
+async function importDir(source: string, target: string, lock: string, service: Interface) {
+  if (fs.existsSync(target)) return
   if (!fs.statSync(source, { throwIfNoEntry: false })?.isDirectory()) return
 
   await Flock.withLock(
-    "blackbean-config",
+    lock,
     async () => {
       if (fs.existsSync(target)) return
+      await fs.promises.mkdir(path.dirname(target), { recursive: true })
       const stage = await fs.promises.mkdtemp(target + "-import-")
       try {
         await fs.promises.cp(source, stage, {
@@ -87,14 +86,25 @@ async function prepareConfig(service: Interface) {
         await fs.promises.rm(stage, { recursive: true, force: true })
       }
     },
-    { dir: path.join(service.state, "locks") },
+    // Keep the lock outside the directories being imported so creating it cannot mark a target as present.
+    { dir: path.join(service.home, ".blackbean-locks") },
   )
+}
+
+async function prepareRoots(service: Interface) {
+  const bean = path.join(service.home, ".blackbean")
+  if (service.config === bean)
+    await importDir(path.join(service.home, ".config", app), bean, "blackbean-config", service)
+  if (service.data === path.join(bean, "data"))
+    await importDir(path.join(service.home, ".local", "share", app), service.data, "blackbean-data", service)
+  if (service.state === path.join(bean, "state"))
+    await importDir(path.join(service.home, ".local", "state", app), service.state, "blackbean-state", service)
 }
 
 const acquire = (input: Partial<Interface>) =>
   Effect.gen(function* () {
     const service = Service.of(make(input))
-    yield* Effect.promise(() => prepareConfig(service))
+    yield* Effect.promise(() => prepareRoots(service))
     yield* Effect.promise(() =>
       Promise.all(
         [service.data, service.config, service.state, service.log, service.bin, service.repos, service.tmp].map(

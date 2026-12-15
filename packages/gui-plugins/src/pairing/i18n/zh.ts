@@ -46,4 +46,6 @@ export default {
   "join.cancel": "取消",
   "join.failed": "无法连接设备，请检查链接后重试。",
   "join.timeout": "连接超时，请重试。",
+  "invite.description": "在另一台电脑或手机的「添加设备」中粘贴此链接。每个链接只能使用一次。",
+  "invite.back": "返回设备与连接",
 }

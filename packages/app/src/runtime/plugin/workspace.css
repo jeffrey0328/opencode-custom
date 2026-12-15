@@ -304,6 +304,13 @@
 }
 
 [data-slot="session-side-panel-presence"]:has(.workspace-toolbar[data-independent])
+  [data-pane-content="side"]:has(.workspace-chooser)
+  .workspace-chooser-inner {
+  width: min(100%, 420px);
+  margin: 72px auto 0;
+}
+
+[data-slot="session-side-panel-presence"]:has(.workspace-toolbar[data-independent])
   [data-pane-content="side"] {
   background: var(--bean-base);
 
@@ -351,6 +358,10 @@
   font-size: 14px;
   font-weight: 600;
   line-height: 21px;
+}
+
+.workspace-switch-menu [data-component="menu-v2-item"][data-checked] {
+  background: light-dark(#f3f3f5, var(--v2-overlay-simple-overlay-hover));
 }
 
 .workspace-switch {
@@ -409,6 +420,14 @@
   padding: 12px;
   background: var(--bean-side);
 
+  .workspace-chooser-inner {
+    display: flex;
+    flex-direction: column;
+    gap: inherit;
+    width: 100%;
+    min-width: 0;
+  }
+
   .workspace-chooser-label {
     margin: 0;
     padding: 6px 10px 8px;
@@ -416,6 +435,14 @@
     font-size: 12px;
     font-weight: 500;
     line-height: var(--line-height-compact);
+  }
+
+  .workspace-chooser-empty {
+    margin: 0;
+    padding: 8px 10px 8px 32px;
+    color: var(--bean-muted);
+    font-size: 13px;
+    line-height: 19.5px;
   }
 
   .workspace-chooser-rule {
@@ -719,4 +746,34 @@
 :root body #review-panel [data-slot="session-review-content"],
 :root body #review-panel [data-slot="session-review-content"] > * {
   background: transparent;
+}
+
+/* The add-page "＋" control sits on the strip itself, not on a white block. */
+:root body #review-panel [data-component="tabs"] .session-review-v2-tabs-bar [data-slot="tabs-list"] > .sticky {
+  background-color: transparent;
+}
+
+/* A New page tab leads with the add-page icon, which the desk icon set draws as a page with a plus. */
+:root
+  body
+  #review-panel
+  [data-component="tabs"]
+  .session-review-v2-tabs-bar
+  [data-slot="tabs-list"]
+  > [data-slot="tabs-trigger-wrapper"]
+  [data-slot="tabs-trigger"]::before {
+  content: "";
+  flex: none;
+  width: 17px;
+  height: 17px;
+  background-color: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M13 21H5V3h9l5 5v4M13 3v6h6M15 18h7m-3.5-3.5v7' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M13 21H5V3h9l5 5v4M13 3v6h6M15 18h7m-3.5-3.5v7' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+
+/* The titlebar's workspace toggle keeps its selected fill while the side panel is open. */
+[data-slot="session-workspace-toggle"] [data-component="icon-button-v2"][aria-pressed="true"] {
+  background-color: light-dark(#eeeff1, var(--v2-background-bg-layer-03));
 }

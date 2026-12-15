@@ -348,7 +348,7 @@ function manifest(path: Path.Path, netLogPath: string | undefined) {
 }
 
 function serverLogRoots(path: Path.Path) {
-  const xdgData = process.env.XDG_DATA_HOME || path.join(homedir(), ".local", "share")
+  const xdgData = process.env.XDG_DATA_HOME || path.join(homedir(), ".blackbean", "data")
 
   return [...new Set([path.join(xdgData, "opencode", "log"), path.join(app.getPath("userData"), "opencode", "log")])]
 }

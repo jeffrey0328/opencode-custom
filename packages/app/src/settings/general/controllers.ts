@@ -4,15 +4,10 @@ import type { ColorScheme } from "@opencode/ui/theme/context"
 import { useTheme } from "@opencode/ui/theme/context"
 import {
   monoDefault,
-  monoFontFamily,
-  monoInput,
+  monoSystem,
   sansDefault,
-  sansFontFamily,
-  sansInput,
   type ReduceMotion,
   terminalDefault,
-  terminalFontFamily,
-  terminalInput,
   useSettings,
 } from "@/settings/model"
 import { usePlatform } from "@/runtime/platform/platform"
@@ -200,24 +195,33 @@ export function createAppearanceSettingsController() {
       select: (value: ReduceMotion) => settings.appearance.setReduceMotion(value),
     },
     fonts: {
-      ui: createMemo(() => ({
-        value: sansInput(settings.appearance.uiFont()),
-        family: sansFontFamily(settings.appearance.uiFont()),
-        placeholder: sansDefault,
-      })),
-      code: createMemo(() => ({
-        value: monoInput(settings.appearance.font()),
-        family: monoFontFamily(settings.appearance.font()),
-        placeholder: monoDefault,
-      })),
-      terminal: createMemo(() => ({
-        value: terminalInput(settings.appearance.terminalFont()),
-        family: terminalFontFamily(settings.appearance.terminalFont()),
-        placeholder: terminalDefault,
-      })),
-      setUI: (value: string) => settings.appearance.setUIFont(value),
-      setCode: (value: string) => settings.appearance.setFont(value),
-      setTerminal: (value: string) => settings.appearance.setTerminalFont(value),
+      ui: fontSetting(
+        settings.appearance.uiFont,
+        settings.appearance.setUIFont,
+        () => [
+          { value: "Noto Sans SC", label: "Noto Sans SC" },
+          { value: "system-ui", label: language.t("settings.appearance.font.system") },
+        ],
+        sansDefault,
+      ),
+      code: fontSetting(
+        settings.appearance.font,
+        settings.appearance.setFont,
+        () => [
+          { value: monoDefault, label: monoDefault },
+          { value: monoSystem, label: language.t("settings.appearance.font.systemMonospace") },
+        ],
+        monoDefault,
+      ),
+      terminal: fontSetting(
+        settings.appearance.terminalFont,
+        settings.appearance.setTerminalFont,
+        () => [
+          { value: terminalDefault, label: terminalDefault },
+          { value: monoSystem, label: language.t("settings.appearance.font.systemMonospace") },
+        ],
+        terminalDefault,
+      ),
     },
   }
 }
@@ -286,6 +290,31 @@ export function createSoundSettingsController() {
       (value) => settings.sounds.setErrorsEnabled(value),
       (id) => settings.sounds.setErrors(id),
     ),
+  }
+}
+
+type FontOption = { value: string; label: string }
+
+function fontSetting(
+  stored: Accessor<string>,
+  select: (value: string) => void,
+  options: () => FontOption[],
+  fallback: string,
+) {
+  const value = createMemo(() => stored().trim() || fallback)
+  const all = createMemo(() => {
+    const current = value()
+    const list = options()
+
+    return list.some((option) => option.value === current)
+      ? list
+      : [...list, { value: current, label: current }]
+  })
+
+  return {
+    options: all,
+    current: createMemo(() => all().find((option) => option.value === value())),
+    select,
   }
 }
 

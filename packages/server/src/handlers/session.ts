@@ -458,6 +458,31 @@ export const SessionHandler = HttpApiBuilder.group(Api, "server.session", (handl
         }),
       )
       .handle(
+        "session.watch",
+        Effect.fnUntraced(function* (ctx) {
+          const data = yield* session.watch(ctx.params.sessionID, ctx.payload.watched).pipe(
+            Effect.catchTag("Session.NotFoundError", missingSession),
+            Effect.catchTag("Session.WatchSelfError", (error) =>
+              Effect.fail(new InvalidRequestError({ message: error.message })),
+            ),
+          )
+          return { data }
+        }),
+      )
+      .handle(
+        "session.unwatch",
+        Effect.fnUntraced(function* (ctx) {
+          yield* session.unwatch(ctx.params.sessionID, ctx.query.watched)
+          return HttpApiSchema.NoContent.make()
+        }),
+      )
+      .handle(
+        "session.watches",
+        Effect.fnUntraced(function* (ctx) {
+          return { data: yield* session.watches(ctx.params.sessionID) }
+        }),
+      )
+      .handle(
         "session.revert.stage",
         Effect.fnUntraced(function* (ctx) {
           yield* Effect.log("session.revert.stage", {

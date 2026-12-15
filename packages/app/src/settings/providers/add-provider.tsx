@@ -8,13 +8,14 @@ import { createMemo, createSignal, For, Show } from "solid-js"
 import { useLanguage } from "@/runtime/i18n/language"
 import { useIntegrations } from "@/providers/catalog/integrations"
 import { connectMethods } from "@/providers/connect/machine"
-import { providerAccounts } from "./accounts"
 import { CustomProviderForm } from "./custom-form"
+import { PresetProviderForm } from "./preset-form"
 import "@/settings/settings.css"
 
 /**
  * The presets a person can add, read from the server's integration list so a provider the catalog gains appears here
- * without a change to this page. An integration that only reads environment variables has nothing to add.
+ * without a change to this page. Only integrations that accept an API key are listed: the add page fills in a key
+ * directly and never starts an interactive sign-in. An account that exists for another method stays out of this list.
  */
 export function presetIntegrations(integrations: readonly IntegrationInfo[], query: string) {
   const search = query.trim().toLowerCase()
@@ -22,7 +23,7 @@ export function presetIntegrations(integrations: readonly IntegrationInfo[], que
   return integrations
     .filter((item) => item.metadata?.source !== "mcp")
     .filter((item) => item.id !== "opencode-go" || item.connections.length > 0)
-    .filter((item) => connectMethods(item).length > 0 || providerAccounts(item).length > 0)
+    .filter((item) => connectMethods(item).some((method) => method.type === "key"))
     .filter((item) => !search || `${item.id} ${item.name}`.toLowerCase().includes(search))
     .toSorted((a, b) => a.name.localeCompare(b.name))
 }
@@ -68,7 +69,7 @@ export function PresetList(props: {
                 </span>
               </Show>
               <Button variant="neutral" size="normal" onClick={() => props.onConnect(item.id)}>
-                {language.t("common.connect")}
+                {language.t("settings.providerModels.submit")}
               </Button>
             </div>
           )}
@@ -80,19 +81,21 @@ export function PresetList(props: {
 
 /**
  * The add-provider flow the model picker opens: the same presets and the same complete custom form as Settings. Picking
- * a preset closes this layer and hands it to the opener, so finishing or cancelling the connection lands back in the
- * picker with its search and place intact.
+ * a preset shows its API key form in this same dialog; the opener selects the new connection's first model and closes
+ * this layer, landing back in the picker with its search and place intact. The custom form cancel and save close the
+ * same layer the same way.
  */
-export function DialogAddProvider(props: { directory?: string; onPreset: (providerID: string) => void }) {
+export function DialogAddProvider(props: { directory?: string; onConnected: (providerID: string) => void }) {
   const dialog = useDialog()
   const language = useLanguage()
   const integrations = useIntegrations(() => props.directory)
   const [tab, setTab] = createSignal<"preset" | "custom">("preset")
+  const [preset, setPreset] = createSignal<string>()
   const [filter, setFilter] = createSignal("")
 
-  const onPreset = (providerID: string) => {
-    dialog.close()
-    props.onPreset(providerID)
+  const chooseTab = (next: "preset" | "custom") => {
+    setTab(next)
+    setPreset(undefined)
   }
 
   return (
@@ -101,10 +104,20 @@ export function DialogAddProvider(props: { directory?: string; onPreset: (provid
         <DialogTitleGroup title={language.t("settings.providerModels.add")} />
       </DialogHeader>
       <div class="flex gap-1 px-2 pb-2">
-        <Button variant="ghost-muted" size="normal" aria-pressed={tab() === "preset"} onClick={() => setTab("preset")}>
+        <Button
+          variant="ghost-muted"
+          size="normal"
+          aria-pressed={tab() === "preset"}
+          onClick={() => chooseTab("preset")}
+        >
           {language.t("settings.providerModels.preset")}
         </Button>
-        <Button variant="ghost-muted" size="normal" aria-pressed={tab() === "custom"} onClick={() => setTab("custom")}>
+        <Button
+          variant="ghost-muted"
+          size="normal"
+          aria-pressed={tab() === "custom"}
+          onClick={() => chooseTab("custom")}
+        >
           {language.t("settings.providerModels.custom")}
         </Button>
       </div>
@@ -119,11 +132,33 @@ export function DialogAddProvider(props: { directory?: string; onPreset: (provid
           />
         }
       >
-        <DialogBody class="min-h-0 flex-1 overflow-y-auto px-2" data-scrollable>
-          <div class="settings-providers flex flex-col">
-            <PresetList integrations={integrations.list()} query={filter()} onQuery={setFilter} onConnect={onPreset} />
-          </div>
-        </DialogBody>
+        <Show
+          when={preset()}
+          keyed
+          fallback={
+            <DialogBody class="min-h-0 flex-1 overflow-y-auto px-2" data-scrollable>
+              <div class="settings-providers flex flex-col">
+                <PresetList
+                  integrations={integrations.list()}
+                  query={filter()}
+                  onQuery={setFilter}
+                  onConnect={(providerID) => setPreset(providerID)}
+                />
+              </div>
+            </DialogBody>
+          }
+        >
+          {(providerID) => (
+            <PresetProviderForm
+              directory={props.directory}
+              providerID={providerID}
+              onConnected={(id) => {
+                props.onConnected(id)
+                dialog.close()
+              }}
+            />
+          )}
+        </Show>
       </Show>
     </Dialog>
   )

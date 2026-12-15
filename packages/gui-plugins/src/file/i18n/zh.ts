@@ -24,7 +24,7 @@ export default {
   "open.finder": "访达",
   "open.fileExplorer": "文件资源管理器",
   "open.fileManager": "文件管理器",
-  "command.open": "打开文件",
+  "command.open": "文件",
   "load.failed": "加载文件失败",
   "load.timeout": "打开 {{name}} 超时。",
   "view.preview": "预览",

@@ -70,6 +70,8 @@ export interface MockServerConfig {
   // Without it, writes answer 501 MockUnsupported.
   onFileWrite?: (input: { path: string; directory: string; body: string }) => void
   configEntries?: unknown[]
+  // Runs after a config `providers` patch is applied, so a fixture can publish the new providers/models in its catalog.
+  onConfigUpdate?: (providers: Readonly<Record<string, unknown>>) => void
   // Feature flags `/api/experimental/flag` reports; none by default, as on a server that resolves none.
   flags?: Resolvable<Record<string, boolean>>
   directory: string
@@ -1087,7 +1089,9 @@ function mockHandlers(
         // Like the server, a `providers` patch writes the global file and reloads the configuration it answers with.
         configUpdate: (ctx) =>
           Effect.sync(() => {
-            for (const [id, info] of Object.entries(ctx.payload.providers ?? {})) patched.set(id, info)
+            const providers = ctx.payload.providers ?? {}
+            for (const [id, info] of Object.entries(providers)) patched.set(id, info)
+            config.onConfigUpdate?.(providers)
             state.emit([
               {
                 id: `evt_config_updated_${patched.size}_${Date.now()}`,

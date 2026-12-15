@@ -95,6 +95,17 @@ export function createWorkspace(input: {
   const dispatch = (event: WorkspaceEvent) => setState((previous) => transitionWorkspace(previous, event))
   const page = (key: string) => pages.list().some((item) => item.key === key)
 
+  // A tool chosen from the current tab's switch menu replaces that tab once the new tool's entry appears.
+  type PendingReplace = {
+    readonly oldKey: string
+    readonly oldPlugin: string
+    readonly oldId: string
+    readonly plugin: string
+    readonly before: readonly string[]
+  }
+
+  const [pendingReplace, setPendingReplace] = createSignal<PendingReplace>()
+
   const rememberPage = (key: string) =>
     setMountedPages((previous) => (previous.includes(key) ? previous : [...previous, key]))
 
@@ -114,6 +125,7 @@ export function createWorkspace(input: {
     const tool = tools().find((item) => item.plugin === key)
 
     if (!tool?.value.enabled) return
+    setPendingReplace(undefined)
     setChoosing(false)
 
     if (persist) {
@@ -147,6 +159,7 @@ export function createWorkspace(input: {
     const choice = choices().find((item) => item.key === key)
 
     if (!choice?.enabled) return
+    setPendingReplace(undefined)
     batch(() => {
       setChoosing(false)
       dispatch({ type: "open", key, previousOpen: input.opened(), previousKey: input.region.active() })
@@ -208,6 +221,7 @@ export function createWorkspace(input: {
   }
 
   const back = () => {
+    setPendingReplace(undefined)
     batch(() => {
       const current = state()
 
@@ -231,8 +245,27 @@ export function createWorkspace(input: {
     })
   }
 
-  /** Chooses the side region's page, after the chooser or from the current-page switch menu. */
+  /** Chooses the side region's page from the chooser, opening a tab when the tool has none yet. */
   const choose = (key: string) => {
+    const choice = choices().find((item) => item.key === key)
+
+    if (!choice?.enabled) return
+
+    if (state().type === "independent") return open(key)
+
+    setPendingReplace(undefined)
+    setChoosing(false)
+    setExtOpen(false)
+
+    if (choice.kind === "page") showSidePage(key)
+    else selectTool(key)
+  }
+
+  /**
+   * Switches the current tool tab to another tool in place: an existing tab of that tool is selected and the current
+   * tab closed into "Recently closed"; a new one replaces the current tab once its panel entry appears.
+   */
+  const switchTool = (key: string) => {
     const choice = choices().find((item) => item.key === key)
 
     if (!choice?.enabled) return
@@ -242,8 +275,62 @@ export function createWorkspace(input: {
     setChoosing(false)
     setExtOpen(false)
 
-    if (choice.kind === "page") showSidePage(key)
-    else selectTool(key)
+    if (choice.kind === "page") {
+      setPendingReplace(undefined)
+
+      return showSidePage(key)
+    }
+
+    const old = input.region.selected()
+    const oldIsTool = !!old && tools().some((tool) => tool.plugin === old.plugin)
+
+    if (!oldIsTool) return selectTool(key)
+
+    if (old.plugin === key) {
+      setPendingReplace(undefined)
+      setSidePage(undefined)
+      storage.setTool(key)
+
+      return
+    }
+
+    const tool = tools().find((item) => item.plugin === key)
+
+    if (!tool?.value.enabled) return
+
+    setSidePage(undefined)
+    storage.setTool(key)
+
+    const entries = openedEntries().filter((item) => item.plugin === key)
+
+    const existing = selectWorkspaceEntry(entries, input.region.active(), last.get(key), [
+      input.region.pane("side").active(),
+      input.region.pane("split").active(),
+    ])
+
+    if (existing) {
+      batch(() => {
+        setPendingReplace(undefined)
+        input.region.close(old.key)
+
+        if (existing.key !== input.region.active() || input.region.newTab(input.region.paneOf(existing.key)))
+          input.region.select(existing.key)
+      })
+
+      return
+    }
+
+    const before = input.region.openFor(key)
+    batch(() => {
+      setPendingReplace({
+        oldKey: old.key,
+        oldPlugin: old.plugin,
+        oldId: old.tab.id,
+        plugin: key,
+        before,
+      })
+      tool.value.open()
+    })
   }
 
   /** Dismisses the chooser and its tab, folding the region away when it was the last tab. */
@@ -350,6 +437,7 @@ export function createWorkspace(input: {
   }
 
   const showSidePage = (key: string) => {
+    setPendingReplace(undefined)
     rememberPage(key)
     setSidePage(key)
     storage.setTool(key)
@@ -380,11 +468,37 @@ export function createWorkspace(input: {
           setMountedPages([])
           setChoosing(false)
           setExtOpen(false)
+          setPendingReplace(undefined)
         })
       },
       { defer: true },
     ),
   )
+  // A switch that had to launch a tool waits for its panel entry, then swaps the old tab's stored key in place.
+  createEffect(() => {
+    const pending = pendingReplace()
+
+    if (!pending) return
+
+    if (!input.region.openFor(pending.oldPlugin).includes(pending.oldId)) {
+      setPendingReplace(undefined)
+
+      return
+    }
+
+    const added = input.region
+      .openFor(pending.plugin)
+      .filter((id) => !pending.before.includes(id))
+      .map((id) => `${pending.plugin}:${id}`)
+      .filter((key) => !!input.region.entry(key))
+
+    if (!added.length) return
+    const next = added.find((key) => key === input.region.active()) ?? added.at(-1)!
+    batch(() => {
+      setPendingReplace(undefined)
+      input.region.replace(pending.oldKey, next)
+    })
+  })
   // A manual open shows the chooser; the first mount restores the stored tool instead.
   createEffect(
     on(
@@ -401,7 +515,10 @@ export function createWorkspace(input: {
   createEffect(
     on(
       () => input.view().key,
-      () => last.clear(),
+      () => {
+        last.clear()
+        setPendingReplace(undefined)
+      },
       { defer: true },
     ),
   )
@@ -524,6 +641,7 @@ export function createWorkspace(input: {
     choices,
     choosing,
     choose,
+    switchTool,
     dismissChooser,
     extOpen,
     toggleExt: () => setExtOpen((open) => !open),
@@ -599,7 +717,7 @@ export function WorkspaceToolbar(props: { model: Workspace }) {
                 <span>{language.t("workspace.back")}</span>
               </button>
               <bdi class="workspace-topic truncate">
-                {model.choosing() ? language.t("workspace.title") : current()?.title}
+                {model.choosing() ? language.t("session.tab.new") : current()?.title}
               </bdi>
               <span class="flex-1" />
               <IconButton
@@ -620,20 +738,27 @@ export function WorkspaceToolbar(props: { model: Workspace }) {
 
 function WorkspaceSwitchMenu(props: { model: WorkspaceModel; choice: WorkspaceChoice }) {
   const language = useLanguage()
+  const [open, setOpen] = createSignal(false)
 
   return (
-    <Menu placement="bottom-start" gutter={7}>
+    <Menu placement="bottom-start" gutter={7} open={open()} onOpenChange={setOpen}>
       <Menu.Trigger
         class="workspace-switch"
-        aria-label={language.t("workspace.switchTool")}
-        title={language.t("workspace.switchTool")}
+        aria-label={language.t("workspace.switchToolNamed", { tool: props.choice.title })}
       >
         <Icon name={props.choice.icon} />
         <bdi class="truncate">{props.choice.title}</bdi>
         <Icon name="chevron-down" />
       </Menu.Trigger>
       <Menu.Portal>
-        <WorkspaceChoices model={props.model} selected={() => props.model.selected()} onChoose={props.model.choose} />
+        <WorkspaceChoices
+          model={props.model}
+          selected={() => props.model.selected()}
+          onChoose={(key) => {
+            setOpen(false)
+            props.model.switchTool(key)
+          }}
+        />
       </Menu.Portal>
     </Menu>
   )
@@ -647,7 +772,7 @@ function WorkspaceChoices(props: {
   const language = useLanguage()
 
   return (
-    <Menu.Content class="bean-flyout bean-flyout-extensions">
+    <Menu.Content class="bean-flyout bean-flyout-extensions workspace-switch-menu">
       <MenuScroll viewportClass="p-[7px] pt-0">
         <Menu.Group>
           <Menu.GroupLabel>{language.t("workspace.tools")}</Menu.GroupLabel>
@@ -699,23 +824,23 @@ export function WorkspaceChooser(props: { model: Workspace }) {
       {(model) => (
         <Show when={model.choosing()}>
           <section class="workspace-chooser" aria-label={language.t("workspace.chooseTool")} data-scrollable>
-            <p class="workspace-chooser-label">{language.t("workspace.chooseTool")}</p>
-            <For each={model.choices().filter((item) => item.kind === "tool")}>
-              {(choice, index) => (
-                <button
-                  ref={(element) => {
-                    if (index() === 0) first = element
-                  }}
-                  type="button"
-                  disabled={!choice.enabled}
-                  onClick={() => model.choose(choice.key)}
-                >
-                  <Icon name={choice.icon} />
-                  <span class="truncate">{choice.title}</span>
-                </button>
-              )}
-            </For>
-            <Show when={model.choices().some((item) => item.kind === "page")}>
+            <div class="workspace-chooser-inner">
+              <p class="workspace-chooser-label">{language.t("workspace.chooseTool")}</p>
+              <For each={model.choices().filter((item) => item.kind === "tool")}>
+                {(choice, index) => (
+                  <button
+                    ref={(element) => {
+                      if (index() === 0) first = element
+                    }}
+                    type="button"
+                    disabled={!choice.enabled}
+                    onClick={() => model.choose(choice.key)}
+                  >
+                    <Icon name={choice.icon} />
+                    <span class="truncate">{choice.title}</span>
+                  </button>
+                )}
+              </For>
               <div class="workspace-chooser-rule" />
               <button
                 type="button"
@@ -728,21 +853,26 @@ export function WorkspaceChooser(props: { model: Workspace }) {
                 <Icon name={model.extOpen() ? "chevron-down" : "chevron-right"} />
               </button>
               <Show when={model.extOpen()}>
-                <For each={model.choices().filter((item) => item.kind === "page")}>
-                  {(choice) => (
-                    <button
-                      type="button"
-                      class="workspace-chooser-ext-child"
-                      disabled={!choice.enabled}
-                      onClick={() => model.choose(choice.key)}
-                    >
-                      <Icon name={choice.icon} />
-                      <span class="truncate">{choice.title}</span>
-                    </button>
-                  )}
-                </For>
+                <Show
+                  when={model.choices().some((item) => item.kind === "page")}
+                  fallback={<p class="workspace-chooser-empty">{language.t("desktop.extensions.empty")}</p>}
+                >
+                  <For each={model.choices().filter((item) => item.kind === "page")}>
+                    {(choice) => (
+                      <button
+                        type="button"
+                        class="workspace-chooser-ext-child"
+                        disabled={!choice.enabled}
+                        onClick={() => model.choose(choice.key)}
+                      >
+                        <Icon name={choice.icon} />
+                        <span class="truncate">{choice.title}</span>
+                      </button>
+                    )}
+                  </For>
+                </Show>
               </Show>
-            </Show>
+            </div>
           </section>
         </Show>
       )}

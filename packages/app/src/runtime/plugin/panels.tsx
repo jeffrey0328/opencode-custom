@@ -501,6 +501,32 @@ export function createRegion(input: {
         root.focus({ preventScroll: true, focusVisible: false })
       })
     },
+    /**
+     * Replaces the tab `oldKey` with `newKey` in place, keeping `newKey`'s order and selection in the strip. The old
+     * tab closes into "Recently closed" as a normal close would, so it can come back.
+     */
+    replace(oldKey: string, newKey: string) {
+      if (oldKey === newKey) return true
+      const entry = byKey().get(oldKey)
+      const next = byKey().get(newKey)
+
+      if (!entry || !next) return false
+      const index = stored().indexOf(oldKey)
+      const closed = closedEntry(oldKey, entry.provider, panelInput(input.view, input.screen, { tab: entry.tab }))
+
+      if (closed)
+        input.closed.push(input.view(), { ...closed, pane: paneOfKey(oldKey), index: index === -1 ? undefined : index })
+
+      batch(() => {
+        input.tabs().remap((tab) => (tab === oldKey ? newKey : tab))
+
+        if (input.tabs().active() !== newKey) input.tabs().setActive(newKey)
+      })
+
+      entry.provider.close?.(panelInput(input.view, input.screen, { tab: entry.tab }))
+
+      return true
+    },
     close(key: string) {
       const entry = byKey().get(key)
       const last = stored().length === 1 && stored()[0] === key

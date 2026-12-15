@@ -4,7 +4,12 @@ import { SessionQuestionDockClassic } from "./session-question-dock-classic"
 import { SessionQuestionDockWindows } from "./session-question-dock-windows"
 import { Show } from "solid-js"
 
-export function SessionQuestionDock(props: { request: FormInfo; onSubmit: () => void }) {
+export function SessionQuestionDock(props: {
+  request: FormInfo
+  onSubmit: () => void
+  active?: boolean
+  onActivate?: () => void
+}) {
   const settings = useSettings()
 
   return (

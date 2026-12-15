@@ -14,6 +14,7 @@ import { useLanguage } from "@/runtime/i18n/language"
 import { useSettings } from "@/settings/model"
 import { orderedSpeeds } from "@/providers/models/speed"
 import { thinkingLevelLabelKey } from "@/providers/models/thinking-menu"
+import { builtinAgentLabelKey } from "./agent-label"
 import { usePluginHost } from "@/runtime/plugin/host"
 import { usePluginAttachment } from "@/runtime/plugin/host-apis"
 import { usePlatform } from "@/runtime/platform/platform"
@@ -546,7 +547,12 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
 
         return agents.visible && agents.options.length > 0
           ? {
-              options: () => adapter.controls().agents.options.map((name) => ({ id: name, label: name })),
+              options: () =>
+                adapter.controls().agents.options.map((name) => {
+                  const key = builtinAgentLabelKey(name)
+
+                  return { id: name, label: key ? language.t(key) : name }
+                }),
               current: () => adapter.controls().agents.current,
               onSelect: (value: string) => adapter.controls().agents.select(value),
               keybind: () => command.keybindParts("agent.cycle"),

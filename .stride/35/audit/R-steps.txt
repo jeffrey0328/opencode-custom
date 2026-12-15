@@ -1,0 +1,5 @@
+﻿keep
+wait:300
+dump
+eval:({url:location.href, side:!!document.querySelector('aside[aria-label="审查和文件"]'), buttons:[...document.querySelectorAll('aside[aria-label="审查和文件"] button, aside[aria-label="审查和文件"] input')].map(e=>e.getAttribute('aria-label')||e.innerText).slice(0,30)})
+shot:shots/R-r-now.png

@@ -167,6 +167,9 @@ export function AddressField(props: {
   // on blur: a click elsewhere, such as a recent page, may have blurred the field already.
   const go = (url: string) => dispatchAddress({ type: "navigated", url, epoch: epoch() })
 
+  const submit = () =>
+    dispatchAddress({ type: "submitted", epoch: epoch(), visits: props.model.visits(), failed: props.failed() })
+
   props.controls?.({
     focus() {
       input?.focus()
@@ -202,7 +205,7 @@ export function AddressField(props: {
         }}
         onSubmit={(event) => {
           event.preventDefault()
-          dispatchAddress({ type: "submitted", epoch: epoch(), visits: props.model.visits(), failed: props.failed() })
+          submit()
         }}
       >
         {/* Editing shows the icon of what Enter would open: the page's own, or the chosen row's. */}
@@ -281,6 +284,17 @@ export function AddressField(props: {
           </Show>
         </div>
         {props.end}
+        <button
+          type="button"
+          data-slot="browser-address-go"
+          aria-label={plugin.t("address.go")}
+          title={plugin.t("address.go")}
+          disabled={props.disabled()}
+          onPointerDown={(event) => event.preventDefault()}
+          onClick={submit}
+        >
+          <Icon name="arrow-right" />
+        </button>
       </form>
       <Popover.Portal>
         <Popover.Content
