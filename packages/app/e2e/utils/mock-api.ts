@@ -3,6 +3,7 @@ import { HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/ht
 import { PersistentPty } from "@opencode/schema/persistent-pty"
 import { Pty } from "@opencode/schema/pty"
 import { Worktree } from "@opencode/schema/worktree"
+import { Config } from "@opencode/schema/config"
 
 // Handlers answer plain fixture data: undefined properties are dropped, and other non-JSON values become null.
 const Json = Schema.Json.pipe(
@@ -125,6 +126,19 @@ const Group = HttpApiGroup.make("mock")
   .add(HttpApiEndpoint.get("agent", "/api/agent", { success: Json }))
   .add(HttpApiEndpoint.get("provider", "/api/provider", { success: Json }))
   .add(HttpApiEndpoint.get("model", "/api/model", { success: Json }))
+  .add(
+    HttpApiEndpoint.post("modelSuggest", "/api/experimental/model/suggest", {
+      payload: Schema.Struct({ providerID: Schema.String, id: Schema.String }),
+      success: Json,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("modelDiscover", "/api/experimental/model/discover", {
+      payload: Schema.Struct({ providerID: Schema.String }),
+      success: Json,
+      error: MockBadRequest,
+    }),
+  )
   .add(HttpApiEndpoint.get("modelDefault", "/api/model/default", { success: Json }))
   .add(HttpApiEndpoint.get("integrationList", "/api/integration", { success: Json }))
   .add(
@@ -241,6 +255,7 @@ const Group = HttpApiGroup.make("mock")
   .add(
     HttpApiEndpoint.patch("configUpdate", "/api/experimental/config", {
       payload: Schema.Struct({
+        experimental: Config.Patch.fields.experimental,
         shell: Schema.optional(Schema.NullOr(Schema.String)),
         agents: Schema.optional(
           Schema.Struct({
@@ -248,7 +263,7 @@ const Group = HttpApiGroup.make("mock")
           }),
         ),
         // Each id is replaced whole; `null` removes the entry. The handler applies it to the config fixture.
-        providers: Schema.optional(Schema.Record(Schema.String, Schema.NullOr(Schema.Unknown))),
+        providers: Schema.optional(Schema.Record(Schema.String, Schema.NullOr(Schema.Json))),
       }),
       success: HttpApiSchema.NoContent,
     }),

@@ -1,10 +1,71 @@
 import { expect, test } from "@playwright/test"
-import { SERVER } from "../utils/app"
+import { provider, SERVER } from "../utils/app"
 import { APP_READY_TIMEOUT } from "../utils/waits"
 import { mockWorkspace } from "../utils/workspace"
 
+test("manages an entirely free provider before and after hiding every model", async ({ page }) => {
+  await mockWorkspace(page, {
+    name: "FreeProvider",
+    provider: provider({
+      id: "free-one",
+      name: "Free One",
+      cost: { input: 0, output: 0 },
+      experimental: { listed: true },
+    }),
+    configEntries: [
+      {
+        type: "document",
+        path: "/home/test/.blackbean/opencode.jsonc",
+        info: { experimental: { model_list: { opencode: { "free-one": { visible: true } } } } },
+      },
+      { type: "directory", path: "/home/test/.blackbean", experimental: { global: true } },
+    ],
+    seed: { tabs: [], settings: { appearance: { conversationSidebar: true } } },
+  })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+  await expect(page.locator('[data-component="composer-editor"]')).toBeEditable({ timeout: APP_READY_TIMEOUT })
+  await page.keyboard.press("Control+,")
+  const settings = page.getByTestId("settings-screen")
+
+  await settings.getByRole("tab", { name: "Providers and models", exact: true }).click()
+  await settings.getByRole("button", { name: /OpenCode/ }).click()
+  const visible = settings.getByRole("switch", { name: "Free One", exact: true })
+
+  await expect(visible).toBeChecked()
+  await visible.focus()
+  await page.keyboard.press("Space")
+  await expect(settings.getByRole("switch", { name: "free-one", exact: true })).not.toBeChecked()
+  await settings.getByRole("button", { name: "All providers", exact: true }).click()
+  await settings.getByRole("button", { name: /OpenCode/ }).click()
+  const hidden = settings.getByRole("switch", { name: "free-one", exact: true })
+
+  await hidden.focus()
+  await page.keyboard.press("Space")
+  await expect(settings.getByRole("switch", { name: "Free One", exact: true })).toBeChecked()
+  await settings.getByRole("button", { name: "All providers", exact: true }).click()
+  await settings.getByRole("button", { name: /OpenCode/ }).click()
+  await expect(settings.getByRole("switch", { name: "Free One", exact: true })).toBeChecked()
+})
+
+test("keeps the provider empty state when OpenCode has no models or connection", async ({ page }) => {
+  await mockWorkspace(page, {
+    name: "EmptyFreeProvider",
+    provider: { all: [{ id: "opencode", name: "OpenCode", models: {} }], connected: ["opencode"], default: {} },
+    seed: { tabs: [], settings: { appearance: { conversationSidebar: true } } },
+  })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+  await expect(page.locator('[data-component="composer-editor"]')).toBeEditable({ timeout: APP_READY_TIMEOUT })
+  await page.keyboard.press("Control+,")
+  const settings = page.getByTestId("settings-screen")
+
+  await settings.getByRole("tab", { name: "Providers and models", exact: true }).click()
+  await expect(settings.getByText("No connected providers", { exact: true })).toBeVisible()
+  await expect(settings.getByRole("button", { name: /OpenCode/ })).toHaveCount(0)
+})
+
 test("provider models are managed by source and a custom provider is added inside settings", async ({ page }) => {
   const errors: string[] = []
+
   const provider = {
     all: [
       {
@@ -13,52 +74,39 @@ test("provider models are managed by source and a custom provider is added insid
         models: { shared: { id: "shared", name: "Shared" }, other: { id: "other", name: "Other" } },
       },
       { id: "beta", name: "Beta", models: { shared: { id: "shared", name: "Shared" } } },
-    ] as unknown[],
+    ],
     connected: ["alpha", "beta"],
     default: {},
-  }
-  const config = {
-    type: "document",
-    path: "/home/test/.config/opencode/opencode.jsonc",
-    info: { providers: {} as Record<string, unknown> },
   }
 
   page.on("pageerror", (error) => errors.push(error.message))
   await mockWorkspace(page, {
     name: "Providers",
     provider,
-    configEntries: [config, { type: "directory", path: "/home/test/.config/opencode" }],
-    onConfigUpdate: (providers) => {
-      for (const [id, info] of Object.entries(providers)) {
-        if (info === null) delete config.info.providers[id]
-        else config.info.providers[id] = info
-      }
-      const acme = providers.acme
-      if (!acme || typeof acme !== "object" || !("models" in acme) || !acme.models || typeof acme.models !== "object")
-        return
-      const models = Object.entries(acme.models).map(([id, model]) => {
-        const name =
-          model && typeof model === "object" && "name" in model && typeof model.name === "string" ? model.name : id
-
-        return [id, { id, name, limit: { context: 128000 } }] as const
-      })
-
-      provider.all.push({
-        id: "acme",
-        name: "name" in acme && typeof acme.name === "string" ? acme.name : "acme",
-        models: Object.fromEntries(models),
-      })
-      provider.connected.push("acme")
-    },
+    modelSuggestions: [{ id: "acme-large", context: 128000, input: ["text"] }],
+    configEntries: [
+      { type: "document", path: "/home/test/.config/opencode/opencode.jsonc", info: { providers: {} } },
+      { type: "directory", path: "/home/test/.config/opencode" },
+    ],
     seed: { tabs: [], settings: { appearance: { conversationSidebar: true } } },
   })
   await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+  await expect(page.locator('[data-component="composer-editor"]')).toBeEditable({ timeout: APP_READY_TIMEOUT })
   await page.keyboard.press("Control+,")
   const settings = page.getByTestId("settings-screen")
   await settings.getByRole("tab", { name: "Providers and models", exact: true }).click()
   await settings.getByRole("button", { name: /Alpha/ }).click()
+
+  const visibility = page.waitForRequest(
+    (request) => request.method() === "PATCH" && new URL(request.url()).pathname === "/api/experimental/config",
+  )
+
   await settings.getByRole("switch", { name: "Shared" }).focus()
   await page.keyboard.press("Space")
+
+  expect((await visibility).postDataJSON()).toMatchObject({
+    experimental: { model_list: { alpha: { shared: { visible: false } } } },
+  })
   await expect(settings.getByRole("switch", { name: "Shared" })).not.toBeChecked()
   expect(errors).toEqual([])
   await settings.getByRole("button", { name: "All providers" }).click()
@@ -89,6 +137,7 @@ test("provider models are managed by source and a custom provider is added insid
 
   await settings.getByRole("button", { name: "Add", exact: true }).click()
   expect((await saved).postDataJSON()).toEqual({
+    experimental: { model_list: { acme: { "acme-large": { visible: true } } } },
     providers: {
       acme: {
         name: "Acme",
@@ -98,7 +147,7 @@ test("provider models are managed by source and a custom provider is added insid
           "acme-large": {
             name: "Acme Large",
             limit: { context: 128000 },
-            capabilities: { reasoning: { supported: false } },
+            capabilities: { input: ["text"] },
           },
         },
       },
@@ -109,9 +158,44 @@ test("provider models are managed by source and a custom provider is added insid
   await expect(settings.getByRole("button", { name: "Add provider", exact: true })).toHaveCount(0)
   await expect(settings.getByText("OpenAI Chat Completions", { exact: true })).toBeVisible()
   await expect(settings.getByText("https://acme.test/v1", { exact: true })).toBeVisible()
-  await expect(settings.locator(".settings-provider-name").getByText("Acme Large", { exact: true })).toBeVisible()
+  await expect(settings.locator(".settings-provider-name").filter({ hasText: "Acme Large" })).toBeVisible()
   await expect(settings.getByRole("switch", { name: "Acme Large", exact: true })).toBeChecked()
   expect(errors).toEqual([])
+})
+
+test("personal model parameter library saves an entry", async ({ page }) => {
+  await mockWorkspace(page, {
+    name: "PersonalModelParameters",
+    configEntries: [{ type: "document", info: { experimental: { model_parameters: {} } } }],
+    seed: { tabs: [], settings: { appearance: { conversationSidebar: true } } },
+  })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+  await expect(page.locator('[data-component="composer-editor"]')).toBeEditable({ timeout: APP_READY_TIMEOUT })
+  await page.keyboard.press("Control+,")
+
+  const settings = page.getByTestId("settings-screen")
+  await settings.getByRole("tab", { name: "Providers and models", exact: true }).click()
+
+  const library = settings
+    .locator("section")
+    .filter({ has: page.getByRole("heading", { name: "Model parameter library" }) })
+
+  await library.getByRole("button", { name: "Add model", exact: true }).click()
+  await library.getByPlaceholder("Model ID", { exact: true }).fill("personal-model")
+  await library.getByLabel("Max context", { exact: true }).fill("64000")
+
+  const saved = page.waitForRequest(
+    (request) => request.method() === "PATCH" && new URL(request.url()).pathname === "/api/experimental/config",
+  )
+
+  await library.getByRole("button", { name: "Save", exact: true }).click()
+
+  expect((await saved).postDataJSON()).toMatchObject({
+    experimental: { model_parameters: { "personal-model": { context: 64000 } } },
+  })
+  await expect(library.locator(".settings-provider-row").filter({ hasText: "personal-model" })).toContainText(
+    "Max context 64000",
+  )
 })
 
 test("provider detail shows the protocol, request URL and each model's context and thinking", async ({ page }) => {
@@ -154,6 +238,7 @@ test("provider detail shows the protocol, request URL and each model's context a
     seed: { tabs: [], settings: { appearance: { conversationSidebar: true } } },
   })
   await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+  await expect(page.locator('[data-component="composer-editor"]')).toBeEditable({ timeout: APP_READY_TIMEOUT })
   await page.keyboard.press("Control+,")
   const settings = page.getByTestId("settings-screen")
   await settings.getByRole("tab", { name: "Providers and models", exact: true }).click()
@@ -198,6 +283,7 @@ test("preset connection returns to settings and makes its model available in the
     seed: { tabs: [], settings: { appearance: { conversationSidebar: true } } },
   })
   await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+  await expect(page.locator('[data-component="composer-editor"]')).toBeEditable({ timeout: APP_READY_TIMEOUT })
   await page.keyboard.press("Control+,")
   const settings = page.getByTestId("settings-screen")
   await settings.getByRole("tab", { name: "Providers and models", exact: true }).click()
@@ -210,15 +296,17 @@ test("preset connection returns to settings and makes its model available in the
     .getByRole("button", { name: "Add", exact: true })
     .click()
   // The preset opens its connection form inline on the Add provider page.
-  await expect(settings.getByLabel("Display name", { exact: true })).toHaveValue("Default")
+  await expect(settings.getByLabel("Display name", { exact: true })).toHaveCount(0)
   await settings.getByLabel("API key", { exact: true }).fill("example-test-key")
   await settings.getByRole("button", { name: "Add", exact: true }).click()
-  await expect.poll(() => attempts).toEqual([
-    {
-      integrationID: "openrouter",
-      body: expect.objectContaining({ key: "example-test-key", label: "Default" }),
-    },
-  ])
+  await expect
+    .poll(() => attempts)
+    .toEqual([
+      {
+        integrationID: "openrouter",
+        body: { key: "example-test-key" },
+      },
+    ])
   await expect(settings.getByRole("heading", { name: "OpenRouter", exact: true })).toBeVisible()
   await expect(settings.getByRole("switch", { name: "Example Model", exact: true })).toBeChecked()
   await page.keyboard.press("Escape")
@@ -329,6 +417,7 @@ test("desktop model connections: cancelling a custom provider returns to the pic
 test("desktop model connections: saving a custom provider returns to the picker", async ({ page }) => {
   await mockWorkspace(page, {
     name: "ModelCustomSave",
+    modelSuggestions: [{ id: "acme-large", context: 128000 }],
     provider: {
       all: [{ id: "openai", name: "OpenAI", models: { example: { id: "example", name: "Example Model" } } }],
       connected: ["openai"],
@@ -364,10 +453,9 @@ test("desktop model connections: saving a custom provider returns to the picker"
   await expect(search).toHaveValue("Example")
 })
 
-test("desktop model connections: adds a named preset from the picker", async ({ page }) => {
+test("desktop model connections: adds a preset from the picker", async ({ page }) => {
   const connected = { value: false }
   const attempts: unknown[] = []
-  const accountLabel = { value: "" }
   await mockWorkspace(page, {
     name: "ModelPreset",
     provider: () => ({
@@ -386,14 +474,12 @@ test("desktop model connections: adds a named preset from the picker", async ({ 
         name: "OpenRouter",
         methods: [{ type: "key", label: "API key" }],
         connections: connected.value
-          ? [{ type: "credential", id: "cred_example", label: accountLabel.value, method: "key" }]
+          ? [{ type: "credential", id: "cred_example", label: "Default", method: "key" }]
           : [],
       },
     ],
     onConnectKey: (input) => {
       attempts.push(input)
-      // SAFETY: the key connect request body carries the account name as `label`; the mock only reads it back.
-      accountLabel.value = (input.body as { label?: string }).label ?? ""
       connected.value = true
     },
     seed: { tabs: [], settings: { appearance: { conversationSidebar: true } } },
@@ -414,9 +500,7 @@ test("desktop model connections: adds a named preset from the picker", async ({ 
   // The preset's API key form replaces the list in the same dialog.
   await expect(add).toBeVisible()
   await expect(page.getByRole("dialog", { name: "Connect OpenRouter", exact: true })).toHaveCount(0)
-  const name = add.getByLabel("Display name", { exact: true })
-  await expect(name).toHaveValue("Default")
-  await name.fill("Work key")
+  await expect(add.getByLabel("Display name", { exact: true })).toHaveCount(0)
   await add.getByLabel("API key", { exact: true }).fill("example-test-key")
   await add.getByRole("button", { name: "Add", exact: true }).click()
   await expect
@@ -424,7 +508,7 @@ test("desktop model connections: adds a named preset from the picker", async ({ 
     .toEqual([
       {
         integrationID: "openrouter",
-        body: expect.objectContaining({ key: "example-test-key", label: "Work key" }),
+        body: { key: "example-test-key" },
       },
     ])
   // Finishing closes the add layer back to the picker, keeping its search, and selects the new connection's first model.
@@ -434,7 +518,6 @@ test("desktop model connections: adds a named preset from the picker", async ({ 
   await page.keyboard.press("Escape")
   const selected = page.locator('[data-action="composer-model"]')
   await expect(selected).toContainText("OpenRouter")
-  await expect(selected).toContainText("Work key")
   await expect(editor).toHaveText("Keep this draft")
   await selected.click()
   await picker.getByRole("button", { name: "Add provider", exact: true }).click()
@@ -552,6 +635,7 @@ test("provider settings list every preset the server reports and search narrows 
     seed: { tabs: [], settings: { appearance: { conversationSidebar: true } } },
   })
   await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+  await expect(page.locator('[data-component="composer-editor"]')).toBeEditable({ timeout: APP_READY_TIMEOUT })
   await page.keyboard.press("Control+,")
   const settings = page.getByTestId("settings-screen")
   await settings.getByRole("tab", { name: "Providers and models", exact: true }).click()
@@ -561,8 +645,8 @@ test("provider settings list every preset the server reports and search narrows 
   // offered directly, while sign-in-only and environment-only integrations stay out.
   for (const name of ["Alpha AI", "Beta Cloud", "Gamma Labs"])
     await expect(settings.getByText(name, { exact: true })).toBeVisible()
-  for (const name of ["OAuth Only", "Env Only"])
-    await expect(settings.getByText(name, { exact: true })).toHaveCount(0)
+
+  for (const name of ["OAuth Only", "Env Only"]) await expect(settings.getByText(name, { exact: true })).toHaveCount(0)
 
   await settings.getByLabel("Search providers", { exact: true }).fill("gamma")
   await expect(settings.getByText("Gamma Labs", { exact: true })).toBeVisible()
@@ -601,6 +685,7 @@ test("removing a provider asks first and removes only the connection it shows", 
     if (request.method() === "DELETE" && url.pathname.startsWith("/api/credential/")) removals.push(url.pathname)
   })
   await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+  await expect(page.locator('[data-component="composer-editor"]')).toBeEditable({ timeout: APP_READY_TIMEOUT })
   await page.keyboard.press("Control+,")
   const settings = page.getByTestId("settings-screen")
   await settings.getByRole("tab", { name: "Providers and models", exact: true }).click()
@@ -640,6 +725,7 @@ test("the last provider cannot be removed", async ({ page }) => {
     seed: { tabs: [], settings: { appearance: { conversationSidebar: true } } },
   })
   await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+  await expect(page.locator('[data-component="composer-editor"]')).toBeEditable({ timeout: APP_READY_TIMEOUT })
   await page.keyboard.press("Control+,")
   const settings = page.getByTestId("settings-screen")
   await settings.getByRole("tab", { name: "Providers and models", exact: true }).click()

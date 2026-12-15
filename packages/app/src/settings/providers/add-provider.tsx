@@ -68,7 +68,12 @@ export function PresetList(props: {
                   })}
                 </span>
               </Show>
-              <Button variant="neutral" size="normal" onClick={() => props.onConnect(item.id)}>
+              <Button
+                variant="neutral"
+                size="normal"
+                class="settings-provider-add"
+                onClick={() => props.onConnect(item.id)}
+              >
                 {language.t("settings.providerModels.submit")}
               </Button>
             </div>

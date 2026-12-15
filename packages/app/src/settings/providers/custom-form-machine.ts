@@ -1,6 +1,8 @@
 import { Predicate } from "effect"
 import type { ExperimentalConfigUpdateInput } from "@opencode/client/promise"
 import type { CustomProviderInfo } from "./custom"
+import type { ConfigProvider } from "@opencode/schema/config/provider"
+import { modelParameters } from "./model-parameters"
 
 /** What a config patch writes for one provider id. */
 type ProviderEntry = NonNullable<NonNullable<ExperimentalConfigUpdateInput["providers"]>[string]>
@@ -42,7 +44,13 @@ export type CustomProviderModelRow = {
   readonly id: string
   readonly name: string
   readonly context: string
+  readonly output: string
+  readonly input: readonly string[]
   readonly levels: readonly CustomProviderThinkingLevel[]
+  readonly manual: ConfigProvider.ModelParameters
+  readonly manualFields: readonly ("name" | "context" | "output")[]
+  readonly discovered?: ConfigProvider.ModelParameters
+  readonly levelsEdited: boolean
   /** True once the row was edited, so fetching models keeps it even while its ID is empty. */
   readonly edited: boolean
 }
@@ -84,7 +92,14 @@ export type CustomProviderFormIssue =
   | { readonly kind: "request"; readonly error: unknown }
 
 /** The open "fetch models" list, with the IDs the user ticked. */
-type CustomProviderFetch = { readonly selected: readonly string[] }
+type CustomProviderFetch =
+  | { readonly status: "loading"; readonly attempt: number }
+  | { readonly status: "failed"; readonly error: unknown }
+  | {
+      readonly status: "ready"
+      readonly models: readonly ConfigProvider.ModelSuggestion[]
+      readonly selected: readonly string[]
+    }
 
 type Base = {
   readonly mode: "add" | "edit"
@@ -92,6 +107,8 @@ type Base = {
   readonly draft: CustomProviderDraft
   /** The saved entry an edit started from; a save keeps every field the form does not ask about. */
   readonly original?: CustomProviderInfo
+  readonly library: Readonly<Record<string, ConfigProvider.ModelParameters>>
+  readonly suggestions: Readonly<Record<string, ConfigProvider.ModelParameters>>
 }
 
 /**
@@ -123,11 +140,20 @@ export type CustomProviderFormEvent =
   | {
       readonly type: "model.changed"
       readonly index: number
-      readonly field: "id" | "name" | "context"
+      readonly field: "id" | "name" | "context" | "output"
       readonly value: string
     }
   | { readonly type: "model.level.toggled"; readonly index: number; readonly level: CustomProviderThinkingLevel }
+  | { readonly type: "model.input.toggled"; readonly index: number; readonly input: string }
+  | { readonly type: "library.loaded"; readonly library: Readonly<Record<string, ConfigProvider.ModelParameters>> }
+  | { readonly type: "model.suggested"; readonly id: string; readonly parameters: ConfigProvider.ModelParameters }
   | { readonly type: "models.fetch.opened" }
+  | {
+      readonly type: "models.fetch.succeeded"
+      readonly attempt: number
+      readonly models: readonly ConfigProvider.ModelSuggestion[]
+    }
+  | { readonly type: "models.fetch.failed"; readonly attempt: number; readonly error: unknown }
   | { readonly type: "models.fetch.toggled"; readonly id: string }
   | { readonly type: "models.fetch.applied" }
   | { readonly type: "models.fetch.cancelled" }
@@ -142,11 +168,18 @@ export type CustomProviderFormEvent =
   | { readonly type: "disposed" }
 
 export type CustomProviderFormEffect =
+  | { readonly type: "discover"; readonly attempt: number; readonly draft: CustomProviderDraft }
+  | { readonly type: "suggest"; readonly id: string; readonly providerID: string }
   | {
       readonly type: "save"
       readonly attempt: number
       readonly id: string
       readonly entry: CustomProviderEntry
+      readonly draft: CustomProviderDraft
+      readonly original?: CustomProviderInfo
+      readonly library: Readonly<Record<string, ConfigProvider.ModelParameters>>
+      readonly suggestions: Readonly<Record<string, ConfigProvider.ModelParameters>>
+      readonly visibility: Readonly<Record<string, { readonly visible: boolean }>>
       /** Only when the user typed one; it is stored as a credential, never in the configuration. */
       readonly apiKey?: string
     }
@@ -166,34 +199,6 @@ export type CustomProviderFormInput = {
   readonly definition?: CustomProviderInfo
 }
 
-/**
- * The example model list "Fetch models" offers once a request URL and key are typed. It stands in for asking the
- * provider, the way the approved design previews it.
- */
-export const CUSTOM_PROVIDER_EXAMPLE_MODELS: readonly CustomProviderModelRow[] = [
-  {
-    id: "studio:lite",
-    name: "Studio Lite",
-    context: "131072",
-    levels: ["low", "medium", "high"],
-    edited: false,
-  },
-  {
-    id: "studio-pro",
-    name: "Studio Pro",
-    context: "200000",
-    levels: ["low", "medium", "high", "xhigh"],
-    edited: false,
-  },
-  {
-    id: "studio-max",
-    name: "Studio Max",
-    context: "1000000",
-    levels: ["medium", "high", "xhigh", "max"],
-    edited: false,
-  },
-]
-
 const PROVIDER_ID = /^[a-z0-9][a-z0-9._-]*$/
 
 export function createCustomProviderFormState(input: CustomProviderFormInput): CustomProviderFormState {
@@ -205,8 +210,19 @@ export function createCustomProviderFormState(input: CustomProviderFormInput): C
     ? Object.entries(definition.models ?? {}).map(([id, model]) => ({
         id,
         name: model.name ?? "",
-        context: model.limit?.context ? String(model.limit.context) : "128000",
+        context: model.limit?.context ? String(model.limit.context) : "",
+        output: model.limit?.output ? String(model.limit.output) : "",
+        input: model.capabilities?.input ?? [],
         levels: reasoningLevels(model.capabilities?.reasoning),
+        manual: {
+          name: model.name,
+          context: model.limit?.context,
+          output: model.limit?.output,
+          input: model.capabilities?.input,
+          levels: model.capabilities?.reasoning ? reasoningLevels(model.capabilities.reasoning) : undefined,
+        },
+        manualFields: [],
+        levelsEdited: false,
         edited: true,
       }))
     : []
@@ -219,6 +235,8 @@ export function createCustomProviderFormState(input: CustomProviderFormInput): C
     mode: input.mode,
     attempt: 0,
     original: definition,
+    library: {},
+    suggestions: {},
     draft: {
       name: definition?.name ?? "",
       id: input.providerID ?? "",
@@ -277,6 +295,30 @@ export function transitionCustomProviderForm(
 
   if (state.status !== "editing") return same
 
+  if (event.type === "library.loaded") {
+    const next = { ...state, library: event.library }
+
+    return {
+      state: { ...next, draft: { ...next.draft, models: next.draft.models.map((row) => fillRow(row, next)) } },
+      effects: [],
+    }
+  }
+
+  if (event.type === "model.suggested") {
+    const next = { ...state, suggestions: { ...state.suggestions, [event.id]: event.parameters } }
+
+    return {
+      state: {
+        ...next,
+        draft: {
+          ...next.draft,
+          models: next.draft.models.map((row) => (row.id.trim() === event.id ? fillRow(row, next) : row)),
+        },
+      },
+      effects: [],
+    }
+  }
+
   if (event.type === "submitted") return submit(state)
 
   if (event.type === "protocol.changed") {
@@ -307,10 +349,55 @@ export function transitionCustomProviderForm(
 
     if (row[event.field] === event.value && !state.issue && !state.fetch) return same
 
+    const manual =
+      event.field === "id"
+        ? row.manual
+        : {
+            ...row.manual,
+            [event.field]:
+              event.field === "context" || event.field === "output" ? Number(event.value) || undefined : event.value,
+          }
+
+    const draft = {
+      ...state.draft,
+      models: state.draft.models.map((item, index) =>
+        index === event.index
+          ? fillRow(
+              {
+                ...item,
+                [event.field]: event.value,
+                manual,
+                manualFields:
+                  event.field === "id" ? item.manualFields : [...new Set([...item.manualFields, event.field])],
+                discovered: event.field === "id" ? undefined : item.discovered,
+                edited: true,
+              },
+              state,
+            )
+          : item,
+      ),
+    }
+
+    const result = changed(state, draft)
+
+    if (event.field !== "id" || !event.value.trim()) return result
+
+    return { ...result, effects: [{ type: "suggest", id: event.value.trim(), providerID: state.draft.id.trim() }] }
+  }
+
+  if (event.type === "model.input.toggled") {
+    const row = state.draft.models[event.index]
+
+    if (!row) return same
+
+    const input = row.input.includes(event.input)
+      ? row.input.filter((item) => item !== event.input)
+      : [...row.input, event.input]
+
     return changed(state, {
       ...state.draft,
       models: state.draft.models.map((item, index) =>
-        index === event.index ? { ...item, [event.field]: event.value, edited: true } : item,
+        index === event.index ? { ...item, input, manual: { ...item.manual, input }, edited: true } : item,
       ),
     })
   }
@@ -327,16 +414,41 @@ export function transitionCustomProviderForm(
     return changed(state, {
       ...state.draft,
       models: state.draft.models.map((item, index) =>
-        index === event.index ? { ...item, levels, edited: true } : item,
+        index === event.index
+          ? { ...item, levels, manual: { ...item.manual, levels }, levelsEdited: true, edited: true }
+          : item,
       ),
     })
   }
 
   if (event.type === "models.fetch.opened") {
     if (state.fetch) return same
+    const attempt = state.attempt + 1
 
     return {
-      state: { ...base(state), status: "editing", draft: state.draft, issue: state.issue, fetch: { selected: [] } },
+      state: {
+        ...base(state),
+        status: "editing",
+        attempt,
+        draft: state.draft,
+        issue: state.issue,
+        fetch: { status: "loading", attempt },
+      },
+      effects: [{ type: "discover", attempt, draft: state.draft }],
+    }
+  }
+
+  if (event.type === "models.fetch.succeeded" || event.type === "models.fetch.failed") {
+    if (state.fetch?.status !== "loading" || state.fetch.attempt !== event.attempt) return same
+
+    return {
+      state: {
+        ...state,
+        fetch:
+          event.type === "models.fetch.succeeded"
+            ? { status: "ready", models: event.models, selected: [] }
+            : { status: "failed", error: event.error },
+      },
       effects: [],
     }
   }
@@ -344,14 +456,20 @@ export function transitionCustomProviderForm(
   if (event.type === "models.fetch.toggled") {
     const fetch = state.fetch
 
-    if (!fetch || !CUSTOM_PROVIDER_EXAMPLE_MODELS.some((model) => model.id === event.id)) return same
+    if (fetch?.status !== "ready" || !fetch.models.some((model) => model.id === event.id)) return same
 
     const selected = fetch.selected.includes(event.id)
       ? fetch.selected.filter((id) => id !== event.id)
       : [...fetch.selected, event.id]
 
     return {
-      state: { ...base(state), status: "editing", draft: state.draft, issue: state.issue, fetch: { selected } },
+      state: {
+        ...base(state),
+        status: "editing",
+        draft: state.draft,
+        issue: state.issue,
+        fetch: { ...fetch, selected },
+      },
       effects: [],
     }
   }
@@ -363,20 +481,27 @@ export function transitionCustomProviderForm(
   }
 
   if (event.type === "models.fetch.applied") {
-    if (!state.fetch) return same
+    if (state.fetch?.status !== "ready") return same
 
     const selected = new Set(state.fetch.selected)
     const present = new Set(state.draft.models.flatMap((row) => (row.id.trim() ? [row.id.trim()] : [])))
 
-    const fetched = CUSTOM_PROVIDER_EXAMPLE_MODELS.flatMap((model) =>
-      selected.has(model.id) && !present.has(model.id) ? [{ ...model }] : [],
+    const fetched = state.fetch.models.flatMap((model) =>
+      selected.has(model.id) && !present.has(model.id)
+        ? [fillRow({ ...blankModelRow(), id: model.id, discovered: model }, state)]
+        : [],
     )
 
     // Only rows the user touched survive: an empty, untouched default row makes way for the fetched ones.
     const kept = state.draft.models.filter((row) => row.edited || row.id.trim() || row.name.trim())
     const models = [...kept, ...fetched]
 
-    return changed(state, { ...state.draft, models: models.length ? models : [blankModelRow()] })
+    const result = changed(state, { ...state.draft, models: models.length ? models : [blankModelRow()] })
+
+    return {
+      ...result,
+      effects: fetched.map((row) => ({ type: "suggest" as const, id: row.id, providerID: state.draft.id.trim() })),
+    }
   }
 
   if (event.field === "id") {
@@ -416,14 +541,16 @@ export function customProviderFormView(state: CustomProviderFormState) {
     disabled: state.status !== "editing",
     errors: issue?.kind === "validation" ? issue.errors : {},
     requestError: issue?.kind === "request" ? issue.error : undefined,
-    fetch: fetch && { selected: fetch.selected, models: CUSTOM_PROVIDER_EXAMPLE_MODELS },
+    fetch,
     rowErrors: issue?.kind === "validation" ? customProviderModelRowErrors(state.draft.models) : [],
   }
 }
 
-/** The example model list can be fetched once a request URL and an API key are typed. */
-export function customProviderFetchReady(draft: CustomProviderDraft) {
-  return draft.apiKey.trim() !== "" && isRequestURL(draft.baseURL.trim())
+/** The server can reuse a saved key only at the provider's saved address. */
+export function customProviderFetchReady(draft: CustomProviderDraft, savedURL?: string) {
+  const url = draft.baseURL.trim()
+
+  return (draft.apiKey.trim() !== "" || url === savedURL) && isRequestURL(url)
 }
 
 /**
@@ -497,8 +624,20 @@ export function customProviderEntry(draft: CustomProviderDraft, original?: Custo
       const context = Number(row.context)
 
       if (Number.isInteger(context) && context > 0) entry.limit = { ...saved?.limit, context }
+      const output = Number(row.output)
 
-      entry.capabilities = { ...saved?.capabilities, reasoning: reasoningConfig(row.levels) }
+      if (Number.isInteger(output) && output > 0) entry.limit = { ...entry.limit, output }
+
+      const reasoning = reasoningConfig(row.levels)
+      const savedReasoning = saved?.capabilities?.reasoning
+      const capabilities = { ...saved?.capabilities }
+
+      if (row.manual.input !== undefined || row.input.length) capabilities.input = [...row.input]
+
+      if ((!savedReasoning || row.levelsEdited) && (row.manual.levels !== undefined || row.levels.length))
+        capabilities.reasoning =
+          reasoning.supported && savedReasoning?.supported ? { ...savedReasoning, ...reasoning } : reasoning
+      entry.capabilities = capabilities
 
       return [id, entry] as const
     }),
@@ -535,6 +674,19 @@ function submit(state: Extract<CustomProviderFormState, { status: "editing" }>):
         attempt,
         id: state.draft.id.trim(),
         entry: customProviderEntry(state.draft, state.original),
+        draft: state.draft,
+        original: state.original,
+        library: state.library,
+        suggestions: state.suggestions,
+        visibility: Object.fromEntries([
+          ...Object.keys(state.original?.models ?? {})
+            .filter((id) => !state.draft.models.some((row) => row.id.trim() === id))
+            .map((id) => [id, { visible: false }] as const),
+          ...state.draft.models
+            .map((row) => row.id.trim())
+            .filter((id) => id && !state.original?.models?.[id])
+            .map((id) => [id, { visible: true }] as const),
+        ]),
         apiKey: apiKey || undefined,
       },
     ],
@@ -554,11 +706,59 @@ function base(state: Base): Base {
     attempt: state.attempt,
     draft: state.draft,
     original: state.original,
+    library: state.library,
+    suggestions: state.suggestions,
   }
 }
 
 function blankModelRow(): CustomProviderModelRow {
-  return { id: "", name: "", context: "128000", levels: [], edited: false }
+  return {
+    id: "",
+    name: "",
+    context: "",
+    output: "",
+    input: [],
+    levels: [],
+    manual: {},
+    manualFields: [],
+    levelsEdited: false,
+    edited: false,
+  }
+}
+
+function fillRow(row: CustomProviderModelRow, state: Pick<Base, "library" | "suggestions">): CustomProviderModelRow {
+  const values = modelParameters(
+    row.manual,
+    state.library[row.id.trim()],
+    row.discovered,
+    state.suggestions[row.id.trim()],
+  )
+
+  return {
+    ...row,
+    name: values.name ?? "",
+    context: row.manualFields.includes("context")
+      ? row.context
+      : values.context === undefined
+        ? ""
+        : String(values.context),
+    output: row.manualFields.includes("output") ? row.output : values.output === undefined ? "" : String(values.output),
+    input: values.input ?? [],
+    levels: CUSTOM_PROVIDER_THINKING_LEVELS.filter((level) => values.levels?.includes(level)),
+  }
+}
+
+export function customProviderPreparedEntry(
+  effect: Extract<CustomProviderFormEffect, { type: "save" }>,
+  library: Readonly<Record<string, ConfigProvider.ModelParameters>>,
+  suggestions: Readonly<Record<string, ConfigProvider.ModelParameters>>,
+) {
+  const state = { ...effect, library, suggestions }
+
+  return customProviderEntry(
+    { ...effect.draft, models: effect.draft.models.map((row) => fillRow(row, state)) },
+    effect.original,
+  )
 }
 
 function protocolOf(pkg: string | undefined): CustomProviderProtocol {

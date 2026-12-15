@@ -1,0 +1,45 @@
+import type { ConfigProvider } from "@opencode/schema/config/provider"
+
+type Parameters = ConfigProvider.ModelParameters
+
+export type LibraryOperation =
+  | { type: "discover"; providerID: string }
+  | { type: "suggest"; providerID: string; id: string }
+  | { type: "models.save"; providerID: string; models: Readonly<Record<string, ConfigProvider.ModelEntry>> }
+  | {
+      type: "models.resolve"
+      providerID: string
+      models: Readonly<
+        Record<string, { manual?: Parameters; personal?: Parameters; discovered?: Parameters; visible: boolean }>
+      >
+    }
+  | { type: "library.save"; id: string; parameters: Parameters | null }
+
+export type LibraryState =
+  | { status: "idle"; next: number; error?: unknown }
+  | { status: "running"; next: number; attempt: number; operation: LibraryOperation }
+  | { status: "disposed"; next: number }
+
+export type LibraryEvent =
+  | { type: "start"; operation: LibraryOperation }
+  | { type: "success"; attempt: number }
+  | { type: "failure"; attempt: number; error: unknown }
+  | { type: "timeout"; attempt: number }
+  | { type: "dispose" }
+
+export function transitionLibrary(state: LibraryState, event: LibraryEvent): LibraryState {
+  if (event.type === "dispose") return state.status === "disposed" ? state : { status: "disposed", next: state.next }
+
+  if (event.type === "start") {
+    // Preview requests never block an edit or a save. Writes still own the form until they settle.
+    if (state.status === "disposed" || (state.status === "running" && state.operation.type !== "suggest")) return state
+
+    return { status: "running", next: state.next + 1, attempt: state.next, operation: event.operation }
+  }
+
+  if (state.status !== "running" || state.attempt !== event.attempt) return state
+
+  if (event.type === "success") return { status: "idle", next: state.next }
+
+  return { status: "idle", next: state.next, error: event.type === "failure" ? event.error : "timeout" }
+}
