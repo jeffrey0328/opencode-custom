@@ -151,7 +151,11 @@ test("desktop Home selects a project and sends, while New session omits recent c
     sessions: [{ id: "ses_home_existing", title: "Existing conversation" }],
     onSessionCreate: (body) => void created.push(body),
     onPrompt: (prompt) => void prompts.push(prompt),
-    seed: { usedProjects: { local: [alpha.id, beta.id] }, tabs: [] },
+    seed: {
+      usedProjects: { local: [alpha.id, beta.id] },
+      tabs: [],
+      settings: { general: { showAgentPicker: true } },
+    },
   })
   await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
   const recent = page.getByRole("region", { name: "Recent conversations", exact: true })

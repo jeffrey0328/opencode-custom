@@ -47,7 +47,7 @@ test("desktop Home does not open a draft while the project list is still loading
     seed: {
       tabs: [],
       usedProjects: { local: [alpha.id] },
-      settings: { appearance: { conversationSidebar: true } },
+      settings: { appearance: { conversationSidebar: true }, general: { showAgentPicker: true } },
     },
   })
   // A first paint that reads the project list before it arrives must neither suspend Home nor throw.
@@ -155,7 +155,7 @@ test("desktop Home opens a usable composer when the server has no project", asyn
     projects: [],
     sessions: [],
   })
-  await seed(page, { usedProjects: { local: [] }, tabs: [] })
+  await seed(page, { usedProjects: { local: [] }, tabs: [], settings: { general: { showAgentPicker: true } } })
   await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
 
   const draft = page.locator('[data-component="new-session"]')
@@ -211,7 +211,11 @@ test("desktop Home opens the first server project when this client has used none
       }),
     ],
   })
-  await seed(page, { usedProjects: { local: [] }, tabs: [], settings: { appearance: { conversationSidebar: true } } })
+  await seed(page, {
+    usedProjects: { local: [] },
+    tabs: [],
+    settings: { appearance: { conversationSidebar: true }, general: { showAgentPicker: true } },
+  })
   await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
 
   // No used project: Home opens the first project the server lists, with a usable composer rather than a landing page.

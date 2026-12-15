@@ -88,7 +88,7 @@ const it = testEffect(
 )
 
 describe("PluginInternal flags", () => {
-  it.live("turns flagged built-in tools on for a dev-channel server with no config while keeping todo off", () =>
+  it.live("turns flagged built-in tools on for a dev-channel server with no config, todo included", () =>
     Effect.gen(function* () {
       const directory = yield* tmpdirScoped()
       const locations = yield* LocationServiceMap.Service
@@ -107,7 +107,7 @@ describe("PluginInternal flags", () => {
 
       expect(registered).toContain("opencode_artifact_create")
       expect(registered).toContain("shell")
-      expect(registered).not.toContain(TodoTool.name)
+      expect(registered).toContain(TodoTool.name)
       expect(direct).not.toContain("shell")
     }).pipe(Effect.provideService(Flag.Overrides, undefined)),
   )
@@ -136,7 +136,7 @@ describe("Flag-driven tool reloads", () => {
       })
       yield* drain
       const initial = builds.count
-      expect((yield* tools.list()).map((tool) => tool.id)).not.toContain(TodoTool.name)
+      expect((yield* tools.list()).map((tool) => tool.id)).toContain(TodoTool.name)
       expect((yield* toolDefinitions(tools)).map((tool) => tool.name)).toContain("websearch")
 
       yield* config.setEntries([new Document({ type: "document", info: new Info({ shell: "/bin/sh" }) })])
@@ -148,7 +148,7 @@ describe("Flag-driven tool reloads", () => {
         new Document({
           type: "document",
           info: new Info({
-            experimental: new ConfigExperimental.Info({ todo: true, artifacts: true, full_codemode: true }),
+            experimental: new ConfigExperimental.Info({ artifacts: true, full_codemode: true }),
           }),
         }),
       ])
@@ -163,7 +163,7 @@ describe("Flag-driven tool reloads", () => {
       yield* bus.publish(Event.Updated, {})
       yield* drain
       expect(builds.count).toBe(initial + 2)
-      expect((yield* tools.list()).map((tool) => tool.id)).not.toContain(TodoTool.name)
+      expect((yield* tools.list()).map((tool) => tool.id)).toContain(TodoTool.name)
       expect((yield* toolDefinitions(tools)).map((tool) => tool.name)).toContain("websearch")
     }).pipe(Effect.provideService(Flag.Overrides, undefined)),
   )

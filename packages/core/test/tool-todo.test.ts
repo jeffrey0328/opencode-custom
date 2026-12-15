@@ -22,10 +22,10 @@ const todos = [
 
 const it = testEffect(AppNodeBuilder.build(Tool.node, toolNodeReplacements()))
 
-const setup = (experimental: ConfigExperimental.Info | undefined) =>
+const setup = (experimental: ConfigExperimental.Info | undefined, channel = "latest") =>
   Effect.gen(function* () {
     yield* registerToolPlugin(TodoTool.Plugin, { event: { subscribe: () => Stream.never } }).pipe(
-      Effect.provide(Flag.testLayer([document(experimental)])),
+      Effect.provide(Flag.testLayer([document(experimental)], { app: { channel } })),
       Effect.provide(permissionLayer({ assert: () => Effect.void })),
     )
     return yield* Tool.Service
@@ -35,9 +35,14 @@ const names = (registry: Tool.Interface) =>
   toolDefinitions(registry).pipe(Effect.map((definitions) => definitions.map((definition) => definition.name)))
 
 describe("TodoTool", () => {
-  it.effect("is absent unless experimental.todo is enabled", () =>
+  it.effect("is registered without `experimental.todo`", () =>
     Effect.gen(function* () {
-      expect(yield* names(yield* setup(undefined))).not.toContain(TodoTool.name)
+      expect(yield* names(yield* setup(undefined))).toContain(TodoTool.name)
+    }),
+  )
+
+  it.effect("is absent when `experimental.todo` is false", () =>
+    Effect.gen(function* () {
       expect(yield* names(yield* setup(new ConfigExperimental.Info({ todo: false })))).not.toContain(TodoTool.name)
     }),
   )

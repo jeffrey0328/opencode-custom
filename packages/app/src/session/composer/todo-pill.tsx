@@ -6,7 +6,7 @@ import { createEffect, createMemo, For, Match, on, Show, Switch } from "solid-js
 import { createStore } from "solid-js/store"
 import { useLanguage } from "@/runtime/i18n/language"
 import { composerLanePlacement, useComposerLaneAlignment } from "./composer-lane"
-import { currentTodo, type Todo, type TodoStatus } from "./todos"
+import { currentTodo, todoFinished, type Todo, type TodoStatus } from "./todos"
 import "./todo-pill.css"
 
 // The agent's plan as one capsule in the composer lane, beside the background activity capsule: the todo in hand,
@@ -22,6 +22,8 @@ export function SessionTodoPill(props: { todos: readonly Todo[]; defaultOpen?: b
 
   const done = createMemo(() => props.todos.filter((todo) => todo.status === "completed").length)
   const current = createMemo(() => currentTodo(props.todos))
+  // A finished plan shows how much of it is done instead of the last item it worked on.
+  const finished = createMemo(() => props.todos.every(todoFinished))
   // The pill names the first todo in progress and counts the others running beside it.
   const more = createMemo(() => Math.max(0, props.todos.filter((todo) => todo.status === "in_progress").length - 1))
   const label = () => language.plural("session.todo.label", props.todos.length, { done: String(done()) })
@@ -56,9 +58,18 @@ export function SessionTodoPill(props: { todos: readonly Todo[]; defaultOpen?: b
                 <span data-composer-pill-icon class="flex size-4 shrink-0 items-center justify-center">
                   <TodoGlyph status={todo().status} />
                 </span>
-                <span dir="auto" class="min-w-0 max-w-[260px] truncate">
-                  {todo().content}
-                </span>
+                <Show
+                  when={finished()}
+                  fallback={
+                    <span dir="auto" class="min-w-0 max-w-[260px] truncate">
+                      {todo().content}
+                    </span>
+                  }
+                >
+                  <span data-slot="session-todo-count" dir="ltr" class="shrink-0 tabular-nums">
+                    {language.t("session.todo.count", { done: String(done()), count: String(props.todos.length) })}
+                  </span>
+                </Show>
               </>
             )}
           </Show>

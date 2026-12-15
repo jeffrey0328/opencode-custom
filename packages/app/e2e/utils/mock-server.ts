@@ -108,6 +108,8 @@ export interface MockServerConfig {
   vcsDiff?: unknown[] | ((input: { mode?: string; directory: string; context?: string }) => unknown[])
   beforeMessagesResponse?: (input: { sessionID: string; before?: string }) => Promise<void>
   beforeAgentsResponse?: () => Promise<void>
+  // More agents `/api/agent` lists after build, such as a subagent a child Session was started with.
+  agents?: readonly { id: string; mode?: "primary" | "subagent"; hidden?: boolean }[]
   onMessages?: (input: { sessionID: string; before?: string; phase: "start" | "end" }) => void
   message?: (sessionID: string, messageID: string) => SessionMessageInfo | undefined
   onMessage?: (input: { sessionID: string; messageID: string }) => void
@@ -921,6 +923,14 @@ function mockHandlers(
                   request: { settings: {}, headers: {}, body: {} },
                   permissions: [],
                 },
+                ...(config.agents ?? []).map((agent) => ({
+                  id: agent.id,
+                  name: agent.id,
+                  mode: agent.mode ?? "primary",
+                  hidden: agent.hidden ?? false,
+                  request: { settings: {}, headers: {}, body: {} },
+                  permissions: [],
+                })),
               ],
             }),
           ),

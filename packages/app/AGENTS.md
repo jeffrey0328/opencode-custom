@@ -125,7 +125,7 @@ This section is the single source for what may move or restyle the session timel
 
 - A session keeps every history page the reader loads, so a pass over the whole transcript costs more with each page. A history page that lands shifts every index of the message list, and each memo that reads the list runs again and reads every message through the store.
 - Read a message's parts through a memo for that message (`mapArray` over the messages with a `createMemo` inside, as `messageParts` in `packages/session-ui/src/timeline/projection.ts` and `createSessionBackground` do), and fold over the memos. A page that lands, or a tool that updates, then reads that page or that message.
-- Do not read the transcript for something that cannot show: the todo pill reads it only while a turn runs and todos are on.
+- Do not read the transcript for something that cannot show. The todo pill shows the turn's newest list and stays after the turn ends, so it folds one memo per message from the newest backwards and stops at the first `todowrite` or at a user message.
 - Still whole-transcript: `Timeline.constructSessionMessageRows` and its indexes. It was 24 of 68 ms of script when a page landed with 30 pages loaded.
 
 ### Scroll position
