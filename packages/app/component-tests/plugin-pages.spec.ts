@@ -49,13 +49,14 @@ test("page visibility controls both menus and the project summary", async ({ pag
 
   const settings = page.getByTestId("page-settings")
   const project = page.getByTestId("project-page-settings")
-  const toggle = settings.getByRole("switch", { name: "Reports" })
+  const toggle = settings.getByRole("switch", { name: "@fixture/pages" })
   await expect(toggle).toBeChecked()
-  await expect(project).toContainText("Reports")
+  await expect(project).toContainText("@fixture/pages")
+  await expect(project).not.toContainText("Reports")
   await toggle.focus()
   await page.keyboard.press("Space")
   await expect(toggle).not.toBeChecked()
-  await expect(project).not.toContainText("Reports")
+  await expect(project).not.toContainText("@fixture/pages")
 
   for (const side of ["left-menu", "right-menu"]) {
     await page.getByTestId(side).getByRole("button", { name: "Extensions" }).click()
@@ -65,9 +66,30 @@ test("page visibility controls both menus and the project summary", async ({ pag
 
   await toggle.focus()
   await page.keyboard.press("Space")
-  await expect(project).toContainText("Reports")
+  await expect(project).toContainText("@fixture/pages")
   await page.getByTestId("left-menu").getByRole("button", { name: "Extensions" }).click()
   await expect(page.getByRole("menu").getByRole("menuitem", { name: "Reports" })).toBeVisible()
+})
+
+// A pack that adds only a side-panel entry (a `session.panel` MenuItem) and no page still appears as a pack.
+test("the extensions page lists a pack that adds only a side-panel entry", async ({ page }) => {
+  await page.evaluate(async (modules) => {
+    const { mountWorkspacePages } = await import(modules.fixture)
+    mountWorkspacePages()
+  }, modules)
+
+  const settings = page.getByTestId("page-settings")
+  const project = page.getByTestId("project-page-settings")
+  const panel = settings.getByRole("switch", { name: "@fixture/panel" })
+
+  await expect(panel).toBeChecked()
+  await expect(project).toContainText("@fixture/panel")
+
+  await panel.focus()
+  await page.keyboard.press("Space")
+  await expect(panel).not.toBeChecked()
+  await expect(project).not.toContainText("@fixture/panel")
+  await expect(project).toContainText("@fixture/pages")
 })
 
 // A pill on a `page` item opens that plugin's page at an encoded route, and shows pressed while the page is open.
@@ -474,4 +496,70 @@ test("a page that is not available shows that state, and Back leaves it", async 
     disabled: { route: "/plugin/stats/one", page: "This page is not availableBack" },
     back: "/",
   })
+})
+
+// One non-built-in package contributes a full page and a `session.panel` item with the same local id. The workspace's
+// left menu opens the page across the main area, the side region offers only the panel, opening it keeps the tab that
+// was already in the strip, and Settings lists the package once, hiding both places when switched off.
+test("a package's page and panel item share an id, keep their own places, and hide together", async ({ page }) => {
+  await page.evaluate(async (modules) => {
+    const { mountWorkspaceSideRegion } = await import(modules.fixture)
+    mountWorkspaceSideRegion()
+  }, modules)
+
+  const left = page.getByTestId("left-menu")
+  const side = page.getByTestId("side")
+  const chooser = page.getByTestId("side-chooser")
+  const pages = page.getByTestId("pages")
+  const tabs = side.getByRole("tablist")
+
+  // The left sidebar lists the full page and not the package's panel item.
+  await left.getByRole("button", { name: "Extensions" }).click()
+  const menu = page.getByRole("menu")
+  await expect(menu.getByRole("menuitem", { name: "Reports", exact: true })).toBeVisible()
+  await expect(menu.getByRole("menuitem", { name: "Reports panel" })).toHaveCount(0)
+  await menu.getByRole("menuitem", { name: "Reports", exact: true }).click()
+
+  // It opens across the main area, while the side strip keeps the tool tab it already had.
+  await expect(pages.getByText("Reports page")).toBeVisible()
+
+  await pages.getByRole("button", { name: "Back to conversation" }).click()
+  await expect(pages.getByText("Reports page")).toBeHidden()
+
+  // The right side offers the panel and never the full page.
+  await page.getByRole("button", { name: "Open side" }).click()
+  await expect(side).toHaveAttribute("data-open", "true")
+  await expect(chooser.getByText("Choose a tool")).toBeVisible()
+  await chooser.getByRole("button", { name: "Extensions" }).click()
+  await expect(chooser.getByRole("button", { name: "Reports panel" })).toBeVisible()
+  await expect(chooser.getByRole("button", { name: "Reports", exact: true })).toHaveCount(0)
+
+  // Opening it from the right keeps the tab that was already in the strip.
+  await chooser.getByRole("button", { name: "Reports panel" }).click()
+  await expect(side.getByText("Reports panel body")).toBeVisible()
+  await expect(tabs.getByRole("tab", { name: "Notes" })).toBeVisible()
+  await expect(tabs.getByRole("tab", { name: "Reports panel" })).toHaveAttribute("aria-selected", "true")
+
+  // Settings lists the package once, though it contributes both a page and a panel item.
+  const settings = page.getByTestId("page-settings")
+  await expect(settings.getByRole("switch")).toHaveCount(1)
+  const toggle = settings.getByRole("switch", { name: "@fixture/reports" })
+  await expect(toggle).toBeChecked()
+  await toggle.focus()
+  await page.keyboard.press("Space")
+  await expect(toggle).not.toBeChecked()
+
+  // Off, the page is gone from the left menu.
+  await left.getByRole("button", { name: "Extensions" }).click()
+  await expect(page.getByRole("menu").getByRole("menuitem", { name: "Reports" })).toHaveCount(0)
+  await page.keyboard.press("Escape")
+
+  // Close and reopen the side region: the panel is gone there too.
+  await page.getByRole("button", { name: "Open side" }).click()
+  await expect(side).toHaveAttribute("data-open", "false")
+  await page.getByRole("button", { name: "Open side" }).click()
+  await expect(side).toHaveAttribute("data-open", "true")
+  await chooser.getByRole("button", { name: "Extensions" }).click()
+  await expect(chooser.getByRole("button", { name: "Reports panel" })).toHaveCount(0)
+  await expect(chooser.getByText("No extension pages available")).toBeVisible()
 })

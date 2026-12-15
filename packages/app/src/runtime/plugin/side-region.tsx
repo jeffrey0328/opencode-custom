@@ -558,7 +558,7 @@ function PaneStrip(props: PaneTabsProps & { strip: StripActions; fixed?: boolean
           </Show>
           {props.end}
           <Show when={props.actions && props.present()}>
-            <div class="size-7 shrink-0">{props.toggle}</div>
+            <div data-slot="session-side-panel-toggle" class="size-7 shrink-0">{props.toggle}</div>
           </Show>
         </div>
       </div>

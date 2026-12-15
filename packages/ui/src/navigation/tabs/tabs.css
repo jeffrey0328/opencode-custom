@@ -221,14 +221,16 @@
 
       [data-slot="tabs-trigger"] {
         height: 100%;
-        padding: 0 !important;
+        /* Not `!important`: the app's desk-mode strip sets its own inline inset, which an unlayered rule must be
+           able to win over a layered one. */
+        padding: 0;
       }
 
       &:has([data-slot="tabs-trigger-close-button"]) {
         padding-inline-end: 5px;
 
         [data-slot="tabs-trigger"] {
-          padding-inline-end: 0 !important;
+          padding-inline-end: 0;
         }
       }
 
@@ -526,7 +528,8 @@
     }
 
     [data-slot="tabs-trigger"] {
-      padding: 0 !important;
+      /* Not `!important`, so the app's desk-mode inset applies over this layered rule. */
+      padding: 0;
 
       /* A plugin's label shrinks with the tab so its own `truncate` text can ellipsize. */
       > * {

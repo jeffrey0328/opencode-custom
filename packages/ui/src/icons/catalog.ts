@@ -114,6 +114,10 @@ const phoneIcons = {
     viewBox: "0 0 24 24",
     body: `<g stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></g>`,
   },
+  "phone-folder-open": {
+    viewBox: "0 0 24 24",
+    body: `<g stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 14l1.45-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.55 6a2 2 0 0 1-1.94 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></g>`,
+  },
   "phone-droplet": {
     viewBox: "0 0 24 24",
     body: `<g stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></g>`,
@@ -205,6 +209,10 @@ const desktopIcons = {
   "desk-folder": {
     viewBox: "0 0 24 24",
     body: `<path d="M2 6q0-2 2-2h5l3 3h8q2 0 2 2v9q0 2-2 2H4q-2 0-2-2z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`,
+  },
+  "desk-folder-open": {
+    viewBox: "0 0 24 24",
+    body: `<path d="M6 14l1.45-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.55 6a2 2 0 0 1-1.94 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`,
   },
   "desk-filter": {
     viewBox: "0 0 24 24",
@@ -972,6 +980,7 @@ const deskArtwork: Partial<Record<keyof typeof icons, keyof typeof desktopIcons>
   "phone-laptop": "desk-laptop",
   folder: "desk-folder",
   "phone-folder": "desk-folder",
+  "phone-folder-open": "desk-folder-open",
   sliders: "desk-filter",
   "phone-sliders": "desk-filter",
   "outline-dots": "desk-more",

@@ -4,6 +4,7 @@ import { Icon } from "@opencode/ui/icon"
 import { Menu } from "@opencode/ui/menu"
 import { Toast } from "@opencode/ui/toast"
 import {
+  MenuItem,
   Panel,
   Page,
   TitlebarItem,
@@ -30,7 +31,7 @@ import {
   type StoreOptions,
   type Workspaces,
 } from "@opencode/plugin/gui"
-import { BuiltinSlot, type BuiltinLayout, type BuiltinLocale } from "@opencode/plugin/gui/builtin"
+import { BuiltinSlot, BuiltinWorkspaceTool, type BuiltinLayout, type BuiltinLocale } from "@opencode/plugin/gui/builtin"
 import {
   createComponent,
   createMemo,
@@ -73,10 +74,14 @@ import { createMemoryHistory, MemoryRouter, Route, useLocation } from "@solidjs/
 import { DialogLabRuntime, LAB_SERVER } from "../src/lab/dialog-runtime"
 import { draftHref, useTabs } from "../src/shell/tabs/tabs"
 import { PluginAttachmentProvider, usePluginAttachment } from "../src/runtime/plugin/host-apis"
-import type { DraftLayout } from "../src/runtime/plugin/draft-strip"
+import { createDraftLayout, createDraftStripState, type DraftLayout, type DraftStripState } from "../src/runtime/plugin/draft-strip"
 import { transferDraftPanels } from "../src/runtime/plugin/host-apis"
 import { createDraftRegion, DraftSideRegion } from "../src/new-session/draft-region"
 import { createWorkspacePages, WorkspacePageMenu, WorkspacePageSidebarMenu } from "../src/runtime/plugin/workspace-pages"
+import { createWorkspace, WorkspacePages, WorkspaceToolbar } from "../src/runtime/plugin/workspace"
+import { DraftPaneTabs } from "../src/runtime/plugin/side-region"
+import { ConversationContext, type createConversations } from "../src/shell/conversations"
+import { createConversationWorkspace } from "../src/shell/state/conversation-workspace"
 import { SettingsInterfacePages } from "../src/settings/interface-pages"
 
 export {
@@ -449,6 +454,7 @@ function RealHost(
     captured: Captured
     mounted?: Interface
     disabled?: () => ReadonlySet<string>
+    builtins?: ReadonlySet<string>
   }>,
 ) {
   const apis = createHostApis()
@@ -460,6 +466,7 @@ function RealHost(
     <PluginHostProvider
       definitions={() => props.definitions}
       disabled={props.disabled ?? (() => new Set<string>())}
+      builtins={props.builtins}
       apis={apis.apis}
       whenMounted={apis.whenMounted}
     >
@@ -1251,23 +1258,34 @@ export function mountWorkspacePages() {
   const [left, setLeft] = createSignal<string>()
   const [right, setRight] = createSignal<string>()
 
-  const definitions: Entry[] = [{
-    id: "@fixture/pages",
-    windowEntry: async () => ({
-      default: (ctx: Context) => {
-        ctx.add(Page, {
-          id: "a b",
-          title: "Reports",
-          render: (props) => Object.assign(document.createElement("button"), {
-            textContent: "Close reports",
-            onclick: props.close,
-          }),
-        })
-        ctx.add(TitlebarItem, { id: "action", label: "Ordinary action", run() {} })
-        ctx.add(TitlebarItem, { id: "reports", label: "Reports", page: "a b" })
-      },
-    }),
-  }]
+  const definitions: Entry[] = [
+    {
+      id: "@fixture/pages",
+      windowEntry: async () => ({
+        default: (ctx: Context) => {
+          ctx.add(Page, {
+            id: "a b",
+            title: "Reports",
+            render: (props) => Object.assign(document.createElement("button"), {
+              textContent: "Close reports",
+              onclick: props.close,
+            }),
+          })
+          ctx.add(TitlebarItem, { id: "action", label: "Ordinary action", run() {} })
+          ctx.add(TitlebarItem, { id: "reports", label: "Reports", page: "a b" })
+        },
+      }),
+    },
+    // A pack that adds a side-panel entry and no page, so Settings › Interface extensions lists it too.
+    {
+      id: "@fixture/panel",
+      windowEntry: async () => ({
+        default: (ctx: Context) => {
+          ctx.add(MenuItem, { menu: "session.panel", id: "inspect", title: "Inspect", icon: "plus", run() {} })
+        },
+      }),
+    },
+  ]
 
   function Screen() {
     const pages = createWorkspacePages()
@@ -1308,6 +1326,220 @@ export function mountWorkspacePages() {
   ), container)
 
   return { unmount: () => { dispose(); container.remove() } }
+}
+
+const WORKSPACE_NOTES_KEY = "builtin:notes"
+
+const WORKSPACE_REPORTS_KEY = "@fixture/reports:reports"
+
+/**
+ * Mounts the real workspace model in the way the session screen builds it, over the real host: the left sidebar's page
+ * menu, the side region's toolbar and chooser, the side pane's content, and Settings › Interface extensions. A built-in
+ * package contributes a "Notes" workspace tool whose tab is already in the strip; a non-built-in package contributes a
+ * full page and a `session.panel` item that share the local id "reports", plus the panel those tabs render. The strip's
+ * drawn keys and the tab it selects are shown for the test.
+ */
+export function mountWorkspaceSideRegion() {
+  const container = document.createElement("div")
+  container.dataset.testid = "workspace-side-region"
+  container.style.cssText = "display:flex;flex-direction:column;gap:8px;padding:8px;width:960px"
+  document.body.appendChild(container)
+  const captured: Captured = {}
+
+  // A session whose side region already shows the Notes tool: the strip a panel opened from the right must keep.
+  const [strip, setStrip] = createSignal<DraftStripState>({
+    ...createDraftStripState(),
+    tabs: { tabs: { all: [WORKSPACE_NOTES_KEY], active: WORKSPACE_NOTES_KEY } },
+  })
+
+  const layout = createDraftLayout({
+    key: "fixture\nreports",
+    state: strip,
+    set: setStrip,
+    panels: { transient: () => new Set<string>(), defaults: () => [] },
+  })
+
+  const notesTab = { id: "notes", title: "Notes" }
+  const reportsTab = { id: "reports", title: "Reports panel" }
+
+  const definitions: Entry[] = [
+    {
+      id: "builtin",
+      windowEntry: async () => ({
+        default: (ctx: Context) => {
+          ctx.add(BuiltinWorkspaceTool, { title: "Notes", icon: "folder", order: 10, enabled: true, open() {} })
+          ctx.add(Panel, {
+            id: "notes",
+            region: "side",
+            list: (input) => (input.open.includes("notes") ? [notesTab] : []),
+            render: () => text("Notes panel body"),
+          })
+        },
+      }),
+    },
+    {
+      id: "@fixture/reports",
+      windowEntry: async () => ({
+        default: (ctx: Context) => {
+          ctx.add(Page, { id: "reports", title: "Reports", render: () => text("Reports page") })
+          ctx.add(MenuItem, {
+            menu: "session.panel",
+            id: "reports",
+            title: "Reports panel",
+            icon: "puzzle",
+            run: () => ctx.layout.open(WORKSPACE_REPORTS_KEY, session),
+          })
+          ctx.add(Panel, {
+            id: "reports",
+            region: "side",
+            list: (input) => (input.open.includes("reports") ? [reportsTab] : []),
+            render: () => text("Reports panel body"),
+          })
+        },
+      }),
+    },
+  ]
+
+  const value = { key: "fixture\nreports", id: "", tab: "a", pending: false, location: { directory: "/repo" }, visit: {} }
+
+  // SAFETY: the region and the page renderer pass the session through; the test's plugins read nothing of it.
+  // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- see SAFETY above
+  const session = value as unknown as MountedSession
+
+  // SAFETY: the side pane's own screen; the test's plugins and pages read nothing of it.
+  // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- see SAFETY above
+  const screen = {} as unknown as SessionScreen
+
+  function Screen() {
+    const opened = layout.opened
+    const apis = captured.apis
+
+    if (!apis) throw new Error("The real host did not mount")
+    onCleanup(apis.draft(layout))
+
+    const region = createRegion({
+      region: "side",
+      view: () => session,
+      screen,
+      tabs: () => ({
+        tabs: () => strip().tabs.tabs,
+        all: () => strip().tabs.tabs.all,
+        active: () => strip().tabs.tabs.active,
+        setAll: (all: string[]) => setStrip((state) => ({ ...state, tabs: { tabs: { ...state.tabs.tabs, all } } })),
+        setActive: (tab: string | undefined) =>
+          setStrip((state) => ({ ...state, tabs: { tabs: { ...state.tabs.tabs, active: tab } } })),
+        close: layout.close,
+        remap: (rewrite: (tab: string) => string) =>
+          setStrip((state) => ({
+            ...state,
+            tabs: { tabs: { ...state.tabs.tabs, all: state.tabs.tabs.all.map(rewrite) } },
+          })),
+        target() {},
+      }),
+      closed: createClosedTabs(),
+      open() {},
+      side: () => ({ opened, toggle: layout.toggle }),
+    })
+
+    const model = createWorkspace({ region, view: () => session, opened })
+
+    const sidebar: PanelSidebar = {
+      opened: () => false,
+      width: () => 0,
+      transition: () => false,
+      resize() {},
+      toggle() {},
+      side: () => "start",
+      move() {},
+    }
+
+    return (
+      <Show when={model} keyed>
+        {(workspace) => (
+          <>
+            <div data-testid="left-menu">
+              <WorkspacePageSidebarMenu onOpen={(key) => workspace.open(key)} />
+            </div>
+            <div data-testid="side" data-open={opened()} data-choosing={workspace.choosing()} style={{ width: "500px", height: "320px", position: "relative" }}>
+              <div data-testid="side-chooser" style={{ height: "100%" }}>
+                <DraftPaneTabs
+                  workspace={workspace}
+                  toolbar={<WorkspaceToolbar model={workspace} />}
+                  pane={region.pane("side")}
+                  region={region}
+                  view={session}
+                  screen={screen}
+                  sidebar={sidebar}
+                  preview={() => strip().tabs.preview}
+                  target={() => undefined}
+                  promote={() => undefined}
+                  shown={() => opened() && !workspace.independent()}
+                  present={() => true}
+                  animate={() => false}
+                  placeholder
+                />
+              </div>
+            </div>
+            <button type="button" onClick={() => workspace.toggle()}>Open side</button>
+            <div data-testid="pages" style={{ position: "relative", height: workspace.independent() ? "120px" : "0px" }}>
+              <WorkspacePages model={workspace} />
+            </div>
+            <div data-testid="page-settings">
+              <SettingsInterfacePages />
+            </div>
+          </>
+        )}
+      </Show>
+    )
+  }
+
+  function Conversations(props: ParentProps) {
+    const workspace = createConversationWorkspace(() => "fixture", () => true, web)
+
+    // SAFETY: createWorkspace reads only `workspace` of the conversations model.
+    // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- see SAFETY above
+    const conversations = { workspace } as unknown as ReturnType<typeof createConversations>
+
+    return <ConversationContext.Provider value={conversations}>{props.children}</ConversationContext.Provider>
+  }
+
+  const dispose = render(
+    () => (
+      <ThemeProvider onThemeApplied={() => undefined}>
+        <MemoryRouter>
+          <Route
+            path="*all"
+            component={() => (
+              <LanguageProvider locale="en">
+                <DialogProvider>
+                  <DialogLabRuntime>
+                    <Conversations>
+                      <RealHost
+                        definitions={definitions}
+                        captured={captured}
+                        disabled={() => new Set<string>()}
+                        builtins={new Set(["builtin"])}
+                      >
+                        <Screen />
+                      </RealHost>
+                    </Conversations>
+                  </DialogLabRuntime>
+                </DialogProvider>
+              </LanguageProvider>
+            )}
+          />
+        </MemoryRouter>
+      </ThemeProvider>
+    ),
+    container,
+  )
+
+  return {
+    unmount: () => {
+      dispose()
+      container.remove()
+    },
+  }
 }
 
 /** A workspace with a README and a `src` folder, as a screen's file model lists it. */

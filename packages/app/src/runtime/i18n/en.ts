@@ -1034,7 +1034,8 @@ export const dict = {
   "settings.desktop.interfacePages": "Interface extensions",
   "settings.interfacePages.enabled": "Enabled pages",
   "settings.interfacePages.none": "None",
-  "settings.interfacePages.description": "Choose which pages appear in the left and right Extensions menus.",
+  "settings.interfacePages.description":
+    "The extension packs on this computer. Turn one off to hide everything it adds to the sidebar.",
   "settings.bean.workspaceRightOpen": "Open the right workspace when first opening a project",
   "settings.bean.timelineWidth.standard": "Standard",
   "settings.bean.timelineWidth.full": "Full width",

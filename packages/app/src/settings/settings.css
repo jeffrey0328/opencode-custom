@@ -1283,6 +1283,14 @@
   color: var(--v2-text-text-muted);
 }
 
+.settings-interface-intro {
+  margin: 0 0 12px;
+  font-size: 13px;
+  font-weight: 440;
+  line-height: 20px;
+  color: var(--v2-text-text-muted);
+}
+
 .settings-provider-empty {
   padding-block: var(--settings-list-row-padding, 20px);
   font-size: 13px;

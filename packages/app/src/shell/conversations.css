@@ -30,6 +30,13 @@ html[data-desk] [data-conversations] [data-component="composer"] [data-action="c
   color: var(--bean-base);
 }
 
+/* The prototype's main area is a flat sheet: no card line or rounded corner under the titlebar. The right, bottom
+   and workspace cards keep their own raised frames. */
+html[data-desk] [data-slot="session-panel-frame"] {
+  box-shadow: none;
+  border-radius: 0;
+}
+
 [data-conversations] {
   --bean-base: var(--v2-background-bg-base);
   --bean-text: var(--v2-text-text-base);
@@ -122,8 +129,22 @@ html[data-desk] [data-conversations] [data-component="composer"] [data-action="c
   }
 
   [data-slot="collapsed-sidebar-toggle"] {
-    top: calc(var(--bean-header) / 2 - 14px);
+    top: calc(var(--bean-header) / 2 - 18px);
     app-region: no-drag;
+  }
+
+  /* The draft's icon buttons are 36px and sit on a 10px radius, the sidebar toggle included. */
+  [data-slot="sidebar-toggle"] {
+    width: 36px;
+    height: 36px;
+    min-height: 36px;
+    border-radius: 10px;
+    color: light-dark(#63656a, var(--bean-muted));
+
+    [data-slot="icon-svg"] {
+      width: 19px;
+      height: 19px;
+    }
   }
 
   [data-slot="session-review-toggle"].absolute {
@@ -240,7 +261,7 @@ html[data-desk] [data-conversations] [data-component="composer"] [data-action="c
       height: 36px;
       flex: 0 1 auto;
       width: max-content;
-      max-width: 284px;
+      max-width: 100%;
       gap: 4px;
 
       > div {
@@ -402,10 +423,10 @@ html[data-desk] [data-conversations] [data-component="composer"] [data-action="c
 
   [data-slot="text-part-mark"] {
     position: absolute;
-    inset-inline-start: 0;
-    top: 0;
-    width: 1.5em;
-    height: 1.5em;
+    inset-inline-start: -5.5px;
+    top: -5.5px;
+    width: 32px;
+    height: 32px;
     user-select: none;
     pointer-events: none;
 
@@ -442,6 +463,7 @@ html[data-desk][data-color-scheme="light"] [data-conversations] {
   --bean-row-time: #74767e;
   --bean-row-active: #1e1f22;
   --bean-row-active-bg: rgba(23, 24, 32, 0.04);
+  --bean-hover: rgba(23, 24, 32, 0.04);
   --bean-foot-text: #55575e;
   --font-weight-regular: 400;
   --font-weight-medium: 550;
@@ -634,6 +656,14 @@ html[data-desk][data-color-scheme="light"] [data-conversations] {
   > svg {
     width: 19px;
     height: 19px;
+  }
+
+  /* The extensions row's trailing chevron is its own small mark, not the row's leading icon. */
+  > svg.ms-auto {
+    width: 15px;
+    height: 15px;
+    color: light-dark(#65666b, var(--bean-muted));
+    margin-inline-end: 4px;
   }
 }
 
@@ -918,8 +948,13 @@ html[data-desk][data-color-scheme="light"] [data-conversations] {
 
 html[data-desk] .bean-flyout {
   max-inline-size: calc(100vw - 24px);
-  padding: 0;
+  padding: 7px;
   border-radius: 18px;
+
+  /* A flyout that scrolls its rows insets them itself; the surface owns the 7px inset now, so it must not double. */
+  [data-slot="menu-scroll-viewport"] {
+    padding: 0;
+  }
 
   [data-component="menu-v2-item"] {
     min-block-size: 44px;
@@ -933,14 +968,23 @@ html[data-desk] .bean-flyout {
     gap: 11px;
   }
 
+  /* The draft's popover rows carry a 19px icon. */
+  [data-slot="icon-svg"] {
+    width: 19px;
+    height: 19px;
+  }
+
   [data-slot="menu-v2-group-label"] {
-    margin: 7px 7px 0;
     padding: 9px 13px;
     font-size: 12px;
+    font-weight: 500;
     line-height: 19px;
+    color: var(--v2-text-text-muted);
   }
 
   [data-slot="menu-v2-separator"] {
+    /* The compact menu's full-bleed rule spans the 2px padding it was drawn for; the flyout's 7px inset needs a box. */
+    width: auto;
     margin: 7px;
   }
 }
@@ -948,6 +992,11 @@ html[data-desk] .bean-flyout {
 html[data-desk][data-color-scheme="light"] .bean-flyout {
   background: #fff;
   box-shadow: 0 0 0 1px #11141c0c, 0 5px 12px #14151a08, 0 20px 48px -8px #14151a26;
+
+  /* The draft's muted ink, which a portalled menu cannot read from the sidebar. */
+  [data-slot="menu-v2-group-label"] {
+    color: #686a70;
+  }
 }
 
 html[data-desk] .bean-flyout-attachments {

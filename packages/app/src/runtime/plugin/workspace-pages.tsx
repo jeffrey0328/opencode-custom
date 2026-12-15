@@ -28,7 +28,7 @@ export function createWorkspacePages() {
 
   const list = createMemo(() =>
     available()
-      .filter((item) => visibility.visible(pluginPageKey(item.plugin, item.value.id)))
+      .filter((item) => visibility.visiblePlugin(item.plugin))
       .map((item) => ({ key: pluginPageKey(item.plugin, item.value.id), title: item.value.title })),
   )
 

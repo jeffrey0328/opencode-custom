@@ -777,7 +777,12 @@ function MessageTimelineView(
 
             return (
               <Show when={props.titlebar?.()} keyed fallback={content}>
-                {(mount) => <Portal mount={mount}>{content}</Portal>}
+                {(mount) => (
+                  // A timeline kept mounted behind the current one must not leave its header in the shared titlebar.
+                  <Show when={props.active !== false}>
+                    <Portal mount={mount}>{content}</Portal>
+                  </Show>
+                )}
               </Show>
             )
           })()}

@@ -38,3 +38,18 @@ test("a Keep screen active read that fails offers Try again and keeps the switch
   await expect(toggle).toBeChecked()
   await expect(toggle).toBeEnabled()
 })
+
+// The desktop Devices page stacks the visitors list above the connect-phone group, and its switches last.
+test("the desktop Devices page orders the visitors, connect-phone and switch blocks", async ({ mount }) => {
+  const component = await mount("plugins-pairing--desktop")
+
+  const order = await component
+    .locator('h3, [role="switch"]')
+    .evaluateAll((nodes) => nodes.map((node) => (node.tagName === "H3" ? node.textContent?.trim() : "switch")))
+
+  expect(order).toEqual(["Devices with access to this computer", "Connect phone", "switch", "switch"])
+  await expect(component.getByRole("button", { name: "Invite device", exact: true })).toBeVisible()
+  await expect(component.getByRole("switch", { name: "Allow phone access", exact: true })).toBeVisible()
+  await expect(component.getByRole("switch", { name: "Keep screen active", exact: true })).toBeVisible()
+  await expect(component.getByRole("button", { name: "Revoke access", exact: true })).toHaveCount(2)
+})

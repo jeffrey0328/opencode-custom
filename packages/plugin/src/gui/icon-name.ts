@@ -141,6 +141,7 @@ export type AppIconName =
   | "phone-droplet"
   | "phone-file"
   | "phone-folder"
+  | "phone-folder-open"
   | "phone-laptop"
   | "phone-layers"
   | "phone-link"

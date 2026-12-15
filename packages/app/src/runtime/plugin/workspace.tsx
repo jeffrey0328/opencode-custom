@@ -21,6 +21,8 @@ import { MenuScroll } from "@opencode/ui/menu-scroll"
 import { useLanguage } from "@/runtime/i18n/language"
 import { useConversations } from "@/shell/conversations"
 import { usePluginHost } from "./host"
+import { createPageVisibility } from "./page-visibility"
+import { createSessionPanelMenuEntries } from "./panel-menu"
 import type { Region } from "./panels"
 import { createWorkspacePages } from "./workspace-pages"
 import {
@@ -31,13 +33,13 @@ import {
 } from "./workspace-machine"
 import "./workspace.css"
 
-/** One page the workspace can show, from a built-in tool or an extension page. */
+/** One page the workspace can show: a built-in tool, a plugin's full page, or a plugin's entry in the side region. */
 type WorkspaceChoice = {
   readonly key: string
   readonly title: string
   readonly icon: IconProps["name"]
   readonly enabled: boolean
-  readonly kind: "tool" | "page"
+  readonly kind: "tool" | "page" | "panel"
 }
 
 export function createWorkspace(input: {
@@ -69,6 +71,18 @@ export function createWorkspace(input: {
       .toSorted((a, b) => a.value.order - b.value.order),
   )
 
+  // What other plugins add to the side region's + menu. Built-in plugins' items are the tools above.
+  const panelMenu = createSessionPanelMenuEntries()
+  const visibility = createPageVisibility()
+
+  const extensions = createMemo(() =>
+    panelMenu().filter((entry) => {
+      const plugin = entry.key.slice(0, entry.key.indexOf(":"))
+
+      return !host.builtin(plugin) && visibility.visiblePlugin(plugin)
+    }),
+  )
+
   const choices = createMemo<WorkspaceChoice[]>(() => [
     ...tools().map((tool) => ({
       key: tool.plugin,
@@ -77,12 +91,20 @@ export function createWorkspace(input: {
       enabled: tool.value.enabled,
       kind: "tool" as const,
     })),
+    // Full pages open across the main area from the left sidebar; the side region lists only panel entries.
     ...pages.list().map((page) => ({
       key: page.key,
       title: page.title,
       icon: "puzzle" as const,
       enabled: true,
       kind: "page" as const,
+    })),
+    ...extensions().map((entry) => ({
+      key: entry.key,
+      title: entry.item.title,
+      icon: entry.item.icon ?? ("puzzle" as const),
+      enabled: true,
+      kind: "panel" as const,
     })),
   ])
 
@@ -245,11 +267,34 @@ export function createWorkspace(input: {
     })
   }
 
+  /**
+   * Runs a plugin's + menu item from the chooser. The tab it opens joins the strip beside the others, as the New tab
+   * view's rows do; the chooser stays until that tab selects itself.
+   */
+  const launch = (key: string) => {
+    const entry = extensions().find((item) => item.key === key)
+
+    if (!entry) return
+
+    batch(() => {
+      setPendingReplace(undefined)
+      setExtOpen(false)
+      setSidePage(undefined)
+
+      if (state().type === "independent") dispatch({ type: "back" })
+
+      if (!input.opened()) input.region.toggle()
+      entry.item.run()
+    })
+  }
+
   /** Chooses the side region's page from the chooser, opening a tab when the tool has none yet. */
   const choose = (key: string) => {
     const choice = choices().find((item) => item.key === key)
 
     if (!choice?.enabled) return
+
+    if (choice.kind === "panel") return launch(key)
 
     if (state().type === "independent") return open(key)
 
@@ -269,6 +314,8 @@ export function createWorkspace(input: {
     const choice = choices().find((item) => item.key === key)
 
     if (!choice?.enabled) return
+
+    if (choice.kind === "panel") return launch(key)
 
     if (state().type === "independent") return open(key)
 
@@ -682,7 +729,11 @@ export function WorkspaceToolbar(props: { model: Workspace }) {
           return key ? model.choices().find((item) => item.key === key) : undefined
         }
 
+        // A tab with no tool head (a plugin's own tab) would leave a bar holding only the open-in-page button.
+        const shown = () => model.independent() || model.choosing() || !!current()
+
         return (
+          <Show when={shown()}>
           <nav
             class="workspace-toolbar"
             aria-label={language.t("workspace.toolbar")}
@@ -730,6 +781,7 @@ export function WorkspaceToolbar(props: { model: Workspace }) {
               />
             </Show>
           </nav>
+          </Show>
         )
       }}
     </Show>
@@ -789,11 +841,11 @@ function WorkspaceChoices(props: {
             )}
           </For>
         </Menu.Group>
-        <Show when={props.model.choices().some((item) => item.kind === "page")}>
+        <Show when={props.model.choices().some((item) => item.kind === "panel")}>
           <Menu.Separator />
           <Menu.Group>
             <Menu.GroupLabel>{language.t("desktop.extensions")}</Menu.GroupLabel>
-            <For each={props.model.choices().filter((item) => item.kind === "page")}>
+            <For each={props.model.choices().filter((item) => item.kind === "panel")}>
               {(choice) => (
                 <Menu.CheckboxItem
                   checked={props.selected() === choice.key}
@@ -854,10 +906,10 @@ export function WorkspaceChooser(props: { model: Workspace }) {
               </button>
               <Show when={model.extOpen()}>
                 <Show
-                  when={model.choices().some((item) => item.kind === "page")}
+                  when={model.choices().some((item) => item.kind === "panel")}
                   fallback={<p class="workspace-chooser-empty">{language.t("desktop.extensions.empty")}</p>}
                 >
-                  <For each={model.choices().filter((item) => item.kind === "page")}>
+                  <For each={model.choices().filter((item) => item.kind === "panel")}>
                     {(choice) => (
                       <button
                         type="button"

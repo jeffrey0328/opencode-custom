@@ -161,6 +161,62 @@ test("deck: answering the multi-question card reveals the permission and keeps t
   await expect(editor).toHaveText("A draft to keep and continue")
 })
 
+test("centers a typed own answer in its row and shows the edit icon", async ({ page }) => {
+  const transport = await installSseTransport(page, { server: SERVER, retry: 20 })
+  await mockWorkspace(page, {
+    name: "RequestDocks",
+    directory,
+    sessions: [{ id: sessionID, title }],
+    forms: [
+      {
+        id: "frm_question_own_answer",
+        sessionID,
+        title: "Questions",
+        metadata: { kind: "question" },
+        fields: [
+          {
+            key: "q0",
+            type: "string",
+            title: "Direction",
+            options: [
+              { value: "minimal", label: "Minimal" },
+              { value: "extended", label: "Extended" },
+            ],
+            custom: true,
+          },
+        ],
+      },
+    ],
+  })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+  await page.getByRole("button", { name: title, exact: true }).click()
+  await transport.waitForConnection()
+  await expectSessionTitle(page, title)
+
+  const question = page.locator('[data-component="dock-prompt"][data-kind="question"]')
+  const row = question.locator('[data-slot="windows-question-custom-row"]')
+  const input = question.getByRole("textbox", { name: "Type your own answer…", exact: true })
+  const toggle = question.locator('[data-slot="windows-question-custom-toggle"]')
+
+  await input.fill("A short answer")
+  // The chosen own answer is drawn with the edit icon and the row's inset ring, not a radio mark.
+  await expect(row).toHaveAttribute("data-chosen", "true")
+  await expect(toggle.locator('[data-slot="icon-svg"] use')).toHaveAttribute("href", /edit/)
+  await expect(toggle.locator('[data-slot="windows-question-mark"]')).toHaveCount(0)
+  // The 22px field is centered in the 42px row, so a one-line answer sits on the row's middle.
+  await expect(row).toHaveCSS("height", "42px")
+  await expect
+    .poll(() =>
+      row.evaluate((element) => {
+        const box = element.getBoundingClientRect()
+        const field = element.querySelector('[data-slot="windows-question-custom"]')!.getBoundingClientRect()
+
+        return Math.abs(field.top + field.height / 2 - (box.top + box.height / 2))
+      }),
+    )
+    .toBeLessThanOrEqual(1)
+})
+
 test("shows a pending question dock", async ({ page }) => {
   await mockServer(page, {
     forms: [
