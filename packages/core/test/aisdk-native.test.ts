@@ -312,9 +312,9 @@ describe("AISDKNative", () => {
     )
   })
 
-  test("runs AIHubMix Claude on the native compatible route", () => {
+  test("runs AIHubMix Claude on the native Anthropic-compatible route", () => {
     expect(map("@aihubmix/ai-sdk-provider", {}, "claude-sonnet-5-5", "aihubmix")?.package).toBe(
-      "@opencode/ai/providers/openai-compatible",
+      "@opencode/ai/providers/anthropic-compatible",
     )
     expect(map("@aihubmix/ai-sdk-provider", {}, "gpt-5.4", "aihubmix")).toBeUndefined()
   })
