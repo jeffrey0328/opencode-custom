@@ -25,7 +25,7 @@ import { useDialog, useDialogLayer } from "@opencode/ui/context/dialog"
 import { popularProviders } from "@/providers/catalog/providers"
 import { Button } from "@opencode/ui/button"
 import { Badge } from "@opencode/ui/badge"
-import { Dialog, DialogBody, DialogTitle } from "@opencode/ui/dialog"
+import { Dialog, DialogBody, DialogHeader, DialogTitle, DialogTitleGroup } from "@opencode/ui/dialog"
 import { Icon } from "@opencode/ui/icon"
 import { Keybind } from "@opencode/ui/keybind"
 import { MenuScroll } from "@opencode/ui/menu-scroll"
@@ -77,7 +77,7 @@ import {
 import { consoleProviderName } from "@/providers/catalog/console"
 import { useIntegrations } from "@/providers/catalog/integrations"
 import { CONSOLE_INTEGRATION } from "@/providers/connect/dialog-machine"
-import { providerAccounts, providerConnectionName } from "@/settings/providers/accounts"
+import { providerAccountLabels, providerAccounts, providerConnectionName } from "@/settings/providers/accounts"
 import { useProviderAccountActions } from "@/settings/providers/account-actions"
 import { signInAccounts, type PickerSection } from "./picker-sections"
 import { ProviderAccountMenu, WorkspaceHeader } from "./picker-header"
@@ -638,6 +638,138 @@ function ChatgptPlanFooter() {
   )
 }
 
+function DialogManageProviderConnections() {
+  const dialog = useDialog()
+  const language = useLanguage()
+  const location = useWorkspaceLocation()
+  const integrations = useIntegrations(() => location().directory)
+  const actions = useProviderAccountActions(() => location().directory)
+  const names = useProviderNames()
+  const [providerID, setProviderID] = createSignal<string>()
+  const providers = () => integrations.list().filter((item) => providerAccounts(item).length > 0)
+  const provider = () => providers().find((item) => item.id === providerID())
+  const providerButtons = new Map<string, HTMLButtonElement>()
+
+  const back = () => {
+    const id = providerID()
+
+    setProviderID(undefined)
+    queueMicrotask(() => id && providerButtons.get(id)?.focus({ preventScroll: true }))
+  }
+
+  return (
+    <Dialog fit>
+      <DialogHeader>
+        <DialogTitleGroup title={language.t("dialog.model.account.manageProviders")} />
+      </DialogHeader>
+      <DialogBody class="px-2 pb-3">
+        <div
+          data-focus-scope
+          data-owns-escape=""
+          onKeyDown={(event) => {
+            if (event.key !== "Escape") return
+            event.preventDefault()
+            event.stopPropagation()
+
+            if (!providerID()) return dialog.close()
+            back()
+          }}
+        >
+          <Show
+            when={provider()}
+            fallback={
+              <MenuScroll viewportClass="max-h-80 p-2">
+                <For
+                  each={providers().map((item) => item.id)}
+                  fallback={<p class="p-3">{language.t("dialog.model.account.emptyProviders")}</p>}
+                >
+                  {(id) => (
+                    <Button
+                      variant="ghost"
+                      class="w-full !justify-start"
+                      ref={(element: HTMLButtonElement) => providerButtons.set(id, element)}
+                      onClick={() => setProviderID(id)}
+                    >
+                      {names.label(id, providers().find((item) => item.id === id)?.name ?? id)}
+                      <Icon name="chevron-right" class="ms-auto rtl:rotate-180" />
+                    </Button>
+                  )}
+                </For>
+              </MenuScroll>
+            }
+          >
+            {(item) => {
+              const accounts = () => providerAccounts(item())
+              const labels = () => providerAccountLabels(accounts())
+
+              return (
+                <>
+                  <Button
+                    variant="ghost"
+                    class="w-full !justify-start"
+                    ref={(element: HTMLButtonElement) =>
+                      queueMicrotask(() => element.isConnected && element.focus({ preventScroll: true }))
+                    }
+                    onClick={back}
+                  >
+                    <Icon name="chevron-left" class="rtl:rotate-180" />
+                    {language.t("dialog.model.backToProviders")}
+                  </Button>
+                  <div class="px-3 py-2 text-v2-text-text-muted">{names.label(item().id, item().name)}</div>
+                  <MenuScroll viewportClass="max-h-80 p-2">
+                    <div role="radiogroup" aria-label={names.label(item().id, item().name)}>
+                      <For
+                        each={accounts()
+                          .toSorted((a, b) => a.label.localeCompare(b.label) || a.id.localeCompare(b.id))
+                          .map((account) => account.id)}
+                      >
+                        {(id) => (
+                          <label class="flex min-h-10 cursor-pointer items-center gap-3 rounded-md px-3 hover:bg-v2-overlay-simple-overlay-hover">
+                            <input
+                              type="radio"
+                              name="provider-connection"
+                              value={id}
+                              checked={accounts()[0]?.id === id}
+                              onChange={(event) => {
+                                const account = accounts().find((account) => account.id === id)
+
+                                if (!account) return
+                                const group = event.currentTarget.closest('[role="radiogroup"]')
+                                const integrationID = item().id
+                                void actions
+                                  .activate({
+                                    integrationID,
+                                    provider: names.label(item().id, item().name),
+                                    account,
+                                  })
+                                  .then(() => {
+                                    const active = providerAccounts(
+                                      integrations.list().find((entry) => entry.id === integrationID),
+                                    )[0]?.id
+
+                                    group?.querySelectorAll("input").forEach((input) => {
+                                      input.checked = input.value === active
+                                    })
+                                  })
+                              }}
+                            />
+                            <span class="min-w-0 flex-1 truncate">{labels().get(id)}</span>
+                          </label>
+                        )}
+                      </For>
+                    </div>
+                  </MenuScroll>
+                  <p class="px-3 py-2 text-v2-text-text-faint">{language.t("dialog.model.account.global")}</p>
+                </>
+              )
+            }}
+          </Show>
+        </div>
+      </DialogBody>
+    </Dialog>
+  )
+}
+
 export function DialogSelectModel(props: { provider?: string; model?: ModelState }) {
   const dialog = useDialog()
   const language = useLanguage()
@@ -921,6 +1053,8 @@ function ModelPickerDialog(props: {
       />
     ))
   }
+
+  const manageConnections = () => void dialog.push(() => <DialogManageProviderConnections />)
 
   // Add account signs in to another OpenCode account; Manage accounts opens OpenCode's accounts.
   const connectOpenCode = async (accounts: boolean) => {
@@ -1210,7 +1344,7 @@ function ModelPickerDialog(props: {
   const headerTrigger = (target: EventTarget | null): target is HTMLElement =>
     target instanceof HTMLElement &&
     target.matches(
-      '[data-slot="model-dialog-account"], [data-slot="go-meter-trigger"], button[data-slot="model-dialog-header-line"], [data-slot="model-dialog-section-toggle"], [data-slot="model-dialog-back"], [data-slot="model-dialog-connect"], [data-slot="dialog-close-button"]',
+      '[data-slot="model-dialog-account"], [data-slot="go-meter-trigger"], button[data-slot="model-dialog-header-line"], [data-slot="model-dialog-section-toggle"], [data-slot="model-dialog-back"], [data-slot="model-dialog-connect"], [data-slot="model-dialog-manage-connections"], [data-slot="dialog-close-button"]',
     )
 
   const inDialog = (target: EventTarget | null) =>
@@ -1714,6 +1848,14 @@ function ModelPickerDialog(props: {
                 onClick={connect}
               >
                 {language.t("settings.providerModels.add")}
+              </Button>
+              <Button
+                variant="ghost-muted"
+                data-slot="model-dialog-manage-connections"
+                class="w-full"
+                onClick={manageConnections}
+              >
+                {language.t("dialog.model.account.manageProviders")}
               </Button>
             </div>
           </Show>

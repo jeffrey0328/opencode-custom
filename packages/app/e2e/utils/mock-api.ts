@@ -134,9 +134,28 @@ const Group = HttpApiGroup.make("mock")
   )
   .add(
     HttpApiEndpoint.post("modelDiscover", "/api/experimental/model/discover", {
-      payload: Schema.Struct({ providerID: Schema.String }),
+      payload: Schema.Struct({
+        providerID: Schema.String,
+        protocol: Schema.optional(Schema.String),
+        baseURL: Schema.optional(Schema.String),
+        apiKey: Schema.optional(Schema.String),
+        credentialID: Schema.optional(Schema.String),
+      }),
       success: Json,
       error: MockBadRequest,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("modelVerify", "/api/experimental/model/verify", {
+      payload: Schema.Struct({
+        providerID: Schema.String,
+        id: Schema.String,
+        protocol: Schema.optional(Schema.String),
+        baseURL: Schema.optional(Schema.String),
+        apiKey: Schema.optional(Schema.String),
+        credentialID: Schema.optional(Schema.String),
+      }),
+      success: Json,
     }),
   )
   .add(HttpApiEndpoint.get("modelDefault", "/api/model/default", { success: Json }))

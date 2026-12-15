@@ -12,10 +12,10 @@ import { useLanguage } from "@/runtime/i18n/language"
 import { useServerSDK } from "@/runtime/server/client"
 import { useProviderNames } from "@/providers/names"
 import { formatServerError } from "@/runtime/server/errors"
-import { showToast } from "@/shell/notifications/toast"
-import { parameterLibrary } from "./model-parameters"
+import { modelList, modelParameters, parameterLibrary } from "./model-parameters"
+import { ModelVerification, modelDiscoveryReason } from "./model-verification"
 import { useProviderAccountActions } from "./account-actions"
-import type { CustomProviderInfo } from "./custom"
+import { customProviderDefinition, type CustomProviderInfo } from "./custom"
 import {
   createCustomProviderFormState,
   customProviderFetchReady,
@@ -26,6 +26,7 @@ import {
   type CustomProviderFormEffect,
   type CustomProviderFormErrors,
   type CustomProviderFormEvent,
+  type CustomProviderDraft,
   type CustomProviderProtocol,
   type CustomProviderThinkingLevel,
 } from "./custom-form-machine"
@@ -39,6 +40,7 @@ type CustomProviderFormProps = {
   directory?: string
   mode: "add" | "edit"
   providerID?: string
+  presetName?: string
   definition?: CustomProviderInfo
   onSaved?: (id: string) => void
 }
@@ -77,7 +79,7 @@ export function DialogCustomProvider(props: CustomProviderFormProps) {
   )
 }
 
-export function CustomProviderForm(props: CustomProviderFormProps & { onCancel: () => void }) {
+export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?: () => void }) {
   const dialog = useDialog()
   const language = useLanguage()
   const serverSdk = useServerSDK()
@@ -88,12 +90,22 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel: 
   const initial = createCustomProviderFormState({
     mode: props.mode,
     providerID: props.providerID,
+    presetName: props.presetName,
     definition: props.definition,
   })
 
   const [machine, setMachine] = createSignal(initial)
 
   const view = createMemo(() => customProviderFormView(machine()))
+  const location = props.directory ? { directory: props.directory } : undefined
+
+  const target = (draft: CustomProviderDraft) => ({
+    providerID: draft.id.trim(),
+    location,
+    apiKey: draft.apiKey.trim() || undefined,
+    baseURL: initial.preset ? undefined : draft.baseURL.trim(),
+    protocol: initial.preset ? undefined : draft.protocol,
+  })
 
   const dispatch = (event: CustomProviderFormEvent) => {
     const previous = untrack(machine)
@@ -105,21 +117,30 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel: 
 
   const run = (effect: CustomProviderFormEffect) => {
     if (effect.type === "discover") {
-      void serverSdk.api.experimental.model
-        .discover(
-          {
-            providerID: effect.draft.id.trim(),
-            location: props.directory ? { directory: props.directory } : undefined,
-            baseURL: effect.draft.baseURL.trim(),
-            apiKey: effect.draft.apiKey.trim() || undefined,
-            protocol: effect.draft.protocol,
-          },
-          { signal: AbortSignal.timeout(15_000) },
-        )
-        .then(
-          (result) => dispatch({ type: "models.fetch.succeeded", attempt: effect.attempt, models: result.data }),
-          (error) => dispatch({ type: "models.fetch.failed", attempt: effect.attempt, error }),
-        )
+      const input = target(effect.draft)
+      const signal = AbortSignal.timeout(15_000)
+
+      void Promise.all([
+        serverSdk.api.experimental.model.discover(input, { signal }),
+        serverSdk.api.config.get(location ? { location } : undefined, { signal }),
+      ]).then(
+        ([result, entries]) =>
+          dispatch({
+            type: "models.fetch.succeeded",
+            attempt: effect.attempt,
+            models: result.data,
+            added: [
+              ...Object.keys(modelList(entries)[input.providerID] ?? {}),
+              ...Object.keys(customProviderDefinition(entries, input.providerID)?.models ?? {}),
+            ],
+          }),
+        (error) =>
+          dispatch({
+            type: "models.fetch.failed",
+            attempt: effect.attempt,
+            error: signal.aborted ? { kind: "model_discovery", field: "timeout" } : error,
+          }),
+      )
 
       return
     }
@@ -149,29 +170,54 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel: 
     }
 
     if (effect.type === "saved") {
-      if (props.mode === "add" || props.definition?.name !== view().draft.name) names.save(effect.id, view().draft.name)
       props.onSaved?.(effect.id)
 
       return
     }
 
-    if (effect.type === "toast.key-failed") {
-      showToast({
-        title: language.t("settings.providers.custom.toast.keyFailed.title"),
-        description: formatServerError(effect.error, language.t),
-      })
+    void save(effect).catch((error) =>
+      dispatch({ type: "save.failed", attempt: effect.attempt, stage: "config", error }),
+    )
+  }
+
+  const save = async (effect: Extract<CustomProviderFormEffect, { type: "save" }>) => {
+    const attempt = effect.attempt
+
+    const current = () => {
+      const state = untrack(machine)
+
+      return state.status === "saving" && state.attempt === attempt
+    }
+
+    const rejected = new Set<string>()
+
+    for (const id of effect.verify) {
+      dispatch({ type: "verification", attempt, id, status: "checking" })
+      const signal = AbortSignal.timeout(15_000)
+
+      const status = await serverSdk.api.experimental.model.verify({ ...target(effect.draft), id }, { signal }).then(
+        (result) => result.data.status,
+        () => (signal.aborted ? ("timeout" as const) : ("connection" as const)),
+      )
+
+      if (!current()) return
+      dispatch({ type: "verification", attempt, id, status })
+
+      if (status !== "ok") rejected.add(id)
+    }
+
+    if (rejected.size && rejected.size === effect.verify.length) {
+      dispatch({ type: "verification.failed", attempt })
 
       return
     }
 
-    const location = props.directory ? { directory: props.directory } : undefined
+    const models = effect.connectionOnly ? [] : effect.draft.models.filter((row) => !rejected.has(row.id.trim()))
 
-    void Promise.all([
-      serverSdk.api.config
-        .get(location ? { location } : undefined, { signal: AbortSignal.timeout(15_000) })
-        .then(parameterLibrary, () => effect.library),
+    const [entries, results] = await Promise.all([
+      serverSdk.api.config.get(location ? { location } : undefined, { signal: AbortSignal.timeout(15_000) }),
       Promise.all(
-        effect.draft.models.map(async (row) => {
+        models.map(async (row) => {
           const id = row.id.trim()
 
           const result = await serverSdk.api.experimental.model
@@ -182,29 +228,73 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel: 
         }),
       ),
     ])
-      .then(([library, suggestions]) =>
-        serverSdk.api.experimental.config.update({
-          providers: { [effect.id]: customProviderPreparedEntry(effect, library, Object.fromEntries(suggestions)) },
-          experimental: { model_list: { [effect.id]: effect.visibility } },
+
+    if (!current()) return
+    const library = parameterLibrary(entries)
+    const suggestions = Object.fromEntries(results)
+    const existing = modelList(entries)[effect.id]
+    const visibility = Object.fromEntries(Object.entries(effect.visibility).filter(([id]) => !rejected.has(id)))
+
+    const preset = () =>
+      Object.fromEntries(
+        models.map((row) => {
+          const id = row.id.trim()
+          const overrides = modelParameters(row.manual, existing?.[id]?.parameters, undefined, undefined)
+          const parameters = modelParameters(overrides, library[id], row.discovered, suggestions[id])
+
+          return [id, { visible: true, parameters }]
         }),
       )
-      .then(
-        () =>
-          effect.apiKey === undefined
-            ? dispatch({ type: "save.succeeded", attempt: effect.attempt })
-            : serverSdk.api.integration.connect
-                .key({
-                  integrationID: effect.id,
-                  location,
-                  key: effect.apiKey,
-                  label: connection().trim() || undefined,
-                })
-                .then(
-                  () => dispatch({ type: "save.succeeded", attempt: effect.attempt }),
-                  (error) => dispatch({ type: "save.failed", attempt: effect.attempt, stage: "key", error }),
-                ),
-        (error) => dispatch({ type: "save.failed", attempt: effect.attempt, stage: "config", error }),
+
+    const custom = () => {
+      const boundary = entries.findIndex((entry) => entry.type === "directory")
+
+      const original =
+        customProviderDefinition(boundary < 0 ? entries : entries.slice(0, boundary), effect.id) ?? effect.original
+
+      const entry = customProviderPreparedEntry(
+        { ...effect, draft: { ...effect.draft, models }, original },
+        library,
+        suggestions,
       )
+
+      // Adding another connection or retrying a partial batch must not remove earlier models.
+      const keep = Object.entries(original?.models ?? {}).filter(([id]) => visibility[id]?.visible !== false)
+
+      return { ...entry, models: { ...Object.fromEntries(keep), ...entry.models } }
+    }
+
+    if (!effect.connectionOnly)
+      await serverSdk.api.experimental.config.update(
+        {
+          providers: initial.preset ? undefined : { [effect.id]: custom() },
+          experimental: { model_list: { [effect.id]: initial.preset ? preset() : visibility } },
+        },
+        { signal: AbortSignal.timeout(15_000) },
+      )
+
+    const success = async () => {
+      if (current() && effect.draft.name.trim() !== (props.presetName ?? props.definition?.name))
+        names.save(effect.id, effect.draft.name)
+
+      // The picker selects from the refreshed catalog as soon as onSaved runs.
+      if (!rejected.size) await accountActions.refresh().catch(() => undefined)
+
+      dispatch({ type: rejected.size ? "save.partial" : "save.succeeded", attempt })
+    }
+
+    if (!effect.apiKey) return success()
+    await serverSdk.api.integration.connect
+      .key(
+        {
+          integrationID: effect.id,
+          location,
+          key: effect.apiKey,
+          label: connection().trim() || undefined,
+        },
+        { signal: AbortSignal.timeout(15_000) },
+      )
+      .then(success, (error) => dispatch({ type: "save.failed", attempt, stage: "key", error }))
   }
 
   void serverSdk.api.config.get(props.directory ? { location: { directory: props.directory } } : undefined).then(
@@ -241,11 +331,23 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel: 
     return row?.id.trim() || row?.name.trim() || String(index + 1)
   }
 
-  const modelPresent = (id: string) => view().draft.models.some((row) => row.id.trim() === id)
+  const modelPresent = (id: string) => {
+    const fetch = view().fetch
+
+    return fetch?.status === "ready" && fetch.added.includes(id)
+  }
+
+  const fetchEmpty = () => {
+    const fetch = view().fetch
+
+    return fetch?.status === "ready" && fetch.models.length === 0
+  }
 
   const fetchReady = () =>
     !view().disabled &&
-    customProviderFetchReady(view().draft, initial.mode === "edit" ? initial.draft.baseURL : undefined)
+    (initial.preset
+      ? !!view().draft.apiKey.trim()
+      : customProviderFetchReady(view().draft, initial.mode === "edit" ? initial.draft.baseURL : undefined))
 
   return (
     <form
@@ -276,40 +378,42 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel: 
               {error("name")}
             </Field>
 
-            <div class="settings-custom-provider-field">
-              <span class="settings-custom-provider-label">
-                {language.t("settings.providers.custom.form.protocol.label")}
-              </span>
-              <Select
-                class="!w-full"
-                appearance="large"
-                options={protocols()}
-                current={protocols().find((option) => option.id === view().draft.protocol)}
-                value={(option) => option.id}
-                label={(option) => option.label}
-                aria-label={language.t("settings.providers.custom.form.protocol.label")}
-                disabled={view().disabled}
-                onSelect={(option) => option && dispatch({ type: "protocol.changed", protocol: option.id })}
-              />
-            </div>
+            <Show when={!initial.preset}>
+              <div class="settings-custom-provider-field">
+                <span class="settings-custom-provider-label">
+                  {language.t("settings.providers.custom.form.protocol.label")}
+                </span>
+                <Select
+                  class="!w-full"
+                  appearance="large"
+                  options={protocols()}
+                  current={protocols().find((option) => option.id === view().draft.protocol)}
+                  value={(option) => option.id}
+                  label={(option) => option.label}
+                  aria-label={language.t("settings.providers.custom.form.protocol.label")}
+                  disabled={view().disabled}
+                  onSelect={(option) => option && dispatch({ type: "protocol.changed", protocol: option.id })}
+                />
+              </div>
 
-            <Field invalid={view().errors.baseURL !== undefined}>
-              <Field.Label>{language.t("settings.providers.custom.url.label")}</Field.Label>
-              <TextInput
-                class="!w-full"
-                appearance="large"
-                value={view().draft.baseURL}
-                placeholder={language.t("settings.providers.custom.url.placeholder")}
-                disabled={view().disabled}
-                invalid={view().errors.baseURL !== undefined}
-                autocomplete="off"
-                spellcheck={false}
-                onInput={(event) =>
-                  dispatch({ type: "field.changed", field: "baseURL", value: event.currentTarget.value })
-                }
-              />
-              {error("baseURL")}
-            </Field>
+              <Field invalid={view().errors.baseURL !== undefined}>
+                <Field.Label>{language.t("settings.providers.custom.url.label")}</Field.Label>
+                <TextInput
+                  class="!w-full"
+                  appearance="large"
+                  value={view().draft.baseURL}
+                  placeholder={language.t("settings.providers.custom.url.placeholder")}
+                  disabled={view().disabled}
+                  invalid={view().errors.baseURL !== undefined}
+                  autocomplete="off"
+                  spellcheck={false}
+                  onInput={(event) =>
+                    dispatch({ type: "field.changed", field: "baseURL", value: event.currentTarget.value })
+                  }
+                />
+                {error("baseURL")}
+              </Field>
+            </Show>
 
             <Field invalid={view().errors.apiKey !== undefined}>
               <Field.Label>{language.t("settings.providers.custom.key.label")}</Field.Label>
@@ -318,7 +422,11 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel: 
                 appearance="large"
                 type="password"
                 value={view().draft.apiKey}
-                placeholder={language.t("settings.providers.custom.key.placeholder")}
+                placeholder={language.t(
+                  props.mode === "add"
+                    ? "provider.connect.apiKey.placeholder"
+                    : "settings.providers.custom.key.placeholder",
+                )}
                 disabled={view().disabled}
                 invalid={view().errors.apiKey !== undefined}
                 autocomplete="off"
@@ -341,7 +449,7 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel: 
                 dir="auto"
                 maxLength={64}
                 value={connection()}
-                disabled={view().disabled}
+                disabled={view().disabled || view().stored}
                 onInput={(event) => setConnection(event.currentTarget.value)}
               />
             </Field>
@@ -359,13 +467,20 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel: 
                 title={language.t(
                   fetchReady()
                     ? "settings.providers.custom.models.fetch"
-                    : !view().draft.baseURL.trim()
+                    : !initial.preset && !view().draft.baseURL.trim()
                       ? "settings.providerModels.urlRequired"
                       : !view().draft.apiKey.trim()
                         ? "settings.providers.custom.error.keyRequired"
                         : "settings.providers.custom.error.urlInvalid",
                 )}
-                onClick={() => dispatch({ type: view().fetch ? "models.fetch.cancelled" : "models.fetch.opened" })}
+                onClick={() => {
+                  const fetch = view().fetch
+
+                  if (fetch) dispatch({ type: "models.fetch.cancelled" })
+
+                  if (!fetch || fetch.status === "failed" || (fetch.status === "ready" && !fetch.models.length))
+                    dispatch({ type: "models.fetch.opened" })
+                }}
               >
                 {language.t("settings.providers.custom.models.fetch")}
               </Button>
@@ -383,7 +498,41 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel: 
                     </div>
                   </Show>
                   <Show when={fetch().status === "failed"}>
-                    <div role="alert">{language.t("settings.providers.custom.models.fetch.failed")}</div>
+                    <div role="alert">
+                      {(() => {
+                        const value = fetch()
+                        const reason = value.status === "failed" ? modelDiscoveryReason(value.error) : undefined
+
+                        return reason && reason !== "failed"
+                          ? language.t(`settings.modelVerification.${reason}`)
+                          : language.t("settings.providers.custom.models.fetch.failed")
+                      })()}
+                    </div>
+                  </Show>
+                  <Show when={fetchEmpty()}>
+                    <p>{language.t("dialog.model.empty")}</p>
+                  </Show>
+                  <Show when={fetch().status === "ready" && !fetchEmpty()}>
+                    <div class="flex justify-end gap-2">
+                      <Button variant="neutral" size="small" onClick={() => dispatch({ type: "models.fetch.cancelled" })}>
+                        {language.t("common.cancel")}
+                      </Button>
+                      <Button
+                        variant="contrast"
+                        size="small"
+                        disabled={
+                          view().disabled ||
+                          (() => {
+                            const value = fetch()
+
+                            return value.status !== "ready" || value.selected.length === 0
+                          })()
+                        }
+                        onClick={() => dispatch({ type: "models.fetch.applied" })}
+                      >
+                        {language.t("settings.providers.custom.models.fetch.apply")}
+                      </Button>
+                    </div>
                   </Show>
                   <div class="model-library-results flex flex-col" data-scrollable>
                     <Index
@@ -402,7 +551,10 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel: 
                             checked={(() => {
                               const value = fetch()
 
-                              return value.status === "ready" && value.selected.includes(model().id)
+                              return (
+                                value.status === "ready" &&
+                                (modelPresent(model().id) || value.selected.includes(model().id))
+                              )
                             })()}
                             onChange={() => dispatch({ type: "models.fetch.toggled", id: model().id })}
                           />
@@ -422,26 +574,6 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel: 
                         </label>
                       )}
                     </Index>
-                  </div>
-                  <div class="flex justify-end gap-2">
-                    <Button variant="neutral" size="small" onClick={() => dispatch({ type: "models.fetch.cancelled" })}>
-                      {language.t("common.cancel")}
-                    </Button>
-                    <Button
-                      variant="contrast"
-                      size="small"
-                      disabled={
-                        view().disabled ||
-                        (() => {
-                          const value = fetch()
-
-                          return value.status !== "ready" || value.selected.length === 0
-                        })()
-                      }
-                      onClick={() => dispatch({ type: "models.fetch.applied" })}
-                    >
-                      {language.t("settings.providers.custom.models.fetch.apply")}
-                    </Button>
                   </div>
                 </section>
               )}
@@ -550,27 +682,6 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel: 
                   <div
                     class="settings-custom-provider-levels"
                     role="group"
-                    aria-label={language.t("model.details.input")}
-                  >
-                    <span>{language.t("model.details.input")}</span>
-                    <Index each={["text", "image", "audio", "video", "pdf"] as const}>
-                      {(input) => (
-                        <label>
-                          <input
-                            type="checkbox"
-                            class="size-3.5"
-                            checked={row().input.includes(input())}
-                            disabled={view().disabled}
-                            onChange={() => dispatch({ type: "model.input.toggled", index, input: input() })}
-                          />
-                          {language.t(`model.details.input.${input()}`)}
-                        </label>
-                      )}
-                    </Index>
-                  </div>
-                  <div
-                    class="settings-custom-provider-levels"
-                    role="group"
                     aria-label={language.t("settings.providers.custom.models.thinking.aria", {
                       model: modelName(index),
                     })}
@@ -592,6 +703,7 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel: 
                       )}
                     </Index>
                   </div>
+                  <ModelVerification status={view().verification[row().id.trim()]} />
                   <Show when={view().rowErrors[index]}>
                     {(message) => (
                       <div role="alert" class="settings-custom-provider-error">
@@ -625,9 +737,11 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel: 
         </div>
       </DialogBody>
       <DialogFooter>
-        <Button type="button" variant="neutral" disabled={view().busy} onClick={props.onCancel}>
-          {language.t("common.cancel")}
-        </Button>
+        <Show when={props.onCancel}>
+          <Button type="button" variant="neutral" disabled={view().busy} onClick={props.onCancel}>
+            {language.t("common.cancel")}
+          </Button>
+        </Show>
         <Button type="submit" variant="contrast" disabled={view().busy} aria-busy={view().busy}>
           {language.t(props.mode === "add" ? "settings.providerModels.submit" : "common.save")}
         </Button>

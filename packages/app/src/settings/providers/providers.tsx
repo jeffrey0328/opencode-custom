@@ -663,7 +663,7 @@ export const SettingsProviders: Component<{
   function AccountMenu(menuProps: { provider: ProviderItem; name?: string }) {
     const accounts = () => providerAccounts(integration(menuProps.provider))
     const active = () => activeProviderAccount(integration(menuProps.provider))
-    const name = () => menuProps.name ?? menuProps.provider.name
+    const name = () => menuProps.name ?? names.label(menuProps.provider.id, menuProps.provider.name)
     const renaming = () => accounts().find((account) => account.id === accountView().renaming)
 
     return (
@@ -708,9 +708,16 @@ export const SettingsProviders: Component<{
             size="normal"
             variant="ghost-muted"
             class="settings-provider-account-trigger"
-            aria-label={language.t("settings.providers.account.manage", { provider: name() })}
+            aria-label={
+              props.combined
+                ? language.t("settings.modelVerification.currentConnection")
+                : language.t("settings.providers.account.manage", { provider: name() })
+            }
           >
-            <span>{active() && label(active()!)}</span>
+            <Show when={props.combined}>
+              <span>{language.t("settings.modelVerification.currentConnection")}:</span>
+            </Show>
+            <span>{active() ? label(active()!) : language.t("settings.modelVerification.defaultConnection")}</span>
             <Icon name="chevron-down" />
           </Menu.Trigger>
           <Menu.Portal>
@@ -719,13 +726,18 @@ export const SettingsProviders: Component<{
                 <Menu.GroupLabel>{language.t("settings.providers.account.group")}</Menu.GroupLabel>
                 <Menu.RadioGroup
                   class="settings-provider-account-list"
-                  value={active()?.id}
+                  value={active()?.id ?? (props.combined ? "default" : undefined)}
                   onChange={(credentialID) => {
                     const account = accounts().find((item) => item.id === credentialID)
 
                     if (account) activate(menuProps.provider, name(), account)
                   }}
                 >
+                  <Show when={!active() && props.combined}>
+                    <Menu.RadioItem value="default" closeOnSelect>
+                      {language.t("settings.modelVerification.defaultConnection")}
+                    </Menu.RadioItem>
+                  </Show>
                   <For each={accounts()}>
                     {(account) => (
                       <Menu.RadioItem value={account.id} closeOnSelect disabled={accountView().busy}>
@@ -743,43 +755,56 @@ export const SettingsProviders: Component<{
                   </div>
                 </Show>
               </Menu.Group>
+              <Show when={props.combined}>
+                <Menu.Item
+                  onSelect={() =>
+                    isCustom(menuProps.provider)
+                      ? editCustom(menuProps.provider)
+                      : setCombinedPage({ type: "add", tab: "preset", preset: menuProps.provider.id })
+                  }
+                >
+                  {language.t("settings.modelVerification.addConnection")}
+                </Menu.Item>
+              </Show>
             </Menu.Content>
           </Menu.Portal>
         </Menu>
-        <Menu placement="bottom-end" gutter={6}>
-          <Menu.Trigger
-            as={IconButton}
-            variant="ghost-muted"
-            size="large"
-            icon={<Icon name="outline-dots" />}
-            disabled={accountView().busy || !active()}
-            aria-label={language.t("dialog.provider.accounts.options", {
-              account: (active() && label(active()!)) ?? "",
-            })}
-          />
-          <Menu.Portal>
-            <Menu.Content onCloseAutoFocus={(event) => accountView().renaming && event.preventDefault()}>
-              <Menu.Item
-                onSelect={() => {
-                  const account = active()
+        <Show when={active()}>
+          <Menu placement="bottom-end" gutter={6}>
+            <Menu.Trigger
+              as={IconButton}
+              variant="ghost-muted"
+              size="large"
+              icon={<Icon name="outline-dots" />}
+              disabled={accountView().busy || !active()}
+              aria-label={language.t("dialog.provider.accounts.options", {
+                account: (active() && label(active()!)) ?? "",
+              })}
+            />
+            <Menu.Portal>
+              <Menu.Content onCloseAutoFocus={(event) => accountView().renaming && event.preventDefault()}>
+                <Menu.Item
+                  onSelect={() => {
+                    const account = active()
 
-                  if (account) dispatch({ type: "account.rename.started", credentialID: account.id })
-                }}
-              >
-                {language.t("common.rename")}
-              </Menu.Item>
-              <Menu.Item
-                onSelect={() => {
-                  const account = active()
+                    if (account) dispatch({ type: "account.rename.started", credentialID: account.id })
+                  }}
+                >
+                  {language.t("common.rename")}
+                </Menu.Item>
+                <Menu.Item
+                  onSelect={() => {
+                    const account = active()
 
-                  if (account) remove(menuProps.provider, name(), account)
-                }}
-              >
-                {language.t("dialog.provider.accounts.remove")}
-              </Menu.Item>
-            </Menu.Content>
-          </Menu.Portal>
-        </Menu>
+                    if (account) remove(menuProps.provider, name(), account)
+                  }}
+                >
+                  {language.t("dialog.provider.accounts.remove")}
+                </Menu.Item>
+              </Menu.Content>
+            </Menu.Portal>
+          </Menu>
+        </Show>
       </div>
     )
   }
@@ -849,7 +874,7 @@ export const SettingsProviders: Component<{
 
     const removeProvider = (item: ProviderItem) => {
       const account = connection(item)
-      const service = item.name
+      const service = names.label(item.id, item.name)
       const accounts = providerAccounts(integration(item))
 
       if (accounts.length > 1 && account) {
@@ -979,7 +1004,7 @@ export const SettingsProviders: Component<{
                             <div class="settings-provider-copy">
                               <div class="settings-provider-main">
                                 <span class="settings-provider-name">
-                                  <bdi dir="auto">{item.name}</bdi>
+                                  <bdi dir="auto">{names.label(item.id, item.name)}</bdi>
                                 </span>
                                 <Show when={providerConnectionName(integration(item), item.name)}>
                                   {(label) => <span class="text-12-regular text-v2-text-text-muted">{label()}</span>}
@@ -1094,12 +1119,12 @@ export const SettingsProviders: Component<{
                 <div class="settings-section">
                   <div class="settings-section-header">
                     <h3 class="settings-tab-title truncate">
-                      <bdi dir="auto">{item().name}</bdi>
+                      <bdi dir="auto">{names.label(item().id, item().name)}</bdi>
                     </h3>
                     <div class="settings-provider-actions">
-                      <RowControls provider={item()} />
+                      <AccountMenu provider={item()} />
                       <Show when={isCustom(item())}>
-                        <CustomProviderMenu provider={item()} name={item().name} />
+                        <CustomProviderMenu provider={item()} name={names.label(item().id, item().name)} />
                       </Show>
                     </div>
                   </div>
@@ -1160,6 +1185,7 @@ export const SettingsProviders: Component<{
                   <ModelLibrary
                     directory={props.directory}
                     providerID={item().id}
+                    credentialID={connection(item())?.id}
                     entries={entries()}
                     catalog={models.listed().filter((model) => model.provider.id === item().id)}
                     refresh={() => {

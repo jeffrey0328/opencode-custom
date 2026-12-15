@@ -1,0 +1,122 @@
+{
+  "01-custom-form": {
+    "name": {
+      "x": 526,
+      "y": 391,
+      "width": 284.5,
+      "height": 38
+    },
+    "key": {
+      "x": 852.5,
+      "y": 469,
+      "width": 284.5,
+      "height": 38
+    },
+    "model": {
+      "x": 537,
+      "y": 713,
+      "width": 143.5,
+      "height": 36
+    },
+    "fetch": {
+      "x": 1010.4,
+      "y": 634,
+      "width": 139.6,
+      "height": 36
+    }
+  },
+  "02-fetch-models": {
+    "existing": {
+      "x": 530,
+      "y": 700.5,
+      "width": 14,
+      "height": 14
+    },
+    "new": {
+      "x": 530,
+      "y": 733.5,
+      "width": 14,
+      "height": 14
+    }
+  },
+  "03-partial-failure": {
+    "model-one": {
+      "x": 537,
+      "y": 450,
+      "width": 143.5,
+      "height": 36
+    },
+    "model-two": {
+      "x": 537,
+      "y": 595,
+      "width": 143.5,
+      "height": 36
+    },
+    "retry": {
+      "x": 1072.9,
+      "y": 773,
+      "width": 61.1,
+      "height": 36
+    }
+  },
+  "05-preset-prefilled": {
+    "name": {
+      "x": 526,
+      "y": 391,
+      "width": 284.5,
+      "height": 38
+    },
+    "key": {
+      "x": 852.5,
+      "y": 391,
+      "width": 284.5,
+      "height": 38
+    },
+    "model": {
+      "x": 537,
+      "y": 555,
+      "width": 143.5,
+      "height": 36
+    }
+  },
+  "06-preset-saved": {
+    "heading": {
+      "x": 513,
+      "y": 257.2,
+      "width": 92.1,
+      "height": 28.5
+    }
+  },
+  "04-connection-widths": {
+    "wide": {
+      "width": 343.4375,
+      "spans": [
+        {
+          "text": "Current connection:",
+          "width": 131,
+          "scroll": 131
+        },
+        {
+          "text": "Default / free connection",
+          "width": 164,
+          "scroll": 164
+        }
+      ]
+    },
+    "narrow": {
+      "width": 339.171875,
+      "spans": [
+        {
+          "text": "Current connection:",
+          "width": 130,
+          "scroll": 131
+        },
+        {
+          "text": "Default / free connection",
+          "width": 162,
+          "scroll": 164
+        }
+      ]
+    }
+  }
+}

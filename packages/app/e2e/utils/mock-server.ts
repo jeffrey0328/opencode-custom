@@ -73,6 +73,31 @@ export interface MockServerConfig {
   configEntries?: unknown[]
   modelSuggestions?: readonly ConfigProvider.ModelSuggestion[]
   modelDiscovery?: Resolvable<readonly ConfigProvider.ModelSuggestion[] | undefined>
+  onModelDiscover?: (input: {
+    providerID: string
+    protocol?: string
+    baseURL?: string
+    apiKey?: string
+    credentialID?: string
+  }) => void
+  onModelVerify?: (input: {
+    providerID: string
+    id: string
+    protocol?: string
+    baseURL?: string
+    apiKey?: string
+    credentialID?: string
+  }) =>
+    | "ok"
+    | "authentication"
+    | "permission"
+    | "not_found"
+    | "quota"
+    | "rate_limit"
+    | "timeout"
+    | "connection"
+    | "unsupported"
+    | "failed"
   // Runs after a config `providers` patch is applied, so a fixture can publish the new providers/models in its catalog.
   onConfigUpdate?: (providers: Readonly<Record<string, Schema.Json>>) => void
   // Feature flags `/api/experimental/flag` reports; none by default, as on a server that resolves none.
@@ -970,13 +995,19 @@ function mockHandlers(
             location: location(config),
             data: config.modelSuggestions?.find((item) => item.id === ctx.payload.id) ?? { id: ctx.payload.id },
           }),
-        modelDiscover: () => {
+        modelDiscover: (ctx) => {
+          config.onModelDiscover?.(ctx.payload)
           const data = resolve(config.modelDiscovery)
 
           if (!data) return Effect.fail(new MockBadRequest({ message: "Model discovery failed" }))
 
           return Effect.succeed({ location: location(config), data })
         },
+        modelVerify: (ctx) =>
+          Effect.sync(() => ({
+            location: location(config),
+            data: { status: config.onModelVerify?.(ctx.payload) ?? "ok" },
+          })),
         model: () =>
           Effect.sync(() => ({
             location: location(config),

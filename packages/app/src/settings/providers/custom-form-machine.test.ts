@@ -167,7 +167,8 @@ test("fetching models adds the selected ones, never overwrites a hand-written ro
       {
         type: "models.fetch.succeeded",
         attempt: 1,
-        models: [{ id: "studio:lite" }, { id: "studio-pro", name: "Studio Pro", context: 200000 }],
+        models: [{ id: "studio:lite" }, { id: "studio-pro", name: "Studio Pro", context: 200000 }, { id: "saved" }],
+        added: ["saved"],
       },
     ],
     typed,
@@ -178,12 +179,16 @@ test("fetching models adds the selected ones, never overwrites a hand-written ro
   const selected = replay(
     [
       { type: "models.fetch.toggled", id: "studio:lite" },
+      { type: "models.fetch.toggled", id: "saved" },
       { type: "models.fetch.toggled", id: "studio-pro" },
     ],
     opened,
   )
 
-  expect(customProviderFormView(selected).fetch).toMatchObject({ selected: ["studio:lite", "studio-pro"] })
+  expect(customProviderFormView(selected).fetch).toMatchObject({
+    added: ["saved", "studio:lite"],
+    selected: ["studio-pro"],
+  })
 
   const applied = replay([{ type: "models.fetch.applied" }], selected)
 
@@ -365,7 +370,7 @@ test("a submit claims the save at once, and a second submit while it runs starts
   ).toEqual({ state: submitted.state, effects: [] })
 })
 
-test("a failed config write returns to the form; a failed key keeps the saved provider and reports the key", () => {
+test("a failed config or credential write keeps the draft available for retry", () => {
   const submitted = transitionCustomProviderForm(ready, { type: "submitted" }).state
 
   const config = transitionCustomProviderForm(submitted, {
@@ -381,17 +386,130 @@ test("a failed config write returns to the form; a failed key keeps the saved pr
 
   const key = transitionCustomProviderForm(submitted, { type: "save.failed", attempt: 1, stage: "key", error })
 
-  expect(key.state.status).toBe("saved")
-  expect(key.effects).toEqual([
-    { type: "saved", id: "acme" },
-    { type: "catalog.refresh" },
-    { type: "toast.key-failed", error },
-  ])
+  expect(key.state.status).toBe("editing")
+  expect(key.effects).toEqual([{ type: "catalog.refresh" }])
+  expect(customProviderFormView(key.state).requestError).toBe(error)
 
   const saved = transitionCustomProviderForm(submitted, { type: "save.succeeded", attempt: 1 })
 
   expect(saved.state.status).toBe("saved")
-  expect(saved.effects).toEqual([{ type: "saved", id: "acme" }, { type: "catalog.refresh" }])
+  expect(saved.effects).toEqual([{ type: "saved", id: "acme" }])
+})
+
+test("renaming a preset keeps its integration ID and uses the server's endpoint", () => {
+  const preset = createCustomProviderFormState({ mode: "add", providerID: "openai", presetName: "OpenAI" })
+  expect(preset.draft.name).toBe("OpenAI")
+
+  const named = replay(
+    [
+      { type: "field.changed", field: "name", value: "Work AI" },
+      { type: "field.changed", field: "apiKey", value: "test" },
+      { type: "model.changed", index: 0, field: "id", value: "small" },
+    ],
+    preset,
+  )
+
+  expect(transitionCustomProviderForm(named, { type: "submitted" }).effects).toMatchObject([
+    { type: "save", id: "openai", verify: ["small"] },
+  ])
+})
+
+test("a preset can save only a new connection after discovery finds an already saved model", () => {
+  const preset = replay(
+    [{ type: "field.changed", field: "apiKey", value: "new-key" }],
+    createCustomProviderFormState({ mode: "add", providerID: "openai", presetName: "OpenAI" }),
+  )
+
+  const discovered = replay(
+    [
+      { type: "models.fetch.opened" },
+      { type: "models.fetch.succeeded", attempt: 1, models: [{ id: "saved" }], added: ["saved"] },
+      { type: "models.fetch.cancelled" },
+      { type: "field.changed", field: "name", value: "Work AI" },
+    ],
+    preset,
+  )
+
+  expect(transitionCustomProviderForm(discovered, { type: "submitted" }).effects).toMatchObject([
+    { type: "save", connectionOnly: true, verify: [], apiKey: "new-key", visibility: {} },
+  ])
+
+  for (const field of ["apiKey", "baseURL"] as const) {
+    const changed = replay([{ type: "field.changed", field, value: "different" }], discovered)
+    expect(transitionCustomProviderForm(changed, { type: "submitted" }).effects).toEqual([])
+  }
+
+  const cleared = replay([{ type: "field.changed", field: "apiKey", value: "" }], discovered)
+  expect(customProviderFormView(transitionCustomProviderForm(cleared, { type: "submitted" }).state).errors).toMatchObject({
+    apiKey: "settings.providers.custom.error.keyRequired",
+    models: "settings.providers.custom.error.modelRequired",
+  })
+
+  const typed = replay([{ type: "model.changed", index: 0, field: "name", value: "Incomplete" }], discovered)
+  expect(transitionCustomProviderForm(typed, { type: "submitted" }).effects).toEqual([])
+
+  const newModel = replay([{ type: "model.changed", index: 0, field: "id", value: "new-model" }], discovered)
+  expect(transitionCustomProviderForm(newModel, { type: "submitted" }).effects).toMatchObject([
+    { connectionOnly: false, verify: ["new-model"] },
+  ])
+})
+
+test("discovery without a saved model, a stale result, or an edited custom provider cannot skip model validation", () => {
+  const preset = replay(
+    [{ type: "field.changed", field: "apiKey", value: "new-key" }],
+    createCustomProviderFormState({ mode: "add", providerID: "openai", presetName: "OpenAI" }),
+  )
+
+  for (const result of [
+    { type: "models.fetch.succeeded", attempt: 1, models: [{ id: "other" }], added: ["saved"] },
+    { type: "models.fetch.succeeded", attempt: 2, models: [{ id: "saved" }], added: ["saved"] },
+    { type: "models.fetch.failed", attempt: 1, error },
+  ] as const) {
+    const state = replay([{ type: "models.fetch.opened" }, result, { type: "models.fetch.cancelled" }], preset)
+    expect(transitionCustomProviderForm(state, { type: "submitted" }).effects).toEqual([])
+  }
+
+  const edit = replay(
+    [
+      { type: "field.changed", field: "apiKey", value: "new-key" },
+      { type: "models.fetch.opened" },
+      { type: "models.fetch.succeeded", attempt: 1, models: [{ id: "saved" }], added: ["saved"] },
+      { type: "models.fetch.cancelled" },
+    ],
+    createCustomProviderFormState({
+      mode: "edit",
+      providerID: "acme",
+      definition: { name: "Acme", settings: { baseURL: "https://acme.test" } },
+    }),
+  )
+
+  expect(transitionCustomProviderForm(edit, { type: "submitted" }).effects).toEqual([])
+})
+
+test("a partial save scopes verified models to the key and endpoint, ignoring stale checks", () => {
+  const partial = replay(
+    [
+      { type: "model.added" },
+      { type: "model.changed", index: 1, field: "id", value: "other" },
+      { type: "submitted" },
+      { type: "verification", attempt: 1, id: "acme-large", status: "ok" },
+      { type: "verification", attempt: 1, id: "other", status: "timeout" },
+      { type: "save.partial", attempt: 1 },
+    ],
+    ready,
+  )
+
+  const retry = transitionCustomProviderForm(partial, { type: "submitted" })
+  expect(retry.effects).toMatchObject([{ verify: ["other"], apiKey: undefined }])
+  expect(replay([{ type: "verification", attempt: 1, id: "other", status: "ok" }], retry.state)).toBe(retry.state)
+
+  for (const field of ["apiKey", "baseURL"] as const) {
+    const changed = replay([{ type: "field.changed", field, value: "https://new.test" }], partial)
+    expect(customProviderFormView(changed).verification).toEqual({})
+    expect(transitionCustomProviderForm(changed, { type: "submitted" }).effects).toMatchObject([
+      { verify: ["acme-large", "other"], apiKey: field === "apiKey" ? "https://new.test" : undefined },
+    ])
+  }
 })
 
 test("a result that is not for the running attempt, or that arrives after the dialog closed, only refreshes", () => {

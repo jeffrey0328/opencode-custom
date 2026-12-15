@@ -1,0 +1,14 @@
+.model-verification {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--v2-state-fg-danger);
+}
+
+.model-verification[data-status="ok"] {
+  color: var(--v2-state-fg-success);
+}
+
+.model-verification[data-status="checking"] {
+  color: var(--v2-text-text-muted);
+}
