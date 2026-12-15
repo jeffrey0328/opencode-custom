@@ -1,0 +1,265 @@
+﻿bun : (node:18964) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instea
+d.
+所在位置 行:1 字符: 139
++ ... ORT="3294"; bun x playwright test --config playwright.components.conf ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ((node:18964) [D...oks()` instead.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[1A[2K[2m[WebServer] [22m[0m[2m[35m$[0m [2m[1mvite --port 6006 --port "3294" --strictPort[0m
+
+[1A[2K[2m[WebServer] [22m(node:30608) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.
+registerHooks()` instead.
+[2m[WebServer] [22m(Use `node --trace-deprecation ...` to show where the warning was created)
+
+[1A[2K[2m[WebServer] [22m
+[2m[WebServer] [22m  [32m[1mVITE[22m v7.3.7[39m  [2mready in [0m[1m850[22m[2m[0m ms[22m
+[2m[WebServer] [22m
+
+[1A[2K[2m[WebServer] [22m  [32m鉃?[39m  [1mLocal[22m:   [36mhttp://127.0.0.1:[1m3294[22m/[39m
+
+
+Running 9 tests using 9 workers
+
+[1A[2K(node:6888) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inste
+ad.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+
+[1A[2K(node:27524) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[1A[2K(node:24160) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[1A[2K[1/9] [components] 鈥?component-tests\draft-region.spec.ts:60:1 鈥?a draft lists the built-in panels that opt in, Files and Review, and no other
+[1A[2K(node:44036) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+[1A[2K[2/9] [components] 鈥?component-tests\draft-region.spec.ts:129:1 鈥?Files on a draft lists the draft's directory, and a file opens in a tab of the draft's strip
+[1A[2K(node:37688) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+[1A[2K[3/9] [components] 鈥?component-tests\draft-region.spec.ts:87:1 鈥?a panel that does not opt in is neither listed nor rendered on a draft
+[1A[2K(node:15760) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+[1A[2K[4/9] [components] 鈥?component-tests\draft-region.spec.ts:162:1 鈥?Review on a draft offers its Git and Branch scopes and no last-turn scope; a session offers all three
+[1A[2K(node:30372) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+[1A[2K[5/9] [components] 鈥?component-tests\draft-region.spec.ts:213:1 鈥?the state of a draft's region does not survive a remount
+[1A[2K[6/9] [components] 鈥?component-tests\draft-region.spec.ts:181:1 鈥?the file browser is listed for a draft, and not for a session whose strip stores no file tab
+
+[1A[2K(node:44552) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+[1A[2K(node:16764) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[1A[2K[7/9] [components] 鈥?component-tests\draft-region.spec.ts:252:1 鈥?with the parity on, the draft's region opens on the New tab view and a launcher opens its panel
+[1A[2K[8/9] [components] 鈥?component-tests\draft-region.spec.ts:310:1 鈥?with the parity off, the draft's strip stays fixed and offers no New tab view
+[1A[2K[9/9] [components] 鈥?component-tests\draft-region.spec.ts:322:1 鈥?a draft's panels move or clean their state when the draft's tab goes
+[1A[2K[2m[WebServer] [22m[2m15:10:47[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32m鉁?new dependencies optimized: [33m@solid-primitives/scheduled, ghostty-web[32m[39m
+
+[1A[2K[2m[WebServer] [22m[2m15:10:47[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32m鉁?optimized dependencies changed. reloading[39m
+
+[1A[2K  1) [components] 鈥?component-tests\draft-region.spec.ts:129:1 鈥?Files on a draft lists the draft's directory, and a file opens in a tab of the draft's strip 
+
+    Error: [2mexpect([22m[31mlocator[39m[2m).[22mtoHaveAttribute[2m([22m[32mexpected[39m[2m)[22m failed
+
+    Locator: getByTestId('draft-region').locator('[data-slot="session-workspace-toggle"] button')
+    Expected: [32m"false"[39m
+    Timeout: 10000ms
+    Error: element(s) not found
+
+    Call log:
+    [2m  - Expect "toHaveAttribute" with timeout 10000ms[22m
+    [2m  - waiting for getByTestId('draft-region').locator('[data-slot="session-workspace-toggle"] button')[22m
+    [2m    - waiting for" http://127.0.0.1:3294/?id=ui-line-comment--editor" navigation to finish...[22m
+    [2m    - navigated to "http://127.0.0.1:3294/?id=ui-line-comment--editor"[22m
+
+
+      45 |   const toggle = region(page).locator('[data-slot="session-workspace-toggle"] button')
+      46 |
+    > 47 |   await expect(toggle).toHaveAttribute("aria-pressed", "false")
+         |                        ^
+      48 |   await toggle.click()
+      49 |   await expect(toggle).toHaveAttribute("aria-pressed", "true")
+      50 | }
+        at open (D:\ProductDev\opencode-custom\packages\app\component-tests\draft-region.spec.ts:47:24)
+        at D:\ProductDev\opencode-custom\packages\app\component-tests\draft-region.spec.ts:133:9
+
+    attachment #1: screenshot (image/png) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    C:\Users\ADMINI~1\AppData\Local\Temp\pw-draft\draft-region-Files-on-a-dr-d21e5--a-tab-of-the-draft-s-strip-components\test-failed-1.png
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    attachment #2: video (video/webm) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    C:\Users\ADMINI~1\AppData\Local\Temp\pw-draft\draft-region-Files-on-a-dr-d21e5--a-tab-of-the-draft-s-strip-components\video.webm
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    Error Context: C:\Users\ADMINI~1\AppData\Local\Temp\pw-draft\draft-region-Files-on-a-dr-d21e5--a-tab-of-the-draft-s-strip-components\error-context.md
+
+
+[1A[2K  2) [components] 鈥?component-tests\draft-region.spec.ts:162:1 鈥?Review on a draft offers its Git and Branch scopes and no last-turn scope; a session offers all three 
+
+    Error: [2mexpect([22m[31mlocator[39m[2m).[22mtoHaveAttribute[2m([22m[32mexpected[39m[2m)[22m failed
+
+    Locator: getByTestId('draft-region').locator('[data-slot="session-workspace-toggle"] button')
+    Expected: [32m"false"[39m
+    Timeout: 10000ms
+    Error: element(s) not found
+
+    Call log:
+    [2m  - Expect "toHaveAttribute" with timeout 10000ms[22m
+    [2m  - waiting for getByTestId('draft-region').locator('[data-slot="session-workspace-toggle"] button')[22m
+    [2m    - waiting for" http://127.0.0.1:3294/?id=ui-line-comment--editor" navigation to finish...[22m
+    [2m    - navigated to "http://127.0.0.1:3294/?id=ui-line-comment--editor"[22m
+
+
+      45 |   const toggle = region(page).locator('[data-slot="session-workspace-toggle"] button')
+      46 |
+    > 47 |   await expect(toggle).toHaveAttribute("aria-pressed", "false")
+         |                        ^
+      48 |   await toggle.click()
+      49 |   await expect(toggle).toHaveAttribute("aria-pressed", "true")
+      50 | }
+        at open (D:\ProductDev\opencode-custom\packages\app\component-tests\draft-region.spec.ts:47:24)
+        at D:\ProductDev\opencode-custom\packages\app\component-tests\draft-region.spec.ts:166:9
+
+    attachment #1: screenshot (image/png) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    C:\Users\ADMINI~1\AppData\Local\Temp\pw-draft\draft-region-Review-on-a-d-331f7--a-session-offers-all-three-components\test-failed-1.png
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    attachment #2: video (video/webm) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    C:\Users\ADMINI~1\AppData\Local\Temp\pw-draft\draft-region-Review-on-a-d-331f7--a-session-offers-all-three-components\video.webm
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    Error Context: C:\Users\ADMINI~1\AppData\Local\Temp\pw-draft\draft-region-Review-on-a-d-331f7--a-session-offers-all-three-components\error-context.md
+
+
+[1A[2K  3) [components] 鈥?component-tests\draft-region.spec.ts:213:1 鈥?the state of a draft's region does not survive a remount 
+
+    Error: [2mexpect([22m[31mlocator[39m[2m).[22mtoHaveAttribute[2m([22m[32mexpected[39m[2m)[22m failed
+
+    Locator: getByTestId('draft-region').locator('[data-slot="session-workspace-toggle"] button')
+    Expected: [32m"false"[39m
+    Timeout: 10000ms
+    Error: element(s) not found
+
+    Call log:
+    [2m  - Expect "toHaveAttribute" with timeout 10000ms[22m
+    [2m  - waiting for getByTestId('draft-region').locator('[data-slot="session-workspace-toggle"] button')[22m
+    [2m    - waiting for" http://127.0.0.1:3294/?id=ui-line-comment--editor" navigation to finish...[22m
+    [2m    - navigated to "http://127.0.0.1:3294/?id=ui-line-comment--editor"[22m
+
+
+      45 |   const toggle = region(page).locator('[data-slot="session-workspace-toggle"] button')
+      46 |
+    > 47 |   await expect(toggle).toHaveAttribute("aria-pressed", "false")
+         |                        ^
+      48 |   await toggle.click()
+      49 |   await expect(toggle).toHaveAttribute("aria-pressed", "true")
+      50 | }
+        at open (D:\ProductDev\opencode-custom\packages\app\component-tests\draft-region.spec.ts:47:24)
+        at D:\ProductDev\opencode-custom\packages\app\component-tests\draft-region.spec.ts:238:9
+
+    attachment #1: screenshot (image/png) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    C:\Users\ADMINI~1\AppData\Local\Temp\pw-draft\draft-region-the-state-of--8e6e0--does-not-survive-a-remount-components\test-failed-1.png
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    attachment #2: video (video/webm) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    C:\Users\ADMINI~1\AppData\Local\Temp\pw-draft\draft-region-the-state-of--8e6e0--does-not-survive-a-remount-components\video.webm
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    Error Context: C:\Users\ADMINI~1\AppData\Local\Temp\pw-draft\draft-region-the-state-of--8e6e0--does-not-survive-a-remount-components\error-context.md
+
+
+[1A[2K  4) [components] 鈥?component-tests\draft-region.spec.ts:310:1 鈥?with the parity off, the draft's strip stays fixed and offers no New tab view 
+
+    Error: [2mexpect([22m[31mlocator[39m[2m).[22mtoHaveAttribute[2m([22m[32mexpected[39m[2m)[22m failed
+
+    Locator: getByTestId('draft-region').locator('[data-slot="session-workspace-toggle"] button')
+    Expected: [32m"false"[39m
+    Timeout: 10000ms
+    Error: element(s) not found
+
+    Call log:
+    [2m  - Expect "toHaveAttribute" with timeout 10000ms[22m
+    [2m  - waiting for getByTestId('draft-region').locator('[data-slot="session-workspace-toggle"] button')[22m
+    [2m    - waiting for" http://127.0.0.1:3294/?id=ui-line-comment--editor" navigation to finish...[22m
+    [2m    - navigated to "http://127.0.0.1:3294/?id=ui-line-comment--editor"[22m
+
+
+      45 |   const toggle = region(page).locator('[data-slot="session-workspace-toggle"] button')
+      46 |
+    > 47 |   await expect(toggle).toHaveAttribute("aria-pressed", "false")
+         |                        ^
+      48 |   await toggle.click()
+      49 |   await expect(toggle).toHaveAttribute("aria-pressed", "true")
+      50 | }
+        at open (D:\ProductDev\opencode-custom\packages\app\component-tests\draft-region.spec.ts:47:24)
+        at D:\ProductDev\opencode-custom\packages\app\component-tests\draft-region.spec.ts:312:9
+
+    attachment #1: screenshot (image/png) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    C:\Users\ADMINI~1\AppData\Local\Temp\pw-draft\draft-region-with-the-pari-464c4--and-offers-no-New-tab-view-components\test-failed-1.png
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    attachment #2: video (video/webm) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    C:\Users\ADMINI~1\AppData\Local\Temp\pw-draft\draft-region-with-the-pari-464c4--and-offers-no-New-tab-view-components\video.webm
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    Error Context: C:\Users\ADMINI~1\AppData\Local\Temp\pw-draft\draft-region-with-the-pari-464c4--and-offers-no-New-tab-view-components\error-context.md
+
+
+[1A[2K  5) [components] 鈥?component-tests\draft-region.spec.ts:252:1 鈥?with the parity on, the draft's region opens on the New tab view and a launcher opens its panel 
+
+    Error: [2mexpect([22m[31mlocator[39m[2m).[22mtoHaveAttribute[2m([22m[32mexpected[39m[2m)[22m failed
+
+    Locator: getByTestId('draft-region').locator('[data-slot="session-workspace-toggle"] button')
+    Expected: [32m"false"[39m
+    Timeout: 10000ms
+    Error: element(s) not found
+
+    Call log:
+    [2m  - Expect "toHaveAttribute" with timeout 10000ms[22m
+    [2m  - waiting for getByTestId('draft-region').locator('[data-slot="session-workspace-toggle"] button')[22m
+    [2m    - waiting for" http://127.0.0.1:3294/?id=ui-line-comment--editor" navigation to finish...[22m
+    [2m    - navigated to "http://127.0.0.1:3294/?id=ui-line-comment--editor"[22m
+
+
+      45 |   const toggle = region(page).locator('[data-slot="session-workspace-toggle"] button')
+      46 |
+    > 47 |   await expect(toggle).toHaveAttribute("aria-pressed", "false")
+         |                        ^
+      48 |   await toggle.click()
+      49 |   await expect(toggle).toHaveAttribute("aria-pressed", "true")
+      50 | }
+        at open (D:\ProductDev\opencode-custom\packages\app\component-tests\draft-region.spec.ts:47:24)
+        at D:\ProductDev\opencode-custom\packages\app\component-tests\draft-region.spec.ts:286:9
+
+    attachment #1: screenshot (image/png) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    C:\Users\ADMINI~1\AppData\Local\Temp\pw-draft\draft-region-with-the-pari-c63ee--a-launcher-opens-its-panel-components\test-failed-1.png
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    attachment #2: video (video/webm) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    C:\Users\ADMINI~1\AppData\Local\Temp\pw-draft\draft-region-with-the-pari-c63ee--a-launcher-opens-its-panel-components\video.webm
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    Error Context: C:\Users\ADMINI~1\AppData\Local\Temp\pw-draft\draft-region-with-the-pari-c63ee--a-launcher-opens-its-panel-components\error-context.md
+
+
+[1A[2K  5 failed
+    [components] 鈥?component-tests\draft-region.spec.ts:129:1 鈥?Files on a draft lists the draft's directory, and a file opens in a tab of the draft's strip 
+    [components] 鈥?component-tests\draft-region.spec.ts:162:1 鈥?Review on a draft offers its Git and Branch scopes and no last-turn scope; a session offers all three 
+    [components] 鈥?component-tests\draft-region.spec.ts:213:1 鈥?the state of a draft's region does not survive a remount 
+    [components] 鈥?component-tests\draft-region.spec.ts:252:1 鈥?with the parity on, the draft's region opens on the New tab view and a launcher opens its panel 
+    [components] 鈥?component-tests\draft-region.spec.ts:310:1 鈥?with the parity off, the draft's strip stays fixed and offers no New tab view 
+  4 passed (35.3s)

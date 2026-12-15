@@ -119,7 +119,6 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement }; conver
   const command = useCommand()
   const language = useLanguage()
   const settings = useSettings()
-  const conversationModel = useConversations()
 
   const openSettings = useSettingsDialog()
   const settingsSurface = useSettingsSurface()
@@ -189,7 +188,8 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement }; conver
   const history = createTitlebarHistory()
 
   const titlebarItems = useTitlebarItems()
-  const hideVerticalTitlebar = createMemo(() => !!props.verticalTabs && !windows())
+  // Keep the route and command bindings mounted when the conversation header owns window chrome.
+  const hideVerticalTitlebar = createMemo(() => !!props.verticalTabs && (!windows() || props.conversationSidebar))
   const actionInSidebarHeader = () => !windows() && !macTrafficLights() && !linux()
 
   command.register(() => [
@@ -909,7 +909,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement }; conver
                         <Show when={(windows() || linux()) && !hideVerticalTitlebar()}>
                           <WindowsAppMenu command={command} platform={platform} />
                         </Show>
-                        <Show when={windows() && props.verticalTabs && (!props.conversationSidebar || !(conversationModel?.sidebarOpen() ?? settings.appearance.sidebarOpen()))}>
+                        <Show when={windows() && props.verticalTabs && !props.conversationSidebar}>
                           <SidebarToggle />
                         </Show>
                         <Show when={!mobile() && !props.verticalTabs}>

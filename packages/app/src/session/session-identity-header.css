@@ -33,6 +33,115 @@
   block-size: 48px;
 }
 
+/* The fourth draft's titlebar: a full-width 63px row above the chat and side panels. */
+.session-titlebar {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  block-size: 63px;
+  padding-inline: 23px calc(var(--bean-captions, 0px) + 18px);
+  gap: 8px;
+  background: transparent;
+  color: var(--v2-text-text-base);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 21px;
+  app-region: drag;
+}
+
+.session-titlebar-content {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-inline-size: 0;
+  block-size: 63px;
+}
+
+.session-titlebar-content > div {
+  inline-size: 100%;
+  block-size: 63px;
+}
+
+.session-titlebar-content [data-session-title] {
+  position: static;
+  z-index: auto;
+  inline-size: 100%;
+  block-size: 63px;
+  padding: 0;
+}
+
+.session-titlebar-content [data-session-title] > div {
+  inline-size: 100%;
+  block-size: 63px;
+  padding-inline: 0;
+  background: transparent;
+}
+
+.session-titlebar-content .session-header-layout {
+  block-size: 21px;
+  gap: 4px;
+}
+
+.session-titlebar [data-component="project-avatar-v2"] {
+  display: none;
+}
+
+.session-titlebar [data-slot="session-location-trigger"] {
+  height: 21px;
+  padding: 0 8px;
+  border-radius: 0;
+  gap: normal;
+  color: var(--bean-caption-text, light-dark(#56575c, var(--v2-text-text-muted)));
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 21px;
+  letter-spacing: normal;
+}
+
+.session-titlebar [data-slot="session-location-trigger"] .session-location-label {
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 21px;
+}
+
+.session-titlebar .session-title-rename,
+.session-titlebar .session-title-rename > button,
+.session-titlebar .session-header-title h1,
+.session-titlebar .session-header-title [data-slot="session-title-child"] {
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 21px;
+  letter-spacing: normal;
+  padding-block: 0;
+  border-radius: 0;
+}
+
+.session-titlebar .session-title-rename > button {
+  padding-inline: 2px;
+}
+
+.session-titlebar .session-header-separator {
+  color: var(--bean-slash, light-dark(#b3b4ba, var(--v2-text-text-faint)));
+  font-size: 14px;
+  line-height: 21px;
+  margin-inline: 5px;
+}
+
+.session-titlebar-end {
+  position: static;
+  display: flex;
+  flex: none;
+  align-items: center;
+  app-region: no-drag;
+}
+
+.session-titlebar-end button {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+}
+
 .session-header-location {
   display: flex;
   align-items: center;

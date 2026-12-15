@@ -1,0 +1,8 @@
+﻿bun : $ bun check --no-script -b
+所在位置 行:1 字符: 114
++ ... am Files\Clai\bun-runtime;"+$env:PATH; bun run typecheck 2>&1 | Out-F ...
++                                            ~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ($ bun check --no-script -b:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+鉁?No type errors in 1,651 files across 1 project [1.75s]

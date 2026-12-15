@@ -1212,10 +1212,12 @@ export function createTimelineVirtualizer(input: Input) {
             </svg>
           </button>
         </div>
-        <Show when={input.showHeader()}>
-          {/* The scroll viewport's fade masks anything outside the chat, including the review toggle when open. */}
-          <div class="pointer-events-none absolute inset-x-0 top-0 z-30">{props.header}</div>
-        </Show>
+        <div
+          class="pointer-events-none absolute inset-x-0 top-0 z-30"
+          classList={{ hidden: !input.showHeader() }}
+        >
+          {props.header}
+        </div>
         <ScrollView
           data-slot="session-timeline-scroll"
           data-focus-scope
@@ -1235,7 +1237,7 @@ export function createTimelineVirtualizer(input: Input) {
           class="relative min-w-0 w-full h-full"
           style={{ "--sticky-accordion-top": input.showHeader() ? "var(--session-header-height, 48px)" : "0px" }}
         >
-          <Show when={input.showHeader()} fallback={<div aria-hidden="true" class="h-4 md:hidden" />}>
+          <Show when={props.headerInset} fallback={<div aria-hidden="true" class="h-4 md:hidden" />}>
             {props.headerInset}
           </Show>
           <div

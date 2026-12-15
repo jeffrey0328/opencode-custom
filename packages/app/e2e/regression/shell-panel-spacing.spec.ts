@@ -50,7 +50,7 @@ for (const direction of ["ltr", "rtl"] as const) {
 
     const list = page.locator('[data-slot="home-mobile-list"]')
     await expect(list).toBeVisible()
-    // The list starts under the 60px phone header and spans the screen.
-    await expect.poll(async () => list.boundingBox()).toEqual({ x: 0, y: 60, width: 390, height: 784 })
+    // The list starts under the 60px phone header and its search field, and fills the rest of the screen.
+    await expect.poll(async () => list.boundingBox()).toEqual({ x: 0, y: 120, width: 390, height: 724 })
   })
 }

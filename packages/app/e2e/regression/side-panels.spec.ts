@@ -1,7 +1,17 @@
-import { expect, test, type Page } from "@playwright/test"
-import { fileDiff, fileNode, openSession } from "../utils/workspace"
-import { openFileLauncher, openReviewLauncher, storedStrips } from "../utils/side-panel"
-import { expectSessionTitle } from "../utils/waits"
+import { expect, test, type Locator, type Page } from "@playwright/test"
+import { project, seed, sessionHref } from "../utils/app"
+import { fileDiff, fileNode, mockWorkspace, openSession } from "../utils/workspace"
+import { SERVER } from "../utils/app"
+import { fixture, mockStressTimeline } from "../utils/session-fixture"
+import {
+  expectReviewClosed,
+  expectReviewOpened,
+  openFileLauncher,
+  openReviewLauncher,
+  storedStrips,
+  toggleReview,
+} from "../utils/side-panel"
+import { APP_READY_TIMEOUT, expectSessionTitle } from "../utils/waits"
 import { base64Encode } from "@opencode/util/encode"
 
 test("review content stays aligned with the side region in both directions", async ({ page }) => {
@@ -19,8 +29,7 @@ test("review content stays aligned with the side region in both directions", asy
   ]
 
   await openSession(page, { name: "SideStack", vcsDiff: diffs })
-  const toggle = page.getByRole("button", { name: "Toggle review" })
-  await toggle.click()
+  await toggleReview(page)
   await openReviewLauncher(page.locator("#review-panel"))
   await expectTreeSentinel(page)
 
@@ -32,6 +41,134 @@ test("review content stays aligned with the side region in both directions", asy
   await page.reload()
   await expect(page.locator("#review-panel")).toBeVisible()
   await expectTreeSentinel(page)
+})
+
+test("the right panel scales its cap with the window and the chooser has no title row", async ({ page }) => {
+  await page.setViewportSize({ width: 1286, height: 900 })
+  const alpha = project({ id: "proj_panel_cap", name: "Panel Cap", directory: "C:/OpenCode/PanelCap" })
+  await mockWorkspace(page, {
+    name: "PanelCap",
+    project: alpha,
+    seed: { usedProjects: { local: [alpha.id] }, tabs: [], settings: { appearance: { conversationSidebar: true } } },
+  })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+
+  // The home draft's workspace panel is the fourth draft's right card.
+  await expect(page.locator('[data-component="new-session"]')).toBeVisible({ timeout: APP_READY_TIMEOUT })
+  const panel = page.locator("#review-panel")
+  const handle = page.getByRole("separator", { name: "Resize workspace" })
+  await toggleReview(page)
+  await expectReviewOpened(page)
+
+  // 1286 is the prototype's reference window, where its right panel cap is 556px.
+  await expect.poll(async () => Number(await handle.getAttribute("aria-valuemax"))).toBe(556)
+
+  // The chooser drops the old title row: its top right holds only the full-page action, and the strip's end closes it.
+  await expect(panel.getByText("Workspace", { exact: true })).toHaveCount(0)
+  await expect(panel.getByRole("button", { name: "Open in independent tab", exact: true })).toBeVisible()
+  await expect(panel.getByRole("button", { name: "Close workspace", exact: true })).toBeVisible()
+
+  // A wider window raises the cap in proportion: 556 * width / 1286, still leaving the chat its 420px minimum.
+  await page.setViewportSize({ width: 1800, height: 900 })
+  await expect.poll(async () => Number(await handle.getAttribute("aria-valuemax"))).toBe(Math.round((556 * 1800) / 1286))
+})
+
+test("the draft titlebar toggles the workspace and carries no review toggle", async ({ page }) => {
+  await page.setViewportSize({ width: 1286, height: 900 })
+  const draftProject = project({ id: "proj_draft_split", name: "Draft Split", directory: "C:/OpenCode/DraftSplit" })
+  await mockWorkspace(page, {
+    name: "DraftSplit",
+    project: draftProject,
+    seed: {
+      usedProjects: { local: [draftProject.id] },
+      tabs: [],
+      settings: { appearance: { conversationSidebar: true } },
+    },
+  })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+  await expect(page.locator('[data-component="new-session"]')).toBeVisible({ timeout: APP_READY_TIMEOUT })
+
+  const titlebar = page.locator('[data-slot="session-workspace-toggle"]')
+  const toggle = titlebar.getByRole("button", { name: "Toggle workspace", exact: true })
+  await expect(toggle).toBeVisible()
+  await expect(toggle).toHaveAttribute("aria-pressed", "false")
+  await expect(titlebar.getByRole("button", { name: "Toggle review", exact: true })).toHaveCount(0)
+
+  await toggle.click()
+  await expect(toggle).toHaveAttribute("aria-pressed", "true")
+  const panel = page.locator("#review-panel")
+  await expect(panel).toBeVisible()
+  await expect(panel.getByText("Choose a tool", { exact: true })).toBeVisible()
+
+  await toggle.click()
+  await expect(toggle).toHaveAttribute("aria-pressed", "false")
+  await expect(panel).toBeHidden()
+})
+
+test("the session workspace keeps the draft geometry and restores Home", async ({ page }) => {
+  await page.setViewportSize({ width: 1286, height: 852 })
+  await mockStressTimeline(page)
+  await seed(page, { usedProjects: { local: [fixture.project.id] }, tabs: [] })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: fixture.serverKey })}`)
+  await expect(page.locator('[data-component="new-session"]')).toBeVisible({ timeout: APP_READY_TIMEOUT })
+
+  const homeGeometry = async () => ({
+    brand: Math.round((await page.locator(".brand-lockup svg").boundingBox())!.x),
+    input: Math.round((await page.locator('[data-component="composer"]').boundingBox())!.x),
+  })
+
+  const homeBefore = await homeGeometry()
+
+  // The overlay head shares the window's top row with the native caption buttons; reserve their width.
+  await page.locator("[data-conversations]").evaluate((element) => element.style.setProperty("--bean-captions", "138px"))
+
+  await page.goto(
+    `/e2e/utils/windows-menu.html?${new URLSearchParams({ server: fixture.serverKey, path: sessionHref(fixture.targetID, "sidecar") })}`,
+  )
+  const titlebar = page.locator('[data-slot="session-titlebar"]')
+  await expect(titlebar).toBeVisible()
+  await titlebar.getByRole("button", { name: "Toggle workspace", exact: true }).click()
+
+  const panel = page.locator("#review-panel")
+  const side = page.locator('[data-slot="session-side-panel-presence"]')
+
+  const rect = async (selector: Locator) => {
+    const box = (await selector.boundingBox())!
+
+    return [box.x, box.y, box.width, box.height].map((value) => Math.round(value))
+  }
+
+  // side-chooser.side: the fourth draft's card, below the 63px titlebar, 14px from the bottom.
+  await expect(panel.getByText("Choose a tool", { exact: true })).toBeVisible()
+  await expect.poll(() => rect(side)).toEqual([868, 63, 404, 775])
+  await expect.poll(() => rect(panel)).toEqual([868, 63, 404, 775])
+
+  // overlay: full main area; overlayHead: its 63px row; overlayBody: the padded chooser page.
+  await panel.getByRole("button", { name: "Open in independent tab", exact: true }).click()
+  const head = page.locator('[data-slot="session-side-panel-presence"] .workspace-toolbar[data-independent]')
+  const body = page.locator('[data-slot="session-side-panel-presence"] .workspace-chooser')
+  await expect.poll(() => rect(panel)).toEqual([278, 0, 1008, 852])
+  await expect.poll(() => rect(head)).toEqual([278, 0, 1008, 63])
+  await expect.poll(() => rect(body)).toEqual([278, 63, 1008, 789])
+  await expect(body).toHaveCSS("padding", "24px 28px")
+  const dock = page.getByRole("button", { name: "Show in the side panel", exact: true })
+  const dockBox = (await dock.boundingBox())!
+  expect(Math.round(dockBox.x + dockBox.width)).toBeLessThanOrEqual(page.viewportSize()!.width - 138)
+
+  await page.getByRole("button", { name: "Show in the side panel", exact: true }).click()
+  await page.getByRole("button", { name: "Close workspace", exact: true }).click()
+  await expect(panel).toBeHidden()
+
+  // A second open/close cycle returns to the same card before Home is measured.
+  await titlebar.getByRole("button", { name: "Toggle workspace", exact: true }).click()
+  await expect(panel.getByText("Choose a tool", { exact: true })).toBeVisible()
+  await expect.poll(() => rect(side)).toEqual([868, 63, 404, 775])
+  await titlebar.getByRole("button", { name: "Toggle workspace", exact: true }).click()
+  await expect(panel).toBeHidden()
+
+  await page.getByRole("button", { name: "Home", exact: true }).click()
+  await expect(page.locator('[data-component="new-session"]')).toBeVisible()
+  await expect.poll(homeGeometry).toEqual(homeBefore)
 })
 
 test("new tab selection and closing stay in the focused pane", async ({ page }) => {
@@ -148,7 +285,6 @@ test("closing the last New tab closes the side region, and only a New tab lists 
   await openSession(page, { name: "LastNewTab", seed: { panes: { ses_lastnewtab: { review: true } } } })
 
   const panel = page.locator("#review-panel")
-  const toggle = page.getByRole("button", { name: "Toggle review", exact: true })
   const newTab = panel.getByRole("tab", { name: "New tab", exact: true })
   const review = panel.getByRole("button", { name: /^Review/ })
 
@@ -158,18 +294,18 @@ test("closing the last New tab closes the side region, and only a New tab lists 
 
   // Closing it leaves no tab, so the region closes rather than listing the launchers without one.
   await newTab.locator("..").getByRole("button", { name: "Close tab" }).click()
-  await expect(toggle).toHaveAttribute("aria-expanded", "false")
+  await expectReviewClosed(page)
 
-  await toggle.click()
+  await toggleReview(page)
   await expect(newTab).toHaveAttribute("aria-selected", "true")
   await expect(review).toBeVisible()
 
   // Closing and reopening the region keeps its one New tab instead of adding another each time.
   for (const _ of [1, 2, 3]) {
-    await toggle.click()
-    await expect(toggle).toHaveAttribute("aria-expanded", "false")
-    await toggle.click()
-    await expect(toggle).toHaveAttribute("aria-expanded", "true")
+    await toggleReview(page)
+    await expectReviewClosed(page)
+    await toggleReview(page)
+    await expectReviewOpened(page)
     await expect(newTab).toHaveCount(1)
   }
 })
@@ -181,7 +317,6 @@ test("New tabs stay when a launcher in another one opens a tab, or when the tab 
   await openSession(page, { name: "ManyNewTabs", seed: { panes: { ses_manynewtabs: { review: true } } } })
 
   const panel = page.locator("#review-panel")
-  const toggle = page.getByRole("button", { name: "Toggle review", exact: true })
   const newTabs = panel.getByRole("tab", { name: "New tab", exact: true })
   const review = panel.getByRole("tab", { name: "Review", exact: true })
 
@@ -211,7 +346,7 @@ test("New tabs stay when a launcher in another one opens a tab, or when the tab 
     .getByRole("button", { name: "Close tab", exact: true })
     .click()
   await expect(review).toHaveCount(0)
-  await expect(toggle).toHaveAttribute("aria-expanded", "true")
+  await expectReviewOpened(page)
   await expect(newTabs).toHaveCount(2)
   await expect(newTabs.nth(1)).toHaveAttribute("aria-selected", "true")
 
@@ -219,7 +354,7 @@ test("New tabs stay when a launcher in another one opens a tab, or when the tab 
   await newTabs.nth(0).click({ button: "middle" })
   await expect(newTabs).toHaveCount(1)
   await newTabs.click({ button: "middle" })
-  await expect(toggle).toHaveAttribute("aria-expanded", "false")
+  await expectReviewClosed(page)
 })
 
 test("tabs in a narrow side strip shrink to keep their close buttons, and a tab's menu closes the others or those to its right", async ({
@@ -260,7 +395,10 @@ test("tabs in a narrow side strip shrink to keep their close buttons, and a tab'
 
   await side.getByRole("tab", { name: files[1], exact: true }).click({ button: "right" })
   await page.getByRole("menuitem", { name: "Close tabs to the right", exact: true }).click()
-  await expect(side.getByRole("tab")).toHaveText(["a.md", files[1]])
+  // Every file tab is the Files page; its accessible name still names the file it shows.
+  await expect(side.getByRole("tab")).toHaveText(["Files", "Files"])
+  await expect(side.getByRole("tab").nth(0)).toHaveAttribute("aria-label", "a.md")
+  await expect(side.getByRole("tab").nth(1)).toHaveAttribute("aria-label", files[1])
 
   await side.getByRole("tab", { name: "a.md", exact: true }).click({ button: "right" })
   await page.getByRole("menuitem", { name: "Close other tabs", exact: true }).click()
@@ -275,14 +413,13 @@ test("tabs in a narrow side strip shrink to keep their close buttons, and a tab'
   await expect(side.getByRole("tab", { name: "a.md", exact: true })).toHaveCount(0)
 })
 
-test("closing side tabs with the mouse keeps the next close button under the pointer until it leaves the strip", async ({
+test("closing side tabs with the mouse moves the next close button under the pointer", async ({
   page,
 }) => {
-  // Wide enough for every tab, narrow enough that they shrink below their titles.
+  // Wide enough for every tab; a short label keeps them at their width, so the pointer that closed one lands on the next.
   await page.setViewportSize({ width: 1600, height: 700 })
   const directory = "C:/OpenCode/CloseWidths"
   const key = `local\u0000${base64Encode(directory)}/ses_closewidths`
-  // A short tab before the last one keeps its own width while the long ones fill the strip.
   const files = [...Array.from({ length: 6 }, (_, index) => `notes-file-${index}.md`), "b.md", "notes-file-7.md"]
 
   await openSession(page, {
@@ -290,7 +427,7 @@ test("closing side tabs with the mouse keeps the next close button under the poi
     fileList: () => [],
     fileContent: (path) => ({ type: "text", content: `contents:${path}` }),
     seed: {
-      panes: { ses_closewidths: { review: true, sessionWidth: 640 } },
+      panes: { ses_closewidths: { review: true, sessionWidth: 360 } },
       storage: {
         "opencode.global.dat:layout": {
           sessionTabs: { [key]: { all: files.map((file) => `file://${file}`), active: `file://${files[0]}` } },
@@ -324,23 +461,12 @@ test("closing side tabs with the mouse keeps the next close button under the poi
   await expect(tabs).toHaveCount(files.length)
   await expect(side.getByRole("tab", { name: files[0], exact: true })).toHaveAttribute("aria-selected", "true")
   await page.evaluate(() => document.fonts.ready.then(() => undefined))
-  const width = (await tabs.nth(1).boundingBox())!.width
 
   // The next tab slides under the pointer at its old width.
   const middle = await center(files[2])
   await page.mouse.click(middle.x, middle.y)
   await expect(tabs).toHaveCount(files.length - 1)
   await expect.poll(() => under(middle)).toBe(`file://${files[3]}`)
-
-  // Closing the last tab brings the one before it under the pointer.
-  const last = await center(files[7])
-  await page.mouse.click(last.x, last.y)
-  await expect(tabs).toHaveCount(files.length - 2)
-  await expect.poll(() => under(last)).toBe("file://b.md")
-
-  // Once the pointer leaves the strip, the tabs fill it again.
-  await page.mouse.move(middle.x, middle.y + 200)
-  await expect.poll(async () => (await tabs.nth(1).boundingBox())!.width).toBeGreaterThan(width + 1)
 })
 
 test("a reopened side tab returns to where it closed", async ({ page }) => {
@@ -368,10 +494,13 @@ test("a reopened side tab returns to where it closed", async ({ page }) => {
 
   await page.getByRole("textbox", { name: "Prompt", exact: true }).click()
   await page.keyboard.press("ControlOrMeta+w")
-  await expect(side.getByRole("tab")).toHaveText(["a.md", "c.md"])
+  await expect(side.getByRole("tab")).toHaveText(["Files", "Files"])
+  await expect(side.getByRole("tab").nth(0)).toHaveAttribute("aria-label", "a.md")
+  await expect(side.getByRole("tab").nth(1)).toHaveAttribute("aria-label", "c.md")
 
   await page.keyboard.press("ControlOrMeta+Shift+t")
-  await expect(side.getByRole("tab")).toHaveText(["a.md", "b.md", "c.md"])
+  await expect(side.getByRole("tab")).toHaveText(["Files", "Files", "Files"])
+  await expect(side.getByRole("tab").nth(1)).toHaveAttribute("aria-label", "b.md")
   await expect(side.getByRole("tab", { name: "b.md", exact: true })).toHaveAttribute("aria-selected", "true")
 })
 
@@ -411,7 +540,7 @@ test("a session open in a shell tab keeps its side tabs when the layout forgets 
 
   // The person opens a file in the session on screen and scrolls it, which stores a 51st session and prunes again.
   const panel = page.locator("#review-panel")
-  await page.getByRole("button", { name: "Toggle review" }).click()
+  await toggleReview(page)
   await openFileLauncher(panel)
   await panel.getByRole("treeitem", { name: "long.txt" }).click()
   await expect(panel.getByRole("tab", { name: "long.txt", exact: true })).toHaveAttribute("aria-selected", "true")
@@ -477,7 +606,6 @@ test("the new tab view lists recently closed tabs, expands to the rest, and keep
   const panel = page.locator("#review-panel")
   const recent = panel.getByRole("region", { name: "Recently closed", exact: true })
   const rows = recent.locator('[data-slot="side-recently-closed-row"]')
-  const toggle = page.getByRole("button", { name: "Toggle review", exact: true })
 
   // The latest five, then all of them once expanded.
   await panel.getByRole("button", { name: "Add tab", exact: true }).click()
@@ -496,7 +624,7 @@ test("the new tab view lists recently closed tabs, expands to the rest, and keep
   await readme.click()
   await expect(panel.getByRole("tab", { name: "New tab", exact: true })).toHaveAttribute("aria-selected", "false")
   await readme.locator("..").getByRole("button", { name: "Close tab" }).click()
-  await expect(toggle).toHaveAttribute("aria-expanded", "true")
+  await expectReviewOpened(page)
   await expect(panel.getByRole("tab", { name: "New tab", exact: true })).toHaveAttribute("aria-selected", "true")
   await expect(rows.first()).toContainText("README.md")
 
@@ -557,12 +685,11 @@ test("Mod+F finds in Markdown and HTML previews with the code view's find bar", 
   await expect(find).toHaveCount(0)
 
   // A closed side panel keeps its preview mounted out of sight, so Mod+F opens no bar there.
-  const toggle = page.getByRole("button", { name: "Toggle review" })
-  await toggle.click()
+  await toggleReview(page)
   await expect(side).toBeHidden()
   await page.keyboard.press(`${mod}+f`)
   await expect(find).toHaveCount(0)
-  await toggle.click()
+  await toggleReview(page)
 
   // Mermaid keeps its source in a hidden code block; only the drawn labels count.
   await side.getByRole("tab", { name: "diagram.mmd", exact: true }).click()

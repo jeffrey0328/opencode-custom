@@ -13,7 +13,6 @@ import {
   createSignal,
   onCleanup,
   untrack,
-  type JSX,
 } from "solid-js"
 import { createStore } from "solid-js/store"
 import { createResizeObserver } from "@solid-primitives/resize-observer"
@@ -73,8 +72,6 @@ export function NewSessionView(props: {
   project: PromptProjectController
   workspace: NewSessionWorkspaceController
   location: ReturnType<typeof useNewSessionLocationDialog>
-  /** The side region's toggle, at the card's top-right corner. */
-  reviewToggle?: JSX.Element
 }) {
   const [onboarding, setOnboarding, , onboardingReady] = persisted(
     Persist.global("workspace-onboarding"),
@@ -120,22 +117,10 @@ export function NewSessionView(props: {
           active={props.composer.state.drag === "active"}
           input={props.composer.model.selection.current()?.capabilities.input}
         />
-        <Show when={props.reviewToggle}>
-          <div
-            data-slot="session-review-toggle"
-            class="absolute top-1 end-1 z-20"
-            onPointerDown={(event) => event.stopPropagation()}
-          >
-            {props.reviewToggle}
-          </div>
-        </Show>
         <Show when={conversations} keyed>
           {(model) => (
             <>
-              <h1 class="absolute inset-x-0 top-0 flex h-11 items-center px-6 text-14-medium text-v2-text-text-base">
-                {language.t(model.home() ? "desktop.home" : "phone.draft.title")}
-              </h1>
-              <div class="desktop-welcome" data-scrollable>
+              <div class="desktop-welcome" data-draft={!model.home() || undefined} data-scrollable>
                 <div class="desktop-draft" data-home={model.home()}>
                   <DesktopBrand />
                   <div data-slot="new-session-composer" class="flex flex-col gap-1">
@@ -178,7 +163,6 @@ export function NewSessionView(props: {
                   </Show>
                 </div>
               </div>
-              <NewSessionTips selection={props.composer.model.selection} onDone={props.composer.restoreFocus} />
             </>
           )}
         </Show>
@@ -354,6 +338,7 @@ function NewSessionLocation(props: {
 }) {
   const language = useLanguage()
   const command = useCommand()
+  const conversations = useConversations()
   const [layout, setLayout] = createStore({ width: 0, font: "" })
 
   command.register("new-session-worktree", () => [
@@ -420,7 +405,10 @@ function NewSessionLocation(props: {
   const fitted = createMemo(() => fitPath(path() ?? "", layout.width, layout.font))
 
   return (
-    <div class="relative flex min-h-9 min-w-0 items-center gap-3 ps-2 pe-1.5 text-[13px] font-[440] leading-[var(--line-height-compact)] tracking-[-0.04px] max-md:order-first">
+    <div
+      data-slot={props.desktop ? "desktop-draft-location" : undefined}
+      class="relative flex min-h-9 min-w-0 items-center gap-3 ps-2 pe-1.5 text-[13px] font-[440] leading-[var(--line-height-compact)] tracking-[-0.04px] max-md:order-first"
+    >
       <div class="flex min-w-0 max-w-full flex-wrap items-center gap-x-0 gap-y-1 py-1.5">
         <div class="flex min-w-0 max-w-full items-center">
           <Tooltip
@@ -457,7 +445,7 @@ function NewSessionLocation(props: {
               <Icon name="chevron-down" class="shrink-0 text-v2-icon-icon-muted" />
             </button>
           </Tooltip>
-          <Show when={props.onWorktree}>
+          <Show when={props.onWorktree && !(props.desktop && conversations?.home()) ? props.onWorktree : undefined}>
             {(onWorktree) => (
               <Show
                 when={props.workspace.selection.value() !== "create"}

@@ -1,0 +1,254 @@
+﻿bun : (node:39520) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instea
+d.
+所在位置 行:1 字符: 156
++ ... .0.1:3200"; bun x playwright test e2e/regression/side-panels.spec.ts  ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ((node:39520) [D...oks()` instead.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+Running 122 tests using 6 workers
+
+[1A[2K(node:18812) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+[1A[2K(node:39972) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+
+[1A[2K(node:40164) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[1A[2K(node:8508) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inste
+ad.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+[1A[2K(node:41064) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+
+[1A[2K(node:1424) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inste
+ad.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[1A[2K[1/122] [chromium] 鈥?e2e\regression\review.spec.ts:21:1 鈥?the side region's own close shows its tooltip, and the command opens it again
+[1A[2K[2/122] [chromium] 鈥?e2e\regression\new-session.spec.ts:38:1 鈥?new-session project picker and provider tip show keyboard focus
+[1A[2K[3/122] [chromium] 鈥?e2e\regression\side-panels.spec.ts:16:1 鈥?review content stays aligned with the side region in both directions
+[1A[2K[4/122] [chromium] 鈥?e2e\regression\panel-edges.spec.ts:42:1 鈥?the content beside a panel follows the panel's edge on every frame of a toggle
+[1A[2K[5/122] [chromium] 鈥?e2e\regression\session-panel-scrollbar.spec.ts:6:3 鈥?suppresses the scrollbar from toggle press until timeline interaction (reduced motion: false)
+[1A[2K[6/122] [chromium] 鈥?e2e\regression\session-header.spec.ts:23:3 鈥?session header groups controls and exposes session details in ltr
+[1A[2K[7/122] [chromium] 鈥?e2e\regression\new-session.spec.ts:85:1 鈥?the new session screen does not show session details
+[1A[2K[8/122] [chromium] 鈥?e2e\regression\review.spec.ts:42:1 鈥?review rings stay visible on the mode trigger and file tree, and none surrounds the diff
+[1A[2K[9/122] [chromium] 鈥?e2e\regression\session-panel-scrollbar.spec.ts:6:3 鈥?suppresses the scrollbar from toggle press until timeline interaction (reduced motion: true)
+[1A[2K[10/122] [chromium] 鈥?e2e\regression\panel-edges.spec.ts:78:1 鈥?desktop project panels restore their widths and open states independently
+[1A[2K[11/122] [chromium] 鈥?e2e\regression\new-session.spec.ts:90:1 鈥?desktop draft keeps its workspace through the first message
+[1A[2K[12/122] [chromium] 鈥?e2e\regression\side-panels.spec.ts:45:1 鈥?the right panel scales its cap with the window and the chooser has no title row
+[1A[2K[13/122] [chromium] 鈥?e2e\regression\review.spec.ts:95:1 鈥?offers Git initialization for a project without VCS
+[1A[2K[14/122] [chromium] 鈥?e2e\regression\side-panels.spec.ts:75:1 鈥?the draft titlebar toggles the workspace and carries no review toggle
+[1A[2K  1) [chromium] 鈥?e2e\regression\session-header.spec.ts:23:3 鈥?session header groups controls and exposes session details in ltr 
+
+    Error: [2mexpect([22m[31mlocator[39m[2m).[22mtoBeVisible[2m([22m[2m)[22m failed
+
+    Locator: locator('#review-panel').getByRole('button', { name: 'Toggle review', exact: true })
+    Expected: visible
+    Timeout: 10000ms
+    Error: element(s) not found
+
+    Call log:
+    [2m  - Expect "toBeVisible" with timeout 10000ms[22m
+    [2m  - waiting for locator('#review-panel').getByRole('button', { name: 'Toggle review', exact: true })[22m
+
+
+      118 |     // The settled panel's own copy of the toggle closes it from inside.
+      119 |     const panelToggle = page.locator("#review-panel").getByRole("button", { name: "Toggle review", exact: true })
+    > 120 |     await expect(panelToggle).toBeVisible()
+          |                               ^
+      121 |     await panelToggle.click()
+      122 |     await expectReviewClosed(page)
+      123 |
+        at D:\ProductDev\opencode-custom\packages\app\e2e\regression\session-header.spec.ts:120:31
+
+    attachment #1: header-900 (image/png) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    C:\Users\ADMINI~1\AppData\Local\Temp\pw-close-final\regression-session-header--69b2a-oses-session-details-in-ltr-chromium\attachments\header-900-c71f197f3f190348dfce82914adf4bcdead4fb93.png
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    attachment #2: header-1440 (image/png) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    C:\Users\ADMINI~1\AppData\Local\Temp\pw-close-final\regression-session-header--69b2a-oses-session-details-in-ltr-chromium\attachments\header-1440-2849272926147deefb07ba8638cad2241a989bd8.png
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    attachment #3: screenshot (image/png) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    C:\Users\ADMINI~1\AppData\Local\Temp\pw-close-final\regression-session-header--69b2a-oses-session-details-in-ltr-chromium\test-failed-1.png
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    attachment #4: video (video/webm) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    C:\Users\ADMINI~1\AppData\Local\Temp\pw-close-final\regression-session-header--69b2a-oses-session-details-in-ltr-chromium\video.webm
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    Error Context: C:\Users\ADMINI~1\AppData\Local\Temp\pw-close-final\regression-session-header--69b2a-oses-session-details-in-ltr-chromium\error-context.md
+
+
+
+[1A[2K(node:41200) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[1A[2K[15/122] [chromium] 鈥?e2e\regression\review.spec.ts:124:1 鈥?Git initialization belongs to its session and refreshes after a session switch
+[1A[2K[16/122] [chromium] 鈥?e2e\regression\new-session.spec.ts:142:1 鈥?desktop Home selects a project and sends, while New session omits recent conversations
+[1A[2K[17/122] [chromium] 鈥?e2e\regression\side-panels.spec.ts:107:1 鈥?new tab selection and closing stay in the focused pane
+[1A[2K[18/122] [chromium] 鈥?e2e\regression\session-header.spec.ts:23:3 鈥?session header groups controls and exposes session details in rtl
+[1A[2K[19/122] [chromium] 鈥?e2e\regression\review.spec.ts:180:1 鈥?a rejected Git init releases its session's button without showing an error in another session
+[1A[2K[20/122] [chromium] 鈥?e2e\regression\new-session.spec.ts:180:1 鈥?the location shortcuts choose worktrees from every state and keep cycling
+[1A[2K[21/122] [chromium] 鈥?e2e\regression\side-panels.spec.ts:170:1 鈥?closing another pane's tab keeps the side pane's New tab
+[1A[2K[22/122] [chromium] 鈥?e2e\regression\review.spec.ts:211:1 鈥?a created Git repository whose project refresh fails still refreshes the session without an error
+[1A[2K[23/122] [chromium] 鈥?e2e\regression\side-panels.spec.ts:216:1 鈥?closing the last New tab closes the side region, and only a New tab lists the launchers
+[1A[2K[24/122] [chromium] 鈥?e2e\regression\new-session.spec.ts:232:1 鈥?the main checkout shows its branch and is targeted when the draft opened in a worktree
+[1A[2K[25/122] [chromium] 鈥?e2e\regression\review.spec.ts:243:1 鈥?opens file picker launchers when randomUUID is unavailable on insecure HTTP origins
+[1A[2K[26/122] [chromium] 鈥?e2e\regression\new-session.spec.ts:261:1 鈥?the main checkout trigger holds a placeholder while its branch loads, then reads No branch without one
+[1A[2K[27/122] [chromium] 鈥?e2e\regression\side-panels.spec.ts:246:1 鈥?New tabs stay when a launcher in another one opens a tab, or when the tab before them closes
+[1A[2K[28/122] [chromium] 鈥?e2e\regression\review.spec.ts:264:1 鈥?open file tab browses, opens, and tracks missing files
+[1A[2K[29/122] [chromium] 鈥?e2e\regression\new-session.spec.ts:289:3 鈥?the picker tooltips reflect custom shortcuts
+[1A[2K  2) [chromium] 鈥?e2e\regression\session-header.spec.ts:23:3 鈥?session header groups controls and exposes session details in rtl 
+
+    Error: [2mexpect([22m[31mlocator[39m[2m).[22mtoBeVisible[2m([22m[2m)[22m failed
+
+    Locator: locator('#review-panel').getByRole('button', { name: 'Toggle review', exact: true })
+    Expected: visible
+    Timeout: 10000ms
+    Error: element(s) not found
+
+    Call log:
+    [2m  - Expect "toBeVisible" with timeout 10000ms[22m
+    [2m  - waiting for locator('#review-panel').getByRole('button', { name: 'Toggle review', exact: true })[22m
+
+
+      118 |     // The settled panel's own copy of the toggle closes it from inside.
+      119 |     const panelToggle = page.locator("#review-panel").getByRole("button", { name: "Toggle review", exact: true })
+    > 120 |     await expect(panelToggle).toBeVisible()
+          |                               ^
+      121 |     await panelToggle.click()
+      122 |     await expectReviewClosed(page)
+      123 |
+        at D:\ProductDev\opencode-custom\packages\app\e2e\regression\session-header.spec.ts:120:31
+
+    attachment #1: header-900 (image/png) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    C:\Users\ADMINI~1\AppData\Local\Temp\pw-close-final\regression-session-header--14a16-oses-session-details-in-rtl-chromium\attachments\header-900-3ab51f8afb1dffe1f988559091f687115fc285ff.png
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    attachment #2: header-1440 (image/png) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    C:\Users\ADMINI~1\AppData\Local\Temp\pw-close-final\regression-session-header--14a16-oses-session-details-in-rtl-chromium\attachments\header-1440-d87c04e617cf45055d76a8ecaad68c5ec83a2093.png
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    attachment #3: screenshot (image/png) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    C:\Users\ADMINI~1\AppData\Local\Temp\pw-close-final\regression-session-header--14a16-oses-session-details-in-rtl-chromium\test-failed-1.png
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    attachment #4: video (video/webm) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    C:\Users\ADMINI~1\AppData\Local\Temp\pw-close-final\regression-session-header--14a16-oses-session-details-in-rtl-chromium\video.webm
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    Error Context: C:\Users\ADMINI~1\AppData\Local\Temp\pw-close-final\regression-session-header--14a16-oses-session-details-in-rtl-chromium\error-context.md
+
+
+[1A[2K[30/122] [chromium] 鈥?e2e\regression\side-panels.spec.ts:293:1 鈥?tabs in a narrow side strip shrink to keep their close buttons, and a tab's menu closes the others or those to its right
+[1A[2K(node:34476) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+[1A[2K[31/122] [chromium] 鈥?e2e\regression\session-header.spec.ts:147:1 鈥?the desktop titlebar toggles the workspace and carries no review toggle
+[1A[2K[32/122] [chromium] 鈥?e2e\regression\new-session.spec.ts:289:3 鈥?the picker tooltips reflect none shortcuts
+[1A[2K[33/122] [chromium] 鈥?e2e\regression\side-panels.spec.ts:349:1 鈥?closing side tabs with the mouse moves the next close button under the pointer
+[1A[2K[34/122] [chromium] 鈥?e2e\regression\review.spec.ts:405:3 鈥?the open file heading names a subfolder session after its folder
+[1A[2K[35/122] [chromium] 鈥?e2e\regression\new-session.spec.ts:344:1 鈥?the worktree picker shortcut is disabled for non-Git projects
+[1A[2K[36/122] [chromium] 鈥?e2e\regression\side-panels.spec.ts:405:1 鈥?a reopened side tab returns to where it closed
+[1A[2K[37/122] [chromium] 鈥?e2e\regression\review.spec.ts:405:3 鈥?the open file heading names a subfolder session after its sidebar project
+[1A[2K[38/122] [chromium] 鈥?e2e\regression\session-header.spec.ts:194:3 鈥?the desktop session header drags the window from the gap after the title in ltr
+[1A[2K[39/122] [chromium] 鈥?e2e\regression\new-session.spec.ts:358:1 鈥?picker scrollbars overlay full-width rows and support dragging
+[1A[2K[40/122] [chromium] 鈥?e2e\regression\side-panels.spec.ts:443:1 鈥?a session open in a shell tab keeps its side tabs when the layout forgets old sessions, at startup and after a scroll
+[1A[2K[41/122] [chromium] 鈥?e2e\regression\review.spec.ts:432:1 鈥?a /btw tab saved before plugins does not keep the side region open
+[1A[2K[42/122] [chromium] 鈥?e2e\regression\session-header.spec.ts:194:3 鈥?the desktop session header drags the window from the gap after the title in rtl
+[1A[2K[43/122] [chromium] 鈥?e2e\regression\review.spec.ts:455:1 鈥?file tree expands Windows paths and scrolls long names in both directions
+[1A[2K[44/122] [chromium] 鈥?e2e\regression\new-session.spec.ts:421:3 鈥?the location path keeps its start and final two segments on POSIX
+[1A[2K[45/122] [chromium] 鈥?e2e\regression\side-panels.spec.ts:510:1 鈥?the new tab view lists recently closed tabs, expands to the rest, and keeps them across a reload
+[1A[2K[46/122] [chromium] 鈥?e2e\regression\session-header.spec.ts:262:1 鈥?the web session header leaves window dragging to the browser
+[1A[2K[47/122] [chromium] 鈥?e2e\regression\new-session.spec.ts:421:3 鈥?the location path keeps its start and final two segments on Windows
+[1A[2K[48/122] [chromium] 鈥?e2e\regression\session-header.spec.ts:273:1 鈥?the header keeps its controls while the transcript changes
+[1A[2K[49/122] [chromium] 鈥?e2e\regression\review.spec.ts:597:1 鈥?the file tree follows a folder the review closes and lists a recreated folder's files
+[1A[2K[50/122] [chromium] 鈥?e2e\regression\side-panels.spec.ts:574:1 鈥?Mod+F finds in Markdown and HTML previews with the code view's find bar
+[1A[2K[51/122] [chromium] 鈥?e2e\regression\new-session.spec.ts:447:1 鈥?a new worktree uses the base branch chosen in the draft
+[1A[2K[52/122] [chromium] 鈥?e2e\regression\review.spec.ts:655:1 鈥?rereads a file each time an artifact link opens it
+[1A[2K[53/122] [chromium] 鈥?e2e\regression\new-session.spec.ts:513:1 鈥?the checkout branch opens the current project's worktree step
+[1A[2K[54/122] [chromium] 鈥?e2e\regression\session-header.spec.ts:384:3 鈥?location 鈥?collapses the worktree name, then the project, and only then truncates the title
+[1A[2K[55/122] [chromium] 鈥?e2e\regression\new-session.spec.ts:597:1 鈥?the branch shortcut chooses a base branch and stays inactive on the main checkout
+[1A[2K[56/122] [chromium] 鈥?e2e\regression\session-header.spec.ts:481:3 鈥?location 鈥?collapses to the project avatar when there is no worktree
+[1A[2K[57/122] [chromium] 鈥?e2e\regression\new-session.spec.ts:639:1 鈥?a pending branch picker can be dismissed before its results arrive
+[1A[2K[58/122] [chromium] 鈥?e2e\regression\review.spec.ts:754:1 鈥?a file changed during its read shows the change
+[1A[2K[59/122] [chromium] 鈥?e2e\regression\session-header.spec.ts:504:3 鈥?location 鈥?names the project and worktree, and the card copies the full path
+[1A[2K[60/122] [chromium] 鈥?e2e\regression\new-session.spec.ts:669:1 鈥?reopening the branch picker shows branches created since it last opened
+[1A[2K[61/122] [chromium] 鈥?e2e\regression\session-header.spec.ts:530:3 鈥?location 鈥?names another server only in the card, not the breadcrumb
+[1A[2K[62/122] [chromium] 鈥?e2e\regression\review.spec.ts:807:1 鈥?artifact actions copy and download media, switch its source, and follow the selected file's capabilities
+[1A[2K[63/122] [chromium] 鈥?e2e\regression\new-session.spec.ts:687:1 鈥?branch search keeps results on screen while a query is pending
+[1A[2K[64/122] [chromium] 鈥?e2e\regression\session-header.spec.ts:554:3 鈥?location 鈥?copies the branch name and opens its worktree in the right-panel terminal
+[1A[2K[65/122] [chromium] 鈥?e2e\regression\new-session.spec.ts:730:1 鈥?the empty branch search state is as tall as a single result
+[1A[2K[66/122] [chromium] 鈥?e2e\regression\session-header.spec.ts:602:5 鈥?location 鈥?uses the selected VS Code app in the path submenu
+[1A[2K[67/122] [chromium] 鈥?e2e\regression\review.spec.ts:1000:1 鈥?Markdown and DOCX sheets stay aligned when switching at wide and narrow preview widths
+[1A[2K[68/122] [chromium] 鈥?e2e\regression\new-session.spec.ts:747:1 鈥?backspacing keeps confirmed branch results until the broader search answers
+[1A[2K[69/122] [chromium] 鈥?e2e\regression\session-header.spec.ts:602:5 鈥?location 鈥?uses the selected Finder app in the path submenu
+[1A[2K[70/122] [chromium] 鈥?e2e\regression\new-session.spec.ts:782:1 鈥?the dark new session panel exposes no lighter background at its rounded corners
+[1A[2K[71/122] [chromium] 鈥?e2e\regression\new-session.spec.ts:819:1 鈥?a pending worktree session shows immediately, keeps its draft, and hands off to the created session
+[1A[2K[72/122] [chromium] 鈥?e2e\regression\review.spec.ts:1108:1 鈥?diagram preview controls zoom the rendered diagram and fit it back into its pane
+[1A[2K[73/122] [chromium] 鈥?e2e\regression\session-header.spec.ts:646:3 鈥?location 鈥?an app launch that never answers releases the Open in controls
+[1A[2K[74/122] [chromium] 鈥?e2e\regression\new-session.spec.ts:884:1 鈥?a variant picked on a worktree draft stays with the session it starts, even while another tab is open
+[1A[2K[75/122] [chromium] 鈥?e2e\regression\review.spec.ts:1149:1 鈥?image gestures anchor zoom, pan, and reset independently of the pane
+[1A[2K[76/122] [chromium] 鈥?e2e\regression\session-header.spec.ts:684:5 鈥?location 鈥?touch 鈥?shows the conversation and its project in the phone header without the desktop path bar
+[1A[2K[77/122] [chromium] 鈥?e2e\regression\session-header.spec.ts:716:5 鈥?rename 鈥?saves the session heading on Enter
+[1A[2K[78/122] [chromium] 鈥?e2e\regression\review.spec.ts:1312:1 鈥?image files load into the review panel and keep it painted while loading
+[1A[2K[79/122] [chromium] 鈥?e2e\regression\new-session.spec.ts:924:1 鈥?a pending worktree session keeps Session as its mobile title until the generated title arrives
+[1A[2K[80/122] [chromium] 鈥?e2e\regression\session-header.spec.ts:716:5 鈥?rename 鈥?saves the session heading on blur
+[1A[2K[81/122] [chromium] 鈥?e2e\regression\review.spec.ts:1406:1 鈥?video files stream into the viewer behind a loading state, open into the preview, and come back on Escape without remounting
+[1A[2K[82/122] [chromium] 鈥?e2e\regression\new-session.spec.ts:942:1 鈥?the title and folded message stay stable through worktree creation
+[1A[2K[83/122] [chromium] 鈥?e2e\regression\session-header.spec.ts:716:5 鈥?rename 鈥?saves the session heading on click outside
+[1A[2K[84/122] [chromium] 鈥?e2e\regression\new-session.spec.ts:1040:1 鈥?the created session's composer keeps focus and a caret placed mid-draft
+[1A[2K[85/122] [chromium] 鈥?e2e\regression\review.spec.ts:1515:1 鈥?review file navigation focuses the arrow for the keyboard direction
+[1A[2K[86/122] [chromium] 鈥?e2e\regression\new-session.spec.ts:1060:1 鈥?a user who leaves the pending composer keeps focus there once the session is created
+[1A[2K[87/122] [chromium] 鈥?e2e\regression\session-header.spec.ts:739:5 鈥?rename 鈥?keeps the session heading when the edit is cancelled with Escape
+[1A[2K[88/122] [chromium] 鈥?e2e\regression\review.spec.ts:1558:1 鈥?restores review state and the side-panel tab per session
+[1A[2K[89/122] [chromium] 鈥?e2e\regression\new-session.spec.ts:1085:3 鈥?a worktree failure restores the draft (follow-up: true)
+[1A[2K[90/122] [chromium] 鈥?e2e\regression\session-header.spec.ts:739:5 鈥?rename 鈥?keeps the session heading when the edit is left empty
+[1A[2K[91/122] [chromium] 鈥?e2e\regression\new-session.spec.ts:1085:3 鈥?a session failure restores the draft (follow-up: true)
+[1A[2K[92/122] [chromium] 鈥?e2e\regression\session-header.spec.ts:751:3 鈥?rename 鈥?keeps the draft when saving the session heading fails
+[1A[2K[93/122] [chromium] 鈥?e2e\regression\new-session.spec.ts:1085:3 鈥?a prompt failure restores the draft (follow-up: true)
+[1A[2K[94/122] [chromium] 鈥?e2e\regression\session-header.spec.ts:767:3 鈥?rename 鈥?renames and closes the session tab from its context menu
+[1A[2K[95/122] [chromium] 鈥?e2e\regression\review.spec.ts:1663:1 鈥?shows and restores last turn changes from the session diff
+[1A[2K[96/122] [chromium] 鈥?e2e\regression\new-session.spec.ts:1085:3 鈥?a worktree failure restores the draft (follow-up: false)
+[1A[2K[97/122] [chromium] 鈥?e2e\regression\new-session.spec.ts:1122:1 鈥?retains the draft and reuses the created workspace after session creation fails
+[1A[2K[98/122] [chromium] 鈥?e2e\regression\session-header.spec.ts:794:3 鈥?rename 鈥?renames an inactive tab without switching sessions
+[1A[2K[99/122] [chromium] 鈥?e2e\regression\review.spec.ts:1687:1 鈥?keeps the review state a session stored before plugins
+[1A[2K[100/122] [chromium] 鈥?e2e\regression\new-session.spec.ts:1150:1 鈥?keeps the draft on the main checkout when session creation fails, then retries from it
+[1A[2K[101/122] [chromium] 鈥?e2e\regression\new-session.spec.ts:1181:1 鈥?a stalled session create returns to the draft, and the Session it creates later is deleted unused
+[1A[2K[102/122] [chromium] 鈥?e2e\regression\session-header.spec.ts:833:3 鈥?revert 鈥?reverts directly to the selected user message
+[1A[2K[103/122] [chromium] 鈥?e2e\regression\review.spec.ts:1725:1 鈥?desktop review waits for the session's stored mode before it loads changes
+[1A[2K[104/122] [chromium] 鈥?e2e\regression\session-header.spec.ts:861:3 鈥?revert 鈥?Undo on the Reverted toast clears the revert and puts the draft back before the staged event arrives
+[1A[2K[105/122] [chromium] 鈥?e2e\regression\new-session.spec.ts:1235:1 鈥?a new session's first prompt stays once its missed admission echo resyncs the session
+[1A[2K[106/122] [chromium] 鈥?e2e\regression\new-session.spec.ts:1276:1 鈥?restores the draft after closing and revisiting a pending session that fails
+[1A[2K[107/122] [chromium] 鈥?e2e\regression\session-header.spec.ts:882:3 鈥?revert 鈥?a second /undo before the staged event rewinds one prompt further, and /redo retires the toast
+[1A[2K[108/122] [chromium] 鈥?e2e\regression\new-session.spec.ts:1315:1 鈥?executes a selected slash command after creating its worktree
+[1A[2K[109/122] [chromium] 鈥?e2e\regression\session-header.spec.ts:922:3 鈥?revert 鈥?Undo after switching tabs restages the earlier revert in the Session it came from
+[1A[2K[110/122] [chromium] 鈥?e2e\regression\new-session.spec.ts:1367:1 鈥?the location dialog separates added projects from server projects and tags the remote ones
+[1A[2K[111/122] [chromium] 鈥?e2e\regression\session-header.spec.ts:967:3 鈥?revert 鈥?redo restores every reverted message at once, as in the TUI
+[1A[2K[112/122] [chromium] 鈥?e2e\regression\session-header.spec.ts:992:3 鈥?revert 鈥?hides revert actions in a child session
+[1A[2K[113/122] [chromium] 鈥?e2e\regression\new-session.spec.ts:1555:3 鈥?the location dialog honors the Open project shortcut override: mod+alt+p
+[1A[2K[114/122] [chromium] 鈥?e2e\regression\new-session.spec.ts:1555:3 鈥?the location dialog honors the Open project shortcut override: none
+[1A[2K[115/122] [chromium] 鈥?e2e\regression\new-session.spec.ts:1594:3 鈥?keeps the user message grey for a managed worktree
+[1A[2K[116/122] [chromium] 鈥?e2e\regression\new-session.spec.ts:1594:3 鈥?keeps the user message grey for the main root written with Windows case and separators
+[1A[2K[117/122] [chromium] 鈥?e2e\regression\review.spec.ts:1787:1 鈥?a failed diff request offers a retry instead of a clean working tree
+[1A[2K[118/122] [chromium] 鈥?e2e\regression\review.spec.ts:1810:1 鈥?a large file whose full diff fails to load says so, and loads on Try again
+[1A[2K[119/122] [chromium] 鈥?e2e\regression\review.spec.ts:1838:1 鈥?an untracked folder that cannot load says so, and loads once it is opened again
+[1A[2K[120/122] [chromium] 鈥?e2e\regression\review.spec.ts:1889:1 鈥?a chosen mode the session stops offering shows as Git, and comes back when it is offered again
+[1A[2K[121/122] [chromium] 鈥?e2e\regression\review.spec.ts:1920:1 鈥?names a single change source and keeps the review header rows at 48px
+[1A[2K[122/122] [chromium] 鈥?e2e\regression\review.spec.ts:1961:1 鈥?Review from a new tab keeps the file browser and preview open
+[1A[2K  2 failed
+    [chromium] 鈥?e2e\regression\session-header.spec.ts:23:3 鈥?session header groups controls and exposes session details in ltr 
+    [chromium] 鈥?e2e\regression\session-header.spec.ts:23:3 鈥?session header groups controls and exposes session details in rtl 
+  120 passed (4.0m)

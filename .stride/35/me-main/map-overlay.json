@@ -1,0 +1,21 @@
+{
+ "aside": "[data-slot=vertical-tabs-mount]",
+ "search": ".conversation-search",
+ "searchInput": ".conversation-search input",
+ "searchKbd": ".conversation-search kbd",
+ "launch": ".conversation-action",
+ "launch2": ".conversation-action",
+ "launchIcon": ".conversation-action svg",
+ "grouphead": ".conversation-heading",
+ "project": ".conversation-project",
+ "projectFolder": ".conversation-project svg",
+ "projectName": ".conversation-project .truncate, .conversation-project [data-slot=project-name]",
+ "row": ".conversation-row",
+ "rowTime": ".conversation-row time",
+ "footMore": ".conversation-footer > button:first-child",
+ "overlay": "[data-slot=session-side-panel-presence]",
+ "overlayBody": "[data-slot=\"tabs-content\"]",
+ "overlayHead": ".workspace-toolbar[data-independent=\"true\"]",
+ "overlayBack": ".workspace-back",
+ "overlayTopic": ".workspace-topic"
+}

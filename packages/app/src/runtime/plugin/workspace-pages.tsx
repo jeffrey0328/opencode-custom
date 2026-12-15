@@ -59,13 +59,13 @@ function PageMenu(props: { onOpen: (key: string) => void; side: "left" | "right"
   const pages = createWorkspacePages()
 
   return (
-    <Menu placement={props.side === "left" ? "bottom-start" : "bottom-end"} gutter={4}>
+    <Menu placement={props.side === "left" ? "right-start" : "bottom-end"} gutter={7}>
       <Menu.Trigger
         aria-pressed={props.selected}
         class={
           props.side === "left"
             ? "conversation-action"
-            : "flex h-8 shrink-0 items-center gap-1 rounded-md px-2 hover:bg-v2-overlay-simple-overlay-hover"
+            : "flex h-9 shrink-0 items-center gap-1.5 rounded-[10px] px-2 hover:bg-v2-overlay-simple-overlay-hover"
         }
         title={props.side === "right" ? language.t("desktop.extensions.openRight") : undefined}
       >
@@ -76,15 +76,20 @@ function PageMenu(props: { onOpen: (key: string) => void; side: "left" | "right"
         </Show>
       </Menu.Trigger>
       <Menu.Portal>
-        <Menu.Content>
-          <MenuScroll>
-            <For
-              each={pages.list()}
-              fallback={<Menu.Item disabled>{language.t("desktop.extensions.empty")}</Menu.Item>}
-            >
-              {(page) => <Menu.Item onSelect={() => props.onOpen(page.key)}>{page.title}</Menu.Item>}
-            </For>
-          </MenuScroll>
+        <Menu.Content class="bean-flyout bean-flyout-extensions">
+          <Menu.Group>
+            <Menu.GroupLabel>
+              {language.t(props.side === "left" ? "desktop.extensions.openTab" : "desktop.extensions.openRight")}
+            </Menu.GroupLabel>
+            <MenuScroll viewportClass="p-[7px] pt-0">
+              <For
+                each={pages.list()}
+                fallback={<Menu.Item disabled>{language.t("desktop.extensions.empty")}</Menu.Item>}
+              >
+                {(page) => <Menu.Item onSelect={() => props.onOpen(page.key)}>{page.title}</Menu.Item>}
+              </For>
+            </MenuScroll>
+          </Menu.Group>
         </Menu.Content>
       </Menu.Portal>
     </Menu>

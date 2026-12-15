@@ -1,35 +1,33 @@
-import { Splash } from "@opencode/ui/logo"
-import { Wordmark } from "@opencode/ui/wordmark"
-import { BrandSplash, type Platform } from "@opencode/app/desktop"
-import { onCleanup, onMount, Show } from "solid-js"
+import { BrandSplash } from "@opencode/app/brand-splash"
+import { createEffect, onCleanup, onMount, Show } from "solid-js"
 import {
   selectDrawingPaused,
-  selectFirstLaunchSplash,
   selectOverlayFading,
   selectOverlayMounted,
-  selectSplashDeep,
   type StartupEvent,
   type StartupState,
 } from "./machine"
-import "./splash.css"
 
-const branded = import.meta.env.VITE_OPENCODE_CHANNEL === "prod"
+export type StartupDriver = {
+  state: () => StartupState
+  dispatch: (event: StartupEvent) => void
+}
 
 type StartupOverlayProps = {
-  state: StartupState
-  dispatch: (event: StartupEvent) => void
-  platform: Platform
+  state?: StartupState
+  dispatch: StartupDriver["dispatch"]
 }
 
 export function StartupOverlay(props: StartupOverlayProps) {
-  const fading = () => selectOverlayFading(props.state)
+  const fading = () => props.state && selectOverlayFading(props.state)
 
   return (
-    <Show when={selectOverlayMounted(props.state)}>
+    <Show when={!props.state || selectOverlayMounted(props.state)}>
       <div
         data-component="startup-overlay"
         data-tauri-drag-region={fading() ? undefined : true}
-        class="fixed inset-0 z-[100] transition-opacity duration-300 ease-out"
+        style={{ position: "fixed", inset: "0", "z-index": 100 }}
+        class="transition-opacity duration-300 ease-out"
         classList={{ "pointer-events-none opacity-0": fading() }}
         onTransitionEnd={(event) => {
           if (event.target !== event.currentTarget) return
@@ -43,16 +41,22 @@ export function StartupOverlay(props: StartupOverlayProps) {
 }
 
 function LoadingSplash(props: StartupOverlayProps) {
-  const paused = () => selectDrawingPaused(props.state)
+  const paused = () => props.state ? selectDrawingPaused(props.state) : import.meta.env.OPENCODE_TEST_ONBOARDING
   const drawn = () => props.dispatch({ type: "drawing.ended" })
 
+  // A missing animationend (for example a stylesheet change) must not hold up a ready window.
+  createEffect(() => {
+    if (paused()) return
+    const timeout = window.setTimeout(drawn, 1500)
+    onCleanup(() => clearTimeout(timeout))
+  })
+
   onMount(() => {
-    if (!paused()) return
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)")
 
     const start = () => {
-      if (document.visibilityState !== "visible" || !document.hasFocus()) return
-      props.dispatch({ type: "drawing.started" })
+      if (paused() && document.visibilityState === "visible" && document.hasFocus())
+        props.dispatch({ type: "drawing.started" })
 
       if (motion.matches) drawn()
     }
@@ -68,65 +72,5 @@ function LoadingSplash(props: StartupOverlayProps) {
     })
   })
 
-  if (branded) return <BrandSplash paused={paused()} fading={selectOverlayFading(props.state)} onDrawEnd={drawn} />
-
-  const deep = () => selectSplashDeep(props.state)
-
-  const titlebarHeight = () => {
-    const zoom = props.platform.webviewZoom?.() ?? 1
-
-    if (props.platform.os === "macos") return `max(36px, ${36 / zoom}px)`
-
-    if (props.platform.os === "windows")
-      return `max(36px, env(titlebar-area-height, ${44 / Math.min(Math.max(zoom, 0.25), 1)}px))`
-
-    return "36px"
-  }
-
-  return (
-    <Show
-      when={selectFirstLaunchSplash(props.state)}
-      fallback={
-        <div
-          data-component="startup-splash"
-          class="h-dvh w-screen flex flex-col items-center justify-center"
-          classList={{
-            "bg-v2-background-bg-deep": deep(),
-            "bg-v2-background-bg-base": !deep(),
-          }}
-        >
-          <Splash class="w-16 h-20 opacity-50 animate-pulse" />
-        </div>
-      }
-    >
-      <div
-        data-component="first-launch-splash"
-        data-drawing={paused() ? "pending" : "running"}
-        aria-hidden="true"
-        class="h-dvh w-screen bg-v2-background-bg-base"
-        style={{
-          // Match the default session's titlebar, panel insets, and wordmark position.
-          "padding-block-start": `calc(${titlebarHeight()} + ${props.platform.os === "windows" ? 1 : 8}px)`,
-          "padding-block-end": "8px",
-          "padding-inline": "32px",
-        }}
-        onAnimationEnd={(event) => {
-          if (event.animationName === "first-launch-wordmark-draw") drawn()
-        }}
-      >
-        <div class="relative size-full">
-          <div class="absolute inset-x-0 top-[25.375%]">
-            <div class="mx-auto w-full max-w-[720px]">
-              <Wordmark
-                outline
-                fade={false}
-                muted={false}
-                class="mx-auto block h-auto w-4/5 text-v2-icon-icon-faint opacity-50"
-              />
-            </div>
-          </div>
-        </div>
-      </div>
-    </Show>
-  )
+  return <BrandSplash paused={paused()} fading={props.state && selectOverlayFading(props.state)} onDrawEnd={drawn} />
 }

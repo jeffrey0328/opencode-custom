@@ -20,6 +20,7 @@ import {
   NotFoundError,
   PromptConflictError,
   ShellStartError,
+  WatchSelfError,
 } from "./error.js"
 import { SessionEvent } from "./event.js"
 import { SessionExecution } from "./execution.js"
@@ -32,6 +33,8 @@ import { SessionSkill } from "./skill.js"
 import { SessionSchema } from "./schema.js"
 import { SessionStore } from "./store.js"
 import { SessionSynthetic } from "./synthetic.js"
+import { SessionWatch } from "./watch.js"
+import { KV } from "../kv.js"
 
 type PromptRequest = SessionPrompt.Input & {
   id?: SessionMessage.ID
@@ -312,6 +315,21 @@ export const make = Effect.fn("Session.make")(function* () {
     (sessionID: SessionSchema.ID, options?: { readonly resume?: boolean }) =>
       Effect.uninterruptible(execution.interrupt(sessionID, options)),
   )
+  const watches = SessionWatch.make({
+    kv: yield* KV.Service,
+    store,
+    inbox: admission,
+    wake: execution.wake,
+    suspended: store.listSuspended(),
+  })
+  const watch = Effect.fn("Session.watch")(function* (sessionID: SessionSchema.ID, watched: SessionSchema.ID) {
+    yield* get(sessionID)
+    yield* get(watched)
+    if (sessionID === watched) return yield* new WatchSelfError({ sessionID })
+    return yield* watches.arm(sessionID, watched)
+  })
+  const unwatch = (sessionID: SessionSchema.ID, watched: SessionSchema.ID) => watches.cancel(sessionID, watched)
+  const watched = (sessionID: SessionSchema.ID) => watches.list(sessionID)
   const stage = Effect.fn("Session.revert.stage")(function* (
     sessionID: SessionSchema.ID,
     input: { messageID: SessionMessage.ID; files?: boolean },
@@ -362,6 +380,9 @@ export const make = Effect.fn("Session.make")(function* () {
     cancelInbox,
     steerInbox,
     queueInbox,
+    watch,
+    unwatch,
+    watched,
     revert,
   }
 
@@ -388,6 +409,9 @@ export const make = Effect.fn("Session.make")(function* () {
     const cancelInbox = operations.cancelInbox.bind(undefined, sessionID)
     const steerInbox = operations.steerInbox.bind(undefined, sessionID)
     const queueInbox = operations.queueInbox.bind(undefined, sessionID)
+    const watch = operations.watch.bind(undefined, sessionID)
+    const unwatch = operations.unwatch.bind(undefined, sessionID)
+    const watched = operations.watched.bind(undefined, sessionID)
     const stage = operations.revert.stage.bind(undefined, sessionID)
     const clear = operations.revert.clear.bind(undefined, sessionID)
     const commit = operations.revert.commit.bind(undefined, sessionID)
@@ -417,6 +441,9 @@ export const make = Effect.fn("Session.make")(function* () {
       cancelInbox,
       steerInbox,
       queueInbox,
+      watch,
+      unwatch,
+      watched,
       revert,
     }
   }

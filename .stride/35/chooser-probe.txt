@@ -1,0 +1,184 @@
+﻿bun : (node:39880) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instea
+d.
+所在位置 行:1 字符: 156
++ ... .0.1:3200"; bun x playwright test e2e/regression/zz-probe-chooser.spe ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ((node:39880) [D...oks()` instead.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+[1A[2K(node:3344) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inste
+ad.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+[1A[2K[1/1] [chromium] 鈥?e2e\regression\zz-probe-chooser.spec.ts:8:1 鈥?probe chooser head
+[1A[2K[chromium] 鈥?e2e\regression\zz-probe-chooser.spec.ts:8:1 鈥?probe chooser head
+{
+ "toolbar": {
+  "tag": "NAV",
+  "cls": "workspace-toolbar",
+  "rect": [
+   898,
+   133,
+   356,
+   44
+  ],
+  "pad": "0px 0px 8px",
+  "margin": "0px",
+  "inset": [
+   "auto",
+   "auto",
+   "auto"
+  ],
+  "pos": "static",
+  "width": "355.891px",
+  "display": "flex"
+ },
+ "wrapper": {
+  "tag": "DIV",
+  "cls": "shrink-0",
+  "rect": [
+   880,
+   133,
+   392,
+   44
+  ],
+  "pad": "0px 18px",
+  "margin": "0px",
+  "inset": [
+   "12px",
+   "0px",
+   "70px"
+  ],
+  "pos": "absolute",
+  "width": "391.891px",
+  "display": "block"
+ },
+ "p1": {
+  "tag": "DIV",
+  "cls": "",
+  "rect": [
+   868,
+   63,
+   404,
+   775
+  ],
+  "pad": "0px",
+  "margin": "0px",
+  "inset": [
+   "0px",
+   "0px",
+   "0px"
+  ],
+  "pos": "relative",
+  "width": "403.891px",
+  "display": "flex"
+ },
+ "p2": {
+  "tag": "DIV",
+  "cls": "relative min-h-0 min-w-0 bg-v2-background-bg-base flex-1",
+  "rect": [
+   868,
+   63,
+   404,
+   775
+  ],
+  "pad": "0px",
+  "margin": "0px",
+  "inset": [
+   "0px",
+   "0px",
+   "0px"
+  ],
+  "pos": "relative",
+  "width": "403.891px",
+  "display": "block"
+ },
+ "chain": [
+  {
+   "tag": "DIV",
+   "cls": "relative min-h-0 min-w-0 bg-v2-background-bg-base flex-1",
+   "rect": [
+    868,
+    63,
+    404,
+    775
+   ],
+   "pad": "0px",
+   "margin": "0px",
+   "inset": [
+    "0px",
+    "0px",
+    "0px"
+   ],
+   "pos": "relative",
+   "width": "403.891px",
+   "display": "block"
+  },
+  {
+   "tag": "DIV",
+   "cls": "",
+   "rect": [
+    868,
+    63,
+    404,
+    775
+   ],
+   "pad": "0px",
+   "margin": "0px",
+   "inset": [
+    "0px",
+    "0px",
+    "0px"
+   ],
+   "pos": "relative",
+   "width": "403.891px",
+   "display": "flex"
+  },
+  {
+   "tag": "DIV",
+   "cls": "shrink-0",
+   "rect": [
+    880,
+    133,
+    392,
+    44
+   ],
+   "pad": "0px 18px",
+   "margin": "0px",
+   "inset": [
+    "12px",
+    "0px",
+    "70px"
+   ],
+   "pos": "absolute",
+   "width": "391.891px",
+   "display": "block"
+  },
+  {
+   "tag": "NAV",
+   "cls": "workspace-toolbar",
+   "rect": [
+    898,
+    133,
+    356,
+    44
+   ],
+   "pad": "0px 0px 8px",
+   "margin": "0px",
+   "inset": [
+    "auto",
+    "auto",
+    "auto"
+   ],
+   "pos": "static",
+   "width": "355.891px",
+   "display": "flex"
+  }
+ ]
+}
+
+[1A[2K  1 passed (7.7s)

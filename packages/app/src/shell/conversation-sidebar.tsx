@@ -206,6 +206,8 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
 
   const open = (entry: InboxEntry) => {
     dismiss()
+    // Leaving a page open across the main area returns to the conversation the row opens.
+    model.workspace.openPage(undefined)
     markSeen(entry)
     inbox.open(entry)
   }
@@ -454,6 +456,7 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
       onSelect: () => {
         dismiss()
         setState({ query: "", archived: false })
+        model.workspace.openPage(undefined)
         model.openHome()
       },
     },
@@ -634,8 +637,8 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
       <Show when={props.mount} keyed>
         {(mount) => (
           <Portal mount={mount} ref={(element) => (element.className = "conversation-sidebar")}>
-            <div class="flex h-16 shrink-0 items-center justify-between gap-2">
-              <Menu placement="bottom-start" gutter={6}>
+            <div class="flex h-[76px] shrink-0 items-center justify-between gap-2" data-tauri-drag-region>
+              <Menu placement="bottom-start" gutter={7}>
                 <Menu.Trigger class="conversation-device" aria-label={language.t("titlebar.mobile.devices")}>
                   <span class="relative">
                     <Icon name="phone-monitor" class="size-5" />
@@ -648,22 +651,30 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
                   <Icon name="chevron-down" />
                 </Menu.Trigger>
                 <Menu.Portal>
-                  <Menu.Content>
-                    <MenuScroll>
-                      <For each={servers.visible}>
-                        {(conn) => (
-                          <Menu.Item onSelect={() => {
-                            if (ServerConnection.key(conn) === model.server()) return
-                            setState({ query: "", archived: false, selectedProjects: undefined, selectionAnchor: undefined })
-                            model.openHome(ServerConnection.key(conn))
-                          }}>
-                            <Icon name="phone-monitor" />
-                            <bdi class="truncate">{deviceName(conn)}</bdi>
-                            <Show when={ServerConnection.key(conn) === model.server()}><Icon name="phone-check" /></Show>
-                          </Menu.Item>
-                        )}
-                      </For>
-                    </MenuScroll>
+                  <Menu.Content class="bean-flyout bean-flyout-devices">
+                    <Menu.Group>
+                      <Menu.GroupLabel>{language.t("titlebar.mobile.devices")}</Menu.GroupLabel>
+                      <MenuScroll viewportClass="p-[7px] pt-0">
+                        <For each={servers.visible}>
+                          {(conn) => (
+                            <Menu.Item data-current={ServerConnection.key(conn) === model.server() || undefined} onSelect={() => {
+                              if (ServerConnection.key(conn) === model.server()) return
+                              setState({ query: "", archived: false, selectedProjects: undefined, selectionAnchor: undefined })
+                              model.openHome(ServerConnection.key(conn))
+                            }}>
+                              <Icon name="phone-monitor" />
+                              <span class="min-w-0 flex-1">
+                                <bdi class="block truncate font-medium">{deviceName(conn)}</bdi>
+                                <Show when={servers.current(conn)}>
+                                  <span class="block text-xs text-v2-text-text-muted">{language.t("titlebar.mobile.device.current")}</span>
+                                </Show>
+                              </span>
+                              <Show when={ServerConnection.key(conn) === model.server()}><Icon name="phone-check" /></Show>
+                            </Menu.Item>
+                          )}
+                        </For>
+                      </MenuScroll>
+                    </Menu.Group>
                   </Menu.Content>
                 </Menu.Portal>
               </Menu>
@@ -686,19 +697,20 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
                   }
                 }}
               />
-              <Show when={!state.query}><kbd aria-hidden="true">{command.keybind("sessions.search")}</kbd></Show>
+              <Show when={!state.query}><kbd aria-hidden="true">{command.keybind("sessions.search").replaceAll("+", " ")}</kbd></Show>
             </label>
             <button type="button" class="conversation-action" aria-current={model.draft() && !model.home() ? "page" : undefined}
               onClick={() => {
                 dismiss()
                 setState({ query: "", archived: false })
+                model.workspace.openPage(undefined)
                 command.trigger("tab.new")
               }}>
               <Icon name="edit" />{language.t("phone.draft.title")}
-              <kbd aria-hidden="true">{command.keybind("tab.new")}</kbd>
+              <kbd aria-hidden="true">{command.keybind("tab.new").replaceAll("+", " ")}</kbd>
             </button>
             <WorkspacePageSidebarMenu onOpen={openExtension} />
-            <div class="mt-3 min-h-0 flex-1 overflow-y-auto" data-scrollable data-focus-scope aria-busy={state.searching || inbox.loading()}>
+            <div class="mt-0.5 min-h-0 flex-1 overflow-y-auto" data-scrollable data-focus-scope aria-busy={state.searching || inbox.loading()}>
               <Show when={pinnedConversationKeys().length}>
                 <section aria-label={language.t("sidebar.conversations.pinned")}>
                   <h3 class="conversation-heading">{language.t("sidebar.recent.pin")}</h3>

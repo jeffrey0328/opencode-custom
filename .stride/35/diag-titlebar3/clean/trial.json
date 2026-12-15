@@ -1,0 +1,16 @@
+{
+  "home": "C:\\bean35-clean3-0p2bg6yz",
+  "desktop": {
+    "parent": 30588,
+    "pid": 29812,
+    "path": "D:\\ProductDev\\opencode-custom\\.stride\\35\\preview-ship3\\win-unpacked\\OpenCode.exe",
+    "started": "2026-12-14T07:48:05.8409700Z"
+  },
+  "service": {
+    "parent": 29812,
+    "pid": 24816,
+    "path": "C:\\bean35-clean3-0p2bg6yz\\desktop\\cli\\2.4.9-x64\\opencode-cli.exe",
+    "started": "2026-12-14T07:48:06.8340210Z"
+  },
+  "service_id": "0ba739e9-278e-4ebd-84f1-a8ab0cf65474"
+}

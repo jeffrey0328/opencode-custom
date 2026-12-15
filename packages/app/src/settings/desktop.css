@@ -5,6 +5,10 @@
 
 [data-component="dialog-v2"][data-variant="settings"] [data-slot="dialog-container"].bean-settings-dialog {
   box-shadow: 0 25px 80px #0002;
+  color: var(--v2-text-text-base);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 21px;
 }
 
 .settings-screen[data-bean-settings] {
@@ -20,7 +24,7 @@
   box-shadow: none;
   color: var(--bean-ink);
   font-size: 14px;
-  line-height: var(--line-height-base);
+  line-height: 21px;
 
   .bean-settings-close {
     position: absolute;
@@ -37,6 +41,11 @@
     &:hover {
       background: var(--bean-highlight);
     }
+
+    svg {
+      width: 19px;
+      height: 19px;
+    }
   }
 
   > .settings[data-component="tabs-v2"][data-variant="settings"][data-orientation="vertical"] {
@@ -46,7 +55,7 @@
     flex-direction: row;
 
     > .settings-sidebar {
-      display: flex;
+      display: block;
       width: min(225px, 30%);
       min-width: 0;
       padding: 20px 15px;
@@ -60,7 +69,7 @@
     > .settings-content {
       max-width: none;
       margin: 0;
-      padding-block-start: 22px;
+      padding-block-start: 20px;
       padding-inline-start: 32px;
       min-height: 0;
 
@@ -91,30 +100,31 @@
   .bean-settings-heading,
   .bean-settings-header h2,
   .bean-project > h2 {
-    font-size: 21px;
+    font-size: 19px;
     line-height: 32px;
     font-weight: 630;
     letter-spacing: -0.035em;
   }
 
   .bean-settings-heading {
-    padding: 3px 10px 16px;
+    padding: 3px 0 13px;
   }
 
   .bean-settings-header {
     flex: none;
     padding-inline-end: 62px;
-    padding-block-end: 14px;
+    padding-block-end: 20px;
 
     h2 {
-      line-height: 36px;
+      line-height: 28.5px;
     }
 
     span {
       display: block;
       margin-block-start: 4px;
-      color: var(--bean-faded);
-      font-size: 13px;
+      color: light-dark(#686a70, var(--v2-text-text-muted));
+      font-size: 12px;
+      font-weight: 400;
     }
   }
 
@@ -144,18 +154,23 @@
 
     &:has([data-selected]) {
       background: var(--bean-highlight);
-      color: var(--v2-text-text-base);
+      color: light-dark(#171819, var(--v2-text-text-base));
     }
   }
 
   .settings-nav-groups [data-slot="tabs-v2-trigger"] {
     gap: 12px;
     padding-inline: 12px;
-    font-size: 14px;
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 19.5px;
+    letter-spacing: normal;
     color: inherit;
+    border-radius: 10px;
 
     &[data-selected] {
       font-weight: 600;
+      background: var(--bean-highlight);
     }
 
     svg {
@@ -191,8 +206,8 @@
   }
 
   .settings-section-title {
-    font-size: 13px;
-    line-height: var(--line-height-base);
+    font-size: 12px;
+    line-height: 18px;
     color: var(--bean-faded);
     font-weight: 550;
   }
@@ -208,10 +223,13 @@
     padding-block: 10px;
     border-block-end: 1px solid var(--bean-border);
     gap: 14px;
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 19.5px;
   }
 
   [data-slot="settings-row-title"] {
-    font-size: 14px;
+    font-size: 13px;
     font-weight: 400;
     line-height: var(--line-height-base);
     color: var(--bean-ink);
@@ -226,13 +244,17 @@
   }
 
   [data-component="select-v2"] {
+    display: inline-flex;
+    align-items: center;
     height: 34px;
     border-radius: 11px;
-    padding-inline: 12px;
+    padding: 0 12px;
     background: light-dark(#f3f3f5, var(--v2-background-bg-layer-03));
     box-shadow: none;
     border: 0;
-    font-size: 14px;
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 19.5px;
     gap: 12px;
     color: light-dark(#393a40, var(--v2-text-text-base));
 
@@ -242,10 +264,13 @@
 
     [data-slot="select-v2-value-text"] {
       font-size: inherit;
+      font-weight: 400;
+      color: inherit;
     }
   }
 
   [data-component="switch"] {
+    gap: 0;
     [data-slot="switch-control"] {
       width: 38px;
       height: 23px;
@@ -253,6 +278,10 @@
       background: light-dark(#cccfd4, var(--v2-background-bg-layer-04));
       box-shadow: none;
       padding: 3px;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 400;
+      line-height: 19.5px;
     }
 
     [data-slot="switch-thumb"],
@@ -296,6 +325,89 @@
     .settings-provider-name {
       color: var(--bean-ink);
     }
+  }
+
+  .settings-provider-connection {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding-block: 8px;
+    border-block-end: 1px solid var(--bean-border);
+
+    .settings-provider-connection-label {
+      flex: none;
+      color: var(--bean-faded);
+      font-size: 13px;
+      line-height: var(--line-height-compact);
+    }
+
+    .settings-provider-connection-value {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: var(--bean-ink);
+      font-size: 14px;
+      line-height: var(--line-height-base);
+    }
+
+    [data-component="button-v2"] {
+      margin-inline-start: auto;
+    }
+
+    .settings-provider-connection-input {
+      flex: 1;
+      min-width: 0;
+      color: var(--bean-ink);
+      font-size: 14px;
+    }
+  }
+
+  .settings-provider-fields {
+    display: flex;
+    flex-direction: column;
+    border-block-end: 1px solid var(--bean-border);
+  }
+
+  .settings-provider-field {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    min-height: 34px;
+    padding-block: 6px;
+
+    .settings-provider-field-label {
+      flex: none;
+      min-width: 96px;
+      color: var(--bean-faded);
+      font-size: 13px;
+      line-height: var(--line-height-compact);
+    }
+
+    .settings-provider-field-value {
+      min-width: 0;
+      overflow-wrap: anywhere;
+      color: var(--bean-ink);
+      font-size: 14px;
+      line-height: var(--line-height-base);
+    }
+  }
+
+  .settings-provider-model-meta {
+    display: block;
+    margin-block-start: 2px;
+    color: var(--bean-faded);
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 18px;
+  }
+
+  .settings-provider-remove {
+    display: flex;
+    padding-block: 14px 4px;
+    margin-block-start: 6px;
+    border-block-start: 1px solid var(--bean-border);
   }
 
   .settings-providers [data-component="button-v2"],

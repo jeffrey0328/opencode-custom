@@ -20,7 +20,7 @@ type Source = Skill.DirectorySource | Skill.UrlSource
 
 /**
  * Watches skill sources and coalesces bursts of file events into one serialized rescan.
- * The skill plugin and the `.claude`/`.agents` compatibility plugin each own one pipeline.
+ * The skill plugin and the `.claude`/`.agents`/`.agent` compatibility plugin each own one pipeline.
  */
 const sourceWatches = Effect.fnUntraced(function* () {
   const watcher = yield* Watcher.Service
@@ -229,7 +229,7 @@ export const Plugin = define({
   }),
 })
 
-/** Loads `.claude` and `.agents` skills through the same pipeline, filtered to the compatibility roots. */
+/** Loads `.claude`, `.agents`, and project `.agent` skills through the same pipeline, filtered to the compatibility roots. */
 export const CompatibilityPlugin = define({
   id: "opencode.config.compatibility",
   effect: Effect.fn(function* (ctx) {
@@ -277,7 +277,7 @@ export const CompatibilityPlugin = define({
   }),
 })
 
-const sourceDirectories = [".claude", ".agents"] as const
+const sourceDirectories = [".claude", ".agent", ".agents"] as const
 
 function isCompatibilitySource(
   roots: { readonly claude: readonly string[]; readonly agents: readonly string[] },

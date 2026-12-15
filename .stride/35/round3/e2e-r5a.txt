@@ -1,0 +1,57 @@
+﻿bun : (node:45300) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instea
+d.
+所在位置 行:1 字符: 156
++ ... .0.1:3200"; bun x playwright test e2e/regression/review.spec.ts -g "i ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ((node:45300) [D...oks()` instead.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+Running 5 tests using 1 worker
+
+
+[1A[2K(node:16884) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[1A[2K[1/5] [chromium] 鈥?e2e\regression\review.spec.ts:243:1 鈥?opens file picker launchers when randomUUID is unavailable on insecure HTTP origins
+[1A[2K[2/5] [chromium] 鈥?e2e\regression\review.spec.ts:264:1 鈥?open file tab browses, opens, and tracks missing files
+[1A[2K[3/5] [chromium] 鈥?e2e\regression\review.spec.ts:455:1 鈥?file tree expands Windows paths and scrolls long names in both directions
+[1A[2K[4/5] [chromium] 鈥?e2e\regression\review.spec.ts:807:1 鈥?artifact actions copy and download media, switch its source, and follow the selected file's capabilities
+[1A[2K  1) [chromium] 鈥?e2e\regression\review.spec.ts:807:1 鈥?artifact actions copy and download media, switch its source, and follow the selected file's capabilities 
+
+    [31mTest timeout of 60000ms exceeded.[39m
+
+    Error: locator.click: Test timeout of 60000ms exceeded.
+    Call log:
+    [2m  - waiting for locator('#review-panel').locator('[data-slot="artifact-toolbar"]:visible').getByRole('button', { name: 'View source', exact: true })[22m
+
+
+      989 |   await expect(toolbar.getByText("broken.svg", { exact: true })).toBeVisible()
+      990 |   await expect(panel.getByText("Couldn't load this file.", { exact: true })).toBeVisible()
+    > 991 |   await toolbar.getByRole("button", { name: "View source", exact: true }).click()
+          |                                                                           ^
+      992 |   await expect(panel.locator("diffs-container")).toContainText(broken)
+      993 |
+      994 |   await page.getByRole("link", { name: "Code", exact: true }).click()
+        at D:\ProductDev\opencode-custom\packages\app\e2e\regression\review.spec.ts:991:75
+
+    attachment #1: screenshot (image/png) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    C:\Users\ADMINI~1\AppData\Local\Temp\pw-r5a\regression-review-artifact-77550-elected-file-s-capabilities-chromium\test-failed-1.png
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    attachment #2: video (video/webm) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    C:\Users\ADMINI~1\AppData\Local\Temp\pw-r5a\regression-review-artifact-77550-elected-file-s-capabilities-chromium\video.webm
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    Error Context: C:\Users\ADMINI~1\AppData\Local\Temp\pw-r5a\regression-review-artifact-77550-elected-file-s-capabilities-chromium\error-context.md
+
+
+
+[1A[2K(node:34712) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[1A[2K[5/5] [chromium] 鈥?e2e\regression\review.spec.ts:1000:1 鈥?Markdown and DOCX sheets stay aligned when switching at wide and narrow preview widths
+[1A[2K  1 failed
+    [chromium] 鈥?e2e\regression\review.spec.ts:807:1 鈥?artifact actions copy and download media, switch its source, and follow the selected file's capabilities 
+  4 passed (1.5m)

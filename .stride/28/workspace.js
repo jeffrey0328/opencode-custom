@@ -69,24 +69,171 @@ document.addEventListener('keydown',e=>{
 })
 function space(d=current()){
  if(!d.spaces.has(d.project))d.spaces.set(d.project,{
-  file:0,logs:[],command:'',site:false,color:0,memo:'',tabs:[],folded:false,
-  widths:{left:sizes.left.initial,right:sizes.right.initial},panel:d.defaultTools?'files':'',lastTool:'files'
+   file:0,fileScroll:0,logs:[],command:'',site:false,color:0,memo:'',sideTabs:[],sideActive:null,sideOpen:false,nextSide:1,overlay:null,extOpen:false,sideTabScroll:0,folded:false,
+   widths:{left:sizes.left.initial,right:sizes.right.initial},panel:'',webUrl:''
  })
  return d.spaces.get(d.project)
 }
-function pageTabs(){
- const d=current()
- const tabs=space().tabs
- if(!tabs.length)return ''
- const tab=(id,name,k)=>`<div class="sheet ${d.active===id?'active':''}"><button data-do="tab:${id}" aria-pressed="${d.active===id}">${icon(k)}${name}</button>${id==='chat'?'':btn('x','drop:'+id,'关闭'+name)}</div>`
- return `<nav class="pageTabs" aria-label="已打开的页面">${tab('chat',titles[d.page],'chat')}${tabs.map(id=>tab(id,pages[id].name,pages[id].icon)).join('')}</nav>`
+function overlayPage(){
+ const d=current(),s=space(),o=s.overlay,page=o.tool?pages[o.tool]:null
+ return `<div class="overlay"><div class="overlayHead"><button class="back" data-do="overlayBack">${icon('next')}返回</button><span class="topic clip">${page?page.name:'新页面'}</span><span class="fill"></span>${page?btn('side','overlayDock','在右侧并排显示'):''}<span class="win"><svg viewBox="0 0 110 16" fill="none" stroke="currentColor"><path d="M5 8h11M51 3h10v10H51zM95 3l10 10M95 13l10-10"/></svg></span></div>
+ <div class="overlayBody">${d.online?'':offline()}${page?page.body(false):chooserHTML(true)}</div></div>`
 }
-function extensions(b,right=false){
- const d=current()
- const item=id=>opt((right?'panel:':'open:')+id,pages[id].name,pages[id].icon,(right?d.panel:d.active)===id)
+function openOverlay(tool){
+ space().overlay={tool}
+ render()
+ $('[data-do=overlayBack]')?.focus({preventScroll:true})
+}
+function closeOverlay(){
+ space().overlay=null
+ render()
+ $('.titlebar [data-do=tools]')?.focus({preventScroll:true})
+}
+function dockOverlay(){
+ const s=space(),o=s.overlay
+ if(!o)return
+ s.sideTabs.push({id:'s'+(s.nextSide++),tool:o.tool})
+ s.sideActive=s.sideTabs[s.sideTabs.length-1].id
+ s.sideOpen=true
+ s.overlay=null
+ render()
+ $(`.side [data-do="sideTab:${s.sideActive}"]`)?.focus({preventScroll:true})
+}
+function chooserHTML(centered){
+ const d=current(),s=space()
  const available=extras.filter(id=>!d.hiddenPages.has(id))
- popup(b,`<div class="label">${right?'在右侧打开拓展':'在独立页面打开拓展'}</div>${available.map(item).join('')||'<div class="label">可在「设置 → 界面拓展」启用</div>'}`,246)
+ const opened=tool=>s.sideTabs.some(t=>t.tool===tool)
+ const item=tool=>opt('pick:'+tool,pages[tool].name,pages[tool].icon,opened(tool))
+ const ext=`<button class="option extParent" data-do="extToggle" aria-expanded="${s.extOpen}">${icon('grid')}<span class="fill">拓展</span><span class="tiny">${icon(s.extOpen?'down':'next')}</span></button>`
+ const kids=!s.extOpen?'':(available.length?available.map(tool=>`<button class="option extChild" data-do="pick:${tool}">${icon(pages[tool].icon)}<span class="fill">${esc(pages[tool].name)}</span>${opened(tool)?icon('check'):''}</button>`).join(''):`<div class="label">暂无已启用的拓展</div><button class="option extChild" data-do="gotoExtSettings">前往设置启用</button>`)
+ return `<div class="chooser${centered?' chooserCenter':''}"><div class="label">选择要打开的页面</div>${builtins.map(item).join('')}<div class="rule"></div>${ext}${kids}</div>`
 }
+function extMenuHTML(){
+ const d=current()
+ const available=extras.filter(id=>!d.hiddenPages.has(id))
+ const items=available.map(tool=>opt('open:'+tool,pages[tool].name,pages[tool].icon)).join('')
+ return `<div class="label">拓展页面</div>`+(items||'<div class="empty-list">暂无已启用的拓展</div>')
+}
+function selectOverlayTool(tool){
+ const s=space()
+ if(!s.overlay)return
+ s.overlay.tool=tool
+ render()
+ if(tool==='terminal')$('#command')?.focus({preventScroll:true})
+}
+function openToolTab(tool){
+ openOverlay(tool)
+}
+function sideTab(){
+ const s=space()
+ return s.sideTabs.find(t=>t.id===s.sideActive)||null
+}
+function sideTabName(t){
+ if(t.tool)return pages[t.tool].name
+ const n=space().sideTabs.filter(x=>!x.tool).indexOf(t)
+ return '新页面'+(n>0?' '+(n+1):'')
+}
+function openSide(){
+ const s=space()
+ s.sideOpen=true
+ let t=s.sideTabs.find(x=>!x.tool)
+ if(!t){t={id:'s'+(s.nextSide++),tool:null};s.sideTabs.push(t)}
+ s.sideActive=t.id
+ render()
+ $('.workspaceChooser .option')?.focus({preventScroll:true})
+}
+function addSideTab(){
+ const s=space()
+ const t={id:'s'+(s.nextSide++),tool:null}
+ s.sideTabs.push(t)
+ s.sideActive=t.id
+ s.sideOpen=true
+ render()
+ $('.workspaceChooser .option')?.focus({preventScroll:true})
+}
+function closeSideTab(id){
+ const s=space()
+ const i=s.sideTabs.findIndex(t=>t.id===id)
+ s.sideTabs=s.sideTabs.filter(t=>t.id!==id)
+ if(s.sideActive===id){
+  s.sideActive=s.sideTabs[Math.min(i,s.sideTabs.length-1)]?.id||null
+  if(!s.sideTabs.length)s.sideOpen=false
+ }
+ render()
+ if(!s.sideOpen)return $('[data-do=tools]')?.focus({preventScroll:true})
+ $(`.side [data-do="sideTab:${s.sideActive}"]`)?.focus({preventScroll:true})
+}
+function selectSideTool(t,tool){
+ if(!t)return
+ const s=space()
+ const ex=s.sideTabs.find(x=>x!==t&&x.tool===tool)
+ if(ex){s.sideTabs=s.sideTabs.filter(x=>x!==t);s.sideActive=ex.id;render();return}
+ t.tool=tool
+ render()
+ if(tool==='terminal')$('#command')?.focus({preventScroll:true})
+}
+function detachSide(id){
+ const s=space(),t=s.sideTabs.find(x=>x.id===id)
+ if(!t)return
+ s.sideTabs=s.sideTabs.filter(x=>x.id!==id)
+ if(!s.sideTabs.length)s.sideOpen=false
+ else if(s.sideActive===id)s.sideActive=s.sideTabs[0].id
+ s.overlay={tool:t.tool}
+ render()
+ $('[data-do=overlayBack]')?.focus({preventScroll:true})
+}
+function switchToolMenu(anchor){
+ if(anchor===workspacePickerAnchor)return close(true)
+ const t=sideTab()
+ popup(anchor,`<div class="label">切换工具</div>${builtins.map(tool=>opt('pick:'+tool,pages[tool].name,pages[tool].icon,t&&t.tool===tool)).join('')}`,246)
+ workspacePickerAnchor=anchor
+ anchor.setAttribute('aria-expanded','true')
+ $('.popover .option')?.focus({preventScroll:true})
+}
+function isWorkspaceFixture(url){
+ return url===''||url==='https://blackbean.example/'||url==='https://blackbean.example/updates'
+}
+function navigateWorkspaceWeb(form){
+ const input=form.elements.address
+ const text=input.value.trim()
+ let url
+ try{url=new URL(/^[\w.-]+:\d+(?:[/?#]|$)/.test(text)||!/^[a-z][\w+.-]*:/i.test(text)?'https://'+text:text)}catch{}
+ if(/\s/.test(text)||!url||!['http:','https:'].includes(url.protocol)||url.username||url.password){
+  input.setAttribute('aria-invalid','true')
+  const err=$('.webError')
+  if(err)err.hidden=false
+  return
+ }
+ const s=space()
+ s.webUrl=isWorkspaceFixture(url.href)?'':url.href
+ if(!s.webUrl)s.site=url.pathname==='/updates'
+ render()
+ $('.address input').focus({preventScroll:true})
+}
+function webAction(name,action,label,extra='',disabledReason=''){
+ return `<button type="button" class="ico ${extra}" data-do="${action}" aria-label="${label}" title="${disabledReason||label}"${disabledReason?' aria-disabled="true" aria-describedby="webSelectionLimit"':''}${action==='inspect'?' aria-pressed="false"':''}>${icon(name)}</button>`
+}
+let workspacePickerAnchor
+document.addEventListener('submit',e=>{
+ if(!e.target.matches('.address'))return
+ e.preventDefault()
+ navigateWorkspaceWeb(e.target)
+})
+document.addEventListener('input',e=>{
+ if(!e.target.matches('.address input'))return
+ e.target.setCustomValidity('')
+ e.target.removeAttribute('aria-invalid')
+ const err=$('.webError')
+ if(err)err.hidden=true
+})
+document.addEventListener('scroll',e=>{
+ if(e.target.matches?.('.side .pageTabList'))space().sideTabScroll=e.target.scrollLeft
+ if(e.target.matches?.('.side .document,.overlayBody .document'))space().fileScroll=e.target.scrollTop
+},true)
+document.addEventListener('click',e=>{
+ if(!workspacePickerAnchor||workspacePickerAnchor.contains(e.target)||e.target.closest('#layer'))return
+ close()
+},true)
 function toggle(action,label,enabled){
  return `<button role="switch" aria-label="${esc(label)}" aria-checked="${enabled}" class="switch" data-do="${action}"><i></i></button>`
 }
@@ -103,9 +250,14 @@ function documents(compact){
 }
 function website(){
  const history=space().site
- return `<div class="browserPage">
- <div class="address">${icon('web')}<span class="clip">blackbean.example/${history?'updates':''}</span></div>
- <div class="webActions"><button data-do="inspect" aria-pressed="false">${icon('inspect')}选元素</button><button data-do="addPage">${icon('addPage')}页面加入对话</button></div>
+ const external=space().webUrl
+ const url=external||`https://blackbean.example/${history?'updates':''}`
+ const address=`<form class="address" data-url="${esc(url)}">${icon('web')}<input name="address" aria-label="网页地址" value="${esc(url)}" required inputmode="url" spellcheck="false" autocomplete="off" dir="ltr"><button type="submit" class="ico" aria-label="前往网页" title="前往网页">${icon('arrow')}</button></form>`
+ const limit='原型无法读取外部网页的元素'
+ const toolbar=`<div class="webToolbar">${address}<div class="webActions">${webAction('inspect','inspect','选元素','',external?limit:'')}${webAction('addPage','addPage','加入对话')}</div></div>`
+ const error='<div class="webError" hidden>请输入有效的网页地址</div>'
+ if(external)return `<div class="browserPage">${toolbar}${error}<div class="webFallback"><span id="webSelectionLimit">${limit}。如果网页未显示，可用浏览器打开。</span><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">在浏览器中打开</a></div><iframe class="webFrame" title="网页内容" src="${esc(url)}" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe></div>`
+ return `<div class="browserPage">${toolbar}${error}
  <div class="website">
  <span data-element="图片" aria-label="黑豆标志">${bean}</span><h1 data-element="标题">${history?'更新记录':'黑豆'}</h1>
  <p data-element="正文">${history?'文件和网页可以在独立标签中查看。':'在不同设备上，接着上次的工作。'}</p>
@@ -113,7 +265,7 @@ function website(){
  <div class="selectTip">点选网页内容 · Esc 退出</div></div>
  <div class="annotation" hidden><div class="between"><strong class="clip"></strong>${btn('x','cancelPick','取消选择')}</div>
  <input aria-label="元素批注" placeholder="添加批注（可选）…">
- <div class="between"><button data-do="reselect">重新选择</button><button class="dark" data-do="addElement">加入对话</button></div></div></div>`
+  <div class="between"><button data-do="reselect">重新选择</button>${webAction('addPage','addElement','加入对话','dark')}</div></div></div>`
 }
 function selectMode(on){
  const root=$('.browserPage')
@@ -133,19 +285,21 @@ document.addEventListener('click',e=>{
  element.classList.add('selectedElement')
  $('.annotation strong').textContent=element.dataset.element+' · '+(element.getAttribute('aria-label')||element.textContent)
  $('.annotation').hidden=false
- $('.annotation input').focus()
+ $('.annotation input').focus({preventScroll:true})
 },true)
 document.addEventListener('keydown',e=>{
  if(e.isComposing||!e.target.matches('.annotation input')||e.key!=='Enter')return
  e.preventDefault()
  $('[data-do=addElement]').click()
 })
-function attachWeb(element){
- const url='https://'+$('.address span').textContent
- const title=$('.website h1').textContent
- const comment=$('.annotation input').value.trim()
- const text=element?$('.annotation strong').textContent+(comment?' · '+comment:''):'页面 · '+title
- addReferences([{text,url,icon:element?'inspect':'web'}])
+function attachWeb(){
+ const url=$('.address').dataset.url
+ const annotation=$('.annotation:not([hidden])')
+ const comment=annotation?.querySelector('input').value.trim()
+ const title=$('.website h1')?.textContent
+ const text=annotation?annotation.querySelector('strong').textContent+(comment?' · '+comment:''):title?'页面 · '+title:'网页链接'
+ if(!$('.compose')&&current().subView!=null)current().subView=null
+ addReferences([{text,url,icon:annotation?'inspect':'web'}])
 }
 function addReferences(attachments){
  const d=current()
@@ -155,6 +309,7 @@ function addReferences(attachments){
  }
  d.references.set(draftKey(),items)
  d.active='chat'
+ space().overlay=null
  render()
  $('.quoted').scrollTop=$('.quoted').scrollHeight
  $('.compose textarea').focus({preventScroll:true})
@@ -254,10 +409,13 @@ document.addEventListener('contextmenu',e=>{
 })
 function workspaceAction(key,arg,b){
  const d=current(),i=Number(arg)
- if(key==='inspect')return selectMode(b.getAttribute('aria-pressed')!=='true')
+ if(key==='inspect'){
+  if(b.getAttribute('aria-disabled')==='true')return
+  return selectMode(b.getAttribute('aria-pressed')!=='true')
+ }
  if(key==='reselect')return selectMode(true)
  if(key==='cancelPick')return selectMode(false)
- if(key==='addElement'||key==='addPage')return attachWeb(key==='addElement')
+ if(key==='addElement'||key==='addPage')return attachWeb()
  if(key==='quote'||key==='unquote'){
   const items=d.references.get(draftKey())||[]
   if(key==='quote'){
@@ -281,26 +439,67 @@ function workspaceAction(key,arg,b){
   d.favorites=new Set([...d.favorites,...d.projects].filter(name=>$(`[data-do="favorite:${d.projects.indexOf(name)}"]`).getAttribute('aria-pressed')==='true'))
   return render()
  }
- if(key==='extensions')return extensions(b)
+ if(key==='extSidebarToggle'){
+  if($('.extMenu'))return close(true)
+  const rect=b.getBoundingClientRect()
+  popup(b,extMenuHTML(),214,{x:rect.right,y:rect.top})
+  $('.popover').classList.add('extMenu')
+  workspacePickerAnchor=b
+  b.setAttribute('aria-expanded','true')
+  $('.extMenu .option')?.focus({preventScroll:true})
+  return
+ }
+ if(key==='extToggle'){
+  const scope=b.closest('.side')?'.side ':b.closest('.canvas')?'.canvas ':''
+  space().extOpen=!space().extOpen;render();return $(scope+'[data-do=extToggle]')?.focus({preventScroll:true})
+ }
+ if(key==='gotoExtSettings')return settings('extensions')
+ if(key==='pickerAddProvider')return pickerAddProvider()
+ if(key==='overlayBack')return closeOverlay()
+ if(key==='overlayDock')return dockOverlay()
+ if(key==='switchTool')return switchToolMenu(b)
+ if(key==='tools'){
+  const s=space()
+  if(s.sideOpen){s.sideOpen=false;render();return $('[data-do=tools]')?.focus({preventScroll:true})}
+  return openSide()
+ }
+ if(key==='closePanel'){space().sideOpen=false;render();return $('[data-do=tools]')?.focus({preventScroll:true})}
+ if(key==='sideAdd')return addSideTab()
+ if(key==='sideTab'){space().sideActive=arg;return render()}
+ if(key==='sideDrop')return closeSideTab(arg)
+ if(key==='detachSide')return detachSide(arg)
+ if(key==='pick'&&!b.closest('.choiceMenu')){
+  const st=sideTab()
+  if(b.closest('.side'))return selectSideTool(st,arg)
+  if(b.closest('.overlay'))return selectOverlayTool(arg)
+  if(space().sideOpen&&st)return selectSideTool(st,arg)
+  return selectOverlayTool(arg)
+ }
  if(key==='togglePage'){
   if(d.hiddenPages.has(arg))d.hiddenPages.delete(arg)
-  else d.hiddenPages.add(arg)
-  b.setAttribute('aria-checked',!d.hiddenPages.has(arg))
-  return
- }
- if(key==='open'||key==='tab'){
-  if(key==='open'&&!space().tabs.includes(arg))space().tabs.push(arg)
-  d.active=arg
+  else{
+   d.hiddenPages.add(arg)
+   for(const s of d.spaces.values()){
+    if(s.overlay&&s.overlay.tool===arg)s.overlay=null
+    const sideRemoved=s.sideTabs.filter(t=>t.tool===arg).map(t=>t.id)
+    s.sideTabs=s.sideTabs.filter(t=>t.tool!==arg)
+    if(sideRemoved.includes(s.sideActive)){
+     s.sideActive=s.sideTabs[0]?.id||null
+     if(!s.sideTabs.length)s.sideOpen=false
+    }
+   }
+  }
   render()
-  if(arg==='terminal')$('#command').focus({preventScroll:true})
+  settings('extensions')
+  $(`[data-do="togglePage:${arg}"]`).focus({preventScroll:true})
   return
  }
- if(key==='drop'){
-  space().tabs=space().tabs.filter(id=>id!==arg)
-  if(d.active===arg)d.active='chat'
+ if(key==='open')return openToolTab(arg)
+ if(key==='file'){
+  if(space().file!==i)space().fileScroll=0
+  space().file=i
   return render()
  }
- if(key==='file'){space().file=i;return render()}
  if(key==='swatch'){space().color=i;return render()}
  if(key==='browse'){space().site=!space().site;return render()}
  if(key==='clear'){space().logs=[];return render()}
@@ -324,9 +523,35 @@ function workspaceAction(key,arg,b){
  }
  if(key==='settings')return settings()
  if(key==='section')return settings(arg)
- if(key==='provider')return settings('providers',i)
- if(key==='addProvider')return settings('providers','add',arg)
- if(key==='preset')return addProvider(presets[i])
+ if(key==='provider'){renaming=null;return settings('providers',i)}
+ if(key==='addProvider'||key==='preset'){
+  addSub=key==='preset'?i:arg
+  return settings('providers','add',addSub)
+ }
+ if(key==='mockLogin'){
+  $('#loginPanel').dataset.done='true'
+  $('#loginPanel').innerHTML=`<div class="field"><span class="fill">示例登录已完成</span>${icon('check')}</div>`
+  $('#customProvider .err').textContent=''
+  return $('#customProvider [type=submit]').focus()
+ }
+ if(key==='addModelRow')return addModelRows([blankModelRow()])
+ if(key==='dropModelRow')return removeModelRow(b)
+ if(key==='fetchModels')return fetchModelsDialog()
+ if(key==='applyFetch')return applyFetched()
+ if(key==='cancelFetch')return cancelFetch()
+ if(key==='renameConnection'){renaming=i;settings('providers',i);return $('#renameValue')?.focus({preventScroll:true})}
+ if(key==='cancelConnection'){renaming=null;settings('providers',i);return $(`[data-do="renameConnection:${i}"]`).focus({preventScroll:true})}
+ if(key==='saveConnection'){
+  const v=$('#renameValue').value.trim()
+  if(!v)return $('#renameValue').focus()
+  if(d.providers.some((p,n)=>n!==i&&p.name===d.providers[i].name&&(p.connection||'默认').toLowerCase()===v.toLowerCase()))return toast('这家提供商下已有同名连接')
+  d.providers[i].connection=v
+  renaming=null
+  render()
+  return settings('providers',i)
+ }
+ if(key==='removeProvider')return modal(`移除${d.providers[i].name} · ${d.providers[i].connection||'默认'}？`,`<p>这条连接的模型将不再显示；对话和草稿不受影响。其他连接不受影响。</p><div class="actions"><button data-do="provider:${i}">取消</button><button class="danger dark" data-do="confirmRemoveProvider:${i}">移除</button></div>`)
+ if(key==='confirmRemoveProvider')return dropProvider(i)
  if(key==='choices'){
   const menu=b.nextElementSibling
   if(!menu.hidden)return closeChoices(true)

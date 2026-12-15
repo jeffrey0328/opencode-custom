@@ -1,0 +1,38 @@
+﻿threshold 120 box [703, 264, 782, 325] size [80, 62]
+threshold 200 box [703, 264, 783, 325] size [81, 62]
+threshold 245 box [702, 263, 784, 325] size [83, 63]
+{
+  "origin": [
+    120,
+    80
+  ],
+  "window": [
+    112,
+    80,
+    1414,
+    940
+  ],
+  "wordmark_screen": [
+    909,
+    353,
+    62,
+    38
+  ],
+  "frame_client": [
+    693,
+    240,
+    82,
+    82
+  ],
+  "paint_image": [
+    702,
+    263,
+    784,
+    325
+  ],
+  "paint_size": [
+    83,
+    63
+  ],
+  "alive": true
+}

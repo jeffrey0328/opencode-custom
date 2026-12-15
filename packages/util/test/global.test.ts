@@ -7,6 +7,50 @@ import { Context, Effect, Layer } from "effect"
 import { Global } from "../src/global.js"
 
 describe("global", () => {
+  test("parallel starts import the old config once and never replace user edits", async () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "blackbean-upgrade-"))
+    const source = path.join(home, ".config", "opencode")
+    const config = path.join(home, ".blackbean")
+    const skill = path.join("skills", "sample", "SKILL.md")
+    const start = (target: string) =>
+      Effect.runPromise(
+        Effect.scoped(
+          Layer.build(
+            Global.layerWith({
+              home,
+              config: target,
+              data: home,
+              state: home,
+              log: home,
+              bin: home,
+              repos: home,
+              tmp: home,
+            }),
+          ),
+        ),
+      )
+    try {
+      fs.mkdirSync(path.dirname(path.join(source, skill)), { recursive: true })
+      fs.writeFileSync(path.join(source, skill), "example")
+      fs.writeFileSync(path.join(source, "opencode.jsonc"), "// original\n{}")
+      const custom = path.join(home, "other")
+      await start(custom)
+      expect(fs.readdirSync(custom)).toEqual([])
+      expect(fs.existsSync(config)).toBe(false)
+      await Promise.all([start(config), start(config)])
+      expect(fs.readFileSync(path.join(config, skill), "utf8")).toBe("example")
+      expect(fs.readFileSync(path.join(config, "opencode.jsonc"), "utf8")).toBe("// original\n{}")
+      fs.writeFileSync(path.join(config, "opencode.jsonc"), "{}")
+      fs.unlinkSync(path.join(config, skill))
+      await start(config)
+      expect(fs.existsSync(path.join(config, skill))).toBe(false)
+      expect(fs.readFileSync(path.join(config, "opencode.jsonc"), "utf8")).toBe("{}")
+      expect(fs.readFileSync(path.join(source, "opencode.jsonc"), "utf8")).toBe("// original\n{}")
+    } finally {
+      fs.rmSync(home, { recursive: true, force: true })
+    }
+  })
+
   test("importing the module does not create directories", () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "opencode-global-import-"))
     const directories = ["data", "cache", "config", "state", "tmp"].map((directory) => path.join(root, directory))

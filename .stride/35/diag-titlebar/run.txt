@@ -1,0 +1,10 @@
+﻿home C:\bean35-diag-x9on6en5 pid 44792
+session ses_d8c8d7f1cffemb32kHDm1wj6hc
+before {'parent': 6304, 'pid': 44792, 'path': 'D:\\ProductDev\\opencode-custom\\.stride\\35\\preview-ship2\\win-unpacked\\OpenCode.exe', 'started': '2026-12-14T07:26:45.3678070Z'}
+clicked {"depth": 10, "name": "鍒囨崲宸ヤ綔鍖?, "role": "button", "control": "button", "class_name": "shrink-0", "automation_id": "", "pid": 44792, "rect": [1352, 93, 36, 37], "enabled": true, "offscreen": false, "focusable": true, "value": null, "selected": null, "aria": {"pressed": "false", "readonly": "true", "ex
+after None
+stderr 
+
+[31508:1214/152654.108:ERROR:net\disk_cache\cache_util_win.cc:25] Unable to move the cache: 鎷掔粷璁块棶銆?(0x5)
+
+home C:\bean35-diag-x9on6en5

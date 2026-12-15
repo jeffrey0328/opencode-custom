@@ -79,11 +79,12 @@ import {
 import { consoleProviderName } from "@/providers/catalog/console"
 import { useIntegrations } from "@/providers/catalog/integrations"
 import { CONSOLE_INTEGRATION } from "@/providers/connect/dialog-machine"
-import { providerAccounts } from "@/settings/providers/accounts"
+import { providerAccounts, providerConnectionName } from "@/settings/providers/accounts"
 import { useProviderAccountActions } from "@/settings/providers/account-actions"
 import { signInAccounts, type PickerSection } from "./picker-sections"
-import { WorkspaceHeader } from "./picker-header"
-import { defaultThinkingVariant, thinkingMenu } from "./thinking-menu"
+import { ProviderAccountMenu, WorkspaceHeader } from "./picker-header"
+import { defaultThinkingVariant, thinkingLevelLabelKey, thinkingMenu } from "./thinking-menu"
+import { useProviderNames } from "@/providers/names"
 import "@/settings/settings.css"
 import "@/shell/commands/dialog.css"
 import "./select-dialog.css"
@@ -149,8 +150,30 @@ export function ModelSelectorDrawer(props: {
   }
 
   const connect = async () => {
-    const { DialogConnectProvider } = await import("@/providers/connect/dialog")
-    void dialog.show(() => <DialogConnectProvider directory={location().directory} selection={props.model} />)
+    const [add, provider] = await Promise.all([
+      import("@/settings/providers/add-provider"),
+      import("@/providers/connect/dialog"),
+    ])
+
+    // The same add flow as Settings: presets, or the complete custom form.
+    void dialog.show(() => (
+      <add.DialogAddProvider
+        directory={location().directory}
+        onPreset={(providerID) => {
+          const controller = provider.useProviderConnectController()
+          controller.select(providerID)
+          void dialog.push(() => (
+            <provider.DialogConnectProvider
+              directory={location().directory}
+              controller={controller}
+              standalone
+              selection={props.model}
+              returnToPicker
+            />
+          ))
+        }}
+      />
+    ))
   }
 
   return (
@@ -210,9 +233,17 @@ function ModelDrawer(props: {
 
   const selectedModel = () => selection.current()
   const variants = () => Object.keys(selectedModel()?.variants ?? {}).filter((item) => item !== "none")
-  const thinking = () => selection.variant.current()
+
+  const levelLabel = (value: string) => {
+    const key = thinkingLevelLabelKey(value)
+
+    return key ? language.t(key) : value
+  }
+
+  const rawThinking = () => selection.variant.current()
+  const thinking = () => rawThinking() ?? defaultThinkingVariant(variants())
   const nativeThinkingToggle = () => Object.hasOwn(selectedModel()?.variants ?? {}, "none")
-  const enabled = () => (nativeThinkingToggle() ? thinking() !== "none" : thinking() !== undefined)
+  const enabled = () => (nativeThinkingToggle() ? rawThinking() !== "none" : rawThinking() !== undefined)
 
   const toggleThinking = () => {
     const model = selectedModel()
@@ -221,7 +252,7 @@ function ModelDrawer(props: {
 
     selection.variant.set(
       nativeThinkingToggle() && next === undefined ? "none" : next,
-      enabled() ? thinking() ?? defaultThinkingVariant(variants()) : undefined,
+      enabled() ? (rawThinking() ?? defaultThinkingVariant(variants())) : undefined,
     )
   }
 
@@ -297,6 +328,7 @@ function ModelDrawer(props: {
                 <input
                   type="search"
                   placeholder={language.t("dialog.model.search.placeholder")}
+                  aria-label={language.t("dialog.model.search.placeholder")}
                   value={query()}
                   onInput={(event) => setQuery(event.currentTarget.value)}
                 />
@@ -382,7 +414,7 @@ function ModelDrawer(props: {
                             aria-pressed={thinking() === variant}
                             onClick={() => selection.variant.set(variant)}
                           >
-                            {variant}
+                            {levelLabel(variant)}
                           </Button>
                         )}
                       </For>
@@ -390,41 +422,39 @@ function ModelDrawer(props: {
                   </Show>
                 </div>
               </Show>
-              <Show when={!picker.all().length}>
-                <div data-slot="model-selector-actions" class="flex flex-col gap-2">
+              <div data-slot="model-selector-actions" class="flex flex-col gap-2">
+                <Button
+                  variant="ghost"
+                  class="w-full !h-10 !justify-start"
+                  icon="sliders"
+                  onClick={() => dispatch({ type: "action.selected", action: "manage" })}
+                >
+                  {language.t("dialog.model.manage")}
+                </Button>
+                <Show when={props.onConnect}>
                   <Button
                     variant="ghost"
                     class="w-full !h-10 !justify-start"
-                    icon="sliders"
-                    onClick={() => dispatch({ type: "action.selected", action: "manage" })}
+                    icon="plus"
+                    onClick={() => dispatch({ type: "action.selected", action: "connect" })}
                   >
-                    {language.t("dialog.model.manage")}
+                    {language.t("settings.providerModels.add")}
                   </Button>
-                  <Show when={props.onConnect}>
-                    <Button
-                      variant="ghost"
-                      class="w-full !h-10 !justify-start"
-                      icon="plus"
-                      onClick={() => dispatch({ type: "action.selected", action: "connect" })}
+                </Show>
+                <Show when={props.chatgptPlan}>
+                  <div class="flex min-h-10 items-center gap-2 border-t border-v2-border-border-muted px-3 py-2 text-[13px] leading-5 text-v2-text-text-base">
+                    <ProviderModelIcon provider={{ id: "openai", name: "OpenAI" }} class="shrink-0" />
+                    <span class="min-w-0 flex-1 truncate">{language.t("dialog.model.chatgptPlan")}</span>
+                    <ExternalLink
+                      href="https://chatgpt.com/settings/usage"
+                      class="flex shrink-0 items-center gap-1 rounded-sm text-v2-text-text-muted no-underline hover:text-v2-text-text-base focus-visible:outline focus-visible:outline-2"
                     >
-                      {language.t("command.provider.connect")}
-                    </Button>
-                  </Show>
-                  <Show when={props.chatgptPlan}>
-                    <div class="flex min-h-10 items-center gap-2 border-t border-v2-border-border-muted px-3 py-2 text-[13px] leading-5 text-v2-text-text-base">
-                      <ProviderModelIcon provider={{ id: "openai", name: "OpenAI" }} class="shrink-0" />
-                      <span class="min-w-0 flex-1 truncate">{language.t("dialog.model.chatgptPlan")}</span>
-                      <ExternalLink
-                        href="https://chatgpt.com/settings/usage"
-                        class="flex shrink-0 items-center gap-1 rounded-sm text-v2-text-text-muted no-underline hover:text-v2-text-text-base focus-visible:outline focus-visible:outline-2"
-                      >
-                        {language.t("dialog.model.chatgptManageUsage")}
-                        <Icon name="arrow-up-right" size="small" />
-                      </ExternalLink>
-                    </div>
-                  </Show>
-                </div>
-              </Show>
+                      {language.t("dialog.model.chatgptManageUsage")}
+                      <Icon name="arrow-up-right" size="small" />
+                    </ExternalLink>
+                  </div>
+                </Show>
+              </div>
             </div>
           </MobilePanelDrawer>
         </Suspense>
@@ -440,6 +470,9 @@ function createModelSelectorController(input: {
   onSelect: () => void
 }) {
   const model = input.model ?? useLocal().model
+  const names = useProviderNames()
+  const location = useWorkspaceLocation()
+  const integrations = useIntegrations(() => location().directory)
   const visible = (item: ModelItem) => model.visible({ modelID: item.id, providerID: item.provider.id })
   const inProvider = (item: ModelItem) => !input.provider() || item.provider.id === input.provider()
   const current = () => model.standard?.() ?? model.current()
@@ -460,7 +493,21 @@ function createModelSelectorController(input: {
 
       if (!query) return sorted()
 
-      return sorted().filter((item) => matchesModelSearch(query, [item.name, item.id, item.provider.name]))
+      return sorted().filter((item) => {
+        const integration = integrations
+          .list()
+          .find((entry) => entry.id === (item.provider.integrationID ?? item.provider.id))
+
+        const connection = providerConnectionName(integration, names.label(item.provider.id, item.provider.name))
+
+        return matchesModelSearch(query, [
+          item.name,
+          item.id,
+          item.provider.name,
+          names.label(item.provider.id, item.provider.name),
+          ...(connection ? [connection] : []),
+        ])
+      })
     },
     groups: (models: ModelItem[]) =>
       [...Map.groupBy(models, (item) => item.provider.id)]
@@ -493,6 +540,9 @@ function createModelSelectorController(input: {
 }
 
 function createProviderLabels(all: () => ModelItem[]) {
+  const names = useProviderNames()
+  const location = useWorkspaceLocation()
+  const integrations = useIntegrations(() => location().directory)
   const managed = createMemo(() => consoleModelGroup(all()))
   const managedIDs = createMemo(() => new Set(managed()?.providers.map((provider) => provider.id)))
   const canonical = (provider: ModelItem["provider"]) => provider.canonical ?? provider.id.replace(/^console-/, "")
@@ -512,7 +562,9 @@ function createProviderLabels(all: () => ModelItem[]) {
     name: (provider: ModelItem["provider"]) => {
       const group = managed()
 
-      return group && managedIDs().has(provider.id) ? consoleProviderName(group, provider.name) : provider.name
+      const name = names.label(provider.id, provider.name)
+
+      return group && managedIDs().has(provider.id) ? consoleProviderName(group, name) : name
     },
     // The workspace badge only disambiguates a managed provider that is also connected directly.
     workspace: (provider: ModelItem["provider"]) => {
@@ -522,6 +574,12 @@ function createProviderLabels(all: () => ModelItem[]) {
 
       return group.workspace
     },
+    // One service can hold several subscriptions. The connection is named only when it tells them apart.
+    connection: (provider: { id: string; name: string; integrationID?: string }) =>
+      providerConnectionName(
+        integrations.list().find((item) => item.id === (provider.integrationID ?? provider.id)),
+        names.label(provider.id, provider.name),
+      ),
   }
 }
 
@@ -541,7 +599,7 @@ type ModelRow = {
 type ProviderRow = {
   type: "provider"
   id: string
-  provider: ComponentProps<typeof ProviderModelIcon>["provider"]
+  provider: ComponentProps<typeof ProviderModelIcon>["provider"] & { integrationID?: string }
   name: string
   workspace?: string
   count: number
@@ -589,6 +647,7 @@ function ChatgptPlanFooter() {
 export function DialogSelectModel(props: { provider?: string; model?: ModelState }) {
   const dialog = useDialog()
   const language = useLanguage()
+  const names = useProviderNames()
 
   const controller = createModelSelectorController({
     model: props.model,
@@ -613,28 +672,32 @@ export function DialogSelectModel(props: { provider?: string; model?: ModelState
 
     const direct = groups()
       .filter((group) => !workspaceIDs.has(group.category))
-      .map((group): ProviderRow => ({
-        type: "provider",
-        id: group.category,
-        provider: group.items[0].provider,
-        name: labels.name(group.items[0].provider),
-        count: group.items.length,
-        providerIDs: [group.category],
-      }))
+      .map(
+        (group): ProviderRow => ({
+          type: "provider",
+          id: group.category,
+          provider: group.items[0].provider,
+          name: labels.name(group.items[0].provider),
+          count: group.items.length,
+          providerIDs: [group.category],
+        }),
+      )
 
     if (managed && workspaceGroups.length > 0) {
       direct.push({
         type: "provider",
         id: CONSOLE_GROUP_KEY,
         provider: managed.root,
-        name: language.t("provider.connect.opencode.name"),
+        name: names.label(managed.root.id, language.t("provider.connect.opencode.name")),
         workspace: managed.workspace,
         count: workspaceGroups.reduce((count, group) => count + group.items.length, 0),
         providerIDs: [...workspaceIDs],
       })
     }
 
-    return direct.sort((a, b) => providerRank(a.provider.id) - providerRank(b.provider.id) || a.name.localeCompare(b.name))
+    return direct.sort(
+      (a, b) => providerRank(a.provider.id) - providerRank(b.provider.id) || a.name.localeCompare(b.name),
+    )
   })
 
   const modelGroups = createMemo(() => {
@@ -689,6 +752,7 @@ function ModelPickerDialog(props: {
   const location = useWorkspaceLocation()
   const integrations = useIntegrations(() => location().directory)
   const accountActions = useProviderAccountActions(() => location().directory)
+  const names = useProviderNames()
 
   const controller = props.controller
   const labels = props.labels
@@ -739,10 +803,7 @@ function ModelPickerDialog(props: {
         const list = flat ? undefined : section.list
         const workspace = flat ? undefined : section.workspace
 
-        return row?.item === item &&
-          row.section === sectionKey &&
-          row.list === list &&
-          row.workspace === workspace
+        return row?.item === item && row.section === sectionKey && row.list === list && row.workspace === workspace
           ? row
           : { type: "model", id: modelKey(item), item, section: sectionKey, list, workspace }
       }),
@@ -779,7 +840,9 @@ function ModelPickerDialog(props: {
     dispatch({ type: "dismissed" })
     controller.select(
       item,
-      variant === undefined ? (controller.variant(item) ?? defaultThinkingVariant(Object.keys(item.variants ?? {}))) : variant,
+      variant === undefined
+        ? (controller.variant(item) ?? defaultThinkingVariant(Object.keys(item.variants ?? {})))
+        : variant,
     )
   }
 
@@ -806,6 +869,12 @@ function ModelPickerDialog(props: {
     if (next) controller.setVariant(item, next)
   }
 
+  const levelLabel = (value: string) => {
+    const key = thinkingLevelLabelKey(value)
+
+    return key ? language.t(key) : value
+  }
+
   const variantLabel = (item: ModelItem) => {
     const variant = controller.variant(item)
 
@@ -813,7 +882,9 @@ function ModelPickerDialog(props: {
 
     if (variant === "thinking") return language.t("model.thinking.on")
 
-    return variant ?? defaultThinkingVariant(Object.keys(item.variants ?? {}))
+    const value = variant ?? defaultThinkingVariant(Object.keys(item.variants ?? {}))
+
+    return value ? levelLabel(value) : undefined
   }
 
   const navigate = (event: { type: "provider.opened"; providerID: string } | { type: "list.back" }) => {
@@ -831,9 +902,30 @@ function ModelPickerDialog(props: {
   }
 
   const connect = async () => {
-    const { DialogConnectProvider } = await import("@/providers/connect/dialog")
-    // The model chosen after connecting applies to this composer.
-    void dialog.show(() => <DialogConnectProvider directory={location().directory} selection={props.model} />)
+    const [add, provider] = await Promise.all([
+      import("@/settings/providers/add-provider"),
+      import("@/providers/connect/dialog"),
+    ])
+
+    // The same add flow as Settings: presets, or the complete custom form. Finishing or cancelling it lands back here.
+    void dialog.push(() => (
+      <add.DialogAddProvider
+        directory={location().directory}
+        onPreset={(providerID) => {
+          const controller = provider.useProviderConnectController()
+          controller.select(providerID)
+          void dialog.push(() => (
+            <provider.DialogConnectProvider
+              directory={location().directory}
+              controller={controller}
+              standalone
+              selection={props.model}
+              returnToPicker
+            />
+          ))
+        }}
+      />
+    ))
   }
 
   // Add account signs in to another OpenCode account; Manage accounts opens OpenCode's accounts.
@@ -841,7 +933,7 @@ function ModelPickerDialog(props: {
     const { DialogConnectProvider, useProviderConnectController } = await import("@/providers/connect/dialog")
     const controller = useProviderConnectController()
     controller.select(CONSOLE_INTEGRATION)
-    void dialog.show(() => (
+    void dialog.push(() => (
       <DialogConnectProvider
         directory={location().directory}
         controller={controller}
@@ -1120,7 +1212,7 @@ function ModelPickerDialog(props: {
   const headerTrigger = (target: EventTarget | null): target is HTMLElement =>
     target instanceof HTMLElement &&
     target.matches(
-      '[data-slot="model-dialog-account"], [data-slot="go-meter-trigger"], button[data-slot="model-dialog-header-line"], [data-slot="model-dialog-section-toggle"], [data-slot="model-dialog-back"]',
+      '[data-slot="model-dialog-account"], [data-slot="go-meter-trigger"], button[data-slot="model-dialog-header-line"], [data-slot="model-dialog-section-toggle"], [data-slot="model-dialog-back"], [data-slot="model-dialog-connect"]',
     )
 
   const inDialog = (target: EventTarget | null) =>
@@ -1240,7 +1332,10 @@ function ModelPickerDialog(props: {
     dispatch({
       type: "menu.entered",
       id: active.id,
-      index: Math.max(0, options.findIndex((option) => option.type === "level" && option.value === effectiveVariant(active.item))),
+      index: Math.max(
+        0,
+        options.findIndex((option) => option.type === "level" && option.value === effectiveVariant(active.item)),
+      ),
     })
   }
 
@@ -1252,11 +1347,12 @@ function ModelPickerDialog(props: {
         <ProviderModelIcon provider={row.provider.provider} class="shrink-0" />
         <span data-slot="model-dialog-name">
           <bdi class="min-w-0 truncate">{row.provider.name}</bdi>
-          <Show when={row.provider.workspace}>
-            {(workspace) => <Badge class="shrink-0">{workspace()}</Badge>}
+          <Show when={labels.connection(row.provider.provider)}>
+            {(connection) => <span class="min-w-0 shrink-[999] truncate text-v2-text-text-faint">{connection()}</span>}
           </Show>
+          <Show when={row.provider.workspace}>{(workspace) => <Badge class="shrink-0">{workspace()}</Badge>}</Show>
         </span>
-        <span class="shrink-0 text-v2-text-text-muted tabular-nums">
+        <span data-slot="model-dialog-provider-count" class="shrink-0 text-v2-text-text-muted tabular-nums">
           {language.plural("dialog.model.provider.count", row.provider.count)}
         </span>
         <span data-slot="model-dialog-check">
@@ -1319,7 +1415,11 @@ function ModelPickerDialog(props: {
             <SearchHighlight text={item().name} />
           </span>
           <Show when={searching()}>
-            <bdi class="min-w-0 shrink-[999] truncate text-v2-text-text-faint">{labels.name(item().provider)}</bdi>
+            <bdi class="min-w-0 shrink-[999] truncate text-v2-text-text-faint">
+              {labels.connection(item().provider)
+                ? `${labels.name(item().provider)} · ${labels.connection(item().provider)}`
+                : labels.name(item().provider)}
+            </bdi>
             <Show when={labels.workspace(item().provider)}>
               {(workspace) => <Badge class="shrink-0">{workspace()}</Badge>}
             </Show>
@@ -1344,9 +1444,7 @@ function ModelPickerDialog(props: {
         </Show>
         <Show when={active() && menuOptions(item()).length > 0}>
           <span data-slot="model-dialog-variant">
-            <span class="truncate capitalize">
-              {variantLabel(item())}
-            </span>
+            <span class="truncate capitalize">{variantLabel(item())}</span>
             <Icon name="chevron-right" />
           </span>
         </Show>
@@ -1355,8 +1453,8 @@ function ModelPickerDialog(props: {
   }
 
   return (
-    <Dialog class="command-palette model-dialog" size="large" fit>
-      <div class="sr-only">
+    <Dialog class="command-palette model-dialog" size="picker" fit>
+      <div data-slot="model-dialog-head">
         <DialogTitle>{language.t("dialog.model.select.title")}</DialogTitle>
       </div>
       <DialogBody class="command-palette-body">
@@ -1407,19 +1505,6 @@ function ModelPickerDialog(props: {
                         <Tooltip
                           placement="top"
                           gutter={4}
-                          value={language.t("command.provider.connect")}
-                          ignoreSafeArea={false}
-                        >
-                          <IconButton
-                            variant="ghost-muted"
-                            icon={<Icon name="plus" />}
-                            aria-label={language.t("command.provider.connect")}
-                            onClick={connect}
-                          />
-                        </Tooltip>
-                        <Tooltip
-                          placement="top"
-                          gutter={4}
                           value={language.t("dialog.model.manage")}
                           ignoreSafeArea={false}
                         >
@@ -1452,91 +1537,148 @@ function ModelPickerDialog(props: {
                     />
                   </Button>
                 </Show>
+                <Show when={view().type === "models" || view().type === "search"}>
+                  <For
+                    each={props.providers().filter((provider) => {
+                      const current = view()
+
+                      if (current.type === "models") {
+                        if (provider.id === CONSOLE_GROUP_KEY && accounts().length > 1) return false
+
+                        return current.providerID === provider.id
+                      }
+
+                      return (
+                        current.type === "search" &&
+                        rows().some((row) => provider.providerIDs.includes(row.item.provider.id))
+                      )
+                    })}
+                  >
+                    {(provider) => {
+                      const integrationID = () =>
+                        provider.id === CONSOLE_GROUP_KEY
+                          ? CONSOLE_INTEGRATION
+                          : (provider.provider.integrationID ?? provider.provider.id)
+
+                      const connections = () =>
+                        providerAccounts(integrations.list().find((item) => item.id === integrationID()))
+
+                      return (
+                        <Show when={connections().length > 1}>
+                          <div class="flex items-center gap-2 px-3 py-1 text-v2-text-text-muted">
+                            <span>{provider.name}</span>
+                            <ProviderAccountMenu
+                              provider={provider.name}
+                              accounts={connections()}
+                              onActivate={(account) =>
+                                void accountActions.activate({
+                                  integrationID: integrationID(),
+                                  provider: provider.name,
+                                  account,
+                                })
+                              }
+                            />
+                          </div>
+                        </Show>
+                      )
+                    }}
+                  </For>
+                </Show>
               </>
             )}
             items={view().type === "providers" ? props.providers() : rows()}
             key={(row) => `${row.type}:${row.id}`}
             section={(row) => (row.type === "model" ? row.section : "")}
             collapsed={(section) => !expanded(section)}
-            header={(row) => row.type === "model" && row.section ? (
-              <span data-slot="model-dialog-header-label" class="flex min-w-0 flex-1 flex-col">
-                <Show when={row.workspace === "lead" && labels.group()}>
-                  {(group) => (
-                    <span class="flex min-w-0 items-center gap-1.5">
-                      <span class="min-w-0 flex-1">
-                        <WorkspaceHeader
-                          workspace={group().workspace}
-                          accounts={accounts()}
-                          go={go()}
-                          usage={goUsage()}
-                          onActivate={(account) =>
-                            void accountActions.activate({
-                              integrationID: CONSOLE_INTEGRATION,
-                              provider: language.t("provider.connect.opencode.name"),
-                              account,
-                            })
-                          }
-                          onAdd={() => void connectOpenCode(false)}
-                          onManage={() => void connectOpenCode(true)}
-                          onViewUsage={() => void dialog.show(() => <DialogUsage location={location().ref} />)}
-                        />
+            header={(row) =>
+              row.type === "model" && row.section ? (
+                <span data-slot="model-dialog-header-label" class="flex min-w-0 flex-1 flex-col">
+                  <Show when={row.workspace === "lead" && labels.group()}>
+                    {(group) => (
+                      <span class="flex min-w-0 items-center gap-1.5">
+                        <span class="min-w-0 flex-1">
+                          <WorkspaceHeader
+                            workspace={group().workspace}
+                            accounts={accounts()}
+                            go={go()}
+                            usage={goUsage()}
+                            onActivate={(account) =>
+                              void accountActions.activate({
+                                integrationID: CONSOLE_INTEGRATION,
+                                provider: names.label("opencode", language.t("provider.connect.opencode.name")),
+                                account,
+                              })
+                            }
+                            onAdd={() => void connectOpenCode(false)}
+                            onManage={() => void connectOpenCode(true)}
+                            onViewUsage={() => void dialog.show(() => <DialogUsage location={location().ref} />)}
+                          />
+                        </span>
+                        <button
+                          type="button"
+                          data-slot="model-dialog-section-toggle"
+                          class="flex min-h-[18px] shrink-0 items-center rounded-sm"
+                          aria-expanded={expanded(row.section)}
+                          aria-label={language.t("dialog.model.section.toggle")}
+                          onClick={() => setCollapsed(row.section, (value) => !value)}
+                        >
+                          <Icon
+                            name="chevron-down"
+                            size="small"
+                            class="shrink-0"
+                            classList={{
+                              "-rotate-90": !expanded(row.section),
+                              "rtl:rotate-90": !expanded(row.section),
+                            }}
+                          />
+                        </button>
                       </span>
-                      <button
-                        type="button"
-                        data-slot="model-dialog-section-toggle"
-                        class="flex min-h-[18px] shrink-0 items-center rounded-sm"
-                        aria-expanded={expanded(row.section)}
-                        aria-label={language.t("dialog.model.section.toggle")}
-                        onClick={() => setCollapsed(row.section, (value) => !value)}
-                      >
-                        <Icon
-                          name="chevron-down"
-                          size="small"
-                          class="shrink-0"
-                          classList={{ "-rotate-90": !expanded(row.section), "rtl:rotate-90": !expanded(row.section) }}
-                        />
-                      </button>
-                    </span>
-                  )}
-                </Show>
-                {/* OpenCode's own models sit right under the group's header, which also heads Go's when they lead. */}
-                <Show
-                  when={
-                    !(
-                      row.workspace === "lead" &&
-                      (row.item.provider.id === "opencode" || row.item.provider.id === "opencode-go")
-                    )
-                  }
-                >
-                  <button
-                    type="button"
-                    data-slot="model-dialog-header-line"
-                    data-sub={row.workspace === "lead" ? "" : undefined}
-                    class="flex w-full min-w-0 items-center gap-1.5 rounded-sm text-start focus-visible:-outline-offset-2"
-                    aria-expanded={expanded(row.section)}
-                    aria-label={language.t("dialog.model.section.toggle")}
-                    onClick={() => setCollapsed(row.section, (value) => !value)}
+                    )}
+                  </Show>
+                  {/* OpenCode's own models sit right under the group's header, which also heads Go's when they lead. */}
+                  <Show
+                    when={
+                      !(
+                        row.workspace === "lead" &&
+                        (row.item.provider.id === "opencode" || row.item.provider.id === "opencode-go")
+                      )
+                    }
                   >
-                    <span class="min-w-0 truncate">
-                      {row.list
-                        ? language.t("dialog.model.group.free")
-                        : row.workspace && row.item.provider.id === "opencode-go"
-                          ? language.t("dialog.model.group.go")
-                          : labels.name(row.item.provider)}
-                    </span>
-                    <Show when={!row.list && labels.workspace(row.item.provider)}>
-                      {(workspace) => <Badge class="shrink-0">{workspace()}</Badge>}
-                    </Show>
-                    <Icon
-                      name="chevron-down"
-                      size="small"
-                      class="ms-auto shrink-0"
-                      classList={{ "-rotate-90": !expanded(row.section), "rtl:rotate-90": !expanded(row.section) }}
-                    />
-                  </button>
-                </Show>
-              </span>
-            ) : undefined}
+                    <button
+                      type="button"
+                      data-slot="model-dialog-header-line"
+                      data-sub={row.workspace === "lead" ? "" : undefined}
+                      class="flex w-full min-w-0 items-center gap-1.5 rounded-sm text-start focus-visible:-outline-offset-2"
+                      aria-expanded={expanded(row.section)}
+                      aria-label={language.t("dialog.model.section.toggle")}
+                      onClick={() => setCollapsed(row.section, (value) => !value)}
+                    >
+                      <span class="min-w-0 truncate">
+                        {row.list
+                          ? language.t("dialog.model.group.free")
+                          : row.workspace && row.item.provider.id === "opencode-go"
+                            ? language.t("dialog.model.group.go")
+                            : labels.name(row.item.provider)}
+                      </span>
+                      <Show when={!row.list && row.workspace !== "lead" && labels.connection(row.item.provider)}>
+                        {(connection) => (
+                          <span class="min-w-0 shrink-[999] truncate text-v2-text-text-faint">{connection()}</span>
+                        )}
+                      </Show>
+                      <Show when={!row.list && labels.workspace(row.item.provider)}>
+                        {(workspace) => <Badge class="shrink-0">{workspace()}</Badge>}
+                      </Show>
+                      <Icon
+                        name="chevron-down"
+                        size="small"
+                        class="ms-auto shrink-0"
+                        classList={{ "-rotate-90": !expanded(row.section), "rtl:rotate-90": !expanded(row.section) }}
+                      />
+                    </button>
+                  </Show>
+                </span>
+              ) : undefined
+            }
             empty={language.t("dialog.model.empty")}
             onSelect={(row) => {
               if (row.type === "provider") return navigate({ type: "provider.opened", providerID: row.id })
@@ -1559,16 +1701,28 @@ function ModelPickerDialog(props: {
 
               return (
                 <Switch>
-                  <Match when={provider()}>
-                    {(option) => <ProviderOption provider={option()} attrs={attrs} />}
-                  </Match>
-                  <Match when={model()}>
-                    {(option) => <ModelOption model={option()} attrs={attrs} />}
-                  </Match>
+                  <Match when={provider()}>{(option) => <ProviderOption provider={option()} attrs={attrs} />}</Match>
+                  <Match when={model()}>{(option) => <ModelOption model={option()} attrs={attrs} />}</Match>
                 </Switch>
               )
             }}
           </SearchList>
+          <div data-slot="model-dialog-connect-wrap" class="shrink-0 p-1.5">
+            <Button
+              variant="ghost-muted"
+              data-slot="model-dialog-connect"
+              class="w-full !justify-start"
+              icon="plus"
+              onClick={connect}
+            >
+              {language.t("settings.providerModels.add")}
+            </Button>
+          </div>
+          <div data-slot="model-dialog-keys">
+            <span>{language.t("dialog.model.keys.navigate")}</span>
+            <span>{language.t("dialog.model.keys.select")}</span>
+            <span>{language.t("dialog.model.keys.close")}</span>
+          </div>
         </div>
         <Show when={chatgptPlan()}>
           <ChatgptPlanFooter />
@@ -1622,19 +1776,39 @@ function ModelPickerDialog(props: {
                     <div
                       data-component="menu-v2-item"
                       role={value.type === "switch" ? "menuitemcheckbox" : "menuitemradio"}
-                      aria-checked={value.type === "switch" ? controller.variant(item()) !== "none" : effectiveVariant(item()) === value.value}
-                      data-checked={(value.type === "switch" ? controller.variant(item()) !== "none" : effectiveVariant(item()) === value.value) ? "" : undefined}
+                      aria-checked={
+                        value.type === "switch"
+                          ? controller.variant(item()) !== "none"
+                          : effectiveVariant(item()) === value.value
+                      }
+                      data-checked={
+                        (
+                          value.type === "switch"
+                            ? controller.variant(item()) !== "none"
+                            : effectiveVariant(item()) === value.value
+                        )
+                          ? ""
+                          : undefined
+                      }
                       data-highlighted={menu() === index() ? "" : undefined}
                       onMouseEnter={() => dispatch({ type: "menu.highlighted", index: index(), input: "pointer" })}
                       onMouseLeave={() => dispatch({ type: "menu.highlighted", index: undefined, input: "pointer" })}
                       onClick={() => activateMenu(item(), index())}
                     >
                       <span data-slot="menu-v2-item-content" class="capitalize">
-                        {value.type === "switch" ? language.t("model.thinking.label") : value.value}
+                        {value.type === "switch" ? language.t("model.thinking.label") : levelLabel(value.value)}
                       </span>
                       <span
                         data-slot="menu-v2-item-indicator"
-                        data-checked={(value.type === "switch" ? controller.variant(item()) !== "none" : effectiveVariant(item()) === value.value) ? "" : undefined}
+                        data-checked={
+                          (
+                            value.type === "switch"
+                              ? controller.variant(item()) !== "none"
+                              : effectiveVariant(item()) === value.value
+                          )
+                            ? ""
+                            : undefined
+                        }
                       >
                         <Icon name="check" />
                       </span>

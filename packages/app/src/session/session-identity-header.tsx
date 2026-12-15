@@ -572,7 +572,12 @@ export function useOpenSessionRoute() {
   }
 }
 
-export function SessionIdentityHeader(props: { sessionID: string; session?: SessionInfo }) {
+export function SessionIdentityHeader(props: {
+  sessionID: string
+  session?: SessionInfo
+  /** Renders the identity into a standalone titlebar instead of the timeline's sticky header. */
+  inline?: boolean
+}) {
   const server = useServer()
   const tabs = useTabs()
   const language = useLanguage()
@@ -646,47 +651,51 @@ export function SessionIdentityHeader(props: { sessionID: string; session?: Sess
     )
   })
 
-  return (
-    <Show when={title() || parentTitle()}>
-      <SessionTitleHeader>
-        <SessionHeaderLayout
-          title={title()}
-          location={
-            <>
-              <SessionLocation
-                project={project()}
-                directory={directory()}
-                compact={!!parentID()}
-                trailing={!!(title() || parentID())}
+  const layout = () => (
+    <SessionHeaderLayout
+      title={title()}
+      location={
+        <>
+          <SessionLocation
+            project={project()}
+            directory={directory()}
+            compact={!!parentID()}
+            trailing={!!(title() || parentID())}
+          />
+          <Show when={parentID()}>
+            {(id) => (
+              <SessionAncestorTrail
+                sessionID={props.sessionID}
+                parentID={id()}
+                parentTitle={parentTitle()}
+                trailing={!!title()}
               />
-              <Show when={parentID()}>
-                {(id) => (
-                  <SessionAncestorTrail
-                    sessionID={props.sessionID}
-                    parentID={id()}
-                    parentTitle={parentTitle()}
-                    trailing={!!title()}
-                  />
-                )}
-              </Show>
-            </>
-          }
-        >
-          <SessionWorkingIndicator sessionID={props.sessionID} />
-          <Show when={title()}>
-            {(value) => (
-              <h1
-                data-slot={parentID() ? "session-title-child" : undefined}
-                dir="auto"
-                class="w-fit truncate rounded-[6px] px-1 py-1.5 text-[13px] font-[530] leading-4 tracking-[-0.04px] text-v2-text-text-base"
-                classList={{ "max-w-[45%] shrink-0": !!parentID() }}
-              >
-                {value()}
-              </h1>
             )}
           </Show>
-        </SessionHeaderLayout>
-      </SessionTitleHeader>
+        </>
+      }
+    >
+      <SessionWorkingIndicator sessionID={props.sessionID} />
+      <Show when={title()}>
+        {(value) => (
+          <h1
+            data-slot={parentID() ? "session-title-child" : undefined}
+            dir="auto"
+            class="w-fit truncate rounded-[6px] px-1 py-1.5 text-[13px] font-[530] leading-4 tracking-[-0.04px] text-v2-text-text-base"
+            classList={{ "max-w-[45%] shrink-0": !!parentID() }}
+          >
+            {value()}
+          </h1>
+        )}
+      </Show>
+    </SessionHeaderLayout>
+  )
+
+  return (
+    <Show when={title() || parentTitle()}>
+      <Show when={!props.inline} fallback={layout()}>
+        <SessionTitleHeader>{layout()}</SessionTitleHeader>
+      </Show>
     </Show>
   )
 }

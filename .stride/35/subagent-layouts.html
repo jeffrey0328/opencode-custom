@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>黑豆 · 子代理排版对照</title>
+  <style>
+    :root {
+      color: #202123;
+      background: #e9eaec;
+      font: 14px/1.5 Inter, "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+      --muted: #62646b;
+      --line: #e6e6e8;
+      --row: #f5f5f6;
+      --hover: #eff0f2;
+      --v2-border-border-focus: #627693;
+    }
+    * { box-sizing: border-box; }
+    body, h1, h2, p { margin: 0; }
+    button { border: 0; cursor: pointer; color: inherit; background: none; font: inherit; }
+    button:focus-visible { outline: 2px solid var(--v2-border-border-focus); outline-offset: 2px; }
+    svg { display: block; width: 16px; height: 16px; }
+    main { max-width: 990px; margin: auto; padding: 20px clamp(12px, 3vw, 34px); }
+    .top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px 24px; margin-block-end: 16px; }
+    .eyebrow { color: var(--muted); font-size: 12px; }
+    h1 { font-size: 24px; line-height: 1.25; font-weight: 650; margin-block: 2px; }
+    .switch { display: flex; padding: 3px; gap: 2px; border: 1px solid #d5d6d9; border-radius: 12px; }
+    .switch button { min-height: 36px; padding-inline: 12px; border-radius: 8px; font-size: 13px; }
+    .switch [aria-pressed="true"] { background: white; font-weight: 600; }
+    .switch [aria-pressed="false"] { color: var(--muted); }
+    .comparison { padding: 0 clamp(10px, 2.1vw, 22px); border: 1px solid var(--line); border-radius: 14px; background: white; }
+    .example { display: grid; grid-template-columns: 148px minmax(0, 1fr); gap: 16px; padding-block: 14px; }
+    .example + .example { border-block-start: 1px solid var(--line); }
+    .caption { padding-block-start: 3px; }
+    h2 { font-size: 15px; font-weight: 650; }
+    .caption p { color: var(--muted); margin-block-start: 3px; font-size: 12px; }
+    .caption button { margin-block-start: 5px; min-height: 30px; padding-inline: 6px; border: 1px solid var(--line); border-radius: 6px; font-size: 12px; color: var(--muted); }
+    .sample { container-type: inline-size; }
+    .list { display: grid; gap: 4px; }
+    .entry { display: flex; min-width: 0; border-radius: 12px; background: var(--row); }
+    .entry:hover { background: var(--hover); }
+    .row {
+      display: grid;
+      grid-template-columns: 17px 26px minmax(0, 126px) minmax(0, 204px) 38px minmax(13px, 1fr);
+      column-gap: 8px;
+      align-items: center;
+      flex: 1;
+      min-width: 0;
+      min-height: 42px;
+      border-radius: inherit;
+      padding: 5px 12px;
+      text-align: start;
+      line-height: 20px;
+      font-size: 13px;
+    }
+    .row:focus-visible { outline-offset: -2px; }
+    .mark, .arrow { color: #54565d; }
+    .mark.failed { color: #af3c32; }
+    .kind { font-weight: 600; }
+    .task, .model, .provider { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .identity {
+      display: grid;
+      grid-template-columns: minmax(0, 116px) minmax(0, 60px);
+      align-items: baseline;
+      column-gap: 8px;
+      min-width: 0;
+      padding-inline: 8px;
+      font-size: 12px;
+      line-height: 18px;
+      color: #51535b;
+    }
+    .provider, time { color: var(--muted); }
+    time { grid-column: 5; white-space: nowrap; font-size: 12px; }
+    .arrow { grid-column: 6; justify-self: end; }
+    .compact .list:not(.activity .list) .entry { inline-size: max-content; max-inline-size: 100%; }
+    .stacked .row { min-height: 56px; }
+    .stacked .identity { grid-template-columns: minmax(0, 1fr); row-gap: 1px; }
+    .grouped .row { min-height: 44px; }
+    .grouped .identity { background: #e9eaed; border-radius: 6px; padding-block: 2px; }
+    .activity .entry { background: white; }
+    .activity .entry:hover { background: var(--row); }
+    .activity .row { grid-template-columns: 17px 26px minmax(0, 126px) minmax(0, 204px); }
+    .panel { border: 1px solid var(--line); border-radius: 14px; padding: 4px; }
+    .panel-label { padding: 4px 8px; color: var(--muted); font-size: 12px; }
+    .stop { flex: none; align-self: center; margin-inline: 0 4px; padding-inline: 10px; min-height: 32px; border-radius: 9px; font-size: 12px; color: var(--muted); }
+    .compact .stop { text-align: start; }
+    .stop:hover { background: #e9eaed; color: #202123; }
+    .stop:disabled { cursor: default; background: none; }
+    dialog { width: min(440px, calc(100% - 24px)); color: inherit; border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+    dialog::backdrop { background: #20212355; }
+    dialog .meta { margin-block: 5px 14px; color: var(--muted); font-size: 13px; }
+    dialog .dismiss { min-height: 38px; margin-block-start: 16px; padding-inline: 12px; border-radius: 8px; background: var(--row); }
+    @media (max-width: 720px) {
+      .example { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+    }
+    @container (max-width: 485px) {
+      .row { column-gap: 6px; padding-inline: 8px; }
+      .identity { padding-inline: 4px; column-gap: 5px; grid-template-columns: minmax(0, 1fr) minmax(0, 58px); }
+    }
+    @container (max-width: 360px) {
+      .row { grid-template-columns: 16px 24px minmax(0, 1fr) 36px 13px; row-gap: 2px; padding-block: 6px; }
+      .activity .row { grid-template-columns: 16px 24px minmax(0, 1fr); }
+      .identity { grid-column: 3 / -1; grid-row: 2; max-width: 204px; }
+      time { grid-column: 4; grid-row: 1; }
+      .arrow { grid-column: 5; grid-row: 1; }
+    }
+    .compact .row { display: flex; gap: 8px; }
+    .compact :is(.mark, .kind, .arrow, time) { flex: none; }
+    .compact .identity { display: flex; gap: 8px; flex: 0 1 auto; max-width: none; padding-inline: 0; }
+    .compact :is(.kind, .identity, time) { text-align: center; }
+    .compact .task { flex: 0 2 auto; text-align: start; }
+  </style>
+</head>
+<body>
+  <main>
+    <header class="top">
+      <div>
+        <p class="eyebrow">黑豆电脑端 · 第四稿</p>
+        <h1>子代理排版对照</h1>
+      </div>
+      <div class="switch" role="group" aria-label="预览位置">
+        <button type="button" data-view="thread" aria-pressed="true">主对话</button>
+        <button type="button" data-view="activity" aria-pressed="false">后台活动</button>
+      </div>
+    </header>
+    <div class="comparison">
+      <section class="example compact model-first" aria-labelledby="compact-title">
+        <div class="caption">
+          <h2 id="compact-title">一、紧凑分栏</h2>
+          <p>提供商、模型、标题依次排列，字段间距一致。</p>
+          <button type="button" id="order">对照：标题在前</button>
+        </div>
+        <div class="sample"></div>
+      </section>
+      <section class="example stacked" aria-labelledby="stacked-title">
+        <div class="caption"><h2 id="stacked-title">二、上下组合</h2><p>提供商放在模型正下方。</p></div>
+        <div class="sample"></div>
+      </section>
+      <section class="example grouped" aria-labelledby="grouped-title">
+        <div class="caption"><h2 id="grouped-title">三、浅灰底分组</h2><p>模型和提供商共用一块底色。</p></div>
+        <div class="sample"></div>
+      </section>
+    </div>
+  </main>
+  <dialog aria-labelledby="detail-title">
+    <h2 id="detail-title"></h2>
+    <p class="meta"></p>
+    <p class="detail-task"></p>
+    <form method="dialog"><button class="dismiss">返回对照</button></form>
+  </dialog>
+  <script>
+    const tasks = [
+      { kind: '探索', title: '梳理分栏拖动规则', model: 'Claude Sonnet 4.6', provider: 'Anthropic', state: 'running', task: '找出左右分栏的宽度保存、收起和窄窗恢复逻辑。' },
+      { kind: '审查', title: '检查窄窗口下的恢复', model: 'Claude Opus 4.6', provider: 'Anthropic', state: 'running', task: '检查窗口缩到最窄再放大后，两侧栏是否回到原位。' },
+      { kind: '测试', title: '运行分栏相关用例', model: 'GPT-5.4', provider: 'OpenAI', state: 'finished', seconds: 42, task: '运行分栏、独立标签和网页批注相关的自动化用例。' },
+      { kind: '构建', title: '重新生成客户端', model: 'Claude Sonnet 4.6', provider: 'Anthropic', state: 'failed', seconds: 8, task: '接口变更后重新生成客户端类型。' },
+    ];
+    const states = { running: '进行中', finished: '已完成', failed: '失败', stopped: '已中断' };
+    const strokeIcons = {
+      finished: '<path d="m5 12 4 4L19 6"/>',
+      failed: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4m0 3h.01"/>',
+      stopped: '<path d="m7 7 10 10M17 7 7 17"/>',
+      next: '<path d="m9 6 6 6-6 6"/>',
+    };
+    const icon = name => name === 'running'
+      ? `<svg viewBox="0 0 16 16" aria-hidden="true">${[2, 7, 12].flatMap(y => [2, 7, 12].map(x => `<rect x="${x}" y="${y}" width="2.5" height="2.5" rx=".6" fill="currentColor" opacity="${x === y ? '.85' : '.38'}"/>`)).join('')}</svg>`
+      : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${strokeIcons[name]}</svg>`;
+
+    const switched = document.querySelectorAll('[data-view]');
+    const samples = document.querySelectorAll('.sample');
+    const detail = document.querySelector('dialog');
+    const stopped = new Set();
+
+    function render(view) {
+      const activity = view === 'activity';
+      samples.forEach(sample => {
+        const example = sample.closest('.example');
+        const modelFirst = example.classList.contains('model-first');
+        const compact = example.classList.contains('compact');
+        const entries = tasks.map((task, index) => {
+        if (activity && task.state !== 'running') return '';
+        const state = stopped.has(index) ? 'stopped' : task.state;
+        const title = `<span class="task" title="${task.title}">${task.title}</span>`;
+        const model = `<bdi class="model">${task.model}</bdi>`;
+        const provider = `<bdi class="provider">${task.provider}</bdi>`;
+        const identity = `<span class="identity" title="${compact ? `${task.provider} ${task.model}` : `${task.model} ${task.provider}`}">${compact ? provider + model : model + provider}</span>`;
+        const time = !activity && task.seconds ? `<time datetime="PT${task.seconds}S">${task.seconds} 秒</time>` : '';
+        return `<div class="entry" role="listitem">
+          <button type="button" class="row" data-open="${index}">
+            <span class="mark ${state}" role="img" aria-label="${states[state]}" title="${states[state]}">${icon(state)}</span>
+            <span class="kind">${task.kind}</span>
+            ${modelFirst ? `${identity}${title}` : `${title}${identity}`}${time}
+            ${activity ? '' : `<span class="arrow">${icon('next')}</span>`}
+          </button>
+          ${activity ? `<button type="button" class="stop" data-stop="${index}" aria-label="中断：${task.title}" ${state === 'stopped' ? 'disabled' : ''}>${state === 'stopped' ? '已中断' : '中断'}</button>` : ''}
+        </div>`;
+        }).join('');
+        const list = `<div class="list" role="list" aria-label="子代理任务">${entries}</div>`;
+        sample.innerHTML = activity ? `<div class="activity panel"><p class="panel-label">后台活动</p>${list}</div>` : list;
+      });
+      switched.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.view === view)));
+    }
+
+    switched.forEach(button => button.addEventListener('click', () => render(button.dataset.view)));
+    document.querySelector('#order').addEventListener('click', event => {
+      const button = event.currentTarget;
+      const modelFirst = button.closest('.example').classList.toggle('model-first');
+      button.previousElementSibling.textContent = modelFirst ? '提供商、模型、标题依次排列，字段间距一致。' : '标题在前，提供商和模型紧跟其后。';
+      button.textContent = modelFirst ? '对照：标题在前' : '对照：提供商在前';
+      render(document.querySelector('[data-view][aria-pressed="true"]').dataset.view);
+    });
+    document.querySelector('.comparison').addEventListener('click', event => {
+      const button = event.target.closest('[data-open], [data-stop]');
+      if (!button) return;
+      if (button.hasAttribute('data-stop')) {
+        const sample = button.closest('.sample');
+        const index = Number(button.dataset.stop);
+        stopped.add(index);
+        render('activity');
+        sample.querySelector(`[data-open="${index}"]`).focus({ preventScroll: true });
+        return;
+      }
+      const index = Number(button.dataset.open);
+      const task = tasks[index];
+      detail.querySelector('h2').textContent = `${task.kind} · ${task.title}`;
+      const identity = button.closest('.compact') ? `${task.provider}　${task.model}` : `${task.model}　${task.provider}`;
+      detail.querySelector('.meta').textContent = `${identity}　${states[stopped.has(index) ? 'stopped' : task.state]}`;
+      detail.querySelector('.detail-task').textContent = task.task;
+      detail.showModal();
+    });
+    render('thread');
+  </script>
+</body>
+</html>

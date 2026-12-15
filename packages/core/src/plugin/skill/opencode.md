@@ -19,7 +19,7 @@ say so instead of falling back to V1.
 
 Terminal and TUI preferences (`run`, `mini`, themes, input, sessions, tabs,
 diffs, alerts, keybindings, terminal plugins, debugging) live in global
-`~/.config/opencode/cli.json` (or `$XDG_CONFIG_HOME/opencode/cli.json`).
+`~/.blackbean/cli.json` (or `$XDG_CONFIG_HOME/opencode/cli.json` with a custom XDG root).
 There is no project-local CLI config. `OPENCODE_CLI_CONFIG_CONTENT` merges
 inline JSON over it. Most settings are also under `Ctrl+P` → **Open settings**.
 
@@ -41,12 +41,13 @@ Server and project configuration uses JSON or JSONC with the published schema:
 }
 ```
 
-Global config lives at `~/.config/opencode/opencode.json(c)`. Project config
-lives in any directory as `opencode.json(c)` or `.opencode/opencode.json(c)`.
+BlackBean defaults to `~/.blackbean/opencode.json(c)`. An explicit `OPENCODE_CONFIG_DIR`
+overrides this root. Project config lives in any directory as `opencode.json(c)`
+or `.blackbean/opencode.json(c)`.
 Discovery walks from the filesystem root down to the current Location directory,
-merging direct `opencode.json(c)` files first, then `.opencode/opencode.json(c)`
-files — so any `.opencode` config overrides any direct config, and both
-override global config.
+merging direct `opencode.json(c)` files first, then directory configs. At each
+level `.blackbean/` takes precedence over legacy `.opencode/`. Project `.agent/`
+contributes only `.agent/skills/<id>/SKILL.md`.
 
 Common fields: `model`, `default_agent`, `permissions`, `agents`,
 `commands`, `plugins`, `providers`, `mcp`, `skills`, `instructions`,

@@ -5,6 +5,11 @@ import { Transferable } from "effect/workers"
 
 export const WindowThemeReady = Rpc.make("WindowThemeReady")
 
+/** The window could not load its application graph; main logs the reason and shows the recovery prompt. */
+export const WindowReportStartupFailure = Rpc.make("WindowReportStartupFailure", {
+  payload: { message: Schema.String },
+})
+
 export const WindowRequestMicrophone = Rpc.make("WindowRequestMicrophone", { success: Schema.Boolean })
 
 export const WindowTranscribeVoice = Rpc.make("WindowTranscribeVoice", {
@@ -54,6 +59,7 @@ export const WindowSetPinchZoomEnabled = Rpc.make("WindowSetPinchZoomEnabled", {
 export const WindowSetTitlebar = Rpc.make("WindowSetTitlebar", {
   payload: {
     theme: Schema.Struct({
+      integrated: Schema.optionalKey(Schema.Boolean),
       mode: Schema.Literals(["light", "dark"]),
       scheme: Schema.optionalKey(Schema.Literals(["system", "light", "dark"])),
     }),
@@ -86,6 +92,7 @@ export const WindowRpcs = RpcGroup.make(
   WindowTranscribeVoice,
   WindowSetVoiceCallActive,
   WindowThemeReady,
+  WindowReportStartupFailure,
   WindowGetFocused,
   WindowGetFullscreen,
   WindowSetFocus,

@@ -15,6 +15,8 @@ import { useParams } from "@solidjs/router"
 import { useLanguage } from "@/runtime/i18n/language"
 import { usePlatform } from "@/runtime/platform/platform"
 import { useServerSDK } from "@/runtime/server/client"
+import { useSettings } from "@/settings/model"
+import { useProviderNames } from "@/providers/names"
 import { useIntegrations } from "@/providers/catalog/integrations"
 import { popularProviders } from "@/providers/catalog/order"
 import { ProviderModelIcon } from "@/providers/models/provider-group"
@@ -68,6 +70,7 @@ export const DialogConnectProvider: Component<{
   /** Opens the selected provider at its accounts when it has any, as picking it from the provider list does. */
   accounts?: boolean
   selection?: ModelSelection
+  returnToPicker?: boolean
   onDone?: () => void
   onConnected?: (provider: string) => void
 }> = (props) => {
@@ -76,6 +79,9 @@ export const DialogConnectProvider: Component<{
   const language = useLanguage()
   const dialog = useDialog()
   const params = useParams()
+  const names = useProviderNames()
+  const settings = useSettings()
+  const connections = new Map<string, string>()
 
   const [welcome, setWelcome, , welcomeReady] = persisted(
     Persist.global("chatgpt-plan-welcome.v1"),
@@ -91,7 +97,13 @@ export const DialogConnectProvider: Component<{
     selected: external.selected,
     onSelect: external.select,
     selection: props.selection,
-    onConnected: (provider) => props.onConnected?.(provider),
+    returnToPicker: props.returnToPicker,
+    connectionName: settings.appearance.conversationSidebar()
+      ? (provider) => connections.get(provider)?.trim() || undefined
+      : undefined,
+    onConnected: (provider) => {
+      props.onConnected?.(provider)
+    },
   })
 
   const view = controller.view
@@ -100,8 +112,10 @@ export const DialogConnectProvider: Component<{
   let focusHost: HTMLDivElement | undefined
   const holdFocus = () => focusHost?.focus({ preventScroll: true })
 
-  const providerName = () =>
+  const originalName = () =>
     consoleSelected() ? language.t("provider.connect.opencode.name") : controller.providerName()
+
+  const providerName = () => names.label(view().provider ?? "", originalName())
 
   // A Console sign-in through another server is stored on that server, so the header names it.
   const sdk = useServerSDK()
@@ -256,7 +270,28 @@ export const DialogConnectProvider: Component<{
                 <ProviderPicker directory={props.directory} onSelect={controller.select} onPrepare={holdFocus} />
               }
             >
-              {(provider) => <ProviderSteps provider={provider} controller={controller} />}
+              {(provider) => (
+                <>
+                  <Show when={settings.appearance.conversationSidebar() && frame() === "provider"}>
+                    <div class="flex shrink-0 gap-3 px-2 pb-4">
+                      {/* The service name is fixed; only the connection a person adds is named here. */}
+                      <Field class="min-w-0 flex-1">
+                        <Field.Label>{language.t("settings.providers.account.name")}</Field.Label>
+                        <TextInput
+                          class="!w-full"
+                          autocomplete="off"
+                          dir="auto"
+                          maxLength={64}
+                          value={connections.get(provider) ?? ""}
+                          disabled={!view().connect?.canName}
+                          onInput={(event) => connections.set(provider, event.currentTarget.value)}
+                        />
+                      </Field>
+                    </div>
+                  </Show>
+                  <ProviderSteps provider={provider} controller={controller} />
+                </>
+              )}
             </Show>
           </div>
         </DialogBody>
@@ -289,6 +324,7 @@ const providerNote = (id: string) => {
 const rank = (id: string) => (popularProviders.includes(id) ? popularProviders.indexOf(id) : popularProviders.length)
 
 function ProviderPicker(props: { directory?: string; onSelect: (provider: string) => void; onPrepare?: () => void }) {
+  const names = useProviderNames()
   const integrations = useIntegrations(() => props.directory)
   const language = useLanguage()
   const dialog = useDialog()
@@ -300,11 +336,12 @@ function ProviderPicker(props: { directory?: string; onSelect: (provider: string
     filter: "",
   })
 
-  // The new provider continues into its key step, as picking it from the list would.
-  const addCustom = () =>
+  // A custom provider continues into its key step, as picking it from the list would.
+  const addCustom = () => {
     void dialog.push(() => (
       <DialogCustomProvider directory={props.directory} mode="add" onSaved={(id) => connect(id)} />
     ))
+  }
 
   // MCP servers are connected and managed from the MCP dialog, not here. OpenCode Go connects through OpenCode, so
   // it's only listed for people who already saved a Go key.
@@ -315,7 +352,7 @@ function ProviderPicker(props: { directory?: string; onSelect: (provider: string
       .list()
       .filter((row) => row.metadata?.source !== "mcp")
       .filter((row) => row.id !== "opencode-go" || row.connections.some((item) => item.type === "credential"))
-      .filter((row) => !query || `${row.id} ${row.name}`.toLowerCase().includes(query))
+      .filter((row) => !query || `${row.id} ${row.name} ${names.alias(row.id) ?? ""}`.toLowerCase().includes(query))
   })
 
   const connected = createMemo(() =>
@@ -453,7 +490,7 @@ function ProviderPicker(props: { directory?: string; onSelect: (provider: string
                               "text-v2-text-text-faint": disabled(provider),
                             }}
                           >
-                            {provider.name}
+                            {names.label(provider.id, provider.name)}
                           </span>
                           <Show when={disabled(provider)}>
                             <span class="min-w-0 truncate font-[440] text-v2-text-text-faint">

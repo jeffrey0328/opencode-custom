@@ -50,7 +50,6 @@ import {
   type OpenInAppProps,
 } from "@opencode/plugin/gui/file"
 import type File from "./index"
-import { FileVisual } from "./label"
 import {
   createLinkExistsState,
   linkExistsAnswer,
@@ -476,12 +475,15 @@ const setup: Plugin.Setup<typeof File> = (ctx) => {
 
         return missing() ? ctx.t("tab.notFound", { name }) : name
       },
-      label: (state) => <>
-        <FileVisual path={path()} temporary={state.preview} notFound={missing()} />
-        <Show when={unseen[`${state.session.key}\n${id}`]}>
-          <span role="img" aria-label={ctx.t("tab.activity")} class="ms-1 size-1.5 shrink-0 rounded-full bg-v2-state-fg-info" />
-        </Show>
-      </>,
+      label: (state) => (
+        <div class="flex items-center gap-1.5">
+          <Icon name="folder" />
+          <span>{ctx.t("mobile.title")}</span>
+          <Show when={unseen[`${state.session.key}\n${id}`]}>
+            <span role="img" aria-label={ctx.t("tab.activity")} class="ms-1 size-1.5 shrink-0 rounded-full bg-v2-state-fg-info" />
+          </Show>
+        </div>
+      ),
       get missing() {
         return missing()
       },

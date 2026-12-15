@@ -1,5 +1,5 @@
-import { createEffect, onCleanup, type ComponentProps, splitProps } from "solid-js"
-import { artworkNames, isIconName, getIcon, resolveIconName, type IconName } from "../catalog"
+import { createEffect, createSignal, onCleanup, type ComponentProps, splitProps } from "solid-js"
+import { desktopIconArtwork, deskIconName, getIcon, iconSpriteEntries, isIconName, resolveIconName, type IconName } from "../catalog"
 import {
   ensureIconSpriteHost,
   isRegisteredIconName,
@@ -15,9 +15,16 @@ const symbol = (name: string) => `opencode-v2-icon-${name}`
 
 let spriteInserted = false
 
+const [iconSet, setIconSet] = createSignal<"shared" | "desk">("shared")
+
+/** Draws catalog icons with the desktop draft's artwork where it has one, while the desktop layout is on. */
+export function setDeskIcons(on: boolean) {
+  setIconSet(on ? "desk" : "shared")
+}
+
 function spriteContent() {
-  return artworkNames()
-    .map((name) => `<symbol id="${symbol(name)}" viewBox="${getIcon(name).viewBox}">${getIcon(name).body}</symbol>`)
+  return iconSpriteEntries()
+    .map(([name, artwork]) => `<symbol id="${symbol(name)}" viewBox="${artwork.viewBox}">${artwork.body}</symbol>`)
     .join("")
 }
 
@@ -60,18 +67,24 @@ export function Icon(props: IconProps) {
   const [split, rest] = splitProps(props, ["name", "size"])
 
   const registered = () => (isRegisteredIconName(split.name) ? split.name : undefined)
-  const iconName = () => resolveIconName(isIconName(split.name) ? split.name : "plus")
+  const baseName = () => resolveIconName(isIconName(split.name) ? split.name : "plus")
+  const desktopName = () => (iconSet() === "desk" ? deskIconName(baseName()) : undefined)
 
   const pixelSize = () => (split.size === "large" ? 20 : split.size === "small" ? 14 : 16)
 
   const reference = () => {
     const name = registered()
 
-    return name ? registeredIconSymbol(name) : symbol(iconName())
+    return name ? registeredIconSymbol(name) : symbol(desktopName() ?? baseName())
   }
 
   // Registered artwork brings its own frame on its symbol, which fills the icon's box.
-  const viewBox = () => (registered() ? undefined : getIcon(iconName()).viewBox)
+  const viewBox = () => {
+    if (registered()) return undefined
+    const name = desktopName()
+
+    return name ? desktopIconArtwork(name).viewBox : getIcon(baseName()).viewBox
+  }
 
   createEffect(() => {
     ensureSprite()
@@ -86,10 +99,10 @@ export function Icon(props: IconProps) {
       {...rest}
       data-slot="icon-svg"
       data-directional={
-        iconName() === "arrow-left" ||
-        iconName() === "arrow-right" ||
-        iconName() === "chevron-left" ||
-        iconName() === "chevron-right"
+        baseName() === "arrow-left" ||
+        baseName() === "arrow-right" ||
+        baseName() === "chevron-left" ||
+        baseName() === "chevron-right"
           ? ""
           : undefined
       }

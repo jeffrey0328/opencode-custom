@@ -13,6 +13,7 @@ import { useCommand } from "@/shell/commands/command"
 import { useLanguage } from "@/runtime/i18n/language"
 import { useSettings } from "@/settings/model"
 import { orderedSpeeds } from "@/providers/models/speed"
+import { thinkingLevelLabelKey } from "@/providers/models/thinking-menu"
 import { usePluginHost } from "@/runtime/plugin/host"
 import { usePluginAttachment } from "@/runtime/plugin/host-apis"
 import { usePlatform } from "@/runtime/platform/platform"
@@ -558,7 +559,14 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
           const available = preview ? preview.variants : variants()
 
           return (available.some((value) => value !== "none") ? ["default", ...available] : ["default"]).map(
-            (value) => ({ id: value, label: value }),
+            (value) => {
+              const key = thinkingLevelLabelKey(value)
+
+              return {
+                id: value,
+                label: key ? language.t(key) : value === "default" ? language.t("common.default") : value,
+              }
+            },
           )
         },
         current: () =>

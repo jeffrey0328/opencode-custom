@@ -4,6 +4,7 @@ export type ServerReadyData = {
 }
 
 export type TitlebarTheme = {
+  integrated?: boolean
   mode: "light" | "dark"
   scheme?: "system" | "light" | "dark"
 }

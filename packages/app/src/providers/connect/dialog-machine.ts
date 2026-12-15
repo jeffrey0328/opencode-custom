@@ -73,6 +73,7 @@ type DialogMeta = {
   /** Last attempt ID handed to an account action or a Claude check. */
   readonly attempt: number
   readonly standalone: boolean
+  readonly naming?: boolean
   /** The user picked a model to start with. */
   readonly completed: boolean
   readonly chatgptWelcome: boolean
@@ -92,6 +93,7 @@ export type ProviderDialogState =
 
 export type ProviderCatalogSnapshot = {
   readonly hasModels: boolean
+  readonly returnToPicker?: boolean
   /** The provider's model to select right after sign-in instead of opening the models step. */
   readonly signInModel?: ModelChoice
 }
@@ -190,12 +192,13 @@ type ProviderState = Extract<ProviderDialogState, { status: "provider" }>
 
 type ConnectStep = Extract<ProviderDialogStep, { connect: ProviderConnectState }>
 
-export function createProviderDialogState(input: { standalone: boolean }): ProviderDialogState {
+export function createProviderDialogState(input: { standalone: boolean; naming?: boolean }): ProviderDialogState {
   return {
     status: "picker",
     session: 0,
     attempt: 0,
     standalone: input.standalone,
+    naming: input.naming,
     completed: false,
     chatgptWelcome: false,
   }
@@ -607,7 +610,7 @@ function account(
 
   const next: ProviderDialogStep = { kind: "connect", returnTo: "accounts", connect: step.connect }
 
-  if (methods.length > 1) return unchanged({ ...state, step: next })
+  if (methods.length > 1 || (state.naming && methods[0].type !== "key")) return unchanged({ ...state, step: next })
 
   return connectTransition(
     { ...state, step: next },
@@ -739,6 +742,12 @@ function connectTransition(
   // just unlocked. Show everything the connected integration offers.
   const reveal: ProviderDialogEffect[] = [...notify, { type: "models.reveal", provider: state.provider }]
 
+  if (catalog?.returnToPicker && (catalog.hasModels || state.provider !== CONSOLE_INTEGRATION))
+    return {
+      state: { ...notified, completed: true, closed: true },
+      effects: [...reveal, { type: "toast.connected", provider: state.provider }, { type: "dialog.close" }],
+    }
+
   if (catalog?.signInModel)
     return {
       state: { ...notified, completed: true, closed: true },
@@ -796,7 +805,13 @@ function connected(
   // wait for the user.
   const input =
     event.event.type === "integration.loaded"
-      ? { ...event.event, manual: step.kind === "accounts" || step.kind === "claude" }
+      ? {
+          ...event.event,
+          manual:
+            step.kind === "accounts" ||
+            step.kind === "claude" ||
+            (!!state.naming && event.event.catalog.methods[0]?.type !== "key"),
+        }
       : event.event
 
   return connectTransition(state, step, transitionProviderConnect(step.connect, input), event.catalog)
@@ -840,6 +855,7 @@ function meta(state: ProviderDialogState): DialogMeta {
     session: state.session,
     attempt: state.attempt,
     standalone: state.standalone,
+    naming: state.naming,
     completed: state.completed,
     chatgptWelcome: state.chatgptWelcome,
   }

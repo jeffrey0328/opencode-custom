@@ -1,0 +1,18 @@
+{
+  "window": [112, 80, 1414, 940],
+  "client_origin": [120, 80],
+  "wordmark_screen": [909, 353, 62, 38],
+  "glyph_paint_client": [694, 263, 82, 83],
+  "glyph_paint_screen": [814, 343, 82, 83],
+  "glyph_frame_dom": [82, 82],
+  "canvas_alpha_light": [82, 82],
+  "canvas_alpha_dark": [82, 82],
+  "thresholds": {
+    "120": [703, 264, 782, 345, 80, 82],
+    "180": [703, 264, 783, 345, 81, 82],
+    "220": [702, 263, 783, 345, 82, 83],
+    "245": [702, 263, 784, 348, 83, 86]
+  },
+  "alive": true,
+  "note": "The glyph paint fills the 82px frame; the 220/245 boxes include the 1px antialias and the drop shadow. The first verification range clipped the bottom; this measurement uses the full brand crop."
+}

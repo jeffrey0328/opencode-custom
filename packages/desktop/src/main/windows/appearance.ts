@@ -156,7 +156,7 @@ function iconPath(path: Path.Path, paths: DesktopPaths.Resolved) {
 }
 
 function overlay(theme: Partial<TitlebarTheme> = {}, zoom = 1) {
-  return titlebarOverlay(theme.mode ?? tone(), zoom)
+  return titlebarOverlay(theme.mode ?? tone(), zoom, theme.integrated)
 }
 
 function clampZoom(value: number) {

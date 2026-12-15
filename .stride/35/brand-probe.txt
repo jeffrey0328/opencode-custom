@@ -1,0 +1,73 @@
+﻿bun : (node:32080) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instea
+d.
+所在位置 行:1 字符: 156
++ ... .0.1:3200"; bun x playwright test e2e/regression/zz-probe-brand.spec. ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ((node:32080) [D...oks()` instead.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+
+[1A[2K(node:31372) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[1A[2K[1/1] [chromium] 鈥?e2e\regression\zz-probe-brand.spec.ts:8:1 鈥?probe brand and picker
+[1A[2K[chromium] 鈥?e2e\regression\zz-probe-brand.spec.ts:8:1 鈥?probe brand and picker
+{
+ "box": [
+  693.984375,
+  240,
+  82,
+  82
+ ],
+ "viewBox": "0 0 100 100",
+ "bbox": [
+  0.5169263482093811,
+  0.7221393585205078,
+  99.21172332763672,
+  99.94844818115234
+ ],
+ "paths": [
+  [
+   720,
+   255,
+   31,
+   43
+  ],
+  [
+   700,
+   241,
+   50,
+   56
+  ],
+  [
+   720,
+   255,
+   29,
+   42
+  ],
+  [
+   720,
+   265,
+   51,
+   57
+  ],
+  [
+   720,
+   265,
+   50,
+   56
+  ],
+  [
+   720,
+   265,
+   29,
+   42
+  ]
+ ]
+}
+
+[1A[2K  1 passed (6.7s)

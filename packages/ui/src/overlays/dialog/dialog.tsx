@@ -22,10 +22,10 @@ const TEXT_FIELD = [
 export interface DialogProps extends ParentProps {
   /**
    * normal: 480px wide, for confirmations and small forms. tall: 480×600, for a short form that reveals a list under
-   * a choice. large: 680×600, for palettes, pickers and lists. x-large: 880×680, for long documents and settings-like
-   * panels. Each clamps to the window.
+   * a choice. picker: 518px wide, for a compact picker card. large: 680×600, for palettes, pickers and lists. x-large:
+   * 880×680, for long documents and settings-like panels. Each clamps to the window.
    */
-  size?: "normal" | "tall" | "large" | "x-large"
+  size?: "normal" | "tall" | "picker" | "large" | "x-large"
   /** Height follows the content, up to the size's height. Tall and larger sizes grow down from a fixed top edge. */
   fit?: boolean
   variant?: "default" | "settings"

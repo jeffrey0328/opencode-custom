@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from "@playwright/test"
+﻿import { expect, test, type Locator, type Page } from "@playwright/test"
 import type { OpenCodeEvent, SessionMessageInfo } from "@opencode/client/promise"
 import {
   NO_PROVIDER,
@@ -14,7 +14,7 @@ import {
   session,
   sessionHref,
 } from "../utils/app"
-import { openFileLauncher, openReviewLauncher, reviewTabs } from "../utils/side-panel"
+import { expectReviewClosed, openFileLauncher, openReviewLauncher, reviewTabs, toggleReview } from "../utils/side-panel"
 import { mockServers } from "../utils/mock-server"
 import { fixture, mockStressTimeline } from "../utils/session-fixture"
 import { fileNode, mockWorkspace, openSession } from "../utils/workspace"
@@ -697,6 +697,19 @@ test("icon-only inactive tabs retain their avatar and attention badge instead of
   await expect(tabB.locator('[data-slot="tab-avatar-unread-dot"]')).toHaveCount(0)
 })
 
+// The tab's context menu drops a right-click that lands as the previous menu is still going away, or just after the
+// route settles. Poll the open and the item it needs rather than waiting a fixed time: the same click succeeds once the
+// menu can take it.
+async function openTabMenu(page: Page, tab: Locator, item: string) {
+  await expect
+    .poll(async () => {
+      await tab.click({ button: "right" })
+
+      return page.getByRole("menu").getByRole("menuitem", { name: item, exact: true }).count()
+    })
+    .toBeGreaterThan(0)
+}
+
 test("an unread tab whose run failed shows the failed dot, as the inbox does", async ({ page }) => {
   const time = { created: T0, updated: T0, idle: T0 + 1 }
 
@@ -712,10 +725,10 @@ test("an unread tab whose run failed shows the failed dot, as the inbox does", a
   await expect(tab(c.id).locator('[data-mark="unread"]')).toBeVisible()
   await expect(tab(c.id).locator('[data-mark="failed"]')).toBeHidden()
 
-  await tab(c.id).locator("[data-titlebar-tab-link]").click({ button: "right" })
+  await openTabMenu(page, tab(c.id).locator("[data-titlebar-tab-link]"), "Mark as read")
   await page.getByRole("menuitem", { name: "Mark as read", exact: true }).click()
   await expect(tab(c.id).locator('[data-mark="unread"]')).toBeHidden()
-  await tab(c.id).locator("[data-titlebar-tab-link]").click({ button: "right" })
+  await openTabMenu(page, tab(c.id).locator("[data-titlebar-tab-link]"), "Mark as unread")
   await expect(page.getByRole("menu").getByRole("menuitem")).toHaveText([
     "Rename",
     "Regenerate title",
@@ -731,7 +744,7 @@ test("an unread tab whose run failed shows the failed dot, as the inbox does", a
   await expect(tab(c.id).locator('[data-mark="unread"]')).toBeVisible()
   await tab(c.id).locator("[data-titlebar-tab-link]").click()
   await expectPath(page, sessionHref(c.id))
-  await tab(c.id).locator("[data-titlebar-tab-link]").click({ button: "right" })
+  await openTabMenu(page, tab(c.id).locator("[data-titlebar-tab-link]"), "Mark as unread")
   await page.getByRole("menuitem", { name: "Mark as unread", exact: true }).click()
   await page.mouse.move(0, 0)
   await expect(tab(c.id).locator('[data-mark="unread"]')).toBeVisible()
@@ -757,8 +770,12 @@ test("the tab menu copies the session ID, title and project ID", async ({ page, 
   const link = page.locator(`[data-titlebar-tab-slot]:has(a[href="${sessionHref(b.id)}"]) [data-titlebar-tab-link]`)
 
   const copy = async (item: string) => {
-    await link.click({ button: "right" })
-    await page.getByRole("menuitem", { name: "Copy", exact: true }).hover()
+    await openTabMenu(page, link, "Copy")
+    const copyItem = page.getByRole("menuitem", { name: "Copy", exact: true })
+    // The pointer may already sit where Copy opens, so the hover that would open its submenu never fires; the keyboard
+    // opens it every time.
+    await copyItem.focus()
+    await copyItem.press("ArrowRight")
     await page.getByRole("menu").last().getByRole("menuitem", { name: item, exact: true }).click()
     await expect(page.getByRole("menu")).toHaveCount(0)
   }
@@ -1930,7 +1947,6 @@ test("⌘W in the side panel closes its last New tab with the panel, and only th
   await openSession(page, { name: "SideCloseNewTab", sessions: [alpha, beta] })
 
   const panel = page.locator("#review-panel")
-  const toggle = page.getByRole("button", { name: "Toggle review", exact: true })
   const newTab = panel.getByRole("tab", { name: "New tab", exact: true })
   const composer = page.getByRole("textbox", { name: "Prompt", exact: true })
   const alphaTab = page.locator(`[data-titlebar-tab-slot]:has(a[href="${sessionHref(alpha.id)}"])`)
@@ -1946,7 +1962,7 @@ test("⌘W in the side panel closes its last New tab with the panel, and only th
   await holdClock(page)
   await page.keyboard.press("ControlOrMeta+w")
   await expect(newTab).toHaveCount(0)
-  await expect(toggle).toHaveAttribute("aria-expanded", "false")
+  await expectReviewClosed(page)
   await expect(composer).toBeFocused()
 
   // One press too many closes nothing rather than the session.
@@ -1964,7 +1980,13 @@ test("⌘W in the side panel closes its last New tab with the panel, and only th
 
 // Windows has no native menu bar: the titlebar menu owns Paste, which only the desktop edit action can perform.
 test("the Windows titlebar menu pastes through the desktop edit action", async ({ page }) => {
-  await mockWorkspace(page, { name: "WindowsMenu", sessions: [] })
+  // The titlebar menu is part of the classic Windows titlebar; the conversation-sidebar shell replaces it with the
+  // device chip, so these menu behaviours run in the shell that still owns the menu.
+  await mockWorkspace(page, {
+    name: "WindowsMenu",
+    sessions: [],
+    seed: { tabs: [], settings: { appearance: { conversationSidebar: false } } },
+  })
   await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
   await page.getByRole("button", { name: "OpenCode menu", exact: true }).click()
   await page.getByRole("menuitem", { name: "Edit", exact: true }).click()
@@ -1980,7 +2002,13 @@ test("the Windows titlebar menu swaps one submenu for the next as the pointer mo
   page,
 }) => {
   await page.clock.install()
-  await mockWorkspace(page, { name: "WindowsMenu", sessions: [] })
+  // The titlebar menu is part of the classic Windows titlebar; the conversation-sidebar shell replaces it with the
+  // device chip, so these menu behaviours run in the shell that still owns the menu.
+  await mockWorkspace(page, {
+    name: "WindowsMenu",
+    sessions: [],
+    seed: { tabs: [], settings: { appearance: { conversationSidebar: false } } },
+  })
   await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
   await page.getByRole("button", { name: "OpenCode menu", exact: true }).click()
   const parents = ["File", "Edit", "View"].map((name) => page.getByRole("menuitem", { name, exact: true }))
@@ -2009,7 +2037,13 @@ test("the Windows titlebar menu keeps a submenu open while the pointer crosses o
   page,
 }) => {
   await page.clock.install()
-  await mockWorkspace(page, { name: "WindowsMenu", sessions: [] })
+  // The titlebar menu is part of the classic Windows titlebar; the conversation-sidebar shell replaces it with the
+  // device chip, so these menu behaviours run in the shell that still owns the menu.
+  await mockWorkspace(page, {
+    name: "WindowsMenu",
+    sessions: [],
+    seed: { tabs: [], settings: { appearance: { conversationSidebar: false } } },
+  })
   await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
   await page.getByRole("button", { name: "OpenCode menu", exact: true }).click()
   const file = page.getByRole("menuitem", { name: "File", exact: true })
@@ -2038,7 +2072,13 @@ test("the Windows titlebar menu keeps a submenu open while the pointer crosses o
 // the item that opened it while the pointer crossed the next ones.
 test("the Windows titlebar menu highlights each parent item the pointer drifts down across", async ({ page }) => {
   await page.clock.install()
-  await mockWorkspace(page, { name: "WindowsMenu", sessions: [] })
+  // The titlebar menu is part of the classic Windows titlebar; the conversation-sidebar shell replaces it with the
+  // device chip, so these menu behaviours run in the shell that still owns the menu.
+  await mockWorkspace(page, {
+    name: "WindowsMenu",
+    sessions: [],
+    seed: { tabs: [], settings: { appearance: { conversationSidebar: false } } },
+  })
   await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
   await page.getByRole("button", { name: "OpenCode menu", exact: true }).click()
   const view = page.getByRole("menuitem", { name: "View", exact: true })
@@ -2197,17 +2237,16 @@ test("⌘W in a focused Review tab closes it, then the panel, and keeps the sess
   await openSession(page, { name: "SideCloseContext", sessions: [alpha, beta] })
 
   const panel = page.locator("#review-panel")
-  const toggle = page.getByRole("button", { name: "Toggle review", exact: true })
   const review = panel.locator("#session-side-panel-review-tab")
   const alphaTab = page.locator(`[data-titlebar-tab-slot]:has(a[href="${sessionHref(alpha.id)}"])`)
 
-  await toggle.click()
+  await toggleReview(page)
   await openReviewLauncher(panel)
   await expect(review).toHaveAttribute("aria-selected", "true")
   await panel.click({ position: { x: 100, y: 300 } })
   await page.keyboard.press("ControlOrMeta+w")
   await expect(review).toHaveCount(0)
-  await expect(toggle).toHaveAttribute("aria-expanded", "false")
+  await expectReviewClosed(page)
   await expect(alphaTab).toHaveCount(1)
   await expectPath(page, sessionHref(alpha.id))
 })

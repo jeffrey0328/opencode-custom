@@ -1,0 +1,169 @@
+﻿bun : (node:38380) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instea
+d.
+所在位置 行:1 字符: 156
++ ... .0.1:3200"; bun x playwright test e2e/regression/settings.spec.ts e2e ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ((node:38380) [D...oks()` instead.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+Running 108 tests using 2 workers
+
+[1A[2K(node:6148) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inste
+ad.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+
+[1A[2K(node:39988) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[1A[2K[1/108] [chromium] 鈥?e2e\regression\session-request-docks.spec.ts:15:3 鈥?keeps the question draft when permission is resolved first: once
+[1A[2K[2/108] [chromium] 鈥?e2e\regression\settings.spec.ts:27:1 鈥?prototype desktop settings navigation and draft return
+[1A[2K[3/108] [chromium] 鈥?e2e\regression\settings.spec.ts:77:1 鈥?prototype desktop More opens only the customization sections
+[1A[2K[4/108] [chromium] 鈥?e2e\regression\session-request-docks.spec.ts:15:3 鈥?keeps the question draft when permission is resolved first: reject
+[1A[2K[5/108] [chromium] 鈥?e2e\regression\settings.spec.ts:135:1 鈥?settings has its own route and returns through app history
+[1A[2K[6/108] [chromium] 鈥?e2e\regression\session-request-docks.spec.ts:63:1 鈥?keeps permission and composer when a question is answered first
+[1A[2K[7/108] [chromium] 鈥?e2e\regression\settings.spec.ts:166:1 鈥?Ctrl+, opens settings as soon as the app loads
+[1A[2K[8/108] [chromium] 鈥?e2e\regression\settings.spec.ts:180:1 鈥?a settings page survives refresh
+[1A[2K[9/108] [chromium] 鈥?e2e\regression\session-request-docks.spec.ts:167:1 鈥?shows a pending question dock
+[1A[2K[10/108] [chromium] 鈥?e2e\regression\session-request-docks.spec.ts:229:1 鈥?replies with predefined choices and the edited custom multiselect answer
+[1A[2K[11/108] [chromium] 鈥?e2e\regression\settings.spec.ts:201:1 鈥?a language switch keeps settings on screen and flips direction only with the new strings
+[1A[2K[12/108] [chromium] 鈥?e2e\regression\session-request-docks.spec.ts:313:3 鈥?question dock keys 鈥?Enter submits a multiselect answer, and Shift+Enter marks answers and breaks custom lines
+[1A[2K[13/108] [chromium] 鈥?e2e\regression\settings.spec.ts:217:1 鈥?a language whose chunk fails to load keeps English and says so
+[1A[2K[14/108] [chromium] 鈥?e2e\regression\settings.spec.ts:227:1 鈥?Questions settings default independently of old Permissions settings and survive reload
+[1A[2K[15/108] [chromium] 鈥?e2e\regression\session-request-docks.spec.ts:353:3 鈥?question dock keys 鈥?Enter on a highlighted answer submits the answers marked so far
+[1A[2K[16/108] [chromium] 鈥?e2e\regression\session-request-docks.spec.ts:375:3 鈥?question dock keys 鈥?Enter on a single-choice answer picks it and submits
+[1A[2K[17/108] [chromium] 鈥?e2e\regression\settings.spec.ts:282:1 鈥?request events use real Questions settings without disabling Permissions alerts
+[1A[2K[18/108] [chromium] 鈥?e2e\regression\session-request-docks.spec.ts:411:3 鈥?question dock keys 鈥?a number only picks a single-choice answer until Send is pressed
+[1A[2K[19/108] [chromium] 鈥?e2e\regression\session-request-docks.spec.ts:451:3 鈥?question dock keys 鈥?on the classic dock with Cmd/Ctrl+Enter set to submit, Enter marks answers and breaks custom lines
+[1A[2K[20/108] [chromium] 鈥?e2e\regression\settings.spec.ts:371:3 鈥?background activity alignment stays physical and persists (en)
+[1A[2K[21/108] [chromium] 鈥?e2e\regression\session-request-docks.spec.ts:490:3 鈥?question dock keys 鈥?the New question UI sends with Enter whatever the submit key setting
+[1A[2K[22/108] [chromium] 鈥?e2e\regression\session-request-docks.spec.ts:516:3 鈥?question dock keys 鈥?refits a wrapped custom answer when the dock narrows and widens
+[1A[2K[23/108] [chromium] 鈥?e2e\regression\settings.spec.ts:371:3 鈥?background activity alignment stays physical and persists (ar)
+[1A[2K[24/108] [chromium] 鈥?e2e\regression\session-request-docks.spec.ts:547:1 鈥?keeps a choice when a custom answer with its value is turned off, and replies once
+[1A[2K[25/108] [chromium] 鈥?e2e\regression\session-request-docks.spec.ts:603:1 鈥?shows a pending permission dock
+[1A[2K[26/108] [chromium] 鈥?e2e\regression\settings.spec.ts:522:1 鈥?another server's settings page survives refresh
+[1A[2K[27/108] [chromium] 鈥?e2e\regression\session-request-docks.spec.ts:652:1 鈥?scrolls a long permission resource list within the dock
+[1A[2K[28/108] [chromium] 鈥?e2e\regression\session-request-docks.spec.ts:678:1 鈥?sends one permission reply and closes the dock when it lands, before permission.replied
+[1A[2K[29/108] [chromium] 鈥?e2e\regression\settings.spec.ts:539:1 鈥?single-server settings expose scoped pages without a server picker
+[1A[2K[30/108] [chromium] 鈥?e2e\regression\session-request-docks.spec.ts:723:1 鈥?shows an auto-accepted permission in the dock once its replies stop answering
+[1A[2K[31/108] [chromium] 鈥?e2e\regression\settings.spec.ts:563:1 鈥?several servers share one selected server across per-server pages
+[1A[2K[32/108] [chromium] 鈥?e2e\regression\session-request-docks.spec.ts:763:1 鈥?keeps a typed MCP elicitation answer across a session switch and submits it once
+[1A[2K[33/108] [chromium] 鈥?e2e\regression\session-request-docks.spec.ts:803:1 鈥?gives a Location elicitation's hung reply back after 30 s and closes it on form.replied
+[1A[2K[34/108] [chromium] 鈥?e2e\regression\settings.spec.ts:614:3 鈥?a project route on an unavailable server falls back to its Projects page (Signed-out box)
+[1A[2K[35/108] [chromium] 鈥?e2e\regression\settings.spec.ts:614:3 鈥?a project route on an unavailable server falls back to its Projects page (Offline box)
+[1A[2K[36/108] [chromium] 鈥?e2e\regression\session-request-docks.spec.ts:852:1 鈥?names the MCP tool, the hook's message and the full input in the permission dock
+[1A[2K[37/108] [chromium] 鈥?e2e\regression\session-request-docks.spec.ts:886:1 鈥?loads a running subagent's question without polling idle subagents on every update
+[1A[2K[38/108] [chromium] 鈥?e2e\regression\settings.spec.ts:645:1 鈥?project list menus rename, edit, add, and stay inside the scrollport
+[1A[2K[39/108] [chromium] 鈥?e2e\regression\session-request-docks.spec.ts:947:1 鈥?recovers a running child session's permission on load and across reconnects without polling idle subagents
+[1A[2K[40/108] [chromium] 鈥?e2e\regression\settings.spec.ts:761:1 鈥?a project rename that hangs keeps its field focused, and Escape cancels it without leaving settings
+[1A[2K[41/108] [chromium] 鈥?e2e\regression\settings.spec.ts:785:1 鈥?project settings open as a nested view that keeps its route
+[1A[2K[42/108] [chromium] 鈥?e2e\regression\session-request-docks.spec.ts:1040:1 鈥?restores the draft caret before typing after a request dock closes
+[1A[2K[43/108] [chromium] 鈥?e2e\regression\settings.spec.ts:818:1 鈥?a project whose folder is gone opens its settings with a notice
+[1A[2K[44/108] [chromium] 鈥?e2e\regression\settings.spec.ts:852:1 鈥?a project plugin list that fails to load offers Retry instead of an empty list
+[1A[2K[45/108] [chromium] 鈥?e2e\regression\settings.spec.ts:888:1 鈥?project extensions link Console MCPs and skills and offer sign-in as the server-wide page does
+[1A[2K[46/108] [chromium] 鈥?e2e\regression\settings.spec.ts:963:1 鈥?a Console skill links to Console's home when no Console MCP names the workspace
+[1A[2K[47/108] [chromium] 鈥?e2e\regression\settings.spec.ts:1002:3 鈥?project autosave keeps the final color when reverting during a save
+[1A[2K[48/108] [chromium] 鈥?e2e\regression\settings.spec.ts:1002:3 鈥?project autosave keeps the final name when reverting during a save
+[1A[2K[49/108] [chromium] 鈥?e2e\regression\settings.spec.ts:1002:3 鈥?project autosave keeps the final startup script when reverting during a save
+[1A[2K[50/108] [chromium] 鈥?e2e\regression\settings.spec.ts:1046:1 鈥?clearing project fields sends explicit removal values
+[1A[2K[51/108] [chromium] 鈥?e2e\regression\settings.spec.ts:1079:1 鈥?Enter removes a custom project icon, and a failed save stays marked until it is sent again
+[1A[2K[52/108] [chromium] 鈥?e2e\regression\settings.spec.ts:1118:1 鈥?shortcuts list Search sessions once and unbind a shortcut while recording it
+[1A[2K[53/108] [chromium] 鈥?e2e\regression\settings.spec.ts:1141:3 鈥?shortcuts list a command that shares Close tab only with its own shortcut: false
+[1A[2K[54/108] [chromium] 鈥?e2e\regression\settings.spec.ts:1141:3 鈥?shortcuts list a command that shares Close tab only with its own shortcut: true
+[1A[2K[55/108] [chromium] 鈥?e2e\regression\settings.spec.ts:1152:1 鈥?typing in the shortcut search while recording filters instead of binding the key
+[1A[2K[56/108] [chromium] 鈥?e2e\regression\settings.spec.ts:1169:1 鈥?the new session shortcut waits for a shortcut recording, then leaves settings
+[1A[2K[57/108] [chromium] 鈥?e2e\regression\settings.spec.ts:1187:1 鈥?single extension rows stay aligned when switching tabs
+[1A[2K[58/108] [chromium] 鈥?e2e\regression\settings.spec.ts:1214:1 鈥?a settings page takes focus from a click on its text without a ring around the whole page
+[1A[2K[59/108] [chromium] 鈥?e2e\regression\settings.spec.ts:1227:3 鈥?pages open before slow data 鈥?worktrees
+[1A[2K[60/108] [chromium] 鈥?e2e\regression\settings.spec.ts:1257:3 鈥?pages open before slow data 鈥?extensions keeps the empty MCP panel's keyboard ring inside the tabs
+[1A[2K[61/108] [chromium] 鈥?e2e\regression\settings.spec.ts:1273:3 鈥?pages open before slow data 鈥?extensions
+[1A[2K[62/108] [chromium] 鈥?e2e\regression\settings.spec.ts:1297:3 鈥?pages open before slow data 鈥?extensions show MCP status dots with sign-in, error, and switch controls
+[1A[2K[63/108] [chromium] 鈥?e2e\regression\settings.spec.ts:1351:3 鈥?pages open before slow data 鈥?extensions list Console MCPs and skills with local ones
+[1A[2K[64/108] [chromium] 鈥?e2e\regression\settings.spec.ts:1446:5 鈥?pages open before slow data 鈥?about updates contributors later
+[1A[2K[65/108] [chromium] 鈥?e2e\regression\settings.spec.ts:1446:5 鈥?pages open before slow data 鈥?about keeps its fallback when contributors fail
+[1A[2K[66/108] [chromium] 鈥?e2e\regression\settings.spec.ts:1486:1 鈥?the version's Copied tooltip closes when another settings page opens
+[1A[2K[67/108] [chromium] 鈥?e2e\regression\settings.spec.ts:1500:1 鈥?worktrees follow inventory events, wait for session counts, and delete by project
+[1A[2K[68/108] [chromium] 鈥?e2e\regression\settings.spec.ts:1581:1 鈥?a failed worktree delete restores its row, and the next confirmation still deletes it
+[1A[2K[69/108] [chromium] 鈥?e2e\regression\settings.spec.ts:1632:1 鈥?a failed worktree check offers Retry, and the passing retry enables Delete
+[1A[2K[70/108] [chromium] 鈥?e2e\regression\settings.spec.ts:1682:5 鈥?worktrees prefetch 鈥?project Worktrees hover prefetches only its inventory and reuses the request
+[1A[2K[71/108] [chromium] 鈥?e2e\regression\settings.spec.ts:1682:5 鈥?worktrees prefetch 鈥?project Worktrees focus prefetches only its inventory and reuses the request
+[1A[2K[72/108] [chromium] 鈥?e2e\regression\settings.spec.ts:1729:3 鈥?worktrees prefetch 鈥?server Worktrees hover only prefetches metadata
+[1A[2K[73/108] [chromium] 鈥?e2e\regression\settings.spec.ts:1790:3 鈥?project LSPs: configured
+[1A[2K[74/108] [chromium] 鈥?e2e\regression\settings.spec.ts:1790:3 鈥?project LSPs: disabled
+[1A[2K[75/108] [chromium] 鈥?e2e\regression\settings.spec.ts:1790:3 鈥?project LSPs: failure
+[1A[2K[76/108] [chromium] 鈥?e2e\regression\settings.spec.ts:1850:3 鈥?providers: a fresh install offers the Console sign-in
+[1A[2K[77/108] [chromium] 鈥?e2e\regression\settings.spec.ts:1850:3 鈥?providers: a stored Zen API key keeps the Console sign-in
+[1A[2K[78/108] [chromium] 鈥?e2e\regression\settings.spec.ts:1850:3 鈥?providers: a Console account hides the sign-in row
+[1A[2K[79/108] [chromium] 鈥?e2e\regression\settings.spec.ts:1915:1 鈥?providers: OpenCode Console signs in from its method list
+[1A[2K[80/108] [chromium] 鈥?e2e\regression\settings.spec.ts:1940:1 鈥?providers: OpenCode Go connects with its own methods, not the Console sign-in
+[1A[2K[81/108] [chromium] 鈥?e2e\regression\settings.spec.ts:1977:1 鈥?providers: a rejected API key shows the server error and can be sent again
+[1A[2K[82/108] [chromium] 鈥?e2e\regression\settings.spec.ts:2005:1 鈥?providers: Back during a pending API key request does not report the provider as connected
+[1A[2K[83/108] [chromium] 鈥?e2e\regression\settings.spec.ts:2051:1 鈥?providers: the free tier upsell opens OpenCode on its own, sized to its content
+[1A[2K[84/108] [chromium] 鈥?e2e\regression\settings.spec.ts:2082:1 鈥?providers: the connect dialog lists connected providers and manages their accounts
+[1A[2K[85/108] [chromium] 鈥?e2e\regression\settings.spec.ts:2183:1 鈥?providers: adding an account starts a lone method once
+[1A[2K[86/108] [chromium] 鈥?e2e\regression\settings.spec.ts:2229:1 鈥?providers: Back from a pending sign-in cancels it and lets a backdrop click close the list
+[1A[2K[87/108] [chromium] 鈥?e2e\regression\settings.spec.ts:2266:1 鈥?providers: Back from a Claude Agent check started by Add account returns to its accounts
+[1A[2K[88/108] [chromium] 鈥?e2e\regression\settings.spec.ts:2293:1 鈥?providers: Back from a Console connection without models returns to its sign-in methods
+[1A[2K[89/108] [chromium] 鈥?e2e\regression\settings.spec.ts:2338:1 鈥?providers: the account options rename and remove the active account
+[1A[2K  1) [chromium] 鈥?e2e\regression\settings.spec.ts:2338:1 鈥?providers: the account options rename and remove the active account 
+
+    Error: [2mexpect([22m[31mlocator[39m[2m).[22mtoBeVisible[2m([22m[2m)[22m failed
+
+    Locator: getByRole('menuitem', { name: 'Add account', exact: true })
+    Expected: visible
+    Timeout: 10000ms
+    Error: element(s) not found
+
+    Call log:
+    [2m  - Expect "toBeVisible" with timeout 10000ms[22m
+    [2m  - waiting for getByRole('menuitem', { name: 'Add account', exact: true })[22m
+
+
+      2370 |   await trigger.click()
+      2371 |   await expect(page.getByRole("menuitemradio", { name: "Work", exact: true })).toHaveAttribute("aria-checked", "true")
+    > 2372 |   await expect(page.getByRole("menuitem", { name: "Add account", exact: true })).toBeVisible()
+           |                                                                                  ^
+      2373 |   await page.keyboard.press("Escape")
+      2374 |
+      2375 |   const options = settings.getByRole("button", { name: "Work options", exact: true })
+        at D:\ProductDev\opencode-custom\packages\app\e2e\regression\settings.spec.ts:2372:82
+
+    attachment #1: screenshot (image/png) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    e2e\test-results\regression-settings-provid-0c42c-d-remove-the-active-account-chromium\test-failed-1.png
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    attachment #2: video (video/webm) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    e2e\test-results\regression-settings-provid-0c42c-d-remove-the-active-account-chromium\video.webm
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    Error Context: e2e\test-results\regression-settings-provid-0c42c-d-remove-the-active-account-chromium\error-context.md
+
+
+[1A[2K(node:32740) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[1A[2K[90/108] [chromium] 鈥?e2e\regression\settings.spec.ts:2413:1 鈥?providers: a disconnect that finds no stored credentials keeps the provider connected
+[1A[2K[91/108] [chromium] 鈥?e2e\regression\settings.spec.ts:2442:3 鈥?providers: a Console sign-in without Go or workspace connections lists Paid Model at once
+[1A[2K[92/108] [chromium] 鈥?e2e\regression\settings.spec.ts:2442:3 鈥?providers: a Console sign-in without Go or workspace connections lists Free Model at once
+[1A[2K[93/108] [chromium] 鈥?e2e\regression\settings.spec.ts:2492:1 鈥?providers: switching to a Zen API key does not wait for a Console workspace
+[1A[2K[94/108] [chromium] 鈥?e2e\regression\settings.spec.ts:2552:1 鈥?providers: adding a Console account keeps the Console row in place
+[1A[2K[95/108] [chromium] 鈥?e2e\regression\settings.spec.ts:2626:1 鈥?providers: switching Console accounts keeps the list until the new workspace loads
+[1A[2K[96/108] [chromium] 鈥?e2e\regression\settings.spec.ts:2723:1 鈥?providers: adding a custom provider lists it with its models
+[1A[2K[97/108] [chromium] 鈥?e2e\regression\settings.spec.ts:2762:1 鈥?providers: editing a custom provider starts from its saved entry and updates its row
+[1A[2K[98/108] [chromium] 鈥?e2e\regression\settings.spec.ts:2784:1 鈥?providers: deleting a custom provider removes its row and its saved key
+[1A[2K[99/108] [chromium] 鈥?e2e\regression\settings.spec.ts:2820:1 鈥?providers: deleting a custom provider without a key removes its row without a failed request
+[1A[2K[100/108] [chromium] 鈥?e2e\regression\settings.spec.ts:2863:1 鈥?models: a Console provider picked on Providers opens its collapsed group, then the search types normally
+[1A[2K[101/108] [chromium] 鈥?e2e\regression\settings.spec.ts:2922:1 鈥?models: choosing a title generation model saves the model from the provider's list
+[1A[2K[102/108] [chromium] 鈥?e2e\regression\settings.spec.ts:2940:1 鈥?the add server dialog keeps focus above fullscreen settings
+[1A[2K[103/108] [chromium] 鈥?e2e\regression\settings.spec.ts:2962:1 鈥?the add server dialog pairs from a one-time link and explains a spent one
+[1A[2K[104/108] [chromium] 鈥?e2e\regression\settings.spec.ts:2998:1 鈥?a server check that answers after its dialog closed saves nothing and leaves the next dialog open
+[1A[2K[105/108] [chromium] 鈥?e2e\regression\settings.spec.ts:3036:1 鈥?a pairing code with several addresses keeps the first one that works with its token
+[1A[2K[106/108] [chromium] 鈥?e2e\regression\settings.spec.ts:3073:1 鈥?the Side tabs interface mode switches to vertical tabs and survives reload
+[1A[2K[107/108] [chromium] 鈥?e2e\regression\settings.spec.ts:3088:1 鈥?settings lines its sidebar and content up with Home's columns
+[1A[2K[108/108] [chromium] 鈥?e2e\regression\settings.spec.ts:3119:3 鈥?settings layout (desktop): every page scrolls inside settings with room below
+[1A[2K  1 failed
+    [chromium] 鈥?e2e\regression\settings.spec.ts:2338:1 鈥?providers: the account options rename and remove the active account 
+  107 passed (5.3m)

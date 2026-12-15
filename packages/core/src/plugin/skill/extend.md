@@ -39,18 +39,18 @@ extend it.
 
 ## Where files go
 
-Put a file in the global directory for every project, or in `.opencode/` for one
+Put a file in the global directory for every project, or in `.blackbean/` for one
 project. Project directories are found from the current directory up to the
 filesystem root.
 
 ```text
-~/.config/opencode/<kind>/<name>.md     global
-.opencode/<kind>/<name>.md              project
+~/.blackbean/<kind>/<name>.md     global
+.blackbean/<kind>/<name>.md       project
 ```
 
 `<kind>` is `commands`, `agents`, `skills`, `plugins`, or `themes`. A nested path
 becomes part of the name (`commands/team/review.md` is `/team/review`). Config
-lives in `opencode.json(c)`, globally at `~/.config/opencode/opencode.jsonc` or in
+lives in `opencode.json(c)`, globally at `~/.blackbean/opencode.jsonc` or in
 a project. Changes apply live without a restart; `/reload` forces a full
 reload. After editing config, tell the user the change is already live.
 
@@ -63,7 +63,7 @@ Preserve unrelated settings when editing config, and keep `$schema` in examples:
 `$ARGUMENTS` is what the user types after the command.
 
 ```md
-## <!-- .opencode/commands/review.md  ->  /review src/auth.ts -->
+## <!-- .blackbean/commands/review.md  ->  /review src/auth.ts -->
 
 description: Review code for correctness
 agent: plan
@@ -81,7 +81,7 @@ live in config under `commands.<name>` with a `template`.
 [Docs](https://opencode.ai/docs/agents). The body is the system prompt.
 
 ```md
-## <!-- .opencode/agents/reviewer.md -->
+## <!-- .blackbean/agents/reviewer.md -->
 
 description: Reviews changes for correctness and regressions
 mode: subagent
@@ -105,7 +105,7 @@ live in config under `agents.<id>`.
 `description` tells the agent when to load it, so write it as a trigger.
 
 ```md
-## <!-- .opencode/skills/git-release/SKILL.md -->
+## <!-- .blackbean/skills/git-release/SKILL.md -->
 
 name: Git Release
 description: Prepare release notes, version bumps, and GitHub releases
@@ -118,12 +118,14 @@ description: Prepare release notes, version bumps, and GitHub releases
 
 Keep scripts and references beside `SKILL.md` and refer to them by relative
 path. More directories or HTTP catalogs go in the `skills` array of config.
+Projects can also share skills in `.agent/skills/<id>/SKILL.md`. Only skills are
+discovered under `.agent/`; use `.blackbean/` for everything else.
 
 ## Instructions
 
 [Docs](https://opencode.ai/docs/instructions). Put `AGENTS.md` where the
 guidance applies: project root, a subdirectory, or globally at
-`~/.config/opencode/AGENTS.md`. Files are combined, nearest last; conflicts are
+`~/.blackbean/AGENTS.md`. Files are combined, nearest last; conflicts are
 not resolved. Keep it short and about things the agent cannot infer.
 
 ## MCP server
@@ -178,14 +180,14 @@ catalog, under `providers.<id>`; models are then `<id>/<model>`.
 ## Theme
 
 [Docs](https://opencode.ai/docs/themes). Terminal themes are JSON files in
-`~/.config/opencode/themes/<name>.json`, selected in the terminal config, not in
+`~/.blackbean/themes/<name>.json`, selected in the terminal config, not in
 `opencode.json`:
 
 ```json
 { "theme": { "name": "ocean", "mode": "system" } }
 ```
 
-That goes in `~/.config/opencode/cli.json`. Use the theme tool to generate a
+That goes in `~/.blackbean/cli.json`. Use the theme tool to generate a
 complete theme file instead of writing one by hand. A desktop theme is a GUI
 extension (`Theme`).
 
@@ -203,8 +205,8 @@ A plugin is one package with any of these parts, each an export of
 
 A plugin without a server part takes its package name as its id.
 
-**Load it.** Put a file or directory in `.opencode/plugins/` (project) or
-`~/.config/opencode/plugins/` (global) and it loads, or list it in `plugins`:
+**Load it.** Put a file or directory in `.blackbean/plugins/` (project) or
+`~/.blackbean/plugins/` (global) and it loads, or list it in `plugins`:
 
 ```jsonc
 { "plugins": ["opencode-acme-plugin", "./plugins/local", "/absolute/path/plugin"] }
@@ -242,7 +244,7 @@ The terminal loads TUI-only packages from `cli.json`.
 tool:
 
 ```ts
-// .opencode/plugins/greet/index.ts
+// .blackbean/plugins/greet/index.ts
 import { Plugin } from "@opencode/plugin"
 
 export default Plugin.define({
@@ -442,7 +444,7 @@ This writes `dist/gui-experimental.cjs`, one CommonJS file. Use `vite build
 ### 4. Enable
 
 The desktop app reads only `opencode.json(c)`, not `cli.json`. Add the directory
-to `plugins` in the global config, `~/.config/opencode/opencode.jsonc`:
+to `plugins` in the global config, `~/.blackbean/opencode.jsonc`:
 
 ```jsonc
 { "plugins": ["/absolute/path/to/my-extension"] }

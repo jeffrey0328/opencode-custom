@@ -41,6 +41,7 @@
 :is(
     [data-slot="titlebar-v2"],
     [data-slot="collapsed-sidebar-toggle"],
+    [data-slot="session-workspace-toggle"],
     [data-slot="session-review-toggle"],
     [data-slot="session-review-panel-toggle"],
     [data-session-title]

@@ -305,7 +305,11 @@ export const layer = (options?: Options) =>
           ...(yield* Effect.forEach(ConfigDiscovery.names, (file) =>
             loadFile(path.join(directory, file), references),
           ).pipe(Effect.map((configs) => configs.filter((config): config is Document => config !== undefined)))),
-          new Directory({ type: "directory", path: directory }),
+          new Directory({
+            type: "directory",
+            path: directory,
+            experimental: directory === globalService.config ? { global: true } : undefined,
+          }),
         ]
       })
 

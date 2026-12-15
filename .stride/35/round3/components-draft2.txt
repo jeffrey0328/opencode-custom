@@ -1,0 +1,308 @@
+﻿bun : (node:37744) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instea
+d.
+所在位置 行:1 字符: 139
++ ... ORT="3294"; bun x playwright test --config playwright.components.conf ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ((node:37744) [D...oks()` instead.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[1A[2K[2m[WebServer] [22m[0m[2m[35m$[0m [2m[1mvite --port 6006 --port "3294" --strictPort[0m
+
+
+[1A[2K[2m[WebServer] [22m(node:43892) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.
+registerHooks()` instead.
+[2m[WebServer] [22m(Use `node --trace-deprecation ...` to show where the warning was created)
+[1A[2K[2m[WebServer] [22m
+[2m[WebServer] [22m  [32m[1mVITE[22m v7.3.7[39m  [2mready in [0m[1m886[22m[2m[0m ms[22m
+[2m[WebServer] [22m
+
+[1A[2K[2m[WebServer] [22m  [32m鉃?[39m  [1mLocal[22m:   [36mhttp://127.0.0.1:[1m3294[22m/[39m
+
+
+Running 9 tests using 9 workers
+
+
+[1A[2K(node:46728) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+[1A[2K(node:11428) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[1A[2K(node:30284) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[1A[2K[1/9] [components] 鈥?component-tests\draft-region.spec.ts:129:1 鈥?Files on a draft lists the draft's directory, and a file opens in a tab of the draft's strip
+[1A[2K(node:43536) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+[1A[2K[2/9] [components] 鈥?component-tests\draft-region.spec.ts:60:1 鈥?a draft lists the built-in panels that opt in, Files and Review, and no other
+[1A[2K(node:8844) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inste
+ad.
+
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+[1A[2K(node:42072) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[1A[2K[3/9] [components] 鈥?component-tests\draft-region.spec.ts:87:1 鈥?a panel that does not opt in is neither listed nor rendered on a draft
+[1A[2K[4/9] [components] 鈥?component-tests\draft-region.spec.ts:162:1 鈥?Review on a draft offers its Git and Branch scopes and no last-turn scope; a session offers all three
+[1A[2K(node:34972) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+[1A[2K[5/9] [components] 鈥?component-tests\draft-region.spec.ts:181:1 鈥?the file browser is listed for a draft, and not for a session whose strip stores no file tab
+[1A[2K(node:21848) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+[1A[2K[6/9] [components] 鈥?component-tests\draft-region.spec.ts:252:1 鈥?with the parity on, the draft's region opens on the New tab view and a launcher opens its panel
+[1A[2K(node:36984) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+[1A[2K[7/9] [components] 鈥?component-tests\draft-region.spec.ts:310:1 鈥?with the parity off, the draft's strip stays fixed and offers no New tab view
+[1A[2K[8/9] [components] 鈥?component-tests\draft-region.spec.ts:213:1 鈥?the state of a draft's region does not survive a remount
+[1A[2K[9/9] [components] 鈥?component-tests\draft-region.spec.ts:322:1 鈥?a draft's panels move or clean their state when the draft's tab goes
+[1A[2K[2m[WebServer] [22m[2m15:12:19[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32m鉁?new dependencies optimized: [33m@pierre/trees/web-components, @pierre/trees, @tanstack/solid-virtual[32m[39m
+
+[1A[2K[2m[WebServer] [22m[2m15:12:19[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32m鉁?optimized dependencies changed. reloading[39m
+
+[1A[2K  1) [components] 鈥?component-tests\draft-region.spec.ts:129:1 鈥?Files on a draft lists the draft's directory, and a file opens in a tab of the draft's strip 
+
+    [31mTest timeout of 60000ms exceeded.[39m
+
+    Error: locator.click: Test timeout of 60000ms exceeded.
+    Call log:
+    [2m  - waiting for getByTestId('draft-region').locator('[data-slot="session-review-toggle"] button')[22m
+    [2m    - locator resolved to <button type="button" aria-expanded="false" aria-label="Toggle review" aria-controls="review-panel"></button>[22m
+    [2m  - attempting click action[22m
+    [2m    2 脳 waiting for element to be visible, enabled and stable[22m
+    [2m      - element is not visible[22m
+    [2m    - retrying click action[22m
+    [2m    - waiting 20ms[22m
+    [2m    2 脳 waiting for element to be visible, enabled and stable[22m
+    [2m      - element is not visible[22m
+    [2m    - retrying click action[22m
+    [2m      - waiting 100ms[22m
+    [2m    11 脳 waiting for element to be visible, enabled and stable[22m
+    [2m       - element is not visible[22m
+    [2m     - retrying click action[22m
+    [2m       - waiting 500ms[22m
+    [2m  - element was detached from the DOM, retrying[22m
+
+
+      46 |
+      47 |   await expect(toggle).toHaveAttribute("aria-expanded", "false")
+    > 48 |   await toggle.click()
+         |                ^
+      49 |   await expect(toggle).toHaveAttribute("aria-expanded", "true")
+      50 | }
+      51 |
+        at open (D:\ProductDev\opencode-custom\packages\app\component-tests\draft-region.spec.ts:48:16)
+        at D:\ProductDev\opencode-custom\packages\app\component-tests\draft-region.spec.ts:133:3
+
+    attachment #1: screenshot (image/png) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    C:\Users\ADMINI~1\AppData\Local\Temp\pw-draft2\draft-region-Files-on-a-dr-d21e5--a-tab-of-the-draft-s-strip-components\test-failed-1.png
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    attachment #2: video (video/webm) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    C:\Users\ADMINI~1\AppData\Local\Temp\pw-draft2\draft-region-Files-on-a-dr-d21e5--a-tab-of-the-draft-s-strip-components\video.webm
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    Error Context: C:\Users\ADMINI~1\AppData\Local\Temp\pw-draft2\draft-region-Files-on-a-dr-d21e5--a-tab-of-the-draft-s-strip-components\error-context.md
+
+
+[1A[2K  2) [components] 鈥?component-tests\draft-region.spec.ts:162:1 鈥?Review on a draft offers its Git and Branch scopes and no last-turn scope; a session offers all three 
+
+    [31mTest timeout of 60000ms exceeded.[39m
+
+    Error: locator.click: Test timeout of 60000ms exceeded.
+    Call log:
+    [2m  - waiting for getByTestId('draft-region').locator('[data-slot="session-review-toggle"] button')[22m
+    [2m    - locator resolved to <button type="button" aria-expanded="false" aria-label="Toggle review" aria-controls="review-panel"></button>[22m
+    [2m  - attempting click action[22m
+    [2m    2 脳 waiting for element to be visible, enabled and stable[22m
+    [2m      - element is not visible[22m
+    [2m    - retrying click action[22m
+    [2m    - waiting 20ms[22m
+    [2m    2 脳 waiting for element to be visible, enabled and stable[22m
+    [2m      - element is not visible[22m
+    [2m    - retrying click action[22m
+    [2m      - waiting 100ms[22m
+    [2m    11 脳 waiting for element to be visible, enabled and stable[22m
+    [2m       - element is not visible[22m
+    [2m     - retrying click action[22m
+    [2m       - waiting 500ms[22m
+    [2m  - element was detached from the DOM, retrying[22m
+
+
+      46 |
+      47 |   await expect(toggle).toHaveAttribute("aria-expanded", "false")
+    > 48 |   await toggle.click()
+         |                ^
+      49 |   await expect(toggle).toHaveAttribute("aria-expanded", "true")
+      50 | }
+      51 |
+        at open (D:\ProductDev\opencode-custom\packages\app\component-tests\draft-region.spec.ts:48:16)
+        at D:\ProductDev\opencode-custom\packages\app\component-tests\draft-region.spec.ts:166:3
+
+    attachment #1: screenshot (image/png) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    C:\Users\ADMINI~1\AppData\Local\Temp\pw-draft2\draft-region-Review-on-a-d-331f7--a-session-offers-all-three-components\test-failed-1.png
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    attachment #2: video (video/webm) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    C:\Users\ADMINI~1\AppData\Local\Temp\pw-draft2\draft-region-Review-on-a-d-331f7--a-session-offers-all-three-components\video.webm
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    Error Context: C:\Users\ADMINI~1\AppData\Local\Temp\pw-draft2\draft-region-Review-on-a-d-331f7--a-session-offers-all-three-components\error-context.md
+
+
+[1A[2K  3) [components] 鈥?component-tests\draft-region.spec.ts:310:1 鈥?with the parity off, the draft's strip stays fixed and offers no New tab view 
+
+    [31mTest timeout of 60000ms exceeded.[39m
+
+    Error: locator.click: Test timeout of 60000ms exceeded.
+    Call log:
+    [2m  - waiting for getByTestId('draft-region').locator('[data-slot="session-review-toggle"] button')[22m
+    [2m    - locator resolved to <button type="button" aria-expanded="false" aria-label="Toggle review" aria-controls="review-panel"></button>[22m
+    [2m  - attempting click action[22m
+    [2m    2 脳 waiting for element to be visible, enabled and stable[22m
+    [2m      - element is not visible[22m
+    [2m    - retrying click action[22m
+    [2m    - waiting 20ms[22m
+    [2m    2 脳 waiting for element to be visible, enabled and stable[22m
+    [2m      - element is not visible[22m
+    [2m    - retrying click action[22m
+    [2m      - waiting 100ms[22m
+    [2m    10 脳 waiting for element to be visible, enabled and stable[22m
+    [2m       - element is not visible[22m
+    [2m     - retrying click action[22m
+    [2m       - waiting 500ms[22m
+    [2m    - waiting for" http://127.0.0.1:3294/?id=ui-line-comment--editor" navigation to finish...[22m
+    [2m    - navigated to "http://127.0.0.1:3294/?id=ui-line-comment--editor"[22m
+    [2m    - waiting for element to be visible, enabled and stable[22m
+    [2m  - element was detached from the DOM, retrying[22m
+
+
+      46 |
+      47 |   await expect(toggle).toHaveAttribute("aria-expanded", "false")
+    > 48 |   await toggle.click()
+         |                ^
+      49 |   await expect(toggle).toHaveAttribute("aria-expanded", "true")
+      50 | }
+      51 |
+        at open (D:\ProductDev\opencode-custom\packages\app\component-tests\draft-region.spec.ts:48:16)
+        at D:\ProductDev\opencode-custom\packages\app\component-tests\draft-region.spec.ts:312:3
+
+    attachment #1: screenshot (image/png) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    C:\Users\ADMINI~1\AppData\Local\Temp\pw-draft2\draft-region-with-the-pari-464c4--and-offers-no-New-tab-view-components\test-failed-1.png
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    attachment #2: video (video/webm) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    C:\Users\ADMINI~1\AppData\Local\Temp\pw-draft2\draft-region-with-the-pari-464c4--and-offers-no-New-tab-view-components\video.webm
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    Error Context: C:\Users\ADMINI~1\AppData\Local\Temp\pw-draft2\draft-region-with-the-pari-464c4--and-offers-no-New-tab-view-components\error-context.md
+
+
+[1A[2K  4) [components] 鈥?component-tests\draft-region.spec.ts:252:1 鈥?with the parity on, the draft's region opens on the New tab view and a launcher opens its panel 
+
+    [31mTest timeout of 60000ms exceeded.[39m
+
+    Error: locator.click: Test timeout of 60000ms exceeded.
+    Call log:
+    [2m  - waiting for getByTestId('draft-region').locator('[data-slot="session-review-toggle"] button')[22m
+    [2m    - locator resolved to <button type="button" aria-expanded="false" aria-label="Toggle review" aria-controls="review-panel"></button>[22m
+    [2m  - attempting click action[22m
+    [2m    2 脳 waiting for element to be visible, enabled and stable[22m
+    [2m      - element is not visible[22m
+    [2m    - retrying click action[22m
+    [2m    - waiting 20ms[22m
+    [2m    2 脳 waiting for element to be visible, enabled and stable[22m
+    [2m      - element is not visible[22m
+    [2m    - retrying click action[22m
+    [2m      - waiting 100ms[22m
+    [2m    11 脳 waiting for element to be visible, enabled and stable[22m
+    [2m       - element is not visible[22m
+    [2m     - retrying click action[22m
+    [2m       - waiting 500ms[22m
+    [2m  - element was detached from the DOM, retrying[22m
+
+
+      46 |
+      47 |   await expect(toggle).toHaveAttribute("aria-expanded", "false")
+    > 48 |   await toggle.click()
+         |                ^
+      49 |   await expect(toggle).toHaveAttribute("aria-expanded", "true")
+      50 | }
+      51 |
+        at open (D:\ProductDev\opencode-custom\packages\app\component-tests\draft-region.spec.ts:48:16)
+        at D:\ProductDev\opencode-custom\packages\app\component-tests\draft-region.spec.ts:286:3
+
+    attachment #1: screenshot (image/png) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    C:\Users\ADMINI~1\AppData\Local\Temp\pw-draft2\draft-region-with-the-pari-c63ee--a-launcher-opens-its-panel-components\test-failed-1.png
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    attachment #2: video (video/webm) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    C:\Users\ADMINI~1\AppData\Local\Temp\pw-draft2\draft-region-with-the-pari-c63ee--a-launcher-opens-its-panel-components\video.webm
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    Error Context: C:\Users\ADMINI~1\AppData\Local\Temp\pw-draft2\draft-region-with-the-pari-c63ee--a-launcher-opens-its-panel-components\error-context.md
+
+
+[1A[2K  5) [components] 鈥?component-tests\draft-region.spec.ts:213:1 鈥?the state of a draft's region does not survive a remount 
+
+    [31mTest timeout of 60000ms exceeded.[39m
+
+    Error: locator.click: Test timeout of 60000ms exceeded.
+    Call log:
+    [2m  - waiting for getByTestId('draft-region').locator('[data-slot="session-review-toggle"] button')[22m
+    [2m    - locator resolved to <button type="button" aria-expanded="false" aria-label="Toggle review" aria-controls="review-panel"></button>[22m
+    [2m  - attempting click action[22m
+    [2m    2 脳 waiting for element to be visible, enabled and stable[22m
+    [2m      - element is not visible[22m
+    [2m    - retrying click action[22m
+    [2m    - waiting 20ms[22m
+    [2m    2 脳 waiting for element to be visible, enabled and stable[22m
+    [2m      - element is not visible[22m
+    [2m    - retrying click action[22m
+    [2m      - waiting 100ms[22m
+    [2m    11 脳 waiting for element to be visible, enabled and stable[22m
+    [2m       - element is not visible[22m
+    [2m     - retrying click action[22m
+    [2m       - waiting 500ms[22m
+    [2m  - element was detached from the DOM, retrying[22m
+
+
+      46 |
+      47 |   await expect(toggle).toHaveAttribute("aria-expanded", "false")
+    > 48 |   await toggle.click()
+         |                ^
+      49 |   await expect(toggle).toHaveAttribute("aria-expanded", "true")
+      50 | }
+      51 |
+        at open (D:\ProductDev\opencode-custom\packages\app\component-tests\draft-region.spec.ts:48:16)
+        at D:\ProductDev\opencode-custom\packages\app\component-tests\draft-region.spec.ts:238:3
+
+    attachment #1: screenshot (image/png) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    C:\Users\ADMINI~1\AppData\Local\Temp\pw-draft2\draft-region-the-state-of--8e6e0--does-not-survive-a-remount-components\test-failed-1.png
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    attachment #2: video (video/webm) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    C:\Users\ADMINI~1\AppData\Local\Temp\pw-draft2\draft-region-the-state-of--8e6e0--does-not-survive-a-remount-components\video.webm
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    Error Context: C:\Users\ADMINI~1\AppData\Local\Temp\pw-draft2\draft-region-the-state-of--8e6e0--does-not-survive-a-remount-components\error-context.md
+
+
+[1A[2K  5 failed
+    [components] 鈥?component-tests\draft-region.spec.ts:129:1 鈥?Files on a draft lists the draft's directory, and a file opens in a tab of the draft's strip 
+    [components] 鈥?component-tests\draft-region.spec.ts:162:1 鈥?Review on a draft offers its Git and Branch scopes and no last-turn scope; a session offers all three 
+    [components] 鈥?component-tests\draft-region.spec.ts:213:1 鈥?the state of a draft's region does not survive a remount 
+    [components] 鈥?component-tests\draft-region.spec.ts:252:1 鈥?with the parity on, the draft's region opens on the New tab view and a launcher opens its panel 
+    [components] 鈥?component-tests\draft-region.spec.ts:310:1 鈥?with the parity off, the draft's strip stays fixed and offers no New tab view 
+  4 passed (1.1m)

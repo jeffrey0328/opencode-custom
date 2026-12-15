@@ -1,7 +1,8 @@
 import { Dialog as Kobalte, useDialogContext } from "@kobalte/core/dialog"
 import { makeEventListener } from "@solid-primitives/event-listener"
 import { createResizeObserver } from "@solid-primitives/resize-observer"
-import { createEffect, createMemo, createSignal, on, onCleanup, Show, untrack } from "solid-js"
+import { uuid } from "@opencode/util/uuid"
+import { createEffect, createMemo, createSignal, on, onCleanup, onMount, Show, untrack } from "solid-js"
 import { createStore } from "solid-js/store"
 import { useDialogLayer } from "../context/dialog"
 import { useI18n } from "../context/i18n"
@@ -86,6 +87,13 @@ const SETTLED: PreviewFlightEvent = Object.freeze({ type: "motion.settled" })
 
 // Previews closing at once, such as one still flying home under the next, share the body's closing mark.
 let closingPreviews = 0
+
+// The open previews' closers, for a page that leaves the screen the preview was opened from.
+const openPreviews = new Set<() => void>()
+
+export function closeImagePreviews() {
+  openPreviews.forEach((close) => close())
+}
 
 export function ImagePreview(props: ImagePreviewProps) {
   const i18n = useI18n()
@@ -530,9 +538,40 @@ export function ImagePreview(props: ImagePreviewProps) {
 
   const closing = () => (layer ? layer.closing() : !dialog.isOpen())
 
+  // Back closes the preview before it leaves the page: the preview holds a history entry of its own while it is open.
+  const entry = uuid()
+  let entryHeld = false
+
+  const releaseEntry = () => {
+    if (!entryHeld) return
+    entryHeld = false
+
+    // Gone already when back is what closed the preview, or when the page navigated on; only an entry still on top is
+    // taken off.
+    if (history.state?.imagePreview === entry) history.back()
+  }
+
+  onMount(() => {
+    history.pushState({ ...history.state, imagePreview: entry }, "")
+    entryHeld = true
+    const closePreview = () => dialog.close()
+    openPreviews.add(closePreview)
+    onCleanup(() => openPreviews.delete(closePreview))
+  })
+
+  makeEventListener(window, "popstate", () => {
+    if (!entryHeld || history.state?.imagePreview === entry) return
+    entryHeld = false
+    dialog.close()
+  })
+
+  onCleanup(releaseEntry)
+
   createEffect(
     on(closing, (value) => {
-      if (value) dispatchFlight({ type: "close.started", origin: originFrame() })
+      if (!value) return
+      dispatchFlight({ type: "close.started", origin: originFrame() })
+      releaseEntry()
     }),
   )
 
@@ -809,6 +848,15 @@ export function ImagePreview(props: ImagePreviewProps) {
             aria-label={i18n.t("ui.common.close")}
           />
         </div>
+        {/* On a phone the bar's close sits low and small; this one is a full-size target in the top corner. */}
+        <Kobalte.CloseButton
+          data-slot="image-preview-dismiss"
+          as={IconButton}
+          icon={<Icon name="close" />}
+          variant="ghost"
+          size="large"
+          aria-label={i18n.t("ui.common.close")}
+        />
       </Kobalte.Content>
       <div data-slot="image-preview-surface" ref={surface} />
       <Show when={!props.video}>

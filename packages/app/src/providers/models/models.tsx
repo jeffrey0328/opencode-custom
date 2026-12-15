@@ -1,4 +1,5 @@
 import { type Accessor, createMemo } from "solid-js"
+import { produce } from "solid-js/store"
 import { createSimpleContext } from "@opencode/ui/context"
 import { useProviders } from "@/providers/catalog/providers"
 import { useGlobal } from "@/runtime/server/runtime"
@@ -221,6 +222,30 @@ const createModelsController = (directory: Accessor<string | undefined>) => {
     return next && { providerID: next.provider.id, modelID: next.id }
   }
 
+  // A provider removed from the configuration takes its saved choices with it. The lists keep entries by provider and
+  // model rather than by position, so the remaining providers need no renumbering; connecting it again starts clean.
+  const forget = (providerID: string) => {
+    const legacy = (key: string) => key.startsWith(`${providerID}/`)
+    const scoped = ScopedKey.prefix(server.scope, providerID)
+
+    setStore(
+      produce((state) => {
+        state.user = state.user.filter((item) => item.providerID !== providerID)
+        state.recent = state.recent.filter((item) => item.providerID !== providerID)
+        state.favorite = state.favorite.filter((item) => item.providerID !== providerID)
+
+        for (const key of Object.keys(state.variant)) if (legacy(key)) delete state.variant[key]
+
+        for (const key of Object.keys(state.speed ?? {})) if (legacy(key)) delete state.speed![key]
+
+        for (const key of Object.keys(state.scopedVariant ?? {})) if (key.startsWith(scoped)) delete state.scopedVariant![key]
+
+        for (const key of Object.keys(state.providerNames ?? {}))
+          if (key.startsWith(scoped)) delete state.providerNames![key]
+      }),
+    )
+  }
+
   const push = (model: ModelKey) => {
     const uniq = uniqueModels([model, ...store.recent])
 
@@ -289,6 +314,7 @@ const createModelsController = (directory: Accessor<string | undefined>) => {
     visible,
     resolveSelection,
     setVisibility,
+    forget,
     recent: {
       list: recent,
       push,

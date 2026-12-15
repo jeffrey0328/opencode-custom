@@ -1,11 +1,8 @@
 import { Button } from "@opencode/ui/button"
-import { Icon } from "@opencode/ui/icon"
-import { Menu } from "@opencode/ui/menu"
-import { MenuScroll } from "@opencode/ui/menu-scroll"
 import { displayName } from "@opencode/ui/project-avatar"
 import { uuid } from "@opencode/util/uuid"
 import { Navigate, useLocation } from "@solidjs/router"
-import { createEffect, For, Show, untrack } from "solid-js"
+import { createEffect, Show, untrack } from "solid-js"
 import { useLanguage } from "@/runtime/i18n/language"
 import { ServerConnection, useServers } from "@/runtime/server/registry"
 import { useConversations } from "@/shell/conversations"
@@ -45,7 +42,7 @@ function DesktopLanding() {
   const open = (directory: string, selected = false) => {
     const server = model.server()
 
-    if (!server) return
+    if (!server) return false
 
     if (selected) {
       model.reopen(server, directory)
@@ -53,43 +50,58 @@ function DesktopLanding() {
     }
 
     void tabs.newDraft({ server, directory, draftID, home: true })
+
+    return true
   }
+
+  let openedHome = false
 
   createEffect(() => {
     const target = action.target()
 
-    if (target.type === "new") untrack(() => open(target.project.worktree))
+    if (target.type === "new") return untrack(() => open(target.project.worktree))
+
+    if (target.type !== "add") return
+
+    const ctx = model.ctx()
+
+    // Only a settled project list can name the project Home opens; until then the brand covers the wait.
+    if (!ctx?.sync.project.ready() || openedHome || !model.server()) return
+
+    // Home always opens a draft in a directory that loads agents and models: the first project the server lists, or,
+    // when this server has none, the directory the server runs in. The chip names whichever directory it opened.
+    const project = ctx.projects.unique()[0]
+
+    openedHome = true
+
+    if (project) return untrack(() => open(project.worktree, true))
+
+    untrack(() => {
+      void ctx.sdk.api.location
+        .get()
+        .then((location) => open(location.directory))
+        .catch((error) => console.error("[home] could not open the home draft", error))
+    })
   })
 
   return (
-    <div class="desktop-welcome" data-scrollable>
-      <div class="desktop-draft">
-        <DesktopBrand />
-        <Show when={action.target().type === "add"} fallback={
-          <Button class="self-center" variant="ghost-muted" disabled={action.target().type !== "reconnect"}
-            onClick={() => action.start(draftID)}>
-            {language.t(action.target().type === "reconnect" ? "project.start.reconnect" : "common.loading")}
-          </Button>
-        }>
-          <Menu placement="bottom-start">
-            <Menu.Trigger class="flex h-9 items-center gap-2 self-start rounded-md px-2 text-v2-text-text-muted hover:bg-v2-overlay-simple-overlay-hover">
-              <Icon name="phone-folder" />{language.t("session.new.project.add")}<Icon name="chevron-down" />
-            </Menu.Trigger>
-            <Menu.Portal>
-              <Menu.Content>
-                <MenuScroll>
-                  <For each={model.ctx()?.projects.unique()}>
-                    {(project) => <Menu.Item onSelect={() => open(project.worktree, true)}><bdi>{displayName(project)}</bdi></Menu.Item>}
-                  </For>
-                  <Menu.Item onSelect={() => action.start(draftID)}><Icon name="plus" />{language.t("session.new.project.add")}</Menu.Item>
-                </MenuScroll>
-              </Menu.Content>
-            </Menu.Portal>
-          </Menu>
-          <p class="p-2 text-13-regular text-v2-text-text-muted">{language.t("home.sessions.empty.description")}</p>
-        </Show>
+    <>
+      <h1 class="conversation-caption self-stretch" data-tauri-drag-region>
+        <span class="conversation-caption-line">
+          <span class="conversation-topic">{language.t("desktop.home")}</span>
+        </span>
+      </h1>
+      <div class="desktop-welcome" data-scrollable>
+        <div class="desktop-draft">
+          <DesktopBrand />
+          <Show when={action.target().type === "reconnect"}>
+            <Button class="self-center" variant="ghost-muted" onClick={() => action.start(draftID)}>
+              {language.t("project.start.reconnect")}
+            </Button>
+          </Show>
+        </div>
       </div>
-    </div>
+    </>
   )
 }
 

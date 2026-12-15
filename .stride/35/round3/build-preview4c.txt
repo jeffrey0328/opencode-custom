@@ -1,0 +1,14 @@
+﻿bun : EEXIST: file already exists, mkdir 'D:\ProductDev\opencode-custom\.stride\35\preview-ship4'
+所在位置 行:1 字符: 188
++ ... LD_SLOT="preview-ship4"; bun .stride/35/build-preview.ts 2>&1 | Out-F ...
++                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (EEXIST: file al...\preview-ship4':String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+    path: "D:\\ProductDev\\opencode-custom\\.stride\\35\\preview-ship4",
+ syscall: "mkdir",
+   errno: -4075,
+    code: "EEXIST"
+
+
+Bun v1.4.4 (Windows x64)

@@ -41,6 +41,8 @@ export function createProviderDialogController(options: {
   selected: () => string | undefined
   onSelect: (provider: string | undefined) => void
   selection?: ModelSelection
+  connectionName?: (provider: string) => string | undefined
+  returnToPicker?: boolean
   onConnected?: (provider: string) => void
 }) {
   const language = useLanguage()
@@ -55,9 +57,13 @@ export function createProviderDialogController(options: {
   const providers = useProviders(directory)
   const integrations = useIntegrations(directory)
   const accountActions = useProviderAccountActions(directory)
+
   // Not createResource: the dialog is owned by whichever page opened it, so reading a pending
   // resource here would suspend that page's <Suspense> and blank the screen behind the dialog.
-  const [machine, setMachine] = createSignal(createProviderDialogState({ standalone: options.standalone }))
+  const [machine, setMachine] = createSignal(
+    createProviderDialogState({ standalone: options.standalone, naming: !!options.connectionName }),
+  )
+
   const view = createMemo(() => selectProviderDialogView(machine()))
   const queue: ProviderDialogEvent[] = []
   let draining = false
@@ -385,7 +391,13 @@ export function createProviderDialogController(options: {
     if (effect.type === "submit") {
       const request: Promise<unknown> =
         effect.signIn.kind === "key"
-          ? serverSDK.api.integration.connect.key({ integrationID, location, key: effect.value, answer: effect.answer })
+          ? serverSDK.api.integration.connect.key({
+              integrationID,
+              location,
+              key: effect.value,
+              answer: effect.answer,
+              label: options.connectionName?.(integrationID),
+            })
           : serverSDK.api.integration.oauth.complete({
               integrationID,
               attemptID: effect.signIn.authorization.attemptID,
@@ -432,8 +444,10 @@ export function createProviderDialogController(options: {
     const isConsole = integrationID === CONSOLE_INTEGRATION
     const failed = (error: string) => result({ type: "start.failed", attempt: effect.attempt, error })
 
+    const label = options.connectionName?.(integrationID)
+
     if (effect.method.type === "command") {
-      void serverSDK.api.integration.command.connect({ integrationID, methodID: effect.method.id, location }).then(
+      void serverSDK.api.integration.command.connect({ integrationID, methodID: effect.method.id, location, label }).then(
         (response) => result({ type: "command.started", attempt: effect.attempt, command: response.data }),
         (error) => failed(formatServerError(error, language.t)),
       )
@@ -441,7 +455,7 @@ export function createProviderDialogController(options: {
       return
     }
 
-    const input = { integrationID, methodID: effect.method.id, answer: effect.answer, location }
+    const input = { integrationID, methodID: effect.method.id, answer: effect.answer, location, label }
 
     if (effect.method.type === "external") {
       void serverSDK.api.integration.connect.external(input).then(
@@ -567,7 +581,11 @@ export function createProviderDialogController(options: {
 
     result(
       { type: "refresh.succeeded", attempt: effect.attempt },
-      { hasModels: hasModels(), signInModel: signInModel(integrationID) },
+      {
+        hasModels: hasModels(),
+        signInModel: options.returnToPicker ? undefined : signInModel(integrationID),
+        returnToPicker: options.returnToPicker,
+      },
     )
   }
 

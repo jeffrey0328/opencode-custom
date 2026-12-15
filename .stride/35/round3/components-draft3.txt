@@ -1,0 +1,70 @@
+﻿bun : (node:42920) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instea
+d.
+所在位置 行:1 字符: 139
++ ... ORT="3294"; bun x playwright test --config playwright.components.conf ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ((node:42920) [D...oks()` instead.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+[1A[2K[2m[WebServer] [22m[0m[2m[35m$[0m [2m[1mvite --port 6006 --port "3294" --strictPort[0m
+[1A[2K[2m[WebServer] [22m(node:46644) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.
+registerHooks()` instead.
+[2m[WebServer] [22m(Use `node --trace-deprecation ...` to show where the warning was created)
+
+[1A[2K[2m[WebServer] [22m
+[2m[WebServer] [22m  [32m[1mVITE[22m v7.3.7[39m  [2mready in [0m[1m841[22m[2m[0m ms[22m
+[2m[WebServer] [22m
+
+[1A[2K[2m[WebServer] [22m  [32m鉃?[39m  [1mLocal[22m:   [36mhttp://127.0.0.1:[1m3294[22m/[39m
+
+
+Running 9 tests using 9 workers
+
+[1A[2K(node:40936) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+[1A[2K(node:30128) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+
+[1A[2K(node:14196) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+[1A[2K(node:11700) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[1A[2K[1/9] [components] 鈥?component-tests\draft-region.spec.ts:87:1 鈥?a panel that does not opt in is neither listed nor rendered on a draft
+[1A[2K[2/9] [components] 鈥?component-tests\draft-region.spec.ts:60:1 鈥?a draft lists the built-in panels that opt in, Files and Review, and no other
+
+[1A[2K(node:31328) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[1A[2K[3/9] [components] 鈥?component-tests\draft-region.spec.ts:129:1 鈥?Files on a draft lists the draft's directory, and a file opens in a tab of the draft's strip
+[1A[2K(node:13600) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+[1A[2K[4/9] [components] 鈥?component-tests\draft-region.spec.ts:162:1 鈥?Review on a draft offers its Git and Branch scopes and no last-turn scope; a session offers all three
+[1A[2K[5/9] [components] 鈥?component-tests\draft-region.spec.ts:181:1 鈥?the file browser is listed for a draft, and not for a session whose strip stores no file tab
+[1A[2K(node:37596) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+
+[1A[2K(node:27032) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[1A[2K[6/9] [components] 鈥?component-tests\draft-region.spec.ts:213:1 鈥?the state of a draft's region does not survive a remount
+
+[1A[2K(node:36144) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[1A[2K[7/9] [components] 鈥?component-tests\draft-region.spec.ts:310:1 鈥?with the parity off, the draft's strip stays fixed and offers no New tab view
+[1A[2K[8/9] [components] 鈥?component-tests\draft-region.spec.ts:252:1 鈥?with the parity on, the draft's region opens on the New tab view and a launcher opens its panel
+[1A[2K[9/9] [components] 鈥?component-tests\draft-region.spec.ts:322:1 鈥?a draft's panels move or clean their state when the draft's tab goes
+[1A[2K  9 passed (22.3s)

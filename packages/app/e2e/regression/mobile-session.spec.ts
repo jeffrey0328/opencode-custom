@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test"
 import { sessionHref } from "../utils/app"
-import { browseFiles, openFileLauncher } from "../utils/side-panel"
+import { browseFiles, openFileLauncher, toggleReview } from "../utils/side-panel"
 import { fixture, mockStressTimeline } from "../utils/session-fixture"
 import { fileNode, mockWorkspace } from "../utils/workspace"
 import { APP_READY_TIMEOUT } from "../utils/waits"
@@ -20,7 +20,7 @@ test("the project menu's changes row switches the view and keeps the side tabs",
   // One click previews the file in place of the Open file tab.
   const panel = page.locator("#review-panel")
   const readme = panel.getByRole("tab", { name: "README.md", exact: true })
-  await page.getByRole("button", { name: "Toggle review", exact: true }).click()
+  await toggleReview(page)
   await openFileLauncher(panel)
   await panel.getByRole("treeitem", { name: "README.md", exact: true }).click()
   await expect(readme).toHaveAttribute("aria-selected", "true")

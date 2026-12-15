@@ -1,5 +1,4 @@
 import { createUniqueId } from "solid-js"
-import { appName } from "./brand"
 import manifest from "../../../manifest.json" with { type: "json" }
 import "./brand-splash.css"
 
@@ -22,21 +21,21 @@ export function BrandSplash(props: {
         if (event.target === event.currentTarget) props.onFadeEnd?.()
       }}
     >
-      <BrandLockup name={appName} onDrawEnd={props.onDrawEnd} />
+      <BrandLockup onDrawEnd={props.onDrawEnd} />
     </div>
   )
 }
 
 export function DesktopBrand() {
-  return <BrandLockup name={manifest.name} />
+  return <BrandLockup tight />
 }
 
-function BrandLockup(props: { name: string; onDrawEnd?: () => void }) {
-  const [name, subtitle] = props.name.split(" · ")
+function BrandLockup(props: { onDrawEnd?: () => void; tight?: boolean }) {
+  const [name, subtitle] = manifest.name.split(" · ")
 
   return (
     <div class="brand-lockup" dir="ltr">
-      <BeanMark />
+      <BeanMark tight={props.tight} />
       <b onAnimationEnd={() => props.onDrawEnd?.()}>
         {name}
         <span>{subtitle}</span>
@@ -45,11 +44,15 @@ function BrandLockup(props: { name: string; onDrawEnd?: () => void }) {
   )
 }
 
-export function BeanMark() {
+export function BeanMark(props: { tight?: boolean }) {
   const id = createUniqueId()
 
   return (
-    <svg viewBox="0 0 100 100" aria-hidden="true">
+    <svg
+      viewBox={props.tight ? "18.3 12.2 63.4 75.6" : "0 0 100 100"}
+      preserveAspectRatio={props.tight ? "none" : undefined}
+      aria-hidden="true"
+    >
       <defs>
         <linearGradient id={`${id}-left`} x1=".14" y1="0" x2=".83" y2=".85">
           <stop stop-color="#515153" />

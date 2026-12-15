@@ -6,6 +6,7 @@ import type { Bridge, BridgeMessage } from "@opencode/plugin/gui/host"
 import type { SshItem, SshState } from "../../../gui-plugins/src/ssh/contract"
 import type { WslServerRuntime, WslServersState } from "../../../gui-plugins/src/wsl/contract"
 import { AppBaseProviders, AppInterface } from "../../src/app"
+import { BrandSplash } from "../../src/runtime/platform/brand-splash"
 import { PlatformProvider, type Platform } from "../../src/runtime/platform/platform"
 import { ServerConnection } from "../../src/runtime/server/registry"
 import { usePluginServers } from "../../src/runtime/plugin/servers"
@@ -294,7 +295,14 @@ export function mount(input: {
       ])
 
       return (
-        <Show when={pluginServers.ready()}>
+        <Show
+          when={pluginServers.ready()}
+          fallback={
+            <div class="pointer-events-none fixed inset-0">
+              <BrandSplash />
+            </div>
+          }
+        >
           <AppInterface servers={servers()} router={(props) => <MemoryRouter {...props} history={history} />} />
         </Show>
       )

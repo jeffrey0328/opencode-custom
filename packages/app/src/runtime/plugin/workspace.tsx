@@ -6,6 +6,7 @@ import {
   For,
   on,
   onCleanup,
+  onMount,
   Show,
   untrack,
   type Accessor,
@@ -13,13 +14,15 @@ import {
 import { createMediaQuery } from "@solid-primitives/media"
 import type { MountedSession } from "@opencode/plugin/gui"
 import { BuiltinWorkspaceTool } from "@opencode/plugin/gui/builtin"
-import { Icon } from "@opencode/ui/icon"
+import { Icon, type IconProps } from "@opencode/ui/icon"
 import { IconButton } from "@opencode/ui/icon-button"
+import { Menu } from "@opencode/ui/menu"
+import { MenuScroll } from "@opencode/ui/menu-scroll"
 import { useLanguage } from "@/runtime/i18n/language"
 import { useConversations } from "@/shell/conversations"
 import { usePluginHost } from "./host"
 import type { Region } from "./panels"
-import { createWorkspacePages, WorkspacePageMenu } from "./workspace-pages"
+import { createWorkspacePages } from "./workspace-pages"
 import {
   selectWorkspaceEntry,
   transitionWorkspace,
@@ -27,6 +30,15 @@ import {
   type WorkspaceState,
 } from "./workspace-machine"
 import "./workspace.css"
+
+/** One page the workspace can show, from a built-in tool or an extension page. */
+type WorkspaceChoice = {
+  readonly key: string
+  readonly title: string
+  readonly icon: IconProps["name"]
+  readonly enabled: boolean
+  readonly kind: "tool" | "page"
+}
 
 export function createWorkspace(input: {
   region: Region
@@ -45,6 +57,10 @@ export function createWorkspace(input: {
   const [state, setState] = createSignal<WorkspaceState>({ type: "conversation" })
   const [sidePage, setSidePage] = createSignal<string>()
   const [mountedPages, setMountedPages] = createSignal<string[]>([])
+  // A manual open starts on the chooser, so a tool is chosen on purpose rather than restored by habit.
+  const [choosing, setChoosing] = createSignal(false)
+  // The chooser's "Extensions" group is folded until opened, so its pages never crowd the tools.
+  const [extOpen, setExtOpen] = createSignal(false)
 
   const tools = createMemo(() =>
     host
@@ -52,6 +68,23 @@ export function createWorkspace(input: {
       .filter((tool) => host.builtin(tool.plugin))
       .toSorted((a, b) => a.value.order - b.value.order),
   )
+
+  const choices = createMemo<WorkspaceChoice[]>(() => [
+    ...tools().map((tool) => ({
+      key: tool.plugin,
+      title: tool.value.title,
+      icon: tool.value.icon,
+      enabled: tool.value.enabled,
+      kind: "tool" as const,
+    })),
+    ...pages.list().map((page) => ({
+      key: page.key,
+      title: page.title,
+      icon: "puzzle" as const,
+      enabled: true,
+      kind: "page" as const,
+    })),
+  ])
 
   const active = () => {
     const current = state()
@@ -81,6 +114,7 @@ export function createWorkspace(input: {
     const tool = tools().find((item) => item.plugin === key)
 
     if (!tool?.value.enabled) return
+    setChoosing(false)
 
     if (persist) {
       setSidePage(undefined)
@@ -110,7 +144,11 @@ export function createWorkspace(input: {
     if (key === undefined) return back()
 
     if (!desktop()) return
+    const choice = choices().find((item) => item.key === key)
+
+    if (!choice?.enabled) return
     batch(() => {
+      setChoosing(false)
       dispatch({ type: "open", key, previousOpen: input.opened(), previousKey: input.region.active() })
 
       if (page(key)) rememberPage(key)
@@ -122,14 +160,69 @@ export function createWorkspace(input: {
     })
   }
 
+  /** Opens the side tool's page across the main area. */
+  const detach = (key: string | undefined) => {
+    if (key === undefined) return
+
+    open(key)
+  }
+
+  /** Opens the chooser itself across the main area, for a side tab that has not selected a tool yet. */
+  const detachChooser = () => {
+    if (!desktop()) return
+
+    batch(() => {
+      dispatch({ type: "open", key: "", previousOpen: input.opened(), previousKey: input.region.active() })
+      setChoosing(true)
+
+      if (!input.opened()) input.region.toggle()
+    })
+  }
+
+  /** Gives an independent page back to the side region, which stays open beside the conversation. */
+  const dock = () => {
+    const current = state()
+
+    if (current.type !== "independent") return
+
+    batch(() => {
+      const key = current.key
+
+      if (!key) {
+        setChoosing(true)
+        dispatch({ type: "back" })
+
+        if (!input.opened()) input.region.toggle()
+
+        return
+      }
+
+      setChoosing(false)
+
+      if (page(key)) showSidePage(key)
+      else selectTool(key, false)
+      dispatch({ type: "back" })
+
+      if (!input.opened()) input.region.toggle()
+    })
+  }
+
   const back = () => {
     batch(() => {
       const current = state()
 
+      setChoosing(false)
+      setExtOpen(false)
+
       if (current.type !== "independent") return
       const key = storage.tool()
+      const chooserOnly = !current.key
 
-      if (!sidePage() && current.previousKey && openedEntries().some((entry) => entry.key === current.previousKey))
+      if (chooserOnly) {
+        if (current.previousKey && openedEntries().some((entry) => entry.key === current.previousKey))
+          input.region.select(current.previousKey)
+        else if (current.previousOpen) setChoosing(true)
+      } else if (!sidePage() && current.previousKey && openedEntries().some((entry) => entry.key === current.previousKey))
         input.region.select(current.previousKey)
       else if (key && !page(key)) selectTool(key, false)
       dispatch({ type: "back" })
@@ -137,6 +230,115 @@ export function createWorkspace(input: {
       if (desktop() && !current.previousOpen && input.opened()) input.region.toggle()
     })
   }
+
+  /** Chooses the side region's page, after the chooser or from the current-page switch menu. */
+  const choose = (key: string) => {
+    const choice = choices().find((item) => item.key === key)
+
+    if (!choice?.enabled) return
+
+    if (state().type === "independent") return open(key)
+
+    setChoosing(false)
+    setExtOpen(false)
+
+    if (choice.kind === "page") showSidePage(key)
+    else selectTool(key)
+  }
+
+  /** Dismisses the chooser and its tab, folding the region away when it was the last tab. */
+  const dismissChooser = () => {
+    if (!choosing()) return
+
+    if (state().type === "independent") return back()
+
+    batch(() => {
+      setChoosing(false)
+      setExtOpen(false)
+
+      const id = input.region.shownNewTab("side")
+
+      if (id) input.region.dismissNewTab(id)
+      else if (input.opened()) input.region.toggle()
+    })
+  }
+
+  /** Opens the side region on its chooser, alongside any tabs it kept from before. */
+  const openSide = () => {
+    if (!desktop()) return
+
+    batch(() => {
+      setChoosing(true)
+      setExtOpen(false)
+
+      if (input.region.shownNewTab("side") === undefined) input.region.openNewTab("side")
+
+      if (!input.opened()) input.region.toggle()
+    })
+  }
+
+  // Closing the chooser's temporary tab from the strip leaves the tool head describing the tab underneath again.
+  createEffect(() => {
+    if (state().type === "independent" || !choosing()) return
+
+    if (input.region.shownNewTab("side") !== undefined) return
+
+    setChoosing(false)
+    setExtOpen(false)
+  })
+
+  // Escape folds the chooser's Extensions group first, then leaves the page or closes the temporary tab. An open
+  // menu or dialog takes Escape first.
+  createEffect(() => {
+    if (!desktop()) return
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.isComposing || event.defaultPrevented) return
+
+      if (document.querySelector('[role="menu"], [role="dialog"], [aria-modal="true"], dialog[open]')) return
+
+      if (extOpen()) {
+        event.preventDefault()
+        setExtOpen(false)
+
+        return
+      }
+
+      if (state().type === "independent") {
+        event.preventDefault()
+        back()
+
+        return
+      }
+
+      if (!input.opened()) return
+
+      if (choosing()) {
+        event.preventDefault()
+        dismissChooser()
+
+        return
+      }
+
+      const pageKey = sidePage()
+
+      if (pageKey) {
+        event.preventDefault()
+        closePage(pageKey)
+
+        return
+      }
+
+      const id = input.region.shownNewTab("side")
+
+      if (!id) return
+      event.preventDefault()
+      input.region.dismissNewTab(id)
+    }
+
+    window.addEventListener("keydown", onKeyDown)
+    onCleanup(() => window.removeEventListener("keydown", onKeyDown))
+  })
 
   const close = (key: string) => {
     storage.setTabs(storage.tabs().filter((item) => item !== key))
@@ -172,9 +374,26 @@ export function createWorkspace(input: {
     on(
       storage.key,
       () => {
-        dispatch({ type: "project.changed" })
-        setSidePage(undefined)
-        setMountedPages([])
+        batch(() => {
+          dispatch({ type: "project.changed" })
+          setSidePage(undefined)
+          setMountedPages([])
+          setChoosing(false)
+          setExtOpen(false)
+        })
+      },
+      { defer: true },
+    ),
+  )
+  // A manual open shows the chooser; the first mount restores the stored tool instead.
+  createEffect(
+    on(
+      input.opened,
+      (opened) => {
+        if (opened) return
+
+        setChoosing(false)
+        setExtOpen(false)
       },
       { defer: true },
     ),
@@ -242,7 +461,7 @@ export function createWorkspace(input: {
         if (initialized === project || !available.length) return initialized
 
         return untrack(() => {
-          if (state().type !== "conversation") return project
+          if (state().type !== "conversation" || choosing()) return project
           const key = storage.tool()
 
           if (key && page(key)) {
@@ -278,6 +497,7 @@ export function createWorkspace(input: {
   })
 
   const visiblePage = () => {
+    if (choosing()) return undefined
     const key = active()
 
     if (!key) return sidePage()
@@ -291,12 +511,32 @@ export function createWorkspace(input: {
     back,
     toggle: () => {
       if (state().type === "independent") return back()
+
+      if (!input.opened()) return openSide()
       input.region.toggle()
     },
     open,
+    detach,
+    detachChooser,
+    dock,
     close,
     tools,
-    selected: () => (state().type === "independent" ? active() : (sidePage() ?? input.region.selected()?.plugin)),
+    choices,
+    choosing,
+    choose,
+    dismissChooser,
+    extOpen,
+    toggleExt: () => setExtOpen((open) => !open),
+    selected: () => {
+      if (choosing()) return undefined
+
+      if (state().type === "independent") return active()
+
+      // A New tab view covers the tab under it, so the tool head describes the chooser, not that tab.
+      if (input.region.shownNewTab("side") !== undefined) return undefined
+
+      return sidePage() ?? input.region.selected()?.plugin
+    },
     selectTool,
     showSidePage,
     tabs: storage.tabs,
@@ -310,61 +550,65 @@ export function createWorkspace(input: {
 
 type Workspace = ReturnType<typeof createWorkspace>
 
+type WorkspaceModel = NonNullable<Workspace>
+
 export function WorkspaceToolbar(props: { model: Workspace }) {
   const language = useLanguage()
 
   return (
     <Show when={props.model} keyed>
       {(model) => {
-        const expandable = () => {
+        const current = () => {
           const key = model.selected()
 
-          if (model.independent() || !key || model.tabs().includes(key)) return
-
-          if (model.tools().some((tool) => tool.plugin === key && tool.value.enabled)) return key
+          return key ? model.choices().find((item) => item.key === key) : undefined
         }
 
         return (
-          <nav class="workspace-toolbar" aria-label={language.t("workspace.toolbar")} data-scrollable data-focus-scope>
-            <For each={model.tools()}>
-              {(tool) => (
-                <IconButton
-                  icon={<Icon name={tool.value.icon} />}
-                  variant="ghost-muted"
-                  size="large"
-                  aria-label={tool.value.title}
-                  title={tool.value.title}
-                  disabled={!tool.value.enabled}
-                  aria-pressed={model.selected() === tool.plugin}
-                  onClick={() => (model.independent() ? model.open(tool.plugin) : model.selectTool(tool.plugin))}
-                />
-              )}
-            </For>
-            <WorkspacePageMenu
-              selected={model.pageVisible()}
-              onOpen={(key) => (model.independent() ? model.open(key) : model.showSidePage(key))}
-            />
-            <span class="flex-1" />
-            <Show when={expandable()}>
-              {(key) => (
-                <IconButton
-                  icon={<Icon name="expand" />}
-                  variant="ghost-muted"
-                  size="large"
-                  aria-label={language.t("workspace.openIndependent")}
-                  title={language.t("workspace.openIndependent")}
-                  onClick={() => model.open(key())}
-                />
-              )}
-            </Show>
-            <Show when={model.independent()}>
+          <nav
+            class="workspace-toolbar"
+            aria-label={language.t("workspace.toolbar")}
+            data-focus-scope
+            data-independent={model.independent() || undefined}
+          >
+            <Show
+              when={model.independent()}
+              fallback={
+                <>
+                  {/* The chooser has no title of its own: only a tool head names what is open. Its top-right action
+                      opens the page full size; the strip's end button closes the panel. */}
+                  <Show when={!model.choosing() && current()}>
+                    {(choice) => <WorkspaceSwitchMenu model={model} choice={choice()} />}
+                  </Show>
+                  <span class="flex-1" />
+                  <IconButton
+                    icon={<Icon name="expand" />}
+                    variant="ghost-muted"
+                    size="large"
+                    aria-label={language.t("workspace.openIndependent")}
+                    title={language.t("workspace.openIndependent")}
+                    onClick={() =>
+                      model.selected() ? model.detach(model.selected()) : model.detachChooser()
+                    }
+                  />
+                </>
+              }
+            >
+              <button type="button" class="workspace-back" onClick={model.back}>
+                <Icon name={language.direction() === "rtl" ? "arrow-right" : "arrow-left"} />
+                <span>{language.t("workspace.back")}</span>
+              </button>
+              <bdi class="workspace-topic truncate">
+                {model.choosing() ? language.t("workspace.title") : current()?.title}
+              </bdi>
+              <span class="flex-1" />
               <IconButton
-                icon={<Icon name={language.direction() === "rtl" ? "arrow-right" : "arrow-left"} />}
+                icon={<Icon name="layout-right" />}
                 variant="ghost-muted"
                 size="large"
-                aria-label={language.t("workspace.back")}
-                title={language.t("workspace.back")}
-                onClick={model.back}
+                aria-label={language.t("workspace.dock")}
+                title={language.t("workspace.dock")}
+                onClick={model.dock}
               />
             </Show>
           </nav>
@@ -374,50 +618,134 @@ export function WorkspaceToolbar(props: { model: Workspace }) {
   )
 }
 
-export function WorkspaceTabs(props: { model: Workspace }) {
+function WorkspaceSwitchMenu(props: { model: WorkspaceModel; choice: WorkspaceChoice }) {
   const language = useLanguage()
 
   return (
-    <Show when={props.model} keyed>
-      {(model) => {
-        const tool = (key: string) => model.tools().find((item) => item.plugin === key)?.value
-        const title = (key: string) => tool(key)?.title ?? model.pages.list().find((item) => item.key === key)?.title
-        const tabs = createMemo(() => model.tabs().filter((key) => title(key)))
+    <Menu placement="bottom-start" gutter={7}>
+      <Menu.Trigger
+        class="workspace-switch"
+        aria-label={language.t("workspace.switchTool")}
+        title={language.t("workspace.switchTool")}
+      >
+        <Icon name={props.choice.icon} />
+        <bdi class="truncate">{props.choice.title}</bdi>
+        <Icon name="chevron-down" />
+      </Menu.Trigger>
+      <Menu.Portal>
+        <WorkspaceChoices model={props.model} selected={() => props.model.selected()} onChoose={props.model.choose} />
+      </Menu.Portal>
+    </Menu>
+  )
+}
 
-        return (
-          <Show when={tabs().length}>
-            <nav class="workspace-tabs" aria-label={language.t("titlebar.tabs")} data-focus-scope data-scrollable>
-              <button type="button" aria-pressed={!model.independent()} onClick={model.back}>
-                <Icon name="comment" />
-                {language.t("workspace.conversation")}
+function WorkspaceChoices(props: {
+  model: WorkspaceModel
+  selected: () => string | undefined
+  onChoose: (key: string) => void
+}) {
+  const language = useLanguage()
+
+  return (
+    <Menu.Content class="bean-flyout bean-flyout-extensions">
+      <MenuScroll viewportClass="p-[7px] pt-0">
+        <Menu.Group>
+          <Menu.GroupLabel>{language.t("workspace.tools")}</Menu.GroupLabel>
+          <For each={props.model.choices().filter((item) => item.kind === "tool")}>
+            {(choice) => (
+              <Menu.CheckboxItem
+                checked={props.selected() === choice.key}
+                disabled={!choice.enabled}
+                onSelect={() => props.onChoose(choice.key)}
+              >
+                <Icon name={choice.icon} />
+                <span class="truncate">{choice.title}</span>
+              </Menu.CheckboxItem>
+            )}
+          </For>
+        </Menu.Group>
+        <Show when={props.model.choices().some((item) => item.kind === "page")}>
+          <Menu.Separator />
+          <Menu.Group>
+            <Menu.GroupLabel>{language.t("desktop.extensions")}</Menu.GroupLabel>
+            <For each={props.model.choices().filter((item) => item.kind === "page")}>
+              {(choice) => (
+                <Menu.CheckboxItem
+                  checked={props.selected() === choice.key}
+                  disabled={!choice.enabled}
+                  onSelect={() => props.onChoose(choice.key)}
+                >
+                  <Icon name={choice.icon} />
+                  <span class="truncate">{choice.title}</span>
+                </Menu.CheckboxItem>
+              )}
+            </For>
+          </Menu.Group>
+        </Show>
+      </MenuScroll>
+    </Menu.Content>
+  )
+}
+
+/** The side region's first step: a tool to show, listed in the body before anything else. */
+export function WorkspaceChooser(props: { model: Workspace }) {
+  const language = useLanguage()
+  let first: HTMLButtonElement | undefined
+
+  onMount(() => first?.focus({ preventScroll: true }))
+
+  return (
+    <Show when={props.model} keyed>
+      {(model) => (
+        <Show when={model.choosing()}>
+          <section class="workspace-chooser" aria-label={language.t("workspace.chooseTool")} data-scrollable>
+            <p class="workspace-chooser-label">{language.t("workspace.chooseTool")}</p>
+            <For each={model.choices().filter((item) => item.kind === "tool")}>
+              {(choice, index) => (
+                <button
+                  ref={(element) => {
+                    if (index() === 0) first = element
+                  }}
+                  type="button"
+                  disabled={!choice.enabled}
+                  onClick={() => model.choose(choice.key)}
+                >
+                  <Icon name={choice.icon} />
+                  <span class="truncate">{choice.title}</span>
+                </button>
+              )}
+            </For>
+            <Show when={model.choices().some((item) => item.kind === "page")}>
+              <div class="workspace-chooser-rule" />
+              <button
+                type="button"
+                class="workspace-chooser-ext"
+                aria-expanded={model.extOpen()}
+                onClick={model.toggleExt}
+              >
+                <Icon name="grid-plus" />
+                <span class="flex-1 truncate">{language.t("desktop.extensions")}</span>
+                <Icon name={model.extOpen() ? "chevron-down" : "chevron-right"} />
               </button>
-              <For each={tabs()}>
-                {(key) => (
-                  <div class="workspace-tab" data-selected={model.active() === key || undefined}>
+              <Show when={model.extOpen()}>
+                <For each={model.choices().filter((item) => item.kind === "page")}>
+                  {(choice) => (
                     <button
                       type="button"
-                      aria-pressed={model.active() === key}
-                      disabled={tool(key)?.enabled === false}
-                      onClick={() => model.open(key)}
+                      class="workspace-chooser-ext-child"
+                      disabled={!choice.enabled}
+                      onClick={() => model.choose(choice.key)}
                     >
-                      <Icon name={tool(key)?.icon ?? "puzzle"} />
-                      <bdi class="truncate">{title(key)}</bdi>
+                      <Icon name={choice.icon} />
+                      <span class="truncate">{choice.title}</span>
                     </button>
-                    <IconButton
-                      icon={<Icon name="close" />}
-                      variant="ghost-muted"
-                      size="small"
-                      aria-label={language.t("common.closeTab")}
-                      title={language.t("common.closeTab")}
-                      onClick={() => model.close(key)}
-                    />
-                  </div>
-                )}
-              </For>
-            </nav>
-          </Show>
-        )
-      }}
+                  )}
+                </For>
+              </Show>
+            </Show>
+          </section>
+        </Show>
+      )}
     </Show>
   )
 }
@@ -433,7 +761,14 @@ export function WorkspacePages(props: { model: Workspace }) {
               hidden={model.visiblePage() !== key}
               inert={model.visiblePage() !== key || undefined}
             >
-              {model.pages.render(key, () => model.closePage(key))}
+              <div class="flex h-full min-h-0 flex-col">
+                <div class="shrink-0">
+                  <WorkspaceToolbar model={model} />
+                </div>
+                <div class="relative min-h-0 flex-1 overflow-hidden">
+                  {model.pages.render(key, () => model.closePage(key))}
+                </div>
+              </div>
             </div>
           )}
         </For>

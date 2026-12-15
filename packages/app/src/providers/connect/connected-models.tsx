@@ -3,6 +3,7 @@ import { SearchHighlight, SearchList } from "@opencode/ui/search-list"
 import { createMemo, createSignal, Show } from "solid-js"
 import { consoleProviderName } from "@/providers/catalog/console"
 import { matchesModelSearch } from "@/providers/models/search"
+import { useProviderNames } from "@/providers/names"
 import { useLanguage } from "@/runtime/i18n/language"
 import { modelKey } from "./controller"
 import { RemoteServerLabel } from "./remote"
@@ -29,6 +30,7 @@ export function ConnectedModelPicker(props: {
   onSelect: (model: ConnectionModel) => void
 }) {
   const language = useLanguage()
+  const names = useProviderNames()
   const [query, setQuery] = createSignal("")
 
   const rows = createMemo(() => {
@@ -36,7 +38,13 @@ export function ConnectedModelPicker(props: {
 
     return props.groups.flatMap((group) =>
       group.models.flatMap((model): Row[] =>
-        !search || matchesModelSearch(search, [model.name, model.id, group.provider.name])
+        !search ||
+        matchesModelSearch(search, [
+          model.name,
+          model.id,
+          group.provider.name,
+          names.label(group.provider.id, group.provider.name),
+        ])
           ? [{ id: modelKey(model), model, provider: group.provider }]
           : [],
       ),
@@ -45,8 +53,9 @@ export function ConnectedModelPicker(props: {
 
   const providerName = (provider: Row["provider"]) => {
     const workspace = props.workspace
+    const name = names.label(provider.id, provider.name)
 
-    return workspace ? consoleProviderName(workspace, provider.name) : provider.name
+    return workspace ? consoleProviderName(workspace, name) : name
   }
 
   return (

@@ -1,3 +1,22 @@
+export type ThinkingLevel = "none" | "low" | "medium" | "high" | "xhigh" | "max"
+
+/** The copy key for a strength, so a menu never shows the model's raw variant id. */
+export function thinkingLevelLabelKey(value: string): `model.thinking.level.${ThinkingLevel}` | undefined {
+  if (value === "none") return "model.thinking.level.none"
+
+  if (value === "low") return "model.thinking.level.low"
+
+  if (value === "medium") return "model.thinking.level.medium"
+
+  if (value === "high") return "model.thinking.level.high"
+
+  if (value === "xhigh") return "model.thinking.level.xhigh"
+
+  if (value === "max") return "model.thinking.level.max"
+
+  return undefined
+}
+
 export function defaultThinkingVariant(variants: readonly string[]) {
   const levels = variants.filter((value) => value !== "none")
 

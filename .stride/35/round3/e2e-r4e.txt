@@ -1,0 +1,311 @@
+﻿bun : (node:9656) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead
+.
+所在位置 行:1 字符: 156
++ ... .0.1:3200"; bun x playwright test e2e/regression/new-session.spec.ts  ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ((node:9656) [DE...oks()` instead.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+Running 105 tests using 3 workers
+
+
+[1A[2K(node:11968) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+[1A[2K(node:29888) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[1A[2K(node:45500) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+[1A[2K[1/105] [chromium] 鈥?e2e\regression\review.spec.ts:21:1 鈥?the side region's own review toggle shows its tooltip, and the command opens it again
+[1A[2K[2/105] [chromium] 鈥?e2e\regression\new-session.spec.ts:38:1 鈥?new-session project picker and provider tip show keyboard focus
+[1A[2K[3/105] [chromium] 鈥?e2e\regression\session-header.spec.ts:23:3 鈥?session header groups controls and exposes session details in ltr
+[1A[2K[4/105] [chromium] 鈥?e2e\regression\new-session.spec.ts:85:1 鈥?the new session screen does not show session details
+[1A[2K[5/105] [chromium] 鈥?e2e\regression\review.spec.ts:42:1 鈥?review rings stay visible on the mode trigger and file tree, and none surrounds the diff
+[1A[2K[6/105] [chromium] 鈥?e2e\regression\new-session.spec.ts:90:1 鈥?desktop draft keeps its workspace through the first message
+[1A[2K[7/105] [chromium] 鈥?e2e\regression\session-header.spec.ts:23:3 鈥?session header groups controls and exposes session details in rtl
+[1A[2K[8/105] [chromium] 鈥?e2e\regression\session-header.spec.ts:149:3 鈥?the desktop session header drags the window from the gap after the title in ltr
+[1A[2K[9/105] [chromium] 鈥?e2e\regression\new-session.spec.ts:142:1 鈥?desktop Home selects a project and sends, while New session omits recent conversations
+[1A[2K[10/105] [chromium] 鈥?e2e\regression\session-header.spec.ts:149:3 鈥?the desktop session header drags the window from the gap after the title in rtl
+[1A[2K[11/105] [chromium] 鈥?e2e\regression\new-session.spec.ts:180:1 鈥?the location shortcuts choose worktrees from every state and keep cycling
+[1A[2K[12/105] [chromium] 鈥?e2e\regression\session-header.spec.ts:217:1 鈥?the web session header leaves window dragging to the browser
+[1A[2K[13/105] [chromium] 鈥?e2e\regression\new-session.spec.ts:232:1 鈥?the main checkout shows its branch and is targeted when the draft opened in a worktree
+[1A[2K[14/105] [chromium] 鈥?e2e\regression\session-header.spec.ts:228:1 鈥?the header keeps its controls while the transcript changes
+[1A[2K[15/105] [chromium] 鈥?e2e\regression\new-session.spec.ts:261:1 鈥?the main checkout trigger holds a placeholder while its branch loads, then reads No branch without one
+[1A[2K[16/105] [chromium] 鈥?e2e\regression\new-session.spec.ts:289:3 鈥?the picker tooltips reflect custom shortcuts
+[1A[2K[17/105] [chromium] 鈥?e2e\regression\new-session.spec.ts:289:3 鈥?the picker tooltips reflect none shortcuts
+[1A[2K[18/105] [chromium] 鈥?e2e\regression\session-header.spec.ts:339:3 鈥?location 鈥?collapses the worktree name, then the project, and only then truncates the title
+[1A[2K[19/105] [chromium] 鈥?e2e\regression\new-session.spec.ts:344:1 鈥?the worktree picker shortcut is disabled for non-Git projects
+[1A[2K[20/105] [chromium] 鈥?e2e\regression\session-header.spec.ts:436:3 鈥?location 鈥?collapses to the project avatar when there is no worktree
+[1A[2K[21/105] [chromium] 鈥?e2e\regression\new-session.spec.ts:358:1 鈥?picker scrollbars overlay full-width rows and support dragging
+[1A[2K[22/105] [chromium] 鈥?e2e\regression\session-header.spec.ts:459:3 鈥?location 鈥?names the project and worktree, and the card copies the full path
+[1A[2K[23/105] [chromium] 鈥?e2e\regression\session-header.spec.ts:485:3 鈥?location 鈥?names another server only in the card, not the breadcrumb
+[1A[2K[24/105] [chromium] 鈥?e2e\regression\review.spec.ts:95:1 鈥?offers Git initialization for a project without VCS
+[1A[2K[25/105] [chromium] 鈥?e2e\regression\new-session.spec.ts:421:3 鈥?the location path keeps its start and final two segments on POSIX
+[1A[2K[26/105] [chromium] 鈥?e2e\regression\session-header.spec.ts:509:3 鈥?location 鈥?copies the branch name and opens its worktree in the right-panel terminal
+[1A[2K[27/105] [chromium] 鈥?e2e\regression\new-session.spec.ts:421:3 鈥?the location path keeps its start and final two segments on Windows
+[1A[2K[28/105] [chromium] 鈥?e2e\regression\review.spec.ts:124:1 鈥?Git initialization belongs to its session and refreshes after a session switch
+[1A[2K[29/105] [chromium] 鈥?e2e\regression\session-header.spec.ts:557:5 鈥?location 鈥?uses the selected VS Code app in the path submenu
+[1A[2K[30/105] [chromium] 鈥?e2e\regression\new-session.spec.ts:447:1 鈥?a new worktree uses the base branch chosen in the draft
+[1A[2K[31/105] [chromium] 鈥?e2e\regression\review.spec.ts:180:1 鈥?a rejected Git init releases its session's button without showing an error in another session
+[1A[2K[32/105] [chromium] 鈥?e2e\regression\session-header.spec.ts:557:5 鈥?location 鈥?uses the selected Finder app in the path submenu
+[1A[2K[33/105] [chromium] 鈥?e2e\regression\review.spec.ts:211:1 鈥?a created Git repository whose project refresh fails still refreshes the session without an error
+[1A[2K[34/105] [chromium] 鈥?e2e\regression\new-session.spec.ts:513:1 鈥?the checkout branch opens the current project's worktree step
+[1A[2K[35/105] [chromium] 鈥?e2e\regression\session-header.spec.ts:601:3 鈥?location 鈥?an app launch that never answers releases the Open in controls
+[1A[2K[36/105] [chromium] 鈥?e2e\regression\review.spec.ts:243:1 鈥?opens file picker launchers when randomUUID is unavailable on insecure HTTP origins
+[1A[2K[37/105] [chromium] 鈥?e2e\regression\new-session.spec.ts:597:1 鈥?the branch shortcut chooses a base branch and stays inactive on the main checkout
+[1A[2K[38/105] [chromium] 鈥?e2e\regression\session-header.spec.ts:639:5 鈥?location 鈥?touch 鈥?shows the conversation and its project in the phone header without the desktop path bar
+[1A[2K[39/105] [chromium] 鈥?e2e\regression\new-session.spec.ts:639:1 鈥?a pending branch picker can be dismissed before its results arrive
+[1A[2K[40/105] [chromium] 鈥?e2e\regression\session-header.spec.ts:671:5 鈥?rename 鈥?saves the session heading on Enter
+[1A[2K[41/105] [chromium] 鈥?e2e\regression\new-session.spec.ts:669:1 鈥?reopening the branch picker shows branches created since it last opened
+[1A[2K[42/105] [chromium] 鈥?e2e\regression\session-header.spec.ts:671:5 鈥?rename 鈥?saves the session heading on blur
+[1A[2K[43/105] [chromium] 鈥?e2e\regression\new-session.spec.ts:687:1 鈥?branch search keeps results on screen while a query is pending
+[1A[2K  1) [chromium] 鈥?e2e\regression\review.spec.ts:243:1 鈥?opens file picker launchers when randomUUID is unavailable on insecure HTTP origins 
+
+    Error: [2mexpect([22m[31mlocator[39m[2m).[22mtoBeFocused[2m([22m[2m)[22m failed
+
+    Locator: locator('#review-panel').getByRole('combobox', { name: 'Filter files' })
+    Expected: focused
+    Timeout: 10000ms
+    Error: element(s) not found
+
+    Call log:
+    [2m  - Expect "toBeFocused" with timeout 10000ms[22m
+    [2m  - waiting for locator('#review-panel').getByRole('combobox', { name: 'Filter files' })[22m
+
+
+      256 |   await openFileLauncher(panel)
+      257 |   await expect(tab).toHaveAttribute("aria-selected", "true")
+    > 258 |   await expect(panel.getByRole("combobox", { name: "Filter files" })).toBeFocused()
+          |                                                                       ^
+      259 |
+      260 |   await openFileLauncher(panel)
+      261 |   await expect(tab).toHaveCount(2)
+        at D:\ProductDev\opencode-custom\packages\app\e2e\regression\review.spec.ts:258:71
+
+    attachment #1: screenshot (image/png) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    C:\Users\ADMINI~1\AppData\Local\Temp\pw-r4e\regression-review-opens-fi-31ac9-le-on-insecure-HTTP-origins-chromium\test-failed-1.png
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    attachment #2: video (video/webm) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    C:\Users\ADMINI~1\AppData\Local\Temp\pw-r4e\regression-review-opens-fi-31ac9-le-on-insecure-HTTP-origins-chromium\video.webm
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    Error Context: C:\Users\ADMINI~1\AppData\Local\Temp\pw-r4e\regression-review-opens-fi-31ac9-le-on-insecure-HTTP-origins-chromium\error-context.md
+
+
+
+[1A[2K(node:34012) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[1A[2K[44/105] [chromium] 鈥?e2e\regression\new-session.spec.ts:730:1 鈥?the empty branch search state is as tall as a single result
+[1A[2K[45/105] [chromium] 鈥?e2e\regression\review.spec.ts:264:1 鈥?open file tab browses, searches, and tracks missing files
+[1A[2K[46/105] [chromium] 鈥?e2e\regression\session-header.spec.ts:671:5 鈥?rename 鈥?saves the session heading on click outside
+[1A[2K[47/105] [chromium] 鈥?e2e\regression\new-session.spec.ts:747:1 鈥?backspacing keeps confirmed branch results until the broader search answers
+[1A[2K[48/105] [chromium] 鈥?e2e\regression\new-session.spec.ts:782:1 鈥?the dark new session panel exposes no lighter background at its rounded corners
+[1A[2K[49/105] [chromium] 鈥?e2e\regression\session-header.spec.ts:694:5 鈥?rename 鈥?keeps the session heading when the edit is cancelled with Escape
+[1A[2K[50/105] [chromium] 鈥?e2e\regression\new-session.spec.ts:819:1 鈥?a pending worktree session shows immediately, keeps its draft, and hands off to the created session
+[1A[2K[51/105] [chromium] 鈥?e2e\regression\session-header.spec.ts:694:5 鈥?rename 鈥?keeps the session heading when the edit is left empty
+[1A[2K[52/105] [chromium] 鈥?e2e\regression\new-session.spec.ts:884:1 鈥?a variant picked on a worktree draft stays with the session it starts, even while another tab is open
+[1A[2K  2) [chromium] 鈥?e2e\regression\review.spec.ts:264:1 鈥?open file tab browses, searches, and tracks missing files 
+
+    Error: [2mexpect([22m[31mlocator[39m[2m).[22mtoBeFocused[2m([22m[2m)[22m failed
+
+    Locator: locator('#review-panel').getByRole('combobox', { name: 'Filter files' })
+    Expected: focused
+    Timeout: 10000ms
+    Error: element(s) not found
+
+    Call log:
+    [2m  - Expect "toBeFocused" with timeout 10000ms[22m
+    [2m  - waiting for locator('#review-panel').getByRole('combobox', { name: 'Filter files' })[22m
+
+
+      300 |   await openFileLauncher(panel)
+      301 |   const filter = panel.getByRole("combobox", { name: "Filter files" })
+    > 302 |   await expect(filter).toBeFocused()
+          |                        ^
+      303 |   await expect(tab("Open file")).toHaveAttribute("aria-selected", "true")
+      304 |   await expect(sidebarToggle).toBeDisabled()
+      305 |   await expect(sidebar).toBeVisible()
+        at D:\ProductDev\opencode-custom\packages\app\e2e\regression\review.spec.ts:302:24
+
+    attachment #1: screenshot (image/png) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    C:\Users\ADMINI~1\AppData\Local\Temp\pw-r4e\regression-review-open-fil-41f64-es-and-tracks-missing-files-chromium\test-failed-1.png
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    attachment #2: video (video/webm) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    C:\Users\ADMINI~1\AppData\Local\Temp\pw-r4e\regression-review-open-fil-41f64-es-and-tracks-missing-files-chromium\video.webm
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    Error Context: C:\Users\ADMINI~1\AppData\Local\Temp\pw-r4e\regression-review-open-fil-41f64-es-and-tracks-missing-files-chromium\error-context.md
+
+
+[1A[2K(node:16124) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+[1A[2K[53/105] [chromium] 鈥?e2e\regression\review.spec.ts:417:3 鈥?the open file heading names a subfolder session after its folder
+[1A[2K[54/105] [chromium] 鈥?e2e\regression\session-header.spec.ts:706:3 鈥?rename 鈥?keeps the draft when saving the session heading fails
+[1A[2K[55/105] [chromium] 鈥?e2e\regression\new-session.spec.ts:924:1 鈥?a pending worktree session keeps Session as its mobile title until the generated title arrives
+[1A[2K[56/105] [chromium] 鈥?e2e\regression\review.spec.ts:417:3 鈥?the open file heading names a subfolder session after its sidebar project
+[1A[2K[57/105] [chromium] 鈥?e2e\regression\session-header.spec.ts:722:3 鈥?rename 鈥?renames and closes the session tab from its context menu
+[1A[2K[58/105] [chromium] 鈥?e2e\regression\new-session.spec.ts:942:1 鈥?the title and folded message stay stable through worktree creation
+[1A[2K[59/105] [chromium] 鈥?e2e\regression\review.spec.ts:444:1 鈥?a /btw tab saved before plugins does not keep the side region open
+[1A[2K[60/105] [chromium] 鈥?e2e\regression\new-session.spec.ts:1040:1 鈥?the created session's composer keeps focus and a caret placed mid-draft
+[1A[2K[61/105] [chromium] 鈥?e2e\regression\session-header.spec.ts:749:3 鈥?rename 鈥?renames an inactive tab without switching sessions
+[1A[2K[62/105] [chromium] 鈥?e2e\regression\review.spec.ts:467:1 鈥?file tree expands Windows paths and scrolls long names in both directions
+[1A[2K[63/105] [chromium] 鈥?e2e\regression\new-session.spec.ts:1060:1 鈥?a user who leaves the pending composer keeps focus there once the session is created
+[1A[2K[64/105] [chromium] 鈥?e2e\regression\session-header.spec.ts:788:3 鈥?revert 鈥?reverts directly to the selected user message
+[1A[2K[65/105] [chromium] 鈥?e2e\regression\new-session.spec.ts:1085:3 鈥?a worktree failure restores the draft (follow-up: true)
+[1A[2K[66/105] [chromium] 鈥?e2e\regression\session-header.spec.ts:816:3 鈥?revert 鈥?Undo on the Reverted toast clears the revert and puts the draft back before the staged event arrives
+[1A[2K[67/105] [chromium] 鈥?e2e\regression\new-session.spec.ts:1085:3 鈥?a session failure restores the draft (follow-up: true)
+[1A[2K[68/105] [chromium] 鈥?e2e\regression\session-header.spec.ts:837:3 鈥?revert 鈥?a second /undo before the staged event rewinds one prompt further, and /redo retires the toast
+[1A[2K[69/105] [chromium] 鈥?e2e\regression\new-session.spec.ts:1085:3 鈥?a prompt failure restores the draft (follow-up: true)
+[1A[2K[70/105] [chromium] 鈥?e2e\regression\session-header.spec.ts:877:3 鈥?revert 鈥?Undo after switching tabs restages the earlier revert in the Session it came from
+[1A[2K[71/105] [chromium] 鈥?e2e\regression\new-session.spec.ts:1085:3 鈥?a worktree failure restores the draft (follow-up: false)
+[1A[2K[72/105] [chromium] 鈥?e2e\regression\session-header.spec.ts:922:3 鈥?revert 鈥?redo restores every reverted message at once, as in the TUI
+[1A[2K[73/105] [chromium] 鈥?e2e\regression\new-session.spec.ts:1122:1 鈥?retains the draft and reuses the created workspace after session creation fails
+[1A[2K[74/105] [chromium] 鈥?e2e\regression\session-header.spec.ts:947:3 鈥?revert 鈥?hides revert actions in a child session
+[1A[2K[75/105] [chromium] 鈥?e2e\regression\new-session.spec.ts:1150:1 鈥?keeps the draft on the main checkout when session creation fails, then retries from it
+[1A[2K[76/105] [chromium] 鈥?e2e\regression\new-session.spec.ts:1181:1 鈥?a stalled session create returns to the draft, and the Session it creates later is deleted unused
+[1A[2K[77/105] [chromium] 鈥?e2e\regression\new-session.spec.ts:1235:1 鈥?a new session's first prompt stays once its missed admission echo resyncs the session
+[1A[2K[78/105] [chromium] 鈥?e2e\regression\new-session.spec.ts:1276:1 鈥?restores the draft after closing and revisiting a pending session that fails
+[1A[2K[79/105] [chromium] 鈥?e2e\regression\new-session.spec.ts:1315:1 鈥?executes a selected slash command after creating its worktree
+[1A[2K[80/105] [chromium] 鈥?e2e\regression\new-session.spec.ts:1367:1 鈥?the location dialog separates added projects from server projects and tags the remote ones
+[1A[2K[81/105] [chromium] 鈥?e2e\regression\new-session.spec.ts:1555:3 鈥?the location dialog honors the Open project shortcut override: mod+alt+p
+[1A[2K[82/105] [chromium] 鈥?e2e\regression\new-session.spec.ts:1555:3 鈥?the location dialog honors the Open project shortcut override: none
+[1A[2K[83/105] [chromium] 鈥?e2e\regression\new-session.spec.ts:1594:3 鈥?keeps the user message grey for a managed worktree
+[1A[2K[84/105] [chromium] 鈥?e2e\regression\new-session.spec.ts:1594:3 鈥?keeps the user message grey for the main root written with Windows case and separators
+[1A[2K  3) [chromium] 鈥?e2e\regression\review.spec.ts:467:1 鈥?file tree expands Windows paths and scrolls long names in both directions 
+
+    [31mTest timeout of 60000ms exceeded.[39m
+
+    Error: locator.fill: Test timeout of 60000ms exceeded.
+    Call log:
+    [2m  - waiting for locator('#review-panel').getByRole('combobox', { name: 'Filter files' })[22m
+
+
+      605 |
+      606 |   const filter = panel.getByRole("combobox", { name: "Filter files" })
+    > 607 |   await filter.fill(longFilename)
+          |                ^
+      608 |   const filteredOption = panel.getByRole("option", { name: longFilename })
+      609 |   await expect(filteredOption.locator('svg[data-icon-token="typescript"]')).toBeVisible()
+      610 |   const filteredStatus = filteredOption.locator('[data-slot="file-tree-v2-change"]')
+        at D:\ProductDev\opencode-custom\packages\app\e2e\regression\review.spec.ts:607:16
+
+    attachment #1: screenshot (image/png) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    C:\Users\ADMINI~1\AppData\Local\Temp\pw-r4e\regression-review-file-tre-9112b-ng-names-in-both-directions-chromium\test-failed-1.png
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    attachment #2: video (video/webm) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    C:\Users\ADMINI~1\AppData\Local\Temp\pw-r4e\regression-review-file-tre-9112b-ng-names-in-both-directions-chromium\video.webm
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    Error Context: C:\Users\ADMINI~1\AppData\Local\Temp\pw-r4e\regression-review-file-tre-9112b-ng-names-in-both-directions-chromium\error-context.md
+
+
+
+[1A[2K(node:35892) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[1A[2K[85/105] [chromium] 鈥?e2e\regression\review.spec.ts:635:1 鈥?the file tree follows a folder the review closes and lists a recreated folder's files
+[1A[2K[86/105] [chromium] 鈥?e2e\regression\review.spec.ts:693:1 鈥?rereads a file each time an artifact link opens it
+[1A[2K[87/105] [chromium] 鈥?e2e\regression\review.spec.ts:792:1 鈥?a file changed during its read shows the change
+[1A[2K[88/105] [chromium] 鈥?e2e\regression\review.spec.ts:845:1 鈥?artifact actions copy and download content, switch source, and follow the selected file's capabilities
+[1A[2K  4) [chromium] 鈥?e2e\regression\review.spec.ts:845:1 鈥?artifact actions copy and download content, switch source, and follow the selected file's capabilities 
+
+    [31mTest timeout of 60000ms exceeded.[39m
+
+    Error: locator.click: Test timeout of 60000ms exceeded.
+    Call log:
+    [2m  - waiting for locator('#review-panel').getByRole('button', { name: 'Toggle file tree', exact: true })[22m
+
+
+      923 |   await expect(image).toHaveJSProperty("naturalWidth", 120)
+      924 |   await expect(toolbar.getByText("vector.svg", { exact: true })).toBeVisible()
+    > 925 |   await panel.getByRole("button", { name: "Toggle file tree", exact: true }).click()
+          |                                                                              ^
+      926 |
+      927 |   // The source action stays visible at rest; only metadata needs hover or keyboard focus.
+      928 |   await page.mouse.move(0, 0)
+        at D:\ProductDev\opencode-custom\packages\app\e2e\regression\review.spec.ts:925:78
+
+    attachment #1: screenshot (image/png) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    C:\Users\ADMINI~1\AppData\Local\Temp\pw-r4e\regression-review-artifact-f28fc-elected-file-s-capabilities-chromium\test-failed-1.png
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    attachment #2: video (video/webm) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    C:\Users\ADMINI~1\AppData\Local\Temp\pw-r4e\regression-review-artifact-f28fc-elected-file-s-capabilities-chromium\video.webm
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    Error Context: C:\Users\ADMINI~1\AppData\Local\Temp\pw-r4e\regression-review-artifact-f28fc-elected-file-s-capabilities-chromium\error-context.md
+
+
+[1A[2K(node:31088) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+[1A[2K[89/105] [chromium] 鈥?e2e\regression\review.spec.ts:1060:1 鈥?Markdown and DOCX sheets stay aligned when switching at wide and narrow preview widths
+[1A[2K[90/105] [chromium] 鈥?e2e\regression\review.spec.ts:1168:1 鈥?diagram preview controls zoom the rendered diagram and fit it back into its pane
+[1A[2K[91/105] [chromium] 鈥?e2e\regression\review.spec.ts:1209:1 鈥?image gestures anchor zoom, pan, and reset independently of the pane
+[1A[2K[92/105] [chromium] 鈥?e2e\regression\review.spec.ts:1372:1 鈥?image files load into the review panel and keep it painted while loading
+[1A[2K[93/105] [chromium] 鈥?e2e\regression\review.spec.ts:1466:1 鈥?video files stream into the viewer behind a loading state, open into the preview, and come back on Escape without remounting
+[1A[2K[94/105] [chromium] 鈥?e2e\regression\review.spec.ts:1575:1 鈥?review file navigation focuses the arrow for the keyboard direction
+[1A[2K[95/105] [chromium] 鈥?e2e\regression\review.spec.ts:1618:1 鈥?restores review state and the side-panel tab per session
+[1A[2K[96/105] [chromium] 鈥?e2e\regression\review.spec.ts:1723:1 鈥?shows and restores last turn changes from the session diff
+[1A[2K[97/105] [chromium] 鈥?e2e\regression\review.spec.ts:1747:1 鈥?keeps the review state a session stored before plugins
+[1A[2K[98/105] [chromium] 鈥?e2e\regression\review.spec.ts:1785:1 鈥?desktop review waits for the session's stored mode before it loads changes
+[1A[2K[99/105] [chromium] 鈥?e2e\regression\review.spec.ts:1847:1 鈥?a failed diff request offers a retry instead of a clean working tree
+[1A[2K[100/105] [chromium] 鈥?e2e\regression\review.spec.ts:1870:1 鈥?a large file whose full diff fails to load says so, and loads on Try again
+[1A[2K[101/105] [chromium] 鈥?e2e\regression\review.spec.ts:1898:1 鈥?a failed file search offers a retry instead of no results
+[1A[2K  5) [chromium] 鈥?e2e\regression\review.spec.ts:1898:1 鈥?a failed file search offers a retry instead of no results 
+
+    [31mTest timeout of 60000ms exceeded.[39m
+
+    Error: locator.fill: Test timeout of 60000ms exceeded.
+    Call log:
+    [2m  - waiting for locator('#review-panel').getByRole('combobox', { name: 'Filter files' })[22m
+
+
+      1915 |
+      1916 |   await openFileLauncher(panel)
+    > 1917 |   await filter.fill("nested")
+           |                ^
+      1918 |   await expect(failure.getByText("Couldn't search files", { exact: true })).toBeVisible()
+      1919 |   await expect(panel.getByText("No results found", { exact: true })).toHaveCount(0)
+      1920 |   await page.screenshot({ path: test.info().outputPath("file-search-failed.png"), animations: "disabled" })
+        at D:\ProductDev\opencode-custom\packages\app\e2e\regression\review.spec.ts:1917:16
+
+    attachment #1: screenshot (image/png) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    C:\Users\ADMINI~1\AppData\Local\Temp\pw-r4e\regression-review-a-failed-5d730-retry-instead-of-no-results-chromium\test-failed-1.png
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    attachment #2: video (video/webm) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    C:\Users\ADMINI~1\AppData\Local\Temp\pw-r4e\regression-review-a-failed-5d730-retry-instead-of-no-results-chromium\video.webm
+    鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+
+    Error Context: C:\Users\ADMINI~1\AppData\Local\Temp\pw-r4e\regression-review-a-failed-5d730-retry-instead-of-no-results-chromium\error-context.md
+
+
+[1A[2K(node:8256) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inste
+ad.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+[1A[2K[102/105] [chromium] 鈥?e2e\regression\review.spec.ts:1928:1 鈥?an untracked folder that cannot load says so, and loads once it is opened again
+[1A[2K[103/105] [chromium] 鈥?e2e\regression\review.spec.ts:1979:1 鈥?a chosen mode the session stops offering shows as Git, and comes back when it is offered again
+[1A[2K[104/105] [chromium] 鈥?e2e\regression\review.spec.ts:2010:1 鈥?names a single change source and keeps the review header rows at 48px
+[1A[2K[105/105] [chromium] 鈥?e2e\regression\review.spec.ts:2051:1 鈥?Review from a new tab keeps the file browser and preview open
+[1A[2K  5 failed
+    [chromium] 鈥?e2e\regression\review.spec.ts:243:1 鈥?opens file picker launchers when randomUUID is unavailable on insecure HTTP origins 
+    [chromium] 鈥?e2e\regression\review.spec.ts:264:1 鈥?open file tab browses, searches, and tracks missing files 
+    [chromium] 鈥?e2e\regression\review.spec.ts:467:1 鈥?file tree expands Windows paths and scrolls long names in both directions 
+    [chromium] 鈥?e2e\regression\review.spec.ts:845:1 鈥?artifact actions copy and download content, switch source, and follow the selected file's capabilities 
+    [chromium] 鈥?e2e\regression\review.spec.ts:1898:1 鈥?a failed file search offers a retry instead of no results 
+  100 passed (7.5m)

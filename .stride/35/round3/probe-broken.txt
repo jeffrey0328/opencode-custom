@@ -1,0 +1,74 @@
+﻿bun : (node:45336) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instea
+d.
+所在位置 行:1 字符: 156
++ ... .0.1:3200"; bun x playwright test e2e/regression/zz-probe-broken.spec ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ((node:45336) [D...oks()` instead.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+[1A[2K(node:32732) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+[1A[2K[1/1] [chromium] 鈥?e2e\regression\zz-probe-broken.spec.ts:6:1 鈥?probe broken svg toolbar
+[1A[2K[chromium] 鈥?e2e\regression\zz-probe-broken.spec.ts:6:1 鈥?probe broken svg toolbar
+{
+ "views": [
+  {
+   "kind": "binary",
+   "sourceOnly": null,
+   "toolbar": "flex",
+   "trailing": "none",
+   "actions": [
+    {
+     "name": "View source",
+     "display": "flex",
+     "rect": {
+      "x": 0,
+      "y": 0,
+      "width": 0,
+      "height": 0,
+      "top": 0,
+      "right": 0,
+      "bottom": 0,
+      "left": 0
+     }
+    },
+    {
+     "name": "Copy content",
+     "display": "flex",
+     "rect": {
+      "x": 0,
+      "y": 0,
+      "width": 0,
+      "height": 0,
+      "top": 0,
+      "right": 0,
+      "bottom": 0,
+      "left": 0
+     }
+    },
+    {
+     "name": "File actions",
+     "display": "flex",
+     "rect": {
+      "x": 0,
+      "y": 0,
+      "width": 0,
+      "height": 0,
+      "top": 0,
+      "right": 0,
+      "bottom": 0,
+      "left": 0
+     }
+    }
+   ]
+  }
+ ]
+}
+
+[1A[2K  1 passed (6.0s)

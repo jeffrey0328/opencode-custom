@@ -25,6 +25,7 @@ const ERROR_MESSAGES = {
   export: "failed to export debug logs",
   "export-timeout": "debug log export timed out",
   sample: "failed to collect unresponsive sample",
+  startup: "renderer startup failed",
   command: "recovery command failed",
 } satisfies Record<RecoveryErrorKind, string>
 
@@ -152,11 +153,29 @@ export const windowRecovery = Effect.gen(function* () {
             }),
           ),
         )
+
+        return
       }
+
+      // A renderer error never reaches the app's own log otherwise, and a startup failure leaves no trace there.
+      if (event.level === "error")
+        runFork(
+          scoped(
+            "window",
+            Effect.logError("renderer console error", {
+              window: name,
+              message: event.message,
+              line: event.lineNumber,
+              sourceId: event.sourceId,
+            }),
+          ),
+        )
     })
     win.webContents.on("preload-error", (_event, path, error) => {
       runFork(scoped("preload", Effect.logError("preload error", { window: name, preloadPath: path, error })))
     })
+
+    return recovery.dispatch
   }
 
   return wireWindowRecovery
@@ -167,6 +186,12 @@ function dialogText(incident: RecoveryIncident, window: string) {
     return {
       message: nativeT("desktop.recovery.unresponsive"),
       detail: nativeT("desktop.recovery.unresponsive.detail"),
+    }
+
+  if (incident.kind === "startup-failed")
+    return {
+      message: nativeT("desktop.recovery.startupFailed"),
+      detail: nativeT("desktop.recovery.startupFailed.detail", { window, error: incident.message }),
     }
 
   if (incident.kind === "load-failed")

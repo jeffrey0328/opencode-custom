@@ -18,7 +18,7 @@ export type StartupTimer = "sidecar" | "hydration" | "fade"
 
 export type LocaleGate = { readonly settled: false } | { readonly settled: true; readonly value: Locale | undefined }
 
-/** Only the first-launch onboarding preview (`OPENCODE_TEST_ONBOARDING` on `/`) waits for the wordmark to draw. */
+/** Normal launches draw immediately; the onboarding preview waits for focus. */
 export type DrawingPhase = "not-needed" | "pending" | "running" | "done"
 
 /**
@@ -30,7 +30,6 @@ export type StartupState =
   | {
       readonly status: "booting"
       readonly initialUrl: string
-      readonly preview: boolean
       readonly reducedMotion: boolean
       readonly route: LayoutRoute
       /** `undefined` until a fresh install has asked main whether onboarding is pending. */
@@ -137,7 +136,6 @@ export function createStartupState(input: {
   const state: StartupState = {
     status: "booting",
     initialUrl: input.initialUrl,
-    preview: input.preview,
     reducedMotion: input.reducedMotion,
     route: input.route,
     firstLaunch: input.firstLaunch,
@@ -146,7 +144,7 @@ export function createStartupState(input: {
     sidecar: undefined,
     pluginServersReady: false,
     routePreloaded: false,
-    drawing: drawingPhase(input.preview, input.firstLaunch, input.initialUrl),
+    drawing: input.reducedMotion ? "not-needed" : input.preview ? "pending" : "running",
   }
 
   return {
@@ -269,7 +267,6 @@ function boot(state: Extract<StartupState, { status: "booting" }>, event: Startu
     const next = mount({
       ...state,
       firstLaunch: event.pending,
-      drawing: drawingPhase(state.preview, event.pending, state.initialUrl),
     })
 
     return {
@@ -384,10 +381,6 @@ function activeTimer(state: StartupState): StartupTimer | undefined {
   if (state.status === "fading") return "fade"
 }
 
-function drawingPhase(preview: boolean, firstLaunch: boolean | undefined, initialUrl: string): DrawingPhase {
-  return preview && firstLaunch === true && initialUrl === "/" ? "pending" : "not-needed"
-}
-
 function preloadTarget(initialUrl: string, firstLaunch: boolean) {
   return firstLaunch && initialUrl === "/" ? "/new-session" : initialUrl
 }
@@ -423,25 +416,11 @@ export function selectFirstLaunch(state: StartupState) {
 }
 
 export function selectOverlayMounted(state: StartupState) {
-  if (state.status === "booting") return state.firstLaunch !== undefined
-
-  return state.status === "hydrating" || state.status === "fading"
+  return state.status === "booting" || state.status === "hydrating" || state.status === "fading"
 }
 
 export function selectOverlayFading(state: StartupState) {
   return state.status === "fading"
-}
-
-export function selectFirstLaunchSplash(state: StartupState) {
-  if (state.status !== "booting" && state.status !== "hydrating" && state.status !== "fading") return false
-
-  return state.firstLaunch === true && state.initialUrl === "/"
-}
-
-export function selectSplashDeep(state: StartupState) {
-  if (state.status !== "booting" && state.status !== "hydrating" && state.status !== "fading") return false
-
-  return state.route.type === "draft"
 }
 
 /** The first-launch wordmark waits for a visible, focused window before it draws. */

@@ -1,7 +1,6 @@
 import type { ModelSelection } from "@/providers/models/selection"
 import { Composer } from "@/composer/composer"
 import type { ComposerModel } from "@/composer/model"
-import { SessionHeaderActions } from "@/session/header/session-header-actions"
 import {
   SessionComposerRegion,
   type SessionComposerRegionViewController,
@@ -21,6 +20,7 @@ import { SessionTimeline } from "@opencode/session-ui/timeline"
 import { createComposerEditor } from "@/composer/editor/interaction"
 import type { ComposerPersistedState } from "@/composer/types"
 import { Button } from "@opencode/ui/button"
+import { IconButton } from "@opencode/ui/icon-button"
 import { Icon } from "@opencode/ui/icon"
 import { QueryClient, QueryClientProvider } from "@tanstack/solid-query"
 import { children, Show, type ComponentProps, type JSX } from "solid-js"
@@ -403,15 +403,17 @@ function SessionSurfaceHeader(props: {
         </div>
       </div>
       <div class="flex shrink-0 items-center gap-2">
-        <SessionHeaderActions
-          state={{
-            reviewLabel: language.t("command.review.toggle"),
-            reviewKeybind: [],
-            reviewVisible: props.reviewVisible,
-            reviewOpened: props.reviewOpened,
-            onReviewToggle: props.onReviewToggle,
-          }}
-        />
+        <Show when={props.reviewVisible}>
+          <IconButton
+            type="button"
+            variant="ghost-muted"
+            size="large"
+            aria-label={language.t("command.review.toggle")}
+            aria-expanded={props.reviewOpened}
+            onClick={props.onReviewToggle}
+            icon={<Icon name={props.reviewOpened ? "layout-right-full" : "layout-right"} />}
+          />
+        </Show>
         <Button size="small" variant="neutral" onClick={props.onReset}>
           {language.t("common.reset")}
         </Button>

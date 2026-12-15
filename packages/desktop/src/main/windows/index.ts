@@ -33,6 +33,7 @@ import { registerRendererProtocol, setProtocolReporter } from "./protocol"
 import { loadWindow } from "./scheme"
 import { createWindowRegistry } from "./registry"
 import { windowRecovery } from "./recovery"
+import type { RecoveryEvent } from "./recovery-machine"
 import { createRevealDriver } from "./reveal-machine"
 import { restoreEarlyWindow, type EarlyWindow } from "./early"
 import { manageWindowState, readWindowState, resolveWindowState, windowStateFile } from "./window-state"
@@ -41,6 +42,9 @@ import { setTaskbarProgress } from "./taskbar-progress"
 import { allowRendererPermissions, wireNavigationPolicy, wireRendererHeaders } from "./security"
 
 const revealDrivers = new WeakMap<BrowserWindow, ReturnType<typeof createRevealDriver>>()
+
+/** Each window's recovery prompt driver, so the entry's own startup failure can reach it. */
+const recoveryDrivers = new WeakMap<BrowserWindow, (event: RecoveryEvent) => void>()
 
 const displays = {
   all: () => screen.getAllDisplays().map((display) => display.bounds),
@@ -138,6 +142,11 @@ export function setWindowThemeReady(win: BrowserWindow) {
   revealDrivers.get(win)?.dispatch({ type: "theme.ready" })
 }
 
+/** The window's renderer could not load its application graph; it shows the recovery prompt for it. */
+export function reportWindowStartupFailure(win: BrowserWindow, message: string) {
+  recoveryDrivers.get(win)?.({ type: "startup.failed", message })
+}
+
 export const mainWindows = Effect.fn("Window.make")(function* (input: {
   readonly appState: () => State
   readonly relaunch: () => void
@@ -215,10 +224,13 @@ export const mainWindows = Effect.fn("Window.make")(function* (input: {
 
     revealDrivers.set(win, reveal)
 
-    wireWindowRecovery(win, id, {
-      relaunch: input.relaunch,
-      reveal: () => reveal.dispatch({ type: "recovery.requested" }),
-    })
+    recoveryDrivers.set(
+      win,
+      wireWindowRecovery(win, id, {
+        relaunch: input.relaunch,
+        reveal: () => reveal.dispatch({ type: "recovery.requested" }),
+      }),
+    )
     register(win, id)
     wireFullscreen(win)
     wireFocus(win)
@@ -242,6 +254,7 @@ export const mainWindows = Effect.fn("Window.make")(function* (input: {
     win.once("closed", () => {
       reveal.dispatch({ type: "window.closed" })
       revealDrivers.delete(win)
+      recoveryDrivers.delete(win)
     })
 
     return win
@@ -327,10 +340,13 @@ export const mainWindows = Effect.fn("Window.make")(function* (input: {
     revealDrivers.set(win, reveal)
     settingsWin = win
 
-    wireWindowRecovery(win, SETTINGS_WINDOW_ID, {
-      relaunch: input.relaunch,
-      reveal: () => reveal.dispatch({ type: "recovery.requested" }),
-    })
+    recoveryDrivers.set(
+      win,
+      wireWindowRecovery(win, SETTINGS_WINDOW_ID, {
+        relaunch: input.relaunch,
+        reveal: () => reveal.dispatch({ type: "recovery.requested" }),
+      }),
+    )
     win.on("session-end", input.sessionEnding)
     rendererOpened.forEach((listener) => listener(win, SETTINGS_WINDOW_ID))
     wireFullscreen(win)
@@ -347,6 +363,7 @@ export const mainWindows = Effect.fn("Window.make")(function* (input: {
       if (settingsWin === win) settingsWin = undefined
       reveal.dispatch({ type: "window.closed" })
       revealDrivers.delete(win)
+      recoveryDrivers.delete(win)
     })
 
     return win

@@ -6,6 +6,8 @@ export { BrandWordmark } from "./runtime/platform/brand-wordmark"
 
 export { useCommand } from "./shell/commands/command"
 
+export { useSettings } from "./settings/model"
+
 export { currentRoute, type LayoutRoute, useCurrentRoute } from "./shell/state/layout"
 
 export { loadLocaleDict, normalizeLocale, type Locale, useLanguage } from "./runtime/i18n/language"

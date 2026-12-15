@@ -63,6 +63,7 @@ function testLayer(
   credentialNode = emptyCredentialNode,
   wellknownNode = emptyWellknownNode,
   options?: Config.Options,
+  homeDirectory = path.join(globalDirectory, "home"),
 ) {
   const locationLayer = Layer.succeed(
     Location.Service,
@@ -76,7 +77,7 @@ function testLayer(
   const built = AppNodeBuilder.build(LayerNode.group([Config.node, Bus.node]), [
     Config.node.replace(Config.configured({ system: false, ...options })),
     Location.node.replace(locationLayer),
-    Global.node.replace(Global.layerWith({ config: globalDirectory, home: path.join(globalDirectory, "home") })),
+    Global.node.replace(Global.layerWith({ config: globalDirectory, home: homeDirectory })),
     Credential.node.replace(credentialNode),
     WellKnown.node.replace(wellknownNode),
     Watcher.node.replace(watcher),
@@ -108,6 +109,7 @@ describe("Config", () => {
             fs.mkdir(project, { recursive: true }),
             fs.mkdir(path.join(home, ".claude"), { recursive: true }),
             fs.mkdir(path.join(home, ".agents"), { recursive: true }),
+            fs.mkdir(path.join(home, ".agent"), { recursive: true }),
             fs.mkdir(path.join(tmp.path, ".agents"), { recursive: true }),
           ]),
         ).pipe(
@@ -120,6 +122,7 @@ describe("Config", () => {
                 [...compatibility.claude, ...compatibility.agents].filter((directory) => inFixture(home, directory)),
               ).toHaveLength(2)
               expect(compatibility.agents).toContain(AbsolutePath.make(path.join(tmp.path, ".agents")))
+              expect(compatibility.agents).not.toContain(AbsolutePath.make(path.join(home, ".agent")))
             }).pipe(Effect.provide(testLayer(project, global))),
           ),
           Effect.andThen(
@@ -220,6 +223,156 @@ describe("Config", () => {
                 testLayer(project, global, project, undefined, undefined, undefined, undefined, { global: false }),
               ),
             ),
+          ),
+        )
+      }),
+    ),
+  )
+
+  it.live("does not load the default .blackbean global through the project walk", () =>
+    Effect.acquireDisposable(Effect.promise(() => tmpdir())).pipe(
+      Effect.flatMap((tmp) => {
+        const home = path.join(tmp.path, "home")
+        const global = path.join(tmp.path, "global")
+        const project = path.join(home, "project")
+        const defaultGlobal = path.join(home, ".blackbean")
+        return Effect.promise(async () => {
+          await fs.mkdir(project, { recursive: true })
+          await fs.mkdir(global, { recursive: true })
+          await fs.mkdir(defaultGlobal, { recursive: true })
+          await fs.writeFile(path.join(global, "opencode.json"), JSON.stringify({ shell: "custom-global" }))
+          await fs.writeFile(path.join(defaultGlobal, "opencode.json"), JSON.stringify({ shell: "default-global" }))
+        }).pipe(
+          Effect.andThen(
+            Effect.gen(function* () {
+              const config = yield* Config.Service
+              const shells = (yield* config.entries()).flatMap((entry) =>
+                entry.type === "document" && entry.info.shell ? [entry.info.shell] : [],
+              )
+              expect(shells).toEqual(["custom-global"])
+            }).pipe(
+              Effect.provide(
+                testLayer(
+                  project,
+                  global,
+                  project,
+                  undefined,
+                  Watcher.testLayer,
+                  undefined,
+                  undefined,
+                  undefined,
+                  home,
+                ),
+              ),
+            ),
+          ),
+          Effect.andThen(
+            Effect.gen(function* () {
+              const config = yield* Config.Service
+              expect(Config.latest(yield* config.entries(), "shell")).toBeUndefined()
+            }).pipe(
+              Effect.provide(
+                testLayer(
+                  project,
+                  global,
+                  project,
+                  undefined,
+                  Watcher.testLayer,
+                  undefined,
+                  undefined,
+                  { global: false },
+                  home,
+                ),
+              ),
+            ),
+          ),
+        )
+      }),
+    ),
+  )
+
+  it.live("loads the default .blackbean global once when it is the global config dir", () =>
+    Effect.acquireDisposable(Effect.promise(() => tmpdir())).pipe(
+      Effect.flatMap((tmp) => {
+        const home = path.join(tmp.path, "home")
+        const defaultGlobal = path.join(home, ".blackbean")
+        const project = path.join(home, "project")
+        return Effect.promise(async () => {
+          await fs.mkdir(project, { recursive: true })
+          await fs.mkdir(defaultGlobal, { recursive: true })
+          await fs.writeFile(path.join(defaultGlobal, "opencode.json"), JSON.stringify({ shell: "default-global" }))
+        }).pipe(
+          Effect.andThen(
+            Effect.gen(function* () {
+              const config = yield* Config.Service
+              const watcher = yield* Watcher.Test
+              const entries = yield* config.entries()
+              expect(
+                entries.flatMap((entry) => (entry.type === "document" && entry.info.shell ? [entry.info.shell] : [])),
+              ).toEqual(["default-global"])
+              expect(
+                entries.filter((entry) => entry.type === "directory" && entry.path === defaultGlobal),
+              ).toHaveLength(1)
+              expect(
+                (yield* watcher.subscriptions()).filter(
+                  (subscription) => subscription.type === "directory" && subscription.path === defaultGlobal,
+                ),
+              ).toHaveLength(1)
+            }).pipe(
+              Effect.provide(
+                testLayer(
+                  project,
+                  defaultGlobal,
+                  project,
+                  undefined,
+                  Watcher.testLayer,
+                  undefined,
+                  undefined,
+                  undefined,
+                  home,
+                ),
+              ),
+            ),
+          ),
+        )
+      }),
+    ),
+  )
+
+  it.live("loads project .blackbean config above .opencode and never .agent config", () =>
+    Effect.acquireDisposable(Effect.promise(() => tmpdir())).pipe(
+      Effect.flatMap((tmp) => {
+        const global = path.join(tmp.path, "global")
+        const project = path.join(tmp.path, "project")
+        return Effect.promise(async () => {
+          await fs.mkdir(global, { recursive: true })
+          for (const root of [".blackbean", ".opencode", ".agent"]) {
+            await fs.mkdir(path.join(project, root, "commands"), { recursive: true })
+            await fs.mkdir(path.join(project, root, "plugins"), { recursive: true })
+          }
+          await fs.writeFile(path.join(project, ".opencode", "opencode.json"), JSON.stringify({ shell: "opencode" }))
+          await fs.writeFile(
+            path.join(project, ".blackbean", "opencode.json"),
+            JSON.stringify({ shell: "blackbean" }),
+          )
+          await fs.writeFile(path.join(project, ".agent", "opencode.json"), JSON.stringify({ shell: "agent" }))
+        }).pipe(
+          Effect.andThen(
+            Effect.gen(function* () {
+              const config = yield* Config.Service
+              const entries = yield* config.entries()
+              const local = entries.filter((entry) => entry.path && inFixture(project, entry.path))
+              expect(
+                local.flatMap((entry) => (entry.type === "document" && entry.info.shell ? [entry.info.shell] : [])),
+              ).toEqual(["opencode", "blackbean"])
+              expect(
+                local.flatMap((entry) => (entry.type === "directory" ? [path.basename(entry.path)] : [])),
+              ).toEqual([".opencode", ".blackbean"])
+              expect(entries.some((entry) => entry.path && inFixture(path.join(project, ".agent"), entry.path))).toBe(
+                false,
+              )
+              expect(Config.latest(entries, "shell")).toBe("blackbean")
+            }).pipe(Effect.provide(testLayer(project, global))),
           ),
         )
       }),
@@ -1659,7 +1812,11 @@ describe("Config", () => {
           const entries = (yield* config.entries()).filter((entry) => !entry.path || inFixture(tmp.path, entry.path))
 
           expect(entries).toEqual([
-            new Directory({ type: "directory", path: AbsolutePath.make(path.join(tmp.path, "global")) }),
+            new Directory({
+              type: "directory",
+              path: AbsolutePath.make(path.join(tmp.path, "global")),
+              experimental: { global: true },
+            }),
           ])
         }).pipe(Effect.provide(testLayer(tmp.path))),
       ),
@@ -1690,7 +1847,7 @@ describe("Config", () => {
               {
                 type: "entries",
                 path: tmp.path,
-                names: [".agents", ".claude", ".opencode", "opencode.json", "opencode.jsonc"],
+                names: [".agent", ".agents", ".blackbean", ".claude", ".opencode", "opencode.json", "opencode.jsonc"],
               },
             ])
           }).pipe(Effect.provide(testLayer(tmp.path, undefined, undefined, undefined, Watcher.testLayer)))
@@ -2061,7 +2218,7 @@ describe("Config", () => {
             expect(yield* watcher.subscriptions()).toContainEqual({
               path: tmp.path,
               type: "entries",
-              names: [".agents", ".claude", ".opencode", "opencode.json", "opencode.jsonc"],
+              names: [".agent", ".agents", ".blackbean", ".claude", ".opencode", "opencode.json", "opencode.jsonc"],
             })
           }).pipe(Effect.provide(testLayer(tmp.path)))
         }),

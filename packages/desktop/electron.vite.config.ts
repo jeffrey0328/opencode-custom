@@ -15,18 +15,36 @@ function resolveChannel() {
 
 const appPlugin = (await import("@opencode/app/vite")).default
 
-// Every module the entry reaches through static imports lands in one chunk. Automatic splitting
-// otherwise fragments the initial graph into ~50 files shared with lazy routes, and each file costs
-// the renderer a main-thread request round trip through the main process before first paint.
-// Rolldown hands every chunk-name call a fresh context, so the graph is walked once per output.
+// The renderer is split into the two chunks the first paint needs, in this order:
+//
+// - `splash`: what the HTML entry reaches through static imports (the entry chunk paints the startup overlay).
+// - `app`: everything `boot.tsx` reaches. `boot` is a dynamic import, so this chunk loads after the splash paints.
+//
+// Automatic splitting otherwise fragments the initial graph into ~50 files shared with lazy routes, and each file
+// costs the renderer a main-thread request round trip through the main process before first paint. One group whose
+// `name` decides per module is not enough: rolldown keeps modules that the app graph also reaches (Solid, the brand
+// splash) in the app chunk, which leaves the entry importing the whole app and the window blank until it evaluates.
+// Two groups force them into `splash`. Rolldown hands every chunk-name call a fresh context, so the graphs are
+// walked once per output.
 const initialGraph = new Set<string>()
+
+const splashGraph = new Set<string>()
+
+// Module ids may carry a query or a hash; both graphs are matched on the file path alone.
+const modulePath = (id: string) => id.replaceAll("\\", "/").split(/[?#]/, 1)[0]
 
 const initialChunk: Plugin = {
   name: "opencode-desktop:initial-chunk",
   renderStart() {
-    const entries = [...this.getModuleIds()].filter((id) => this.getModuleInfo(id)?.isEntry)
+    const modules = [...this.getModuleIds()]
+    // The HTML entry module is not flagged as an entry when this runs, so it is matched by path like boot.tsx.
+    // Its static graph is the splash only: `boot` is a dynamic import, so the first paint never waits for the app.
+    splashGraph.clear()
+    modules.filter((id) => modulePath(id).endsWith("/renderer/index.tsx")).forEach((id) => splashGraph.add(id))
+
+    for (const id of splashGraph) this.getModuleInfo(id)?.importedIds.forEach((imported) => splashGraph.add(imported))
     initialGraph.clear()
-    entries.forEach((id) => initialGraph.add(id))
+    modules.filter((id) => modulePath(id).endsWith("/renderer/boot.tsx")).forEach((id) => initialGraph.add(id))
 
     // A Set's iterator also visits members added while iterating, so this reaches every static import.
     for (const id of initialGraph) this.getModuleInfo(id)?.importedIds.forEach((imported) => initialGraph.add(imported))
@@ -124,7 +142,10 @@ export default defineConfig(({ command }) => {
           },
           output: {
             codeSplitting: {
-              groups: [{ name: (id) => (initialGraph.has(id) ? "app" : null), priority: 10 }],
+              groups: [
+                { name: "splash", test: (id) => splashGraph.has(id), priority: 20 },
+                { name: "app", test: (id) => initialGraph.has(id), priority: 10 },
+              ],
             },
           },
         },

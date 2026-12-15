@@ -158,21 +158,11 @@ export function createConversations() {
     }),
   )
 
-  const recent = createMemo(() => {
-    const used = new Set(
-      ctx()
-        ?.projects.used()
-        .map((project) => pathKey(project.worktree)) ?? [],
-    )
-
-    return entries()
-      .filter((entry) => {
-        const project = entry.ctx.projects.forSession(entry.session)
-
-        return project && used.has(pathKey(project.worktree)) && !inboxArchived(entry)
-      })
-      .slice(0, 4)
-  })
+  const recent = createMemo(() =>
+    entries()
+      .filter((entry) => !inboxArchived(entry))
+      .slice(0, 4),
+  )
 
   const title = (entry: InboxEntry) => sessionTitle(entry.session.title) ?? language.t("phone.draft.title")
 

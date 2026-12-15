@@ -42,10 +42,10 @@ export function SubagentBar(props: {
     // The timeline scrolls on underneath, so the line keeps its surface and fades the text passing into it.
     <div
       data-component="subagent-bar"
-      class="relative flex h-8 w-full min-w-0 items-center gap-2 bg-v2-background-bg-base ps-3 pe-1.5 text-[12px] font-[440] leading-4 tracking-[-0.04px] whitespace-nowrap tabular-nums text-v2-text-text-faint before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-4 before:bg-[linear-gradient(to_top,var(--v2-background-bg-base),transparent)]"
+      class="relative flex min-h-8 w-full min-w-0 items-center gap-2 bg-v2-background-bg-base py-1 ps-3 pe-1.5 text-[12px] font-[440] leading-4 tracking-[-0.04px] whitespace-nowrap tabular-nums text-v2-text-text-faint before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-4 before:bg-[linear-gradient(to_top,var(--v2-background-bg-base),transparent)]"
     >
       <Show when={props.status}>
-        <span class="flex size-4 shrink-0 items-center justify-center text-v2-icon-icon-faint">
+        <span class="flex size-4 shrink-0 items-center justify-center self-start text-v2-icon-icon-faint sm:self-center">
           <Switch>
             <Match when={props.status === "running"}>
               <SessionProgressIndicatorV2 />
@@ -62,12 +62,15 @@ export function SubagentBar(props: {
           </Switch>
         </span>
       </Show>
-      <div class="flex min-w-0 flex-1 items-center gap-1.5">
+      {/* On a phone the line is too long for one row: the run's facts take the first, the model the second. */}
+      <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 overflow-hidden sm:flex-nowrap">
         <For each={parts()}>
           {(part, index) => (
             <>
               <Show when={index() > 0}>
-                <span aria-hidden="true">·</span>
+                <span aria-hidden="true" classList={{ "hidden sm:inline": part === "model" }}>
+                  ·
+                </span>
               </Show>
               <Switch>
                 <Match when={part === "status" && props.status}>
@@ -81,7 +84,7 @@ export function SubagentBar(props: {
                 </Match>
                 <Match when={part === "model" && props.model}>
                   {(model) => (
-                    <span data-slot="subagent-model" class="flex min-w-0">
+                    <span data-slot="subagent-model" class="flex w-full min-w-0 sm:w-auto">
                       <Show when={model().provider}>
                         <span class="shrink-0">{model().provider}</span>
                         <Slash gap={4} />

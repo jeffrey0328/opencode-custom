@@ -1,0 +1,137 @@
+﻿home before {'brand': (909, 353, 62, 38), 'input': (570, 511, 664, 56)}
+alive dock True
+{
+  "origin": [
+    120,
+    80
+  ],
+  "side_screen": [
+    988,
+    143,
+    404,
+    775
+  ],
+  "side_client": [
+    868,
+    63,
+    404,
+    775
+  ],
+  "overlay_screen": [
+    398,
+    80,
+    1008,
+    852
+  ],
+  "overlay_client": [
+    278,
+    0,
+    1008,
+    852
+  ],
+  "head_screen": [
+    398,
+    80,
+    1008,
+    63
+  ],
+  "head_client": [
+    278,
+    0,
+    1008,
+    63
+  ],
+  "body_screen": [
+    398,
+    143,
+    1008,
+    789
+  ],
+  "body_client": [
+    278,
+    63,
+    1008,
+    789
+  ],
+  "first_option_screen": [
+    426,
+    197,
+    952,
+    40
+  ],
+  "first_option_client": [
+    306,
+    117,
+    952,
+    40
+  ],
+  "dock_screen": [
+    1215,
+    93,
+    36,
+    36
+  ],
+  "dock_client": [
+    1095,
+    13,
+    36,
+    36
+  ],
+  "home_before_screen": {
+    "brand": [
+      909,
+      353,
+      62,
+      38
+    ],
+    "input": [
+      570,
+      511,
+      664,
+      56
+    ]
+  },
+  "home_after_screen": {
+    "brand": [
+      909,
+      353,
+      62,
+      38
+    ],
+    "input": [
+      570,
+      511,
+      664,
+      56
+    ]
+  },
+  "home_before_client": {
+    "brand": [
+      789,
+      273,
+      62,
+      38
+    ],
+    "input": [
+      450,
+      431,
+      664,
+      56
+    ]
+  },
+  "home_after_client": {
+    "brand": [
+      789,
+      273,
+      62,
+      38
+    ],
+    "input": [
+      450,
+      431,
+      664,
+      56
+    ]
+  },
+  "alive": true
+}

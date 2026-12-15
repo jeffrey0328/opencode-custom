@@ -12,6 +12,7 @@ import {
   useCurrentRoute,
   useLanguage,
   usePluginServers,
+  useSettings,
   useTabs,
   useWindowTabActivity,
   type LayoutRoute,
@@ -24,7 +25,7 @@ import type { ElectronAPI } from "./api-types"
 import { DesktopFirstLaunchOnboarding } from "./onboarding"
 import { createDesktopPlatform } from "./platform"
 import { bindDesktopMenu } from "./platform/menu"
-import { selectTaskbarProgressMode } from "../shared/ipc-contract"
+import { selectTaskbarProgressMode, type TitlebarTheme } from "../shared/ipc-contract"
 import { createSidecarResolver, localServerStartupError, sidecarHttp } from "./startup/initialization"
 import { preloadStoredLocale } from "./startup/locale"
 import {
@@ -39,7 +40,8 @@ import {
   type StartupEffect,
   type StartupEvent,
 } from "./startup/machine"
-import { StartupOverlay } from "./startup/splash"
+import { preloadRouteResult } from "./startup/preload"
+import type { StartupDriver } from "./startup/splash"
 import { getLastActiveUrl } from "./window/route-storage"
 import { DesktopMemoryRouter } from "./window/router"
 
@@ -47,13 +49,21 @@ const offline = { url: "http://127.0.0.1:0" }
 
 const MigrationStatus = lazy(() => import("./migration-status").then((module) => ({ default: module.MigrationStatus })))
 
-export function DesktopApp(props: { api: ElectronAPI; version: string }) {
+export function DesktopApp(props: { api: ElectronAPI; version: string; onStartup: (startup: StartupDriver) => void }) {
   const bootstrap = props.api.getWindowBootstrap()
   const settingsWindow = bootstrap.kind === "settings"
   const windowState = { id: props.api.getWindowID(), version: props.version, settingsWindow }
   const initialUrl = settingsWindow ? (bootstrap.initialUrl ?? "/settings") : getLastActiveUrl(windowState.id)
   const url = new URL(initialUrl, "http://localhost")
   const platform = createDesktopPlatform(props.api, windowState)
+  const [theme, setTheme] = createSignal<TitlebarTheme>()
+  const [integrated, setIntegrated] = createSignal(false)
+
+  createEffect(() => {
+    const current = theme()
+
+    if (current) void props.api.setTitlebar({ ...current, integrated: integrated() })
+  })
 
   const startup = createStartupDriver({
     api: props.api,
@@ -64,6 +74,8 @@ export function DesktopApp(props: { api: ElectronAPI; version: string }) {
     // onboarding decision yet, asks over IPC and waits for the port.
     firstLaunch: bootstrap.firstLaunchPending,
   })
+
+  props.onStartup(startup)
 
   const router = (routerProps: BaseRouterProps) => (
     <DesktopMemoryRouter
@@ -131,7 +143,7 @@ export function DesktopApp(props: { api: ElectronAPI; version: string }) {
               revealed={selectStartupRevealed(startup.state())}
               dispatch={startup.dispatch}
             />
-            <DesktopEffects api={props.api} os={platform.os} />
+            <DesktopEffects api={props.api} os={platform.os} onLayout={(value) => setIntegrated(!settingsWindow && value)} />
             <Suspense fallback={null}>
               <Show when={activeSidecar()} keyed>
                 {(server) => <MigrationStatus server={server} />}
@@ -149,12 +161,11 @@ export function DesktopApp(props: { api: ElectronAPI; version: string }) {
         locale={selectStartupLocale(startup.state())}
         onNativeTranslations={(bundle) => void props.api.setNativeTranslations(bundle).catch(() => undefined)}
         onThemeApplied={(mode, scheme) => {
-          void props.api.setTitlebar({ mode, scheme })
+          setTheme({ mode, scheme })
           startup.dispatch({ type: "theme.applied" })
         }}
       >
         <DesktopShell />
-        <StartupOverlay state={startup.state()} dispatch={startup.dispatch} platform={platform} />
       </AppBaseProviders>
     </PlatformProvider>
   )
@@ -224,12 +235,19 @@ function createStartupDriver(input: {
         (error) => dispatch({ type: "startup.failed", error: localServerStartupError(error) }),
       )
 
-    // A route that fails to preload loads again when it renders.
+    // A route that fails to preload is reported as a startup failure, never retried silently behind the splash.
     if (effect.type === "preload-route")
-      return void preloadRoute(effect.url).then(
-        () => dispatch({ type: "route.preloaded" }),
-        () => dispatch({ type: "route.preloaded" }),
-      )
+      return void preloadRouteResult(preloadRoute(effect.url)).then((event) => {
+        if (event.type === "startup.failed") {
+          const error = event.error
+          console.error("[desktop-startup] route preload failed", error)
+          void input.api
+            .reportStartupFailure(error instanceof Error ? error.message : String(error))
+            .catch(() => undefined)
+        }
+
+        dispatch(event)
+      })
 
     if (effect.type === "notify-theme-ready") return void input.api.themeReady().catch(() => undefined)
 
@@ -237,7 +255,13 @@ function createStartupDriver(input: {
     timers.clear()
 
     if (effect.type === "start-timer")
-      timers.add(setTimeout(() => dispatch({ type: `${effect.timer}.timed-out` }), effect.timeoutMs))
+      timers.add(
+        setTimeout(() => {
+          // Every phase has its own timer, so a startup stage that never finishes leaves a reason in the log.
+          console.warn(`[desktop-startup] ${effect.timer} timed out after ${effect.timeoutMs}ms`)
+          dispatch({ type: `${effect.timer}.timed-out` })
+        }, effect.timeoutMs),
+      )
   }
 
   onCleanup(input.api.onSidecarChanged((data) => dispatch({ type: "sidecar.changed", data })))
@@ -260,12 +284,19 @@ function DesktopStartupReady(props: { dispatch: (event: StartupEvent) => void })
   return null
 }
 
-function DesktopEffects(props: { api: ElectronAPI; os: "macos" | "windows" | "linux" | undefined }) {
+function DesktopEffects(props: {
+  api: ElectronAPI
+  os: "macos" | "windows" | "linux" | undefined
+  onLayout: (integrated: boolean) => void
+}) {
   const command = useCommand()
   onCleanup(bindDesktopMenu((id) => command.trigger(id)))
   const theme = useTheme()
   const language = useLanguage()
   const activity = useWindowTabActivity()
+  const settings = useSettings()
+
+  createEffect(() => props.onLayout(props.os === "windows" && settings.appearance.conversationSidebar()))
 
   createEffect(() => {
     theme.themeId()

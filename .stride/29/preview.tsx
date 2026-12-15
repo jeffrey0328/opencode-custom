@@ -35,7 +35,7 @@ render(
     <PlatformProvider value={platform}>
       <AppBaseProviders locale="zh">
         <AppInterface servers={[{ type: "http", http: { url: location.origin }, displayName: "工作电脑" }]} />
-        <StartupOverlay state={state()} dispatch={dispatch} platform={platform} />
+        <StartupOverlay state={state()} dispatch={dispatch} />
       </AppBaseProviders>
     </PlatformProvider>
   ),

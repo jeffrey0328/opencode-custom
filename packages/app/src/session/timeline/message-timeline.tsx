@@ -1,4 +1,5 @@
 import { createEffect, createMemo, createSignal, onCleanup, Show, type Accessor, type JSX } from "solid-js"
+import { Portal } from "solid-js/web"
 import { Predicate } from "effect"
 import { abort } from "@opencode/util/abort"
 import { createAnimatedPresence } from "@/runtime/animated-presence"
@@ -40,7 +41,6 @@ import {
   SessionHeaderFade,
   SessionTitleHeader,
 } from "../session-identity-header"
-import { SessionHeaderSpacer } from "@/session/header/session-header"
 import { SessionHeaderGap } from "@/session/header/drag-area"
 import { SessionWorkingIndicator } from "@/session/header/session-working-indicator"
 import type { BlockingTask } from "@/session/requests/background"
@@ -75,6 +75,8 @@ export function BackgroundMoveHint(props: { keybind?: string[]; onMove?: () => v
 
 type MessageTimelineProps = {
   hideHeader?: boolean
+  /** A standalone titlebar the session header renders into instead of sticking inside the timeline. */
+  titlebar?: () => HTMLElement | undefined
   /** Hands the header's empty gap to the pane's window drag area. */
   registerHeaderGap?: (gap: HTMLElement) => () => void
   active?: boolean
@@ -92,8 +94,6 @@ type MessageTimelineProps = {
   onUserScroll: (target?: EventTarget | null) => void
   onHistoryScroll: () => void
   centered: boolean
-  reserveReviewToggle: boolean
-  reviewToggle?: JSX.Element
   onContentResize: () => void
   bottomInset?: number
   setVisibleRef?: (el: HTMLDivElement | undefined) => void
@@ -207,7 +207,13 @@ function MessageTimelineView(
     },
   )
   const turnPadding = () => "px-4 md:px-6"
-  const showHeader = createMemo(() => !props.hideHeader && (props.data.showHeader() || workspaceSession()))
+
+  // A titlebar prop is only a target: the screen may offer one that resolves to no element (the web shell), and
+  // then the header stays in the timeline as before.
+  const showHeader = createMemo(
+    () => !props.hideHeader && !props.titlebar?.() && (props.data.showHeader() || workspaceSession()),
+  )
+
   const messageByID = projection.messageByID
 
   const laneSpacing = createMemo(() => {
@@ -623,13 +629,20 @@ function MessageTimelineView(
       )}
       headerInset={
         <Show when={!props.hideHeader}>
-          <div data-slot="session-header-inset" aria-hidden="true" class="h-16" />
-          <SessionHeaderFade />
+          <Show
+            when={!props.titlebar?.()}
+            fallback={<div data-slot="session-header-inset" aria-hidden="true" class="h-[38px]" />}
+          >
+            <div data-slot="session-header-inset" aria-hidden="true" class="h-16" />
+            <SessionHeaderFade />
+          </Show>
         </Show>
       }
       header={
         <Show when={!props.hideHeader}>
-          <SessionTitleHeader separateFade>
+          {(() => {
+            const content = (
+              <SessionTitleHeader separateFade>
             <SessionHeaderLayout
               title={title().editing ? title().draft : childTitle()}
               location={
@@ -682,8 +695,6 @@ function MessageTimelineView(
                           },
                         }}
                       />
-                      <SessionHeaderSpacer visible={props.reserveReviewToggle} />
-                      {props.reviewToggle}
                     </>
                   )}
                 </Show>
@@ -812,7 +823,15 @@ function MessageTimelineView(
                 <SessionHeaderGap active={props.active !== false} register={props.registerHeaderGap} />
               </Show>
             </SessionHeaderLayout>
-          </SessionTitleHeader>
+              </SessionTitleHeader>
+            )
+
+            return (
+              <Show when={props.titlebar?.()} keyed fallback={content}>
+                {(mount) => <Portal mount={mount}>{content}</Portal>}
+              </Show>
+            )
+          })()}
         </Show>
       }
     />

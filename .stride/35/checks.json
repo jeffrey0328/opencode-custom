@@ -1,7 +1,12 @@
 {
-  "task_id":495,"cwd":".","criteria_ids":[1738,1739,1740,1741],
+  "task_id":495,"cwd":".","criteria_ids":[1738,1739,1740,1741,1743,1744,1745,1746,1747],
   "checks":[
-    {"name":"同版安装包隔离启动、双卡分别处理、连续操作与原有项目、设置和配对恢复","run":"python -X utf8 verify.py","criteria":[1738,1739,1741],"timeout_sec":3600},
+    {"name":"默认全局目录与首次升级保留原件","run":"bun run --cwd ../../packages/util test ./test/global.test.ts ./test/global-roots.test.ts","criteria":[1747],"timeout_sec":180},
+    {"name":"项目配置优先级与技能专用目录隔离","run":"bun run --cwd ../../packages/core script/test.ts test/config/config.test.ts test/config/discovery.test.ts test/config/skill.test.ts test/preload.test.ts","criteria":[1747],"timeout_sec":300},
+    {"name":"同版安装包隔离启动、双卡分别处理、连续操作与原有项目、设置和配对恢复","run":"python -X utf8 verify.py","criteria":[1738,1739,1741,1743,1746],"timeout_sec":3600},
+    {"name":"从输入框添加提供商、命名和切换连接，保留草稿与当前选择","run":"bun run --cwd ../../packages/app test:e2e regression/bean-providers.spec.ts --workers=1","criteria":[1744,1745],"timeout_sec":900},
+    {"name":"电脑和手机的黑豆合拢、首启、再次进入及减少动态效果","run":"python -X utf8 ../29/verify.py","criteria":[1746],"timeout_sec":300},
+    {"name":"真实桌面窗口启动录像","type":"file_exists","path":"startup.mp4","criteria":[1746]},
     {"name":"完整操作录像","type":"file_exists","path":"desktop.mp4","criteria":[1738]},
     {"name":"本次试装的版本、包摘要与恢复结果","type":"file_exists","path":"result.md","criteria":[1739]},
     {"name":"免安装版窗口已打开，独立后台就绪，同一试用对话的两张卡均未处理","run":"python -X utf8 verify-preview.py","criteria":[1740,1741],"timeout_sec":120}

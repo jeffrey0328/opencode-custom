@@ -60,9 +60,41 @@ export function make(input: Partial<Interface> = {}): Interface {
   }
 }
 
+// Only the first launch in a default home imports the previous configuration. Publish the
+// entire copy at once so a parallel CLI/server start cannot load half a plugin tree.
+async function prepareConfig(service: Interface) {
+  const target = service.config
+  if (target !== path.join(service.home, ".blackbean") || fs.existsSync(target)) return
+  const source = path.join(service.home, ".config", app)
+  if (!fs.statSync(source, { throwIfNoEntry: false })?.isDirectory()) return
+
+  await Flock.withLock(
+    "blackbean-config",
+    async () => {
+      if (fs.existsSync(target)) return
+      const stage = await fs.promises.mkdtemp(target + "-import-")
+      try {
+        await fs.promises.cp(source, stage, {
+          recursive: true,
+          filter: (file) => {
+            if (path.basename(file) === ".git") return false
+            const stat = fs.lstatSync(file)
+            return stat.isDirectory() || stat.isFile()
+          },
+        })
+        await fs.promises.rename(stage, target)
+      } finally {
+        await fs.promises.rm(stage, { recursive: true, force: true })
+      }
+    },
+    { dir: path.join(service.state, "locks") },
+  )
+}
+
 const acquire = (input: Partial<Interface>) =>
   Effect.gen(function* () {
     const service = Service.of(make(input))
+    yield* Effect.promise(() => prepareConfig(service))
     yield* Effect.promise(() =>
       Promise.all(
         [service.data, service.config, service.state, service.log, service.bin, service.repos, service.tmp].map(

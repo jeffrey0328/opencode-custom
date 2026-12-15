@@ -142,8 +142,7 @@ export function SidebarToggle(props: { handoff?: "out" | "in" }) {
   )
 }
 
-// Where the collapsed sidebar's toggle sits at the start of the content area. Windows keeps its titlebar in vertical
-// tabs mode, so the toggle lives there instead.
+// Only classic Windows tabs keep the toggle in a separate titlebar.
 function useCollapsedSlot() {
   const platform = usePlatform()
   const settings = useSettings()
@@ -153,7 +152,9 @@ function useCollapsedSlot() {
   const mac = () => platform.platform === "desktop" && platform.os === "macos" && !platform.windowFullscreen?.()
 
   return {
-    visible: () => !platform.settingsWindow && desktop() && !windows() && settings.appearance.tabLayout() !== "horizontal",
+    visible: () =>
+      !platform.settingsWindow &&
+      (!!conversations || (desktop() && !windows() && settings.appearance.tabLayout() !== "horizontal")),
     open: () => conversations?.sidebarOpen() ?? settings.appearance.sidebarOpen(),
     // Lays the toggle out as if the traffic lights were the header's first control.
     width: () =>

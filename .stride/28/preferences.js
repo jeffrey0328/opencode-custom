@@ -10,10 +10,30 @@ const sections=[
  [['devices','设备与连接','screen'],['browser','浏览器','web'],['about','关于','info']]
 ]
 const presets=[
- {name:'Google',models:['Gemini 2.5 Pro','Gemini 2.5 Flash']},
- {name:'OpenRouter',models:['openrouter/auto']},
- {name:'DeepSeek',models:['deepseek-chat','deepseek-reasoner']}
+ {name:'Google',login:true,models:['Gemini 2.5 Pro','Gemini 2.5 Flash']},
+ {name:'OpenRouter',login:true,models:['openrouter/auto']},
+ {name:'DeepSeek',models:['deepseek-chat','deepseek-reasoner']},
+ ...initialProviders.map(p=>({...p,login:true}))
 ]
+const protocols=['OpenAI Chat Completions','OpenAI Responses','Anthropic Messages','Google Gemini']
+const levelNames=['关闭','低','中','高','超高','最大']
+const sampleModels=[
+ {id:'studio:lite',name:'Studio Lite',context:'131072',levels:['低','中','高']},
+ {id:'studio-pro',name:'Studio Pro',context:'200000',levels:['低','中','高','超高']},
+ {id:'studio-max',name:'Studio Max',context:'1000000',levels:['中','高','超高','最大']}
+]
+function blankModelRow(){
+ return {id:'',name:'',context:'128000',levels:['低','中','高']}
+}
+function modelRowEditor(row,index){
+ return `<div class="modelConfigRow"><div class="modelFields">
+ <label class="configField">模型 ID<input class="input" data-field="id" value="${esc(row.id)}" placeholder="模型 ID" autocomplete="off"></label>
+ <label class="configField">显示名<input class="input" data-field="name" value="${esc(row.name)}" placeholder="可留空" autocomplete="off"></label>
+ <label class="configField narrow">最大上下文<input class="input" data-field="context" type="number" min="1" step="1" value="${esc(row.context)}" placeholder="128000"></label>
+ <button type="button" class="ico" data-do="dropModelRow:${index}" aria-label="移除第 ${index+1} 个模型" title="移除这个模型">${icon('x')}</button></div>
+ <div class="levelPicker"><span>思考强度</span>${levelNames.map(name=>`<label><input type="checkbox" value="${name}"${row.levels.includes(name)?' checked':''}>${name}</label>`).join('')}</div>
+ <div class="rowError" hidden></div></div>`
+}
 function settings(id='general',project,sub){
  const d=current()
  const title=sections.flat().find(row=>row[0]===id)[1]
@@ -23,7 +43,7 @@ function settings(id='general',project,sub){
  <nav class="settingsNav" aria-label="设置页面"><h2>设置</h2>${nav}</nav>
  <div class="settingsBody"><div class="between"><h2>${title}</h2>${btn('x','close','关闭设置')}</div>
   <small>${id==='devices'?'本机':d.name} · 设计预览</small><div class="settingsScroll">${preferences(id,project,sub)}</div></div></section></div>`
- const focus=$('#archiveQuery')||$('#providerName')||$('.settingsNav [aria-pressed=true]')
+ const focus=$('#archiveQuery')||$('#providerName')||$('#providerConnection')||$('.settingsNav [aria-pressed=true]')
  focus.focus({preventScroll:true})
 }
 function preferences(id,project,sub){
@@ -54,21 +74,44 @@ function preferences(id,project,sub){
   case 'archives':return `<p>恢复后，对话会回到原来的项目。</p><input class="input" type="search" id="archiveQuery" placeholder="搜索对话标题或项目" aria-label="搜索已归档对话"><div class="archiveList">${archiveRows('')}</div>`
   case 'providers':{
    const models=d.models
+   const range=i=>{const start=d.providers.slice(0,i).reduce((n,x)=>n+x.models.length,0);return [start,start+d.providers[i].models.length]}
+   const shown=i=>{const [start,end]=range(i);return models.filter((m,n)=>n>=start&&n<end&&d.prefs.get('providers/'+n)!==false).length}
    if(project===undefined)return `<div class="between providerHead"><h3>已连接的提供商</h3><button class="dark" data-do="addProvider">${icon('plus')}添加提供商</button></div>`+
-    d.providers.map((p,i)=>`<button class="field projectLink" data-do="provider:${i}">${icon('link')}<span class="fill clip">${esc(p.name)}</span><small>${models.filter((m,n)=>m.provider===p.name&&d.prefs.get('providers/'+n)!==false).length} 个模型已显示</small>${icon('next')}</button>`).join('')
+    d.providers.map((p,i)=>`<button class="field projectLink" data-do="provider:${i}">${icon('link')}<span class="fill clip">${esc(p.name)}<small>${p.connection&&p.connection!==p.name?esc(p.connection)+' · ':''}${p.auth?.method==='key'?'密钥':'已登录'}</small></span><small>${shown(i)} 个模型已显示</small>${icon('next')}</button>`).join('')
    const back='<button class="backProject" data-do="section:providers">‹ 全部提供商</button>'
+   const tabsNav=`<nav class="tabs providerTabs"><button class="fill" aria-pressed="${sub!=='custom'}" data-do="addProvider">预设</button><button class="fill" aria-pressed="${sub==='custom'}" data-do="addProvider:custom">自定义</button></nav>`
    if(project==='add'){
     const custom=sub==='custom'
-    return `${back}<div class="providerDetail"><h3>添加提供商</h3><nav class="tabs providerTabs"><button class="fill" aria-pressed="${!custom}" data-do="addProvider">预设</button><button class="fill" aria-pressed="${custom}" data-do="addProvider:custom">自定义</button></nav>
-     <p>本次预览使用示例数据，无需密钥。</p>${custom?`<form id="customProvider">
-     <label for="providerName">提供商名称</label><input class="input" id="providerName" placeholder="例如：我的服务" maxlength="40" required>
-     <label for="providerURL">接口地址</label><input class="input" id="providerURL" type="url" pattern="https?://.+" placeholder="https://api.example.com/v1" required>
-     <label for="providerModels">模型 ID</label><input class="input" id="providerModels" placeholder="多个模型用逗号分隔" maxlength="240" required>
-     <div class="err" role="alert"></div><div class="actions"><button type="submit" class="dark">添加</button></div></form>`:
-     presets.map((p,i)=>field(p.name,d.providers.some(item=>item.name.toLowerCase()===p.name.toLowerCase())?'<small>已添加</small>':link('preset:'+i,'添加'))).join('')}</div>`
+    const preset=Number.isInteger(sub)?presets[sub]:null
+    if(!custom&&!preset)return `${back}<div class="providerDetail"><h3>添加提供商</h3>${tabsNav}<p>选择一家预设，或自定义接口。同一家可以添加多条连接。</p>${presets.map((p,i)=>field(p.name,link('preset:'+i,'添加'))).join('')}</div>`
+    const keyField=`<label>API 密钥<input class="input" id="providerKey" type="password" placeholder="仅供预览，请填示例密钥" autocomplete="off" ${preset?.login?'disabled':'required'}></label>`
+    const authBody=preset?.login?`<div class="line authChoice"><label><input type="radio" name="auth" value="login" checked>登录授权</label><label><input type="radio" name="auth" value="key">API 密钥</label></div>
+     <div id="loginPanel"><button type="button" class="wide dark" data-do="mockLogin">${icon('expand')}前往登录（示例）</button></div>
+     <div id="keyPanel" hidden>${keyField}</div>`:keyField
+    return `${back}<div class="providerDetail"><h3>添加提供商</h3>${tabsNav}
+     <form id="customProvider">
+     ${preset?`${value('提供商',preset.name)}<label>显示名称<input class="input" id="providerConnection" value="默认" maxlength="40" required></label>${authBody}`:`
+     <div class="providerFields"><label>名称<input class="input" id="providerName" placeholder="例如：我的服务" maxlength="40" required></label>
+     <label>协议类型<select class="input" id="providerProtocol">${protocols.map(name=>`<option>${name}</option>`).join('')}</select></label>
+     <label>接口地址<input class="input" id="providerURL" type="url" pattern="https?://.+" placeholder="https://api.example.com/v1" required></label>${authBody}</div>`}
+     ${custom?`<div class="between modelConfigHead"><span class="label">模型</span><button type="button" class="barbtn" data-do="fetchModels" disabled title="请先填写接口地址和示例密钥">${icon('update')}获取模型</button></div>
+     <div class="modelConfig">${modelRowEditor(blankModelRow(),0)}</div>
+     <button type="button" class="wide" data-do="addModelRow">${icon('plus')}添加模型</button>`:''}
+     <div class="err" role="alert"></div><div class="actions"><button type="submit" class="dark">添加</button></div></form></div>`
    }
    const provider=d.providers[project]
-   return `${back}<div class="providerDetail" data-provider="${project}"><h3>${esc(provider.name)}</h3>${provider.url?value('接口地址',provider.url):''}<p>选择这家提供商在对话输入框中显示的模型。</p>${models.map((m,n)=>m.provider===provider.name?flag(m.name,true,'providers/'+n):'').join('')}</div>`
+   const [start,end]=range(project)
+   const modelRow=(m,n)=>{
+     const meta=[m.id?esc(m.id):'',m.context?'上下文 '+esc(String(m.context)):'',m.id&&m.levels.length?'思考：'+m.levels.join('、'):''].filter(Boolean).join(' · ')
+    return `<div class="field"><span class="fill">${esc(m.name)}${meta?`<small>${meta}</small>`:''}</span><button class="switch" role="switch" data-do="pref" data-pref="providers/${n}" aria-label="${esc(m.name)}" aria-checked="${d.prefs.get('providers/'+n)!==false}"><i></i></button></div>`
+   }
+   return `${back}<div class="providerDetail" data-provider="${project}"><h3>${esc(provider.name)}</h3>
+     ${field('显示名称',renaming===project?`<input class="input inlineRename" id="renameValue" aria-label="显示名称" value="${esc(provider.connection||'默认')}" maxlength="40"><button class="barbtn" data-do="saveConnection:${project}">保存</button><button class="barbtn" data-do="cancelConnection:${project}">取消</button>`:`<small>${esc(provider.connection||'默认')}</small><button class="barbtn" data-do="renameConnection:${project}">改名</button>`)}
+    ${value('授权',provider.auth?.method==='key'?`密钥 ····${provider.auth.tail}`:'示例登录')}
+    ${provider.protocol?value('协议',provider.protocol):''}
+    ${provider.url?value('接口地址',provider.url):''}<p>选择这条连接在对话输入框中显示的模型。</p>
+    ${models.map((m,n)=>n>=start&&n<end?modelRow(m,n):'').join('')}
+    <div class="actions"><button class="danger" data-do="removeProvider:${project}">移除提供商</button></div></div>`
   }
   case 'extensions':return `<p>选择左侧和右侧「拓展」菜单中显示的页面。</p>`+pageList()
   case 'projects':{
@@ -88,20 +131,149 @@ function preferences(id,project,sub){
   case 'about':return `<div class="version">${bean}<b>黑豆</b><small>电脑端 · 界面预览</small></div>`+value('应用名称','BlackBean')
  }
 }
+let addSub
+let renaming=null
+function addModelRows(models){
+ const list=$('.modelConfig'),start=list.children.length
+ list.insertAdjacentHTML('beforeend',models.map((m,i)=>modelRowEditor(m,start+i)).join(''))
+ const first=list.children[start]
+ first.scrollIntoView({block:'nearest'})
+ first.querySelector('[data-field=id]').focus({preventScroll:true})
+}
+function removeModelRow(button){
+ const row=button.closest('.modelConfigRow'),next=row.nextElementSibling||row.previousElementSibling
+ row.remove()
+ if(!next)return addModelRows([blankModelRow()])
+ all('.modelFields button').forEach((b,i)=>b.setAttribute('aria-label',`移除第 ${i+1} 个模型`))
+ next.querySelector('[data-field=id]').focus()
+}
+function fetchModelsDialog(){
+ if($('.fetchList'))return cancelFetch()
+ const present=new Set(all('.modelFields [data-field=id]').map(input=>input.value.trim()))
+ $('.modelConfigHead').insertAdjacentHTML('afterend',`<section class="fetchList" aria-label="获取模型">
+  <small>${esc($('#providerProtocol').value)} · 离线示例列表</small>
+  ${sampleModels.map((m,i)=>`<label class="field fetchRow"><input type="checkbox" value="${i}"${present.has(m.id)?' disabled':''}><span class="fill">${esc(m.name)}<small>${esc(m.id)} · 上下文 ${m.context} · ${m.levels.join('、')}</small></span>${present.has(m.id)?'<small>已添加</small>':''}</label>`).join('')}
+  <div class="actions"><button type="button" data-do="cancelFetch">取消</button><button type="button" class="dark" data-do="applyFetch" disabled>填入选中</button></div></section>`)
+ $('.fetchList').scrollIntoView({block:'nearest'})
+ const target=$('.fetchRow input:enabled')||$('[data-do=cancelFetch]')
+ target.focus({preventScroll:true})
+}
+function applyFetched(){
+ const existing=new Set(all('.modelFields [data-field=id]').map(input=>input.value.trim()))
+ const fresh=all('.fetchRow input:checked').map(input=>sampleModels[input.value]).filter(m=>!existing.has(m.id))
+ cancelFetch()
+ if(!fresh.length)return toast('所选模型已添加')
+ for(const row of all('.modelConfigRow')){
+  if(!row.dataset.edited&&!row.querySelector('[data-field=id]').value&&!row.querySelector('[data-field=name]').value)row.remove()
+ }
+ addModelRows(fresh)
+}
+function cancelFetch(){
+ $('.fetchList').remove()
+ $('[data-do=fetchModels]').focus({preventScroll:true})
+}
+document.addEventListener('input',e=>{
+ const row=e.target.closest('.modelConfigRow')
+ if(row)row.dataset.edited='true'
+ if(e.target.closest('.fetchList')){
+  $('[data-do=applyFetch]').disabled=!$('.fetchRow input:checked')
+  return
+ }
+ if(!e.target.closest('.providerFields'))return
+ $('.fetchList')?.remove()
+ const button=$('[data-do=fetchModels]')
+ const ready=$('#providerURL').validity.valid&&!!$('#providerKey').value.trim()
+ button.disabled=!ready
+ button.title=ready?'获取示例模型':'请先填写接口地址和示例密钥'
+})
+document.addEventListener('change',e=>{
+ if(!e.target.matches('.authChoice input'))return
+ const login=e.target.value==='login'
+ $('#loginPanel').hidden=!login
+ $('#keyPanel').hidden=login
+ $('#providerKey').disabled=login
+ $('#providerKey').required=!login
+ $('#customProvider .err').textContent=''
+})
 function addProvider(provider){
  const d=current()
  d.providers.push(provider)
+ toast('已添加 '+provider.name+(provider.connection&&provider.connection!==provider.name?' · '+provider.connection:''))
+ if(pickerReturn){pickerReturn=false;return modelPicker()}
  settings('providers',d.providers.length-1)
- toast('已添加 '+provider.name)
+}
+function dropProvider(index){
+ const d=current(),p=d.providers[index]
+ if(d.providers.length===1)return toast('请至少保留一家提供商')
+ const start=d.providers.slice(0,index).reduce((n,x)=>n+x.models.length,0)
+ const len=p.models.length
+ const shift=n=>n<start?n:n>=start+len?n-len:null
+ d.model=shift(d.model)??0
+ d.prefs=new Map([...d.prefs].flatMap(([k,v])=>{
+  if(!k.startsWith('providers/'))return [[k,v]]
+  const n=shift(Number(k.slice(10)))
+  return n==null?[]:[['providers/'+n,v]]
+ }))
+ d.effort=new Map([...d.effort].flatMap(([k,v])=>{const n=shift(k);return n==null?[]:[[n,v]]}))
+ d.thinkingOff=new Set([...d.thinkingOff].map(shift).filter(n=>n!=null))
+ d.providers.splice(index,1)
+ render()
+ settings('providers')
+ toast('已移除 '+p.name+' · '+(p.connection||'默认'))
 }
 document.addEventListener('submit',e=>{
  if(e.target.id!=='customProvider')return
  e.preventDefault()
+ const preset=Number.isInteger(addSub)?presets[addSub]:null
+ const key=$('#providerKey').value.trim()
+ if(preset){
+  const connection=$('#providerConnection').value.trim()
+  if(!connection){$('.err').textContent='请输入连接名称。';return}
+  if(current().providers.some(p=>p.name.toLowerCase()===preset.name.toLowerCase()&&(p.connection||'默认').toLowerCase()===connection.toLowerCase())){$('.err').textContent='这家提供商下已有同名连接。';return}
+  const login=!!$('.authChoice [value=login]:checked')
+  if(login&&!$('#loginPanel').dataset.done){$('.err').textContent='请先完成示例登录。';return}
+  if(!login&&!key){$('.err').textContent='请填写示例密钥。';return}
+  return addProvider({name:preset.name,connection,url:'',models:preset.models,levels:preset.levels,auth:login?{method:'login'}:{method:'key',tail:key.slice(-4)}})
+ }
  const name=$('#providerName').value.trim()
- const models=[...new Set($('#providerModels').value.split(/[,，]/).map(v=>v.trim()).filter(Boolean))]
- if(!name||!models.length){$('.err').textContent='请输入名称和至少一个模型 ID。';return}
- if(current().providers.some(p=>p.name.toLowerCase()===name.toLowerCase())){$('.err').textContent='这个提供商名称已存在。';return}
- addProvider({name,url:$('#providerURL').value.trim(),models})
+ const url=$('#providerURL').value.trim()
+ const protocol=$('#providerProtocol').value
+ if(!name){$('.err').textContent='请输入名称。';return}
+ if($('.fetchList'))return applyFetched()
+ const rows=[...document.querySelectorAll('.modelConfigRow')].map(row=>({
+  id:row.querySelector('[data-field=id]').value.trim(),
+  name:row.querySelector('[data-field=name]').value.trim(),
+  context:row.querySelector('[data-field=context]').value.trim(),
+  levels:[...row.querySelectorAll('.levelPicker input:checked')].map(input=>input.value)
+ }))
+ const mark=(n,text)=>{
+  const row=document.querySelectorAll('.modelConfigRow')[n]
+  row.classList.add('invalid')
+  const box=row.querySelector('.rowError')
+  box.textContent=text
+  box.hidden=false
+ }
+ for(const row of document.querySelectorAll('.modelConfigRow')){
+  row.classList.remove('invalid')
+  const box=row.querySelector('.rowError')
+  box.textContent=''
+  box.hidden=true
+ }
+ if(!rows.length||rows.some(row=>!row.id)){
+  rows.forEach((row,n)=>{if(!row.id)mark(n,'请填写模型 ID')})
+  $('.err').textContent='请至少填写一个模型 ID。'
+  return
+ }
+ const seen=new Set()
+ let duplicate=false
+ rows.forEach((row,n)=>{
+  if(seen.has(row.id)){duplicate=true;mark(n,'模型 ID 重复')}
+  else seen.add(row.id)
+ })
+ if(duplicate){$('.err').textContent='同一个模型 ID 只能添加一次。';return}
+ if(!key){$('.err').textContent='请粘贴 API 密钥。';return}
+ if(current().providers.some(p=>p.name.toLowerCase()===name.toLowerCase())){$('.err').textContent='这家提供商下已有同名连接。';return}
+ addProvider({name,connection:name,url,protocol,models:rows.map(row=>({id:row.id,name:row.name||row.id,context:Number(row.context)||128000,levels:row.levels})),auth:{method:'key',tail:key.slice(-4)}})
 })
 function closeChoices(focus=false){
  const menu=$('.choiceMenu:not([hidden])')

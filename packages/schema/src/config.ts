@@ -148,6 +148,7 @@ export class Document extends Schema.Class<Document>("Config.Document")({
 export class Directory extends Schema.Class<Directory>("Config.Directory")({
   type: Schema.Literal("directory"),
   path: AbsolutePath,
+  experimental: Schema.Struct({ global: Schema.Boolean }).pipe(optional),
 }) {}
 
 export const Entry = Schema.Union([Document, Directory]).annotate({

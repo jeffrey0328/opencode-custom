@@ -1,0 +1,66 @@
+﻿bun : (node:46676) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instea
+d.
+所在位置 行:1 字符: 156
++ ... .0.1:3200"; bun x playwright test e2e/regression/zz-probe.spec.ts --r ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ((node:46676) [D...oks()` instead.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+
+[1A[2K(node:38944) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[1A[2K[1/1] [chromium] 鈥?e2e\regression\zz-probe.spec.ts:7:1 鈥?probe chat widths
+[1A[2K[chromium] 鈥?e2e\regression\zz-probe.spec.ts:7:1 鈥?probe chat widths
+{
+ "timelineWidth": "744px",
+ "timelineWidthAttr": "comfortable",
+ "visible": [
+  278,
+  0,
+  1008,
+  709
+ ],
+ "turn": [
+  421,
+  -101,
+  722,
+  16
+ ],
+ "container": [
+  421,
+  -101,
+  722,
+  16
+ ],
+ "content": [
+  445,
+  -69,
+  674,
+  350
+ ],
+ "text": [
+  445,
+  305,
+  674,
+  312
+ ],
+ "assistantText": [
+  445,
+  305,
+  674,
+  312
+ ],
+ "scroll": [
+  278,
+  0,
+  1008,
+  852
+ ]
+}
+
+[1A[2K  1 passed (7.5s)

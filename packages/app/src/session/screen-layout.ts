@@ -12,6 +12,7 @@ import {
   sessionPanelWidthCss,
   sessionPanelWidthMax,
   sidePanelWidthCss,
+  workspacePanelWidthMax,
 } from "./session-panel-width"
 
 /** Side region widths of panels that size themselves, by `${plugin}:${panel id}`. */
@@ -57,7 +58,7 @@ export function createSessionScreenLayout(
 
     if (width === undefined) return undefined
 
-    return width - 8
+    return width - (workspaceActive() ? 14 : 8)
   })
 
   const splitSide = createMemo(() => tabsOpen() && input.wide())
@@ -89,7 +90,7 @@ export function createSessionScreenLayout(
     if (!tabsOpen()) return "100%"
 
     if (workspaceActive() && workspace)
-      return `max(min(420px, max(0px, 100% - 312px)), 100% - ${workspace.right() + 8}px)`
+      return `max(min(420px, max(0px, 100% - 318px)), 100% - ${workspace.right() + 14}px)`
     const current = sized()
 
     if (current) return sidePanelWidthCss(current.width)
@@ -153,7 +154,8 @@ export function createSessionScreenLayout(
     side: {
       contentWidth: sideContentWidth,
       width: sideWidth,
-      max: () => Math.max(304, Math.min(556, (available() ?? 976) - 420)),
+      // The prototype's cap, scaled to this window and bounded by the room the chat panel needs.
+      max: () => workspacePanelWidthMax({ viewport: window.innerWidth, available: available() }),
       resize: (width: number) => workspace?.setRight(width),
       open: tabsOpen,
       tabs: { open: tabsOpen },

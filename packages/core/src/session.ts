@@ -44,7 +44,9 @@ import {
   ShellStartError,
   SkillNotFoundError,
   SyntheticConflictError,
+  WatchSelfError,
 } from "./session/error.js"
+import { SessionWatch as SessionWatchContract } from "@opencode/schema/session-watch"
 import { Node } from "@opencode/util/effect/app-node"
 import { LayerNode } from "@opencode/util/effect/layer-node"
 import { SessionEvent } from "./session/event.js"
@@ -68,6 +70,7 @@ import { FSUtil } from "@opencode/util/fs-util"
 import type { EventLog } from "@opencode/schema/event-log"
 import type { FileDiff } from "@opencode/schema/file-diff"
 import { Job } from "./job.js"
+import { KV } from "./kv.js"
 import type { Command } from "./command.js"
 import type { Environment } from "./environment/index.js"
 import { SessionCwd } from "./session/cwd.js"
@@ -125,6 +128,7 @@ export {
   ShellStartError,
   SkillNotFoundError,
   SyntheticConflictError,
+  WatchSelfError,
 }
 type InboxItemRef = { readonly sessionID: SessionSchema.ID; readonly inboxID: SessionMessage.ID }
 
@@ -255,6 +259,13 @@ export interface Interface {
     input: CompactInput,
   ) => Effect.Effect<SessionInbox.Compaction, NotFoundError | ClosedError | CompactionConflictError>
   readonly wait: (id: SessionSchema.ID) => Effect.Effect<void, NotFoundError>
+  /** Experimental: arm a one-shot watch. The watcher is told when the watched session finishes a run. */
+  readonly watch: (
+    sessionID: SessionSchema.ID,
+    watched: SessionSchema.ID,
+  ) => Effect.Effect<SessionWatchContract.Watch, NotFoundError | WatchSelfError>
+  readonly unwatch: (sessionID: SessionSchema.ID, watched: SessionSchema.ID) => Effect.Effect<void>
+  readonly watches: (sessionID: SessionSchema.ID) => Effect.Effect<readonly SessionWatchContract.Watch[]>
   readonly active: Effect.Effect<ReadonlySet<SessionSchema.ID>>
   readonly background: (sessionID: SessionSchema.ID) => Effect.Effect<void, NotFoundError>
   readonly resume: (
@@ -551,6 +562,9 @@ const layer = Layer.effect(
       move: moves.move,
       compact: (input) => sessions.forSession(input.sessionID).compact(input),
       wait: (sessionID) => sessions.forSession(sessionID).wait(),
+      watch: (sessionID, watched) => sessions.forSession(sessionID).watch(watched),
+      unwatch: (sessionID, watched) => sessions.forSession(sessionID).unwatch(watched),
+      watches: (sessionID) => sessions.forSession(sessionID).watched(),
       active: execution.active,
       background: Effect.fn("Session.background")(function* (sessionID) {
         yield* result.get(sessionID)
@@ -604,5 +618,6 @@ export const node: LayerNode.Provider<Service, never, typeof Node.tags.values.gl
     LocationServiceMap.node,
     FSUtil.node,
     App.node,
+    KV.node,
   ],
 })

@@ -404,5 +404,5 @@ export const dict = {
   "ui.sessionTimeline.notice.variantDefault": "已将变体切换为默认",
   "ui.question.singleHint": "选择一个答案",
   "ui.question.classic.multiHint": "选择所有适用的答案",
-  "ui.question.custom.answerPlaceholder": "输入你自己的答案…",
+  "ui.question.custom.answerPlaceholder": "或者，输入自己的答案…",
 } satisfies Partial<Record<Keys, string>>

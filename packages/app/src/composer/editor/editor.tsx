@@ -569,6 +569,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
         </div>
 
         <div
+          data-slot="composer-toolbar"
           class="flex h-11 shrink-0 items-center px-2"
           classList={{ hidden: phone() || (touch() && mode() === "shell") }}
         >
@@ -1199,7 +1200,7 @@ function ComposerEditorAddMenu(props: {
         </>
       }
     >
-      <Menu gutter={6} modal={false} placement="top-start">
+      <Menu gutter={props.hideShell ? 7 : 6} modal={false} placement={props.hideShell ? "bottom-start" : "top-start"}>
         <Menu.Trigger
           {...focus.trigger}
           as={IconButton}
@@ -1214,8 +1215,9 @@ function ComposerEditorAddMenu(props: {
         <Menu.Portal>
           <Menu.Content
             onCloseAutoFocus={focus.onCloseAutoFocus}
-            class="[&_[data-slot=menu-v2-item-shortcut]]:w-5 [&_[data-slot=menu-v2-item-shortcut]]:justify-center"
-            style={{ "min-width": "180px" }}
+            class={props.hideShell
+              ? "bean-flyout bean-flyout-attachments"
+              : "min-w-[180px] [&_[data-slot=menu-v2-item-shortcut]]:w-5 [&_[data-slot=menu-v2-item-shortcut]]:justify-center"}
           >
             <Menu.Item onSelect={props.onAttach} shortcut={props.attachShortcut}>
               {props.attachLabel}

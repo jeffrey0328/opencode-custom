@@ -832,6 +832,7 @@ export default function SessionBrowserPane(props: {
     <aside
       ref={root}
       id="browser-panel"
+      data-modern={builtinContext(plugin).conversationSidebar?.() ? "" : undefined}
       // A click on the pane's own surface, like its loading or error view, keeps focus here, so its shortcuts apply.
       tabIndex={-1}
       class="relative size-full min-w-0 overflow-hidden bg-v2-background-bg-base flex flex-col outline-none"
@@ -1097,18 +1098,25 @@ export default function SessionBrowserPane(props: {
             variant="ghost-muted"
             size="small"
             disabled={!inspectable() || overlayed().frozen}
+            aria-label={plugin.t("inspect")}
             aria-pressed={picking()}
             classList={{ "!text-v2-icon-icon-accent": overlayed().accent }}
             onClick={toggleInspect}
           >
             <Icon name="select-element" />
-            <span>{plugin.t("inspect")}</span>
           </Button>
         </Tooltip>
-        <Button variant="ghost-muted" size="small" disabled={!inspectable() || overlayed().frozen} onClick={addPage}>
-          <Icon name="plus" />
-          <span>{plugin.t("page.add")}</span>
-        </Button>
+        <Tooltip placement="top" value={plugin.t("page.add")}>
+          <Button
+            variant="ghost-muted"
+            size="small"
+            disabled={!inspectable() || overlayed().frozen}
+            aria-label={plugin.t("page.add")}
+            onClick={addPage}
+          >
+            <Icon name="plus" />
+          </Button>
+        </Tooltip>
       </div>
       {/*
         The bars above the page, always in this order: the sign-in offer, the site's permission request, the tab's
@@ -1312,7 +1320,7 @@ export default function SessionBrowserPane(props: {
             )}
           </Show>
         </embeds.View>
-        <Show when={comment()}>
+        <Show when={!builtinContext(plugin).conversationSidebar?.() && comment()}>
           {(current) => (
             <div
               ref={backdrop}
@@ -1447,6 +1455,34 @@ export default function SessionBrowserPane(props: {
           )}
         </Show>
       </Preview>
+      <Show when={builtinContext(plugin).conversationSidebar?.() && comment()}>
+        {(current) => (
+          <div data-component="browser-comment-docked" data-prevent-autofocus data-scrollable>
+            <LineCommentEditor
+              variant="compact"
+              label={plugin.t("comment.label")}
+              placeholder={plugin.t("comment.placeholder")}
+              cancelLabel={plugin.t("comment.cancel")}
+              submitLabel={plugin.t(current().draft.trim() ? "comment.submit" : "comment.attach")}
+              allowEmpty
+              value={current().draft}
+              onInput={(value) => dispatchOverlay({ type: "draft.changed", value })}
+              onCancel={closeOverlay}
+              onSubmit={submitOverlay}
+              alternateSubmit={sendOverlay()}
+              mention={{ items: (query) => props.screen.file.search(query, { kind: "any" }) }}
+              selection={<span dir="auto">{current().element.label || current().element.selector}</span>}
+            />
+            <Button
+              variant="ghost-muted"
+              size="small"
+              onClick={() => dispatchOverlay({ type: "picker.toggled", context: context() })}
+            >
+              {plugin.t("inspect")}
+            </Button>
+          </div>
+        )}
+      </Show>
       <p class="sr-only" role="status" aria-live="polite">
         {picking() ? plugin.t("inspect.active") : ""}
       </p>

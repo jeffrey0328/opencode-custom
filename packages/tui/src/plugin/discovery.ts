@@ -8,7 +8,7 @@ export { localSource }
 export async function localPluginDirectories(cwd: string, configDirectory: string) {
   const projectDirectory = await localProjectDirectory(cwd)
   const projectConfig = path.join(projectDirectory, ".opencode")
-  const directories = [configDirectory, ...projectConfigDirectories(projectDirectory, cwd)]
+  const directories = [configDirectory, ...projectConfigDirectories(projectDirectory, cwd, configDirectory)]
   const exists = await Promise.all(
     directories.map(async (directory) => {
       if (directory === configDirectory || directory === projectConfig) return true

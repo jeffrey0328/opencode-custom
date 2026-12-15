@@ -53,6 +53,8 @@ const loadFailed: RecoveryEvent = {
   isMainFrame: true,
 }
 
+const startupFailed: RecoveryEvent = { type: "startup.failed", message: "The application did not load in time" }
+
 const sampleStart = (attempt: number): RecoveryCommand[] => [
   { type: "start-sample-tick", attempt },
   { type: "start-sample-window", attempt },
@@ -96,6 +98,20 @@ describe("window recovery", () => {
     expect(incidentOf(result.state)).toBe(kind)
     expect(result.commands[1]).toContainEqual({ type: "close-dialog", attempt: attemptOf(result.state) - 1 })
     expect(result.commands[1]).toContainEqual({ type: "open-dialog", attempt: attemptOf(result.state) })
+  })
+
+  test("prompts for a renderer startup failure and logs its reason", () => {
+    // The application graph that never arrives leaves the window on the splash with no dialog otherwise, and its
+    // reason never reaches the log the recovery prompt exports.
+    const result = replay([startupFailed])
+
+    expect(incidentOf(result.state)).toBe("startup-failed")
+    expect(selectDialog(result.state)?.actions).toEqual(["relaunch", "export-logs", "quit"])
+    expect(result.commands.flat()).toContainEqual({
+      type: "log-error",
+      kind: "startup",
+      error: new Error("The application did not load in time"),
+    })
   })
 
   test.each([

@@ -284,6 +284,68 @@ describe("ConfigSkillPlugin.Plugin", () => {
     ),
   )
 
+  it.live("loads .blackbean and .agent skills while ignoring .agent config", () =>
+    Effect.acquireDisposable(Effect.promise(() => tmpdir())).pipe(
+      Effect.flatMap((tmp) =>
+        Effect.gen(function* () {
+          const project = path.join(tmp.path, "project")
+          const opencode = path.join(project, ".opencode", "skills")
+          const blackbean = path.join(project, ".blackbean", "skills")
+          const agent = path.join(project, ".agent")
+          const agents = path.join(project, ".agents", "skills")
+          yield* Effect.promise(async () => {
+            for (const directory of [
+              path.join(opencode, "review"),
+              path.join(blackbean, "review"),
+              path.join(blackbean, "blackbean-only"),
+              path.join(agent, "skills", "agent-only"),
+              path.join(agents, "agents-only"),
+              path.join(agent, "extra-skill", "ignored"),
+              path.join(agent, "commands"),
+            ]) {
+              await fs.mkdir(directory, { recursive: true })
+            }
+            await write(opencode, "review", "OpenCode copy")
+            await write(blackbean, "review", "Blackbean copy")
+            await write(blackbean, "blackbean-only", "Blackbean only")
+            await write(path.join(agent, "skills"), "agent-only", "Agent only")
+            await write(agents, "agents-only", "Agents only")
+            await write(path.join(agent, "extra-skill"), "ignored", "Ignored")
+            await fs.writeFile(
+              path.join(agent, "opencode.json"),
+              JSON.stringify({ shell: "agent", skills: ["./extra-skill"] }),
+            )
+            await fs.writeFile(path.join(agent, "commands", "ignored.md"), "# ignored")
+          })
+
+          const discovered = yield* discover(project, path.join(tmp.path, "global"))
+          expect(
+            discovered.entries.some((entry) => entry.path && FSUtil.contains(agent, entry.path)),
+          ).toBe(false)
+
+          const skill = yield* startEntries(
+            discovered.entries,
+            project,
+            project,
+            emptyDiscovery,
+            discovered.compatibility,
+          )
+          const list = yield* skill.list()
+          expect(list.map((item) => item.id).toSorted()).toEqual([
+            Skill.ID.make("agent-only"),
+            Skill.ID.make("agents-only"),
+            Skill.ID.make("blackbean-only"),
+            Skill.ID.make("review"),
+          ])
+          expect(list.find((item) => item.id === "review")?.description).toBe("Blackbean copy")
+          expect(list.find((item) => item.id === "agent-only")?.path).toBe(
+            AbsolutePath.make(path.join(agent, "skills", "agent-only", "SKILL.md")),
+          )
+        }),
+      ),
+    ),
+  )
+
   it.live("keeps directory skills when a URL source fails", () =>
     Effect.acquireDisposable(Effect.promise(() => tmpdir())).pipe(
       Effect.flatMap((tmp) =>

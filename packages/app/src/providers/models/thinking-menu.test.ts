@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { defaultThinkingVariant, thinkingMenu } from "./thinking-menu"
+import { defaultThinkingVariant, thinkingLevelLabelKey, thinkingMenu } from "./thinking-menu"
 
 describe("thinking menu", () => {
   test("shows a switch and levels only while enabled", () => {
@@ -21,6 +21,12 @@ describe("thinking menu", () => {
     ])
     expect(thinkingMenu([], undefined)).toEqual([])
     expect(thinkingMenu(["none"], undefined)).toEqual([])
+  })
+
+  test("names each strength and leaves a custom variant alone", () => {
+    expect(thinkingLevelLabelKey("xhigh")).toBe("model.thinking.level.xhigh")
+    expect(thinkingLevelLabelKey("max")).toBe("model.thinking.level.max")
+    expect(thinkingLevelLabelKey("balanced")).toBeUndefined()
   })
 
   test("chooses medium or the lower middle level", () => {

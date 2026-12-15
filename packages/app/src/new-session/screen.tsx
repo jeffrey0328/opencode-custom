@@ -4,18 +4,19 @@ import { useNewSessionLocationDialog } from "@/new-session/location/dialog"
 import { useTabs, type DraftTab } from "@/shell/tabs/tabs"
 import { useLayout } from "@/shell/state/layout"
 import { useConversations } from "@/shell/conversations"
+import { useLanguage } from "@/runtime/i18n/language"
 import { useSearchParams } from "@solidjs/router"
-import { Show, createEffect, createMemo, createResource, on, untrack } from "solid-js"
+import { createEffect, createMemo, createResource, on, Show, untrack } from "solid-js"
 import { createComposerModel } from "@/composer/model"
 import { useComposerCommands } from "@/composer/commands"
 import { createNewSessionComposerAdapter, createNewSessionStartStore } from "./composer-adapter"
 import { createDraftSession } from "./draft-session"
-import { DraftReviewToggle, DraftSideRegion, createDraftRegion } from "./draft-region"
+import { DraftSideRegion, createDraftRegion } from "./draft-region"
+import { SessionWorkspaceToggle } from "@/session/header/session-header-actions"
 import { NewSessionView } from "./view"
 import { createNewSessionWorkspaceController } from "./workspace/controller"
 import { useNewSessionCommands } from "./commands"
 import { createDraftMcpControls } from "./mcp"
-import { WorkspaceTabs } from "@/runtime/plugin/workspace"
 
 /** The draft-only Session page. Submitting promotes the draft into a real Session. */
 export default function NewSessionPage(props: { draftId: string }) {
@@ -24,6 +25,7 @@ export default function NewSessionPage(props: { draftId: string }) {
   const layout = useLayout()
   const phone = createMediaQuery("(max-width: 767px)")
   const conversations = useConversations()
+  const language = useLanguage()
 
   const draftTab = createMemo(() =>
     tabs.store.find((tab): tab is DraftTab => tab.type === "draft" && tab.draftID === search.draftId),
@@ -145,32 +147,33 @@ export default function NewSessionPage(props: { draftId: string }) {
   return (
     <div class="relative size-full overflow-hidden flex flex-col">
       {suspendUntilPromptReady()}
-      <div class="flex-1 min-h-0 flex flex-col gap-2 px-[var(--shell-inline-inset,8px)] pb-[var(--shell-bottom-inset,8px)] pt-[var(--shell-top-inset,8px)]">
-        <Show when={!phone() && conversations?.workspace.key() && project.selected()}>
-          <div
-            data-slot="session-review-toggle"
-            class="absolute top-[var(--shell-top-inset,8px)] end-[var(--shell-inline-inset,8px)] z-30"
-            onPointerDown={(event) => event.stopPropagation()}
-          >
-            <DraftReviewToggle opened={side.opened} onToggle={side.toggle} />
-          </div>
-        </Show>
-        <WorkspaceTabs model={side.workspace} />
+      <Show when={conversations && !side.workspace?.independent()}>
+        <h1 class="conversation-caption" data-tauri-drag-region>
+          <span class="conversation-caption-line">
+            <span class="conversation-topic">
+              {language.t(conversations?.home() ? "desktop.home" : "phone.draft.title")}
+            </span>
+          </span>
+        </h1>
+      </Show>
+      {/* The draft's titlebar end carries the side-panel toggle, before the native window controls. */}
+      <Show when={!phone() && conversations?.workspace.key() && project.selected() && !side.workspace?.independent()}>
+        <div
+          data-slot="session-workspace-toggle"
+          class="desktop-caption-actions"
+          onPointerDown={(event) => event.stopPropagation()}
+        >
+          <SessionWorkspaceToggle opened={side.opened} onToggle={side.toggle} />
+        </div>
+      </Show>
+      <div class="flex-1 min-h-0 flex flex-col px-[var(--shell-inline-inset,8px)] pb-[var(--shell-bottom-inset,8px)] pt-[var(--shell-top-inset,8px)]">
         <div data-draft-row class="relative flex-1 min-h-0 flex flex-col md:flex-row gap-2">
           <div
             class="relative z-10 min-w-0 flex-1 flex flex-col min-h-0 h-full"
             style={{ display: side.workspace?.independent() ? "none" : undefined }}
             inert={side.workspace?.independent() || undefined}
           >
-            <NewSessionView
-              composer={model}
-              project={project}
-              workspace={workspace}
-              location={location}
-              reviewToggle={
-                conversations ? undefined : <DraftReviewToggle opened={side.opened} onToggle={side.toggle} />
-              }
-            />
+            <NewSessionView composer={model} project={project} workspace={workspace} location={location} />
           </div>
           <DraftSideRegion region={side} />
         </div>

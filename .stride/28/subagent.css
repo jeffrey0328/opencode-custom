@@ -1,0 +1,60 @@
+.dots{display:grid;grid-template-columns:repeat(3,3px);gap:2px;flex:none;width:13px;height:13px}
+.dots i{width:3px;height:3px;border-radius:1px;background:currentColor;opacity:.25;animation:dot 1.1s ease-in-out infinite}
+.dots i:nth-child(2),.dots i:nth-child(4){animation-delay:.12s}
+.dots i:nth-child(3),.dots i:nth-child(5),.dots i:nth-child(7){animation-delay:.24s}
+.dots i:nth-child(6),.dots i:nth-child(8){animation-delay:.36s}
+.dots i:nth-child(9){animation-delay:.48s}
+@keyframes dot{50%{opacity:1}}
+@media(prefers-reduced-motion:reduce){.dots i{animation:none;opacity:.7}}
+.subrows,.subActivityRows{display:grid;grid-template-columns:minmax(0,1fr)}
+.subrows{justify-items:start;gap:4px;margin-block:-8px 25px;margin-inline-start:44px}
+.subrow{inline-size:max-content;max-inline-size:100%;min-height:42px;padding:8px 12px;border-radius:12px;background:#f5f5f6;color:#3b3d42;font-size:13px;line-height:21px;text-align:start;justify-content:flex-start;gap:8px}
+.subrow:hover{background:#eff0f2}
+.subrow .mark{display:grid;place-items:center;width:17px;flex:none;color:#54565d}
+.subrow .mark svg{width:17px;height:17px}
+.subtaskType{font-weight:600;white-space:nowrap;flex:none;text-align:center}
+.subtaskTitle{min-inline-size:0;text-align:start}
+.subDuration{flex:none;color:var(--muted);font-size:12px;line-height:18px;white-space:nowrap;text-align:center}
+.subrow>svg{width:15px;height:15px;color:#8a8c93;flex:none}
+.subrow.failed .mark{color:#af3c32}
+.subrow.stopped{color:#6c6e75}
+.activity{inline-size:100%;margin:0 0 8px;border-radius:16px;background:white;border:1px solid #dedfe3;box-shadow:0 4px 20px #191b2209;overflow:hidden}
+.activity .head{width:100%;min-height:42px;padding:0 14px;gap:10px;font-size:13px;color:#3b3d42;justify-content:flex-start;border-radius:0}
+.activity .head:hover{background:#f7f7f8}
+.activity .head .fill{text-align:left;font-weight:550}
+.activity .head>svg{width:15px;height:15px;color:#6c6e75}
+.activity.open .head>svg{transform:rotate(180deg)}
+.activity .list{border-top:1px solid var(--line);padding:6px 8px 8px}
+.activity .label{padding:6px 8px 2px;font-size:12px;color:var(--muted)}
+.activity .item{display:flex;align-items:center;gap:8px;min-height:40px;border-radius:12px;padding-right:4px}
+.activity .item:hover{background:#f7f7f8}
+.activity .open{flex:1;min-width:0;display:flex;align-items:center;justify-content:flex-start;gap:9px;padding:0 8px;font-size:13px;color:#3b3d42;min-height:40px}
+.subActivityRows .open{gap:8px;text-align:start}
+.subActivityRows .stop{flex:none;text-align:start}
+.activity .open .clip{display:block;min-width:0}
+.activity .open code{font-size:12px}
+.activity .open svg{width:16px;height:16px;color:#54565d;flex:none}
+.activity .stop,.subbar .stop{min-height:32px;padding:0 12px;border-radius:10px;font-size:12px;color:#62646b}
+.activity .stop:hover,.subbar .stop:hover{background:#eaeaed;color:#1b1c1f}
+.subbar{display:flex;align-items:center;gap:10px;min-height:40px;margin:0 0 22px;font-size:13px}
+.subback{min-height:36px;padding:0 12px 0 6px;gap:4px;color:#51535b;font-size:13px}
+.subback:hover{background:#eaeaed;color:#1b1c1f}
+.subback svg{width:17px;transform:rotate(180deg)}
+.subchat .step{display:flex;align-items:center;gap:10px;min-height:36px;padding:0 12px;margin:0 0 4px;border-radius:12px;background:#f5f5f6;color:#54565d;font-size:13px;line-height:20px;white-space:normal}
+.subchat .step svg{width:16px;height:16px;flex:none}
+.subchat .working{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13px;margin-top:6px}
+.subchat .answer>div{flex:1;min-width:0}
+.subchat .bubble{margin-inline:0 auto}
+.subnote{margin:30px 0 0;color:var(--muted);font-size:12px;line-height:20px;text-align:start}
+.modelTag{display:flex;align-items:baseline;gap:8px;min-width:0;color:var(--muted);font-size:12px;line-height:18px;white-space:nowrap}
+.modelTag bdi{overflow:hidden;text-overflow:ellipsis}
+.modelTag .subModelName{color:#51535b}
+.subrow .modelTag,.subActivityRows .modelTag{flex:0 1 auto;text-align:center}
+.subrow .subtaskTitle,.subActivityRows .subtaskTitle{flex:0 2 auto}
+.titlebar .subtaskHeading{display:flex;align-items:center;gap:8px;min-inline-size:0}
+.titlebar .subtaskHeading .modelTag{flex:0 1 auto;text-align:center}
+.titlebar .subtaskHeading > .clip{flex:0 2 auto;min-inline-size:0;max-inline-size:none}
+.submeta{display:flex;align-items:center;gap:8px;margin:-6px 0 22px;color:var(--muted);font-size:12px;line-height:18px;text-align:start}
+.submeta.failed{color:#af3c32}
+.submeta .mark{display:grid;place-items:center;width:16px;flex:none}
+.submeta svg{width:15px;height:15px}

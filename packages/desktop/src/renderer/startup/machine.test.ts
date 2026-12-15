@@ -57,6 +57,7 @@ const fade: StartupEffect[] = [cancel, { type: "start-timer", timer: "fade", tim
 // Everything a returning launch waits for before the app interface mounts.
 const mounted: StartupEvent[] = [
   { type: "theme.applied" },
+  { type: "drawing.ended" },
   { type: "locale.settled", locale: "de" },
   { type: "plugin-servers.ready" },
   { type: "route.preloaded" },
@@ -85,7 +86,7 @@ describe("desktop startup", () => {
 
     expect(start({ firstLaunch: undefined }).effects[0]).toEqual({ type: "check-first-launch" })
     expect(result.state.status).toBe("failed")
-    // Nothing was shown before: neither the splash nor the window.
+    // The early splash does not depend on the first-launch response.
     expect(result.effects).toEqual([[], [notify, cancel], []])
   })
 
@@ -134,12 +135,16 @@ describe("desktop startup", () => {
     expect(result.effects.at(-1)).toEqual([cancel])
   })
 
-  test("ignores the wordmark animation outside the onboarding preview", () => {
-    const booting = start({ firstLaunch: true }).state
-    const result = transitionStartup(booting, { type: "drawing.ended" })
+  test.each([true, false])("a fast launch waits for the bean to join (first launch: %s)", (firstLaunch) => {
+    const ready = replay(
+      [...mounted.filter((event) => event.type !== "drawing.ended"), { type: "onboarding.settled" }, { type: "tabs.ready" }],
+      start({ firstLaunch }).state,
+    )
 
-    expect(result.state).toBe(booting)
-    expect(result.effects).toEqual([])
+    expect(ready.state.status).toBe("hydrating")
+    const drawn = transitionStartup(ready.state, { type: "drawing.ended" })
+    expect(drawn.state.status).toBe("fading")
+    expect(drawn.effects).toEqual(fade)
   })
 
   test("waits for the preview wordmark to draw once the window is focused", () => {
@@ -170,12 +175,14 @@ describe("desktop startup", () => {
 
   test("onboards a fresh install on the new-session route", () => {
     const fresh = start({ firstLaunch: undefined })
+    expect(selectOverlayMounted(fresh.state)).toBe(true)
 
     const result = replay(
       [
         { type: "theme.applied" },
+        { type: "drawing.ended" },
         { type: "first-launch.settled", pending: true },
-        ...mounted.slice(1),
+        ...mounted.slice(2),
         { type: "tabs.ready" },
         { type: "onboarding.settled" },
         { type: "overlay.transition-ended" },
@@ -190,6 +197,7 @@ describe("desktop startup", () => {
       { type: "start-timer", timer: "sidecar", timeoutMs: 300_000 },
     ])
     expect(result.effects).toEqual([
+      [],
       [],
       [{ type: "preload-route", url: "/new-session" }, notify],
       [],

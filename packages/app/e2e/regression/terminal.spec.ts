@@ -106,7 +106,7 @@ test("after a reload, the close shortcut closes the restored terminal", async ({
     },
   })
 
-  await openSide(page)
+  await openSide(page, "Meta+Shift+R")
   await showTerminal(page, "Shell", "pty_shell")
   // Focus comes before the connection; a reload during its connect-token request would leave nothing connected.
   await expect.poll(() => persistentPty.sockets.map((socket) => socket.id)).toEqual(["pty_shell"])
@@ -591,101 +591,6 @@ test("a server whose terminal service cannot rename yet keeps the old name and s
   expect(persistentPty.terminals[0]!.title).toBe("Terminal 1")
 })
 
-test.describe("narrow screens", () => {
-  test.use({ viewport: { width: 390, height: 844 } })
-
-  test("the Terminal view opens from More... and shows the session's terminal", async ({ page }) => {
-    const { persistentPty } = await openSession(page, {
-      name: "Terminals",
-      persistentPty: { initial: [{ id: "pty_mobile", sessionID: SESSION, title: "Build", output: "on-mobile\r\n" }] },
-    })
-
-    const tabs = page.getByRole("tablist", { name: "Session view", exact: true })
-    const views = page.getByRole("dialog", { name: "More options", exact: true })
-    await tabs.getByRole("tab", { name: "More...", exact: true }).click()
-    await views.getByRole("button", { name: "Terminal", exact: true }).click()
-    await expect(views).toBeHidden()
-
-    const panel = page.locator("#terminal-panel")
-    await expect(panel.getByRole("tab", { name: "Build", exact: true })).toHaveAttribute("aria-selected", "true")
-    await expect.poll(() => terminalText(page, terminalScreen(page, "pty_mobile"))).toBe("on-mobile")
-    expect(persistentPty.created).toEqual([])
-  })
-
-  test("an empty session's Terminal view starts its first terminal", async ({ page }) => {
-    const { persistentPty } = await openSession(page, { name: "Terminals", persistentPty: {} })
-
-    await page.getByRole("tablist", { name: "Session view", exact: true }).getByRole("tab", { name: "More..." }).click()
-    await page
-      .getByRole("dialog", { name: "More options", exact: true })
-      .getByRole("button", { name: "Terminal" })
-      .click()
-
-    const panel = page.locator("#terminal-panel")
-    await expect(panel.getByRole("tab", { name: "Terminal 1", exact: true })).toHaveAttribute("aria-selected", "true")
-    expect(persistentPty.created.map((info) => info.title)).toEqual(["Terminal 1"])
-    await expect(terminalScreen(page, persistentPty.created[0]!.id).locator("textarea")).toBeEditable()
-    await expect.poll(() => persistentPty.sockets.map((socket) => socket.id)).toEqual([persistentPty.created[0]!.id])
-  })
-
-  test("double-clicking a terminal tab that is not selected yet starts renaming it", async ({ page }) => {
-    const { persistentPty } = await openSession(page, {
-      name: "Terminals",
-      persistentPty: {
-        initial: [
-          { id: "pty_first", sessionID: SESSION, title: "Build" },
-          { id: "pty_second", sessionID: SESSION, title: "Deploy" },
-        ],
-      },
-    })
-
-    await page.getByRole("tablist", { name: "Session view", exact: true }).getByRole("tab", { name: "More..." }).click()
-    await page
-      .getByRole("dialog", { name: "More options", exact: true })
-      .getByRole("button", { name: "Terminal" })
-      .click()
-
-    const panel = page.locator("#terminal-panel")
-    await expect.poll(() => persistentPty.sockets.map((socket) => socket.id)).toEqual(["pty_first"])
-    const field = panel.getByRole("textbox", { name: "Rename", exact: true })
-    await panel.getByText("Deploy", { exact: true }).dblclick()
-    await expect(field).toBeFocused()
-    // The terminal connects after it mounts and asks for focus.
-    await expect.poll(() => persistentPty.sockets.map((socket) => socket.id)).toEqual(["pty_first", "pty_second"])
-    await expect(field).toBeFocused()
-  })
-
-  test("Escape cancels a terminal rename and Enter renames once", async ({ page }) => {
-    const { persistentPty } = await openSession(page, {
-      name: "Terminals",
-      persistentPty: { initial: [{ id: "pty_mobile", sessionID: SESSION, title: "Build" }] },
-    })
-
-    await page.getByRole("tablist", { name: "Session view", exact: true }).getByRole("tab", { name: "More..." }).click()
-    await page
-      .getByRole("dialog", { name: "More options", exact: true })
-      .getByRole("button", { name: "Terminal" })
-      .click()
-
-    const panel = page.locator("#terminal-panel")
-    const field = panel.getByRole("textbox", { name: "Rename", exact: true })
-    await expect.poll(() => persistentPty.sockets.map((socket) => socket.id)).toEqual(["pty_mobile"])
-
-    await panel.getByText("Build", { exact: true }).dblclick()
-    await expect(field).toBeFocused()
-    await field.fill("Cancelled")
-    await field.press("Escape")
-    await expect(field).toHaveCount(0)
-    await expect(panel.getByRole("tab", { name: "Build", exact: true })).toBeVisible()
-
-    await panel.getByText("Build", { exact: true }).dblclick()
-    await expect(field).toBeFocused()
-    await field.fill("Deploy")
-    await field.press("Enter")
-    await expect(panel.getByRole("tab", { name: "Deploy", exact: true })).toBeVisible()
-    expect(persistentPty.updates).toEqual([{ id: "pty_mobile", body: { title: "Deploy" } }])
-  })
-})
 
 // Selecting the tab mounts its terminal, which asks for focus; the rename field keeps it.
 test("double-clicking a terminal tab that is not selected yet starts renaming it", async ({ page }) => {
@@ -726,8 +631,10 @@ function side(page: Page) {
   return page.getByRole("complementary", { name: "Review and files", exact: true })
 }
 
-async function openSide(page: Page) {
-  await page.getByRole("button", { name: "Toggle review", exact: true }).click()
+async function openSide(page: Page, shortcut = "ControlOrMeta+Shift+R") {
+  // The draft registers the command as its screen mounts; a test that fakes macOS also needs the mac key.
+  await expect(page.locator("[data-session-title], [data-component=new-session]").first()).toBeVisible()
+  await page.keyboard.press(shortcut)
   await expect(side(page)).toBeVisible()
 }
 

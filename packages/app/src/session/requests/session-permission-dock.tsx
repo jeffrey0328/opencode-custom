@@ -157,7 +157,7 @@ export function SessionPermissionDock(props: {
         kind="permission"
         header={
           <div data-slot="permission-new-header">
-            <Icon name="warning" size="normal" />
+            <Icon name="shield" size="normal" />
             <strong>{language.t("notification.permission.title")}</strong>
             <span>{props.device}</span>
             <button
@@ -189,19 +189,21 @@ export function SessionPermissionDock(props: {
             <strong data-slot="permission-new-title">
               {props.request.message || toolDescription() || props.request.action}
             </strong>
-            <div data-slot="permission-new-detail">
-              <div>
-                <span>{language.t("session.permission.action")}</span>
-                <code>{props.request.action}</code>
-              </div>
-              <Show when={props.request.resources.length}>
+            <div data-slot="permission-new-detail" aria-label={language.t("session.permission.resources")}>
+              <Show when={!props.request.resources.length}>
                 <div>
-                  <span>{language.t("session.permission.resources")}</span>
-                  <div>
-                    <For each={props.request.resources}>{(resource) => <code>{resource}</code>}</For>
-                  </div>
+                  <Icon name="file-document" size="normal" />
+                  <code>{props.request.action}</code>
                 </div>
               </Show>
+              <For each={props.request.resources}>
+                {(resource) => (
+                  <div>
+                    <Icon name="file-document" size="normal" />
+                    <code>{resource}</code>
+                  </div>
+                )}
+              </For>
               <For each={input()}>{(line) => <code>{line}</code>}</For>
             </div>
             <div

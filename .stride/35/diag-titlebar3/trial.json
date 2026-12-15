@@ -1,0 +1,16 @@
+{
+  "home": "C:\\bean35-diag3-fsdmsi0i",
+  "desktop": {
+    "parent": 42704,
+    "pid": 13340,
+    "path": "D:\\ProductDev\\opencode-custom\\.stride\\35\\preview-ship3\\win-unpacked\\OpenCode.exe",
+    "started": "2026-12-14T07:37:17.9688580Z"
+  },
+  "service": {
+    "parent": 13340,
+    "pid": 8880,
+    "path": "C:\\bean35-diag3-fsdmsi0i\\desktop\\cli\\2.4.9-x64\\opencode-cli.exe",
+    "started": "2026-12-14T07:37:19.1982280Z"
+  },
+  "service_id": "0eb44e96-72b7-49c7-b51d-704cb65860b3"
+}

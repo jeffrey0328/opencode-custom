@@ -75,9 +75,9 @@ export default bench({
       primary: "main.work",
       metrics: ["run.duration", "frames.dropped.pct"],
       async run({ page }) {
-        await page.click(review.toggle)
+        await page.press(review.toggleKeybind)
         await page.idle()
-        await page.click(review.toggle, { until: review.file })
+        await page.press(review.toggleKeybind, { until: review.file })
         await page.idle()
       },
       async reset({ page }) {

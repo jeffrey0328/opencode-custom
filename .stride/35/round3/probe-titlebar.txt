@@ -1,0 +1,105 @@
+﻿bun : (node:6992) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead
+.
+所在位置 行:1 字符: 156
++ ... .0.1:3200"; bun x playwright test e2e/regression/zz-probe.spec.ts --r ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ((node:6992) [DE...oks()` instead.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+
+[1A[2K(node:30188) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` inst
+ead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[1A[2K[1/1] [chromium] 鈥?e2e\regression\zz-probe.spec.ts:7:1 鈥?probe titlebar
+[1A[2K[chromium] 鈥?e2e\regression\zz-probe.spec.ts:7:1 鈥?probe titlebar
+{
+ "bar": {
+  "rect": [
+   278,
+   0,
+   1008,
+   63
+  ],
+  "text": "ssmoke-projectExample Game: sample jump "
+ },
+ "content": {
+  "rect": [
+   301,
+   0,
+   789,
+   63
+  ],
+  "text": "ssmoke-projectExample Game: sample jump "
+ },
+ "layout": {
+  "rect": [
+   320,
+   -8,
+   597,
+   63
+  ],
+  "text": "ssmoke-projectExample Game: sample jump "
+ },
+ "location": {
+  "rect": [
+   320,
+   10,
+   101,
+   28
+  ],
+  "text": "ssmoke-project"
+ },
+ "title": {
+  "rect": [
+   430,
+   10,
+   421,
+   28
+  ],
+  "text": "Example Game: sample jump movement & sam"
+ },
+ "toggle": {
+  "rect": [
+   1098,
+   14,
+   36,
+   36
+  ],
+  "text": ""
+ },
+ "panel": {
+  "rect": [
+   278,
+   63,
+   1008,
+   789
+  ],
+  "text": "Used2Shell, Webfetchlima signal foxtrot."
+ },
+ "inset": {
+  "rect": [
+   278,
+   -4648,
+   1008,
+   38
+  ],
+  "text": ""
+ },
+ "content674": {
+  "rect": [
+   433,
+   -2,
+   698,
+   350
+  ],
+  "text": "lima signal foxtrot.\n\n metro vector golf"
+ }
+}
+
+[1A[2KERRORS []
+
+[1A[2K  1 passed (8.7s)

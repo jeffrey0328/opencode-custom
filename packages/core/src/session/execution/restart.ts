@@ -14,6 +14,7 @@ import { Environment } from "../../environment/index.js"
 import { FileAccess } from "../../file-access.js"
 import { Instance } from "../../instance/service.js"
 import { Job } from "../../job.js"
+import { KV } from "../../kv.js"
 import { Permission } from "../../permission.js"
 import { CodeModeAgents } from "../../codemode/agents.js"
 import { CodeModeJob } from "../../codemode/job.js"
@@ -26,7 +27,9 @@ import { VideoGeneration } from "../../video-generation.js"
 import { SessionEvent } from "../event.js"
 import { SessionExecution } from "../execution.js"
 import { SessionHistory } from "../history.js"
+import { SessionInbox } from "../inbox.js"
 import { SessionSchema } from "../schema.js"
+import { SessionWatch } from "../watch.js"
 import { SessionStore } from "../store.js"
 import { SessionInboxTable } from "../sql.js"
 import { ShellResult } from "../../shell/result.js"
@@ -103,6 +106,13 @@ export const layer = (options?: Options) =>
         const owner = yield* store.get(sessionID)
         if (owner && !owner.revert) yield* execution.wake(sessionID)
       })
+      const watch = SessionWatch.make({
+        kv: yield* KV.Service,
+        store,
+        inbox: yield* SessionInbox.Service,
+        wake,
+        suspended: store.listSuspended(),
+      })
 
       const prepareResume = Effect.fnUntraced(function* (sessionID: SessionSchema.ID) {
         // Durable before the resume runs, so a crash inside the resumed turn is
@@ -117,6 +127,9 @@ export const layer = (options?: Options) =>
             { sessionID, error: RESUME_EXHAUSTED },
             { commit: (seq) => store.release(sessionID, seq) },
           )
+          yield* watch
+            .settle(sessionID, { type: "failed", error: RESUME_EXHAUSTED })
+            .pipe(Effect.ignoreCause({ log: "Error", message: "Session watch delivery failed" }))
           return false
         }
         yield* bus.publish(SessionEvent.Synthetic, {
@@ -459,6 +472,10 @@ export const layer = (options?: Options) =>
 
       return Service.of({
         resumeSuspendedSessions: Effect.gen(function* () {
+          // Watchers of sessions that went idle while no process was around are told now; suspended ones settle later.
+          yield* watch
+            .recover()
+            .pipe(Effect.ignoreCause({ log: "Error", message: "Session watch recovery failed" }))
           const active = yield* execution.active
           const allPending = yield* jobs.pendingBackground
           // Dead Code Mode workers (closed or orphaned unclosed workers with no surviving script) and their
@@ -713,5 +730,7 @@ export const node = makeGlobalNode({
     Instance.node,
     Database.node,
     Shell.daemonNode,
+    KV.node,
+    SessionInbox.node,
   ],
 })

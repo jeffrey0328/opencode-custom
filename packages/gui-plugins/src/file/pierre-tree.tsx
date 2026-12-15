@@ -35,21 +35,21 @@ import {
 const TREE_UNSAFE_CSS = `
   :host {
     color-scheme: inherit;
-    --trees-font-family: var(--font-family-sans); --trees-font-size: 12px;
+    --trees-font-family: var(--font-family-sans); --trees-font-size: 13px;
     --trees-fg: var(--v2-text-text-muted); --trees-fg-muted: var(--v2-text-text-muted);
-    --trees-bg: var(--v2-background-bg-base); --trees-bg-muted: var(--v2-overlay-simple-overlay-hover);
+    --trees-bg: #f7f7f8; --trees-bg-muted: var(--v2-overlay-simple-overlay-hover);
     --trees-border-color: color-mix(in srgb, var(--v2-border-border-muted) 50%, transparent);
     --trees-indent-guide-bg: color-mix(in srgb, var(--v2-border-border-muted) 50%, transparent);
-    --trees-selected-bg: var(--v2-overlay-simple-overlay-pressed); --trees-selected-fg: var(--v2-text-text-base);
+    --trees-selected-bg: #e8e9eb; --trees-selected-fg: #202123;
     --trees-selected-focused-border-color: transparent; --trees-focus-ring-color: transparent; --trees-focus-ring-width: 0px;
     --trees-git-modified-color: var(--v2-state-fg-info); --trees-git-renamed-color: var(--v2-state-fg-info);
     --trees-git-added-color: var(--v2-state-fg-success); --trees-git-untracked-color: var(--v2-state-fg-success);
     --trees-git-deleted-color: var(--v2-state-fg-danger); --trees-git-ignored-color: var(--v2-text-text-faint);
-    --trees-padding-inline: 8px; --trees-item-margin-x: 0px;
+    --trees-padding-inline: 4px; --trees-item-margin-x: 0px; --trees-border-radius: 8px;
   }
   [data-file-tree-virtualized-root="true"] { padding-block-start: 4px; }
   /* The patched scroll limit counts this padding and the horizontal scrollbar, so neither fights the wheel. */
-  [data-file-tree-virtualized-scroll="true"] { padding-block: 0 8px; padding-inline: 8px; overflow-x: auto; }
+  [data-file-tree-virtualized-scroll="true"] { padding-block: 0 8px; padding-inline: 4px; overflow-x: auto; }
   /* Long rows scroll sideways rather than clip; every row is as wide as the widest one seen in this row set. */
   [data-file-tree-virtualized-list="true"] { width: max-content; min-width: max(100%, var(--file-tree-min-width, 0px)); }
   [data-item-section="spacing"] {
@@ -77,21 +77,24 @@ const TREE_UNSAFE_CSS = `
   }
   button[data-type="item"] {
     --row-overlay: transparent;
-    box-shadow: none !important; cursor: inherit; font-weight: 500;
+    box-shadow: none !important; cursor: inherit; font-weight: 400; color: #414247;
+    border-radius: 8px; padding-inline-start: 4px;
   }
   button[data-type="item"]:hover, button[data-type="item"][data-item-context-hover="true"] {
     --row-overlay: var(--v2-overlay-simple-overlay-hover);
     background-color: var(--row-overlay) !important;
   }
   button[data-type="item"][data-item-selected="true"], button[data-type="item"][data-item-selected="true"]:hover {
-    --row-overlay: var(--v2-overlay-simple-overlay-pressed);
-    color: var(--v2-text-text-base) !important; background-color: var(--row-overlay) !important;
+    --row-overlay: #e8e9eb;
+    color: #202123 !important; background-color: #e8e9eb !important;
   }
   ${treeFocusCss}
   button[data-type="item"]::before,
   [data-item-section="decoration"]:empty { display: none !important; }
   /* A folder holding changes keeps its lane, so the row still ends in the sticky end, but shows no dot. */
   [data-item-contains-git-change="true"]:not([data-item-git-status]) > [data-item-section="git"] > * { visibility: hidden; }
+  /* A row without a change letter ends in its own rounded corner, with no lane covering the name's end. */
+  [data-type="item"]:not([data-item-git-status]) > [data-item-section="git"] { display: none; }
   [data-type="item"]:not([data-item-selected="true"]) > [data-item-section="icon"] > * { color: var(--v2-icon-icon-muted) !important; }
   [data-item-git-status]:not([data-item-git-status="ignored"]) > [data-item-section="content"] { color: inherit; }
   [data-item-section="content"] { flex: 1 0 auto; max-width: none; overflow: visible; white-space: nowrap; }
