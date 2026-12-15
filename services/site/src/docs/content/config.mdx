@@ -646,6 +646,34 @@ agent marks items off as it goes. Defaults to `true` in every build. Set `todo` 
 `subagent_depth` sets how deeply subagents can start their own subagents. Defaults to `1`, so a subagent cannot
 start another subagent.
 
+### Model list
+
+The global model list controls which available chat models appear in selectors across clients.
+
+```jsonc title="opencode.jsonc"
+{
+  "experimental": {
+    "model_list": {
+      "acme": {
+        "my-model": { "visible": true, "parameters": { "context": 64000 } },
+      },
+    },
+    "model_parameters": {
+      "my-model": { "context": 64000, "output": 4096 },
+    },
+  },
+}
+```
+
+- `model_list[providerID][modelID]` requires `visible` and can include `parameters` with `name`, `context`, `output`,
+  `input`, and `levels`. A registered custom model also needs a visible entry to appear in the selector.
+- `model_parameters[modelID]` stores reusable personal parameter suggestions. When adding a model in settings, each
+  parameter takes the first available value from manual input, the personal library, provider discovery, then the
+  built-in catalog. Saved entry parameters apply to that provider's model.
+- When the list is first initialized, models with actual response history are included. Available built-in free
+  OpenCode models are also visible by default unless explicitly hidden.
+- Visibility affects the chat model list, not resolution of explicit model references in existing sessions or jobs.
+
 ### Image generation
 
 `image_generate` sets the default model for the [`generate_image`](/tools#image-generate) tool, as

@@ -115,6 +115,10 @@ import type {
   ModelListOutput,
   ModelDefaultInput,
   ModelDefaultOutput,
+  ExperimentalModelDiscoverInput,
+  ExperimentalModelDiscoverOutput,
+  ExperimentalModelSuggestInput,
+  ExperimentalModelSuggestOutput,
   ExperimentalGenerateTextInput,
   ExperimentalGenerateTextOutput,
   ExperimentalGenerateImageInput,
@@ -1272,6 +1276,39 @@ export function make(options: ClientOptions) {
             requestOptions,
           ),
       },
+      model: {
+        discover: (input: ExperimentalModelDiscoverInput, requestOptions?: RequestOptions) =>
+          request<ExperimentalModelDiscoverOutput>(
+            {
+              method: "POST",
+              path: `/api/experimental/model/discover`,
+              query: { location: input["location"] },
+              body: {
+                providerID: input["providerID"],
+                baseURL: input["baseURL"],
+                apiKey: input["apiKey"],
+                protocol: input["protocol"],
+              },
+              successStatus: 200,
+              declaredStatuses: [400, 401, 404, 503],
+              empty: false,
+            },
+            requestOptions,
+          ),
+        suggest: (input: ExperimentalModelSuggestInput, requestOptions?: RequestOptions) =>
+          request<ExperimentalModelSuggestOutput>(
+            {
+              method: "POST",
+              path: `/api/experimental/model/suggest`,
+              query: { location: input["location"] },
+              body: { providerID: input["providerID"], id: input["id"] },
+              successStatus: 200,
+              declaredStatuses: [400, 401, 404, 503],
+              empty: false,
+            },
+            requestOptions,
+          ),
+      },
       generate: {
         text: (input: ExperimentalGenerateTextInput, requestOptions?: RequestOptions) =>
           request<{ readonly data: ExperimentalGenerateTextOutput }>(
@@ -2238,7 +2275,12 @@ export function make(options: ClientOptions) {
             {
               method: "PATCH",
               path: `/api/experimental/config`,
-              body: { shell: input?.["shell"], agents: input?.["agents"], providers: input?.["providers"] },
+              body: {
+                experimental: input?.["experimental"],
+                shell: input?.["shell"],
+                agents: input?.["agents"],
+                providers: input?.["providers"],
+              },
               successStatus: 204,
               declaredStatuses: [400, 401, 404],
               empty: true,

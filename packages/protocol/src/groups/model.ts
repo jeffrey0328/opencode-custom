@@ -1,8 +1,9 @@
 import { Model } from "@opencode/schema/model"
+import { ConfigProvider } from "@opencode/schema/config/provider"
 import { Location } from "@opencode/schema/location"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
-import { ServiceUnavailableError } from "../errors.js"
+import { InvalidRequestError, ServiceUnavailableError } from "../errors.js"
 import { LocationQuery, locationQueryOpenApi } from "./location.js"
 
 const ListQuery = Schema.Struct({
@@ -26,6 +27,43 @@ export const ModelGroup = HttpApiGroup.make("server.model")
           summary: "List models",
           description:
             "Retrieve the current snapshot of available models of the requested types, chat by default, ordered by release date within each type. The snapshot may precede initial plugin settlement.",
+        }),
+      ),
+  )
+  .add(
+    HttpApiEndpoint.post("experimental.model.discover", "/api/experimental/model/discover", {
+      query: LocationQuery,
+      payload: Schema.Struct({
+        providerID: Schema.String,
+        baseURL: Schema.optional(Schema.String),
+        apiKey: Schema.optional(Schema.String),
+        protocol: Schema.optional(Schema.Literals(["openai", "openai-responses", "anthropic", "google"])),
+      }),
+      success: Location.response(Schema.Array(ConfigProvider.ModelSuggestion)),
+      error: [InvalidRequestError, ServiceUnavailableError],
+    })
+      .annotateMerge(locationQueryOpenApi)
+      .annotateMerge(
+        OpenApi.annotations({
+          identifier: "experimental.model.discover",
+          summary: "Discover provider models",
+          description: "Experimental: may change without compatibility guarantees. Query the provider on demand.",
+        }),
+      ),
+  )
+  .add(
+    HttpApiEndpoint.post("experimental.model.suggest", "/api/experimental/model/suggest", {
+      query: LocationQuery,
+      payload: Schema.Struct({ providerID: Schema.String, id: Schema.NonEmptyString }),
+      success: Location.response(ConfigProvider.ModelSuggestion),
+      error: ServiceUnavailableError,
+    })
+      .annotateMerge(locationQueryOpenApi)
+      .annotateMerge(
+        OpenApi.annotations({
+          identifier: "experimental.model.suggest",
+          summary: "Suggest model parameters",
+          description: "Experimental: may change without compatibility guarantees. Look up catalog parameters by ID.",
         }),
       ),
   )

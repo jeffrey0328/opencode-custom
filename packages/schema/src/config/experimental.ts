@@ -5,8 +5,11 @@ import { NonNegativeInt, optional } from "../schema.js"
 import { ConfigFlag } from "./flag.js"
 import { ConfigModel } from "./model.js"
 import { ConfigPolicy } from "./policy.js"
+import { ConfigProvider } from "./provider.js"
 
 export class Info extends Schema.Class<Info>("ConfigExperimental.Info")({
+  model_list: ConfigProvider.ModelList.pipe(optional),
+  model_parameters: Schema.Record(Schema.String, ConfigProvider.ModelParameters).pipe(optional),
   portable_shell_scanner: Schema.Boolean.pipe(optional).annotate({
     description: "Deprecated: the built-in shell permission scanner is now always enabled.",
   }),

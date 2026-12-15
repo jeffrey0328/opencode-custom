@@ -31,9 +31,35 @@ import { ChildProcess } from "effect/process"
 const decodeOptions = { errors: "all", onExcessProperty: "ignore" } as const
 const decodeInfo = Schema.decodeUnknownOption(Info, decodeOptions)
 
+// All Locations in one server edit the same global document. Serialize their read-modify-write
+// operations, and notify already open projects even when filesystem watching is unavailable.
+const writers = new WeakMap<Global.Interface, { lock: Semaphore.Semaphore; readers: Set<Effect.Effect<void>> }>()
+
 export function latest<K extends keyof Info>(entries: readonly Entry[], key: K): Info[K] | undefined {
   return entries.findLast((entry): entry is Document => entry.type === "document" && entry.info[key] !== undefined)
     ?.info[key]
+}
+
+/** The selection belongs to the user, not to a project, remote integration or managed policy. */
+export function modelList(entries: readonly Entry[]): ConfigProvider.ModelList | undefined {
+  const root = entries.find((entry) => entry.type === "directory" && entry.experimental?.global)
+  if (!root || root.type !== "directory") return
+  const lists = entries.flatMap((entry) =>
+    entry.type === "document" &&
+    entry.path &&
+    path.dirname(entry.path) === root.path &&
+    entry.info.experimental?.model_list
+      ? [entry.info.experimental.model_list]
+      : [],
+  )
+  if (lists.length < 2) return lists[0]
+  const providers = lists.flatMap((list) => Object.entries(list))
+  return Object.fromEntries(
+    Array.from(
+      Map.groupBy(providers, ([id]) => id),
+      ([id, group]) => [id, Object.fromEntries(group.flatMap(([, models]) => Object.entries(models)))],
+    ),
+  )
 }
 
 /** Parses an inline JSON/JSONC config string into a Document without filesystem or Location services. */
@@ -63,7 +89,8 @@ export interface Interface {
    */
   readonly changes: () => Stream.Stream<Watcher.Update>
   /** Updates supported global config fields while preserving unrelated JSONC content. */
-  readonly update?: (patch: Patch) => Effect.Effect<void, FSUtil.Error>
+  readonly update?: (patch: Patch, initializeModels?: boolean) => Effect.Effect<void, FSUtil.Error>
+  readonly groupModelSpeeds?: (speeds: readonly { provider: string; id: string; base: string }[]) => Effect.Effect<void, FSUtil.Error>
   /**
    * Replaces, or clears with `undefined`, the document an integration connection contributes. It loads right after
    * managed policies: its settings layer below remote, user, and project config, while its policies outrank theirs.
@@ -158,7 +185,11 @@ export const layer = (options?: Options) =>
       // Integrations set their documents from outside this layer, so their reloads run with its services.
       const context = yield* Effect.context<FSUtil.Service | Global.Service | Location.Service>()
       const reloadLock = Semaphore.makeUnsafe(1)
-      const updateLock = Semaphore.makeUnsafe(1)
+      const writer = writers.get(globalService) ?? {
+        lock: Semaphore.makeUnsafe(1),
+        readers: new Set<Effect.Effect<void>>(),
+      }
+      writers.set(globalService, writer)
       const parseInfo = Effect.fn("Config.parseInfo")(function* (text: string, source: string) {
         const errors: ParseError[] = []
         const input: unknown = parse(text, errors, { allowTrailingComma: true })
@@ -536,24 +567,43 @@ export const layer = (options?: Options) =>
       yield* syncWellknownPoll
       yield* reloadLock.withPermit(reconcile(sources))
 
+      const refresh = reload().pipe(
+        Effect.provide(context),
+        Effect.catchCause((cause) => Effect.logError("failed to reload config", { cause })),
+      )
+      writer.readers.add(refresh)
+      yield* Effect.addFinalizer(() => Effect.sync(() => writer.readers.delete(refresh)))
       const update = Effect.fn("Config.update")(
-        function* (patch: Patch) {
+        function* (patch: Patch, initializeModels = false) {
           const directory = initial.global ?? AbsolutePath.make(globalService.config)
           const candidates = ConfigDiscovery.names.map((name) => path.join(directory, name))
           const filepath =
             (yield* Effect.filter(candidates, fs.isFile)).at(-1) ?? path.join(directory, "opencode.jsonc")
           const text = (yield* fs.readFileStringSafe(filepath)) ?? "{}\n"
           const updated = yield* Effect.try({
-            try: () => applyPatch(text, patch),
+            try: () => applyPatch(text, patch, initializeModels),
             catch: (cause) => new FSUtil.FileSystemError({ method: "config.update", cause }),
           })
-          yield* fs.writeWithDirs(filepath, updated.endsWith("\n") ? updated : `${updated}\n`)
-          yield* reload().pipe(
-            Effect.provide(context),
-            Effect.catchCause((cause) => Effect.logError("failed to reload config", { cause })),
-          )
+          if (updated !== text) yield* fs.writeWithDirs(filepath, updated.endsWith("\n") ? updated : `${updated}\n`)
+          yield* Effect.forEach(writer.readers, (read) => read, { discard: true, concurrency: "unbounded" })
         },
-        (effect) => updateLock.withPermit(effect),
+        (effect) => writer.lock.withPermit(effect),
+      )
+      const groupModelSpeeds = Effect.fn("Config.groupModelSpeeds")(
+        function* (speeds: readonly { provider: string; id: string; base: string }[]) {
+          const directory = initial.global ?? AbsolutePath.make(globalService.config)
+          const candidates = ConfigDiscovery.names.map((name) => path.join(directory, name))
+          const filepath = (yield* Effect.filter(candidates, fs.isFile)).at(-1) ?? path.join(directory, "opencode.jsonc")
+          const text = (yield* fs.readFileStringSafe(filepath)) ?? "{}\n"
+          const updated = yield* Effect.try({
+            try: () => groupSpeeds(text, speeds, configs),
+            catch: (cause) => new FSUtil.FileSystemError({ method: "config.groupModelSpeeds", cause }),
+          })
+          if (updated === text) return
+          yield* fs.writeWithDirs(filepath, updated.endsWith("\n") ? updated : `${updated}\n`)
+          yield* Effect.forEach(writer.readers, (read) => read, { discard: true, concurrency: "unbounded" })
+        },
+        (effect) => writer.lock.withPermit(effect),
       )
 
       return Service.of({
@@ -567,6 +617,7 @@ export const layer = (options?: Options) =>
           }),
         changes: () => Stream.fromPubSub(updates),
         update,
+        groupModelSpeeds,
         integration: Effect.fn("Config.integration")(
           function* (integrationID, document) {
             if (!isDeepStrictEqual(integrations.get(integrationID), document)) {
@@ -617,12 +668,76 @@ export function configured(options?: Options) {
 
 export const node = configured()
 
-function applyPatch(text: string, patch: Patch) {
+function applyPatch(text: string, patch: Patch, initializeModels: boolean) {
   const withShell = patch.shell !== undefined ? editConfigJson(text, ["shell"], patch.shell ?? undefined) : text
   const withTitle =
     patch.agents?.title?.model === undefined ? withShell : applyTitleModelPatch(withShell, patch.agents.title.model)
-  if (patch.providers === undefined) return withTitle
-  return applyProvidersPatch(withTitle, patch.providers)
+  const providers = patch.providers === undefined ? withTitle : applyProvidersPatch(withTitle, patch.providers)
+  if (!patch.experimental) return providers
+  const errors: ParseError[] = []
+  const parsed: unknown = parse(providers, errors, { allowTrailingComma: true })
+  if (errors.length || !isRecord(parsed)) throw new Error("Invalid configuration document")
+  const current = isRecord(parsed.experimental) ? parsed.experimental : {}
+  const list = patch.experimental.model_list
+  if (initializeModels)
+    return current.model_list === undefined
+      ? editConfigJson(providers, ["experimental", "model_list"], list)
+      : providers
+  const entries = isRecord(current.model_list) ? current.model_list : {}
+  const selected = Object.entries(list ?? {}).reduce((next, [provider, models]) => {
+    const before = entries[provider]
+    return Object.entries(models).reduce((text, [id, value]) => {
+      const previous = isRecord(before) ? before[id] : undefined
+      const entry =
+        value.parameters === undefined && isRecord(previous) ? { ...previous, visible: value.visible } : value
+      return editConfigJson(text, ["experimental", "model_list", provider, id], entry)
+    }, next)
+  }, providers)
+  return Object.entries(patch.experimental.model_parameters ?? {}).reduce((next, [id, parameters]) => {
+    if (parameters === null && (!isRecord(current.model_parameters) || !Object.hasOwn(current.model_parameters, id)))
+      return next
+    return editConfigJson(next, ["experimental", "model_parameters", id], parameters ?? undefined)
+  }, selected)
+}
+
+function groupSpeeds(
+  text: string,
+  speeds: readonly { provider: string; id: string; base: string }[],
+  entries: readonly Entry[],
+) {
+  const errors: ParseError[] = []
+  const parsed: unknown = parse(text, errors, { allowTrailingComma: true })
+  if (errors.length || !isRecord(parsed)) throw new Error("Invalid configuration document")
+  const experimental = parsed.experimental
+  if (!isRecord(experimental) || !isRecord(experimental.model_list)) return text
+  const list = experimental.model_list
+  const effective = modelList(entries)
+  const root = entries.find((entry) => entry.type === "directory" && entry.experimental?.global)
+  const bases = new Set<string>()
+  return speeds.reduce((current, speed) => {
+    const provider = list[speed.provider]
+    if (!isRecord(provider)) return current
+    const entry = provider[speed.id]
+    if (!isRecord(entry) || entry.parameters !== undefined || typeof entry.visible !== "boolean") return current
+    const copies = entries.filter(
+      (item) =>
+        item.type === "document" &&
+        item.path &&
+        root?.type === "directory" &&
+        path.dirname(item.path) === root.path &&
+        item.info.experimental?.model_list?.[speed.provider]?.[speed.id] !== undefined,
+    )
+    if (copies.length !== 1) return current
+    // Do not remove an entry shadowed by another global document.
+    if (!isDeepStrictEqual(effective?.[speed.provider]?.[speed.id], entry)) return current
+    const key = JSON.stringify([speed.provider, speed.base])
+    const base = effective?.[speed.provider]?.[speed.base] ?? (bases.has(key) ? entry : undefined)
+    const withBase = base
+      ? current
+      : editConfigJson(current, ["experimental", "model_list", speed.provider, speed.base], entry)
+    bases.add(key)
+    return editConfigJson(withBase, ["experimental", "model_list", speed.provider, speed.id], undefined)
+  }, text)
 }
 
 function applyProvidersPatch(text: string, providers: NonNullable<Patch["providers"]>) {

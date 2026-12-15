@@ -1532,6 +1532,53 @@ export interface ModelApi<E = never> {
   readonly default: ModelDefaultOperation<E>
 }
 
+export type ExperimentalModelDiscoverInput = {
+  readonly location?: { readonly directory?: string | undefined } | undefined
+  readonly providerID: string
+  readonly baseURL?: string | undefined
+  readonly apiKey?: string | undefined
+  readonly protocol?: "openai" | "openai-responses" | "anthropic" | "google" | undefined
+}
+export type ExperimentalModelDiscoverOutput = {
+  readonly location: Location.PublicRef
+  readonly data: ReadonlyArray<{
+    readonly id: string
+    readonly name?: string | undefined
+    readonly context?: number | undefined
+    readonly output?: number | undefined
+    readonly input?: ReadonlyArray<string> | undefined
+    readonly levels?: ReadonlyArray<string> | undefined
+  }>
+}
+export type ExperimentalModelDiscoverOperation<E = never> = (
+  input: ExperimentalModelDiscoverInput,
+) => Effect.Effect<ExperimentalModelDiscoverOutput, E>
+
+export type ExperimentalModelSuggestInput = {
+  readonly location?: { readonly directory?: string | undefined } | undefined
+  readonly providerID: string
+  readonly id: string
+}
+export type ExperimentalModelSuggestOutput = {
+  readonly location: Location.PublicRef
+  readonly data: {
+    readonly id: string
+    readonly name?: string | undefined
+    readonly context?: number | undefined
+    readonly output?: number | undefined
+    readonly input?: ReadonlyArray<string> | undefined
+    readonly levels?: ReadonlyArray<string> | undefined
+  }
+}
+export type ExperimentalModelSuggestOperation<E = never> = (
+  input: ExperimentalModelSuggestInput,
+) => Effect.Effect<ExperimentalModelSuggestOutput, E>
+
+export interface ExperimentalModelApi<E = never> {
+  readonly discover: ExperimentalModelDiscoverOperation<E>
+  readonly suggest: ExperimentalModelSuggestOperation<E>
+}
+
 export type ExperimentalGenerateTextInput = { readonly prompt: string; readonly model?: Model.Ref | undefined }
 export type ExperimentalGenerateTextOutput = { readonly text: string }
 export type ExperimentalGenerateTextOperation<E = never> = (
@@ -3186,6 +3233,39 @@ export interface ConfigApi<E = never> {
 }
 
 export type ExperimentalConfigUpdateInput = {
+  readonly experimental?:
+    | {
+        readonly model_list?:
+          | {
+              readonly [x: string]: {
+                readonly [x: string]: {
+                  readonly visible: boolean
+                  readonly parameters?:
+                    | {
+                        readonly name?: string | undefined
+                        readonly context?: number | undefined
+                        readonly output?: number | undefined
+                        readonly input?: ReadonlyArray<string> | undefined
+                        readonly levels?: ReadonlyArray<string> | undefined
+                      }
+                    | undefined
+                }
+              }
+            }
+          | undefined
+        readonly model_parameters?:
+          | {
+              readonly [x: string]: {
+                readonly name?: string | undefined
+                readonly context?: number | undefined
+                readonly output?: number | undefined
+                readonly input?: ReadonlyArray<string> | undefined
+                readonly levels?: ReadonlyArray<string> | undefined
+              } | null
+            }
+          | undefined
+      }
+    | undefined
   readonly shell?: string | null | undefined
   readonly agents?: { readonly title?: { readonly model?: string | null | undefined } | undefined } | undefined
   readonly providers?: Config.PatchProviders | undefined
@@ -3438,6 +3518,7 @@ export interface AppApi<E = never> {
   readonly session: SessionApi<E>
   readonly experimental: ExperimentalApi<E> & {
     readonly session: ExperimentalSessionApi<E>
+    readonly model: ExperimentalModelApi<E>
     readonly generate: ExperimentalGenerateApi<E>
     readonly voice: ExperimentalVoiceApi<E>
     readonly integration: ExperimentalIntegrationApi<E>

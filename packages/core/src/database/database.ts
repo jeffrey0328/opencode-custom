@@ -16,6 +16,8 @@ type DatabaseShape = Effect.Success<typeof makeDatabase>
 
 export interface Interface {
   db: DatabaseShape
+  /** Only a user's file database may initialize preferences from its conversation history. */
+  readonly persistent?: boolean
 }
 
 export const Options = Schema.Struct({
@@ -48,7 +50,7 @@ const databaseLayer = (lock: Effect.Effect<Semaphore.Semaphore>, legacyCredentia
       const semaphore = yield* lock
       yield* semaphore.withPermit(DatabaseMigration.apply(db, { legacyCredentials }))
 
-      return { db }
+      return { db, persistent: legacyCredentials }
     }).pipe(Effect.orDie),
   )
 

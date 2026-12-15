@@ -202,6 +202,15 @@ export type ModelSpeed = { base: string; id: string; faster: boolean }
 
 export type MoneyUSDPerMillionTokens = number
 
+export type ConfigProviderModelSuggestion = {
+  id: string
+  name?: string
+  context?: number
+  output?: number
+  input?: Array<string>
+  levels?: Array<string>
+}
+
 export type GenerateTextResponse = { data: { text: string } }
 
 export type GenerateUsage = { input?: number; output?: number }
@@ -437,6 +446,14 @@ export type ConfigWorktree = { directory: string }
 export type ConfigModelReasoning =
   | { supported: false }
   | { supported: true; toggle?: boolean; effort?: Array<string>; budget?: { min?: number; max?: number } }
+
+export type ConfigProviderModelParameters = {
+  name?: string
+  context?: number
+  output?: number
+  input?: Array<string>
+  levels?: Array<string>
+}
 
 export type ConfigShellOption = { path: string; name: string; acceptable: boolean }
 
@@ -1168,6 +1185,8 @@ export type ConfigModelCapabilities = {
   temperature?: boolean
   reasoning?: ConfigModelReasoning
 }
+
+export type ConfigProviderModelEntry = { visible: boolean; parameters?: ConfigProviderModelParameters }
 
 export type SessionMessageLocationSwitched = {
   id: SessionMessageID
@@ -2524,6 +2543,8 @@ export type PushDevice = {
   time: { created: number; updated: number }
 }
 
+export type ConfigProviderModelList = { [x: string]: { [x: string]: ConfigProviderModelEntry } }
+
 export type SessionInboxMove = {
   id: SessionMessageID
   sessionID: SessionID
@@ -2595,7 +2616,7 @@ export type ModelInfo = {
   body?: { [x: string]: any }
   capabilities: ModelCapabilities
   variants: Array<ModelVariant>
-  experimental?: { speed?: ModelSpeed }
+  experimental?: { speed?: ModelSpeed; listed?: boolean }
   time: { released: number }
   cost: Array<ModelCost>
   status: "alpha" | "beta" | "deprecated" | "active"
@@ -2654,6 +2675,98 @@ export type SessionPermissions = {
   location?: LocationRef
   data: { sessionID: SessionID; permissions: PermissionRuleset }
 }
+
+export type AutomationAction = AutomationActionPrompt | AutomationActionCode | AutomationActionShell
+
+export type UsageLimitsInfo = {
+  workspace: { id: string; name?: string; usageURL: string }
+  go?: UsageLimitsGo
+  budgets: Array<UsageLimitsBudget>
+}
+
+export type GenerateImageResponse = { data: GenerateImageResult }
+
+export type SessionInboxUser = {
+  id: SessionMessageID
+  sessionID: SessionID
+  time: { created: number }
+  type: "user"
+  payload: SessionInboxUserPayload
+  delivery: SessionInboxDelivery
+}
+
+export type SessionMessageAssistantTool = {
+  type: "tool"
+  id: string
+  name: string
+  executed?: boolean
+  native?: SessionMessageNative
+  state:
+    | SessionMessageToolStateStreaming
+    | SessionMessageToolStateRunning
+    | SessionMessageToolStateCompleted
+    | SessionMessageToolStateError
+  time: { created: number; ran?: number; completed?: number }
+}
+
+export type FormFields = [FormField, ...Array<FormField>]
+
+export type SessionInboxItem =
+  | { type: "user"; payload: SessionInboxUserPayload1; delivery: SessionInboxDelivery }
+  | { type: "synthetic"; payload: SessionInboxSyntheticPayload1; delivery: SessionInboxDelivery }
+  | { type: "compaction"; payload: SessionInboxCompactionPayload; delivery: SessionInboxDelivery }
+  | { type: "move"; payload: SessionInboxMovePayload1; delivery: SessionInboxDelivery }
+
+export type SessionMessageAssistantTool1 = {
+  type: "tool"
+  id: string
+  name: string
+  executed?: boolean
+  native?: SessionMessageNative1
+  state:
+    | SessionMessageToolStateStreaming
+    | SessionMessageToolStateRunning1
+    | SessionMessageToolStateCompleted1
+    | SessionMessageToolStateError1
+  time: { created: number; ran?: number; completed?: number }
+}
+
+export type GenerateVideoCompleted = { id: GenerateVideoID; status: "completed"; blobs: Array<BlobInfo> }
+
+export type BlobListResponse = {
+  data: Array<BlobInfo>
+  cursor: { previous?: BlobListCursor | undefined; next?: BlobListCursor | undefined }
+}
+
+export type GenerateDecisionResult = {
+  answers: Array<GenerateDecisionAnswer>
+  cost?: MoneyUSD
+  tokens?: GenerateUsage
+  native?: GenerateNative
+}
+
+export type CredentialEntry = {
+  id: CredentialID
+  integrationID: IntegrationID
+  label: string
+  active: boolean
+  value: CredentialValue
+}
+
+export type ExperimentalJobUpdated = {
+  id: EventID
+  created: number
+  metadata?: { [x: string]: any }
+  type: "experimental.job.updated"
+  location?: LocationRef
+  data: { info: JobInfo }
+}
+
+export type FormFields1 = [FormField1, ...Array<FormField1>]
+
+export type SpacePage = SpaceSnapshot | SpaceDelta
+
+export type PushInfo = { settings: PushSettings; devices: Array<PushDevice>; sessions: { [x: string]: PushBell } }
 
 export type ConfigEntry =
   | {
@@ -2843,6 +2956,8 @@ export type ConfigEntry =
           }
         }
         experimental?: {
+          model_list?: ConfigProviderModelList
+          model_parameters?: { [x: string]: ConfigProviderModelParameters }
           portable_shell_scanner?: boolean
           codemode_vm?: boolean
           all_flags?: boolean
@@ -2892,98 +3007,6 @@ export type ConfigEntry =
       }
     }
   | { type: "directory"; path: AbsolutePath; experimental?: { global: boolean } }
-
-export type AutomationAction = AutomationActionPrompt | AutomationActionCode | AutomationActionShell
-
-export type UsageLimitsInfo = {
-  workspace: { id: string; name?: string; usageURL: string }
-  go?: UsageLimitsGo
-  budgets: Array<UsageLimitsBudget>
-}
-
-export type GenerateImageResponse = { data: GenerateImageResult }
-
-export type SessionInboxUser = {
-  id: SessionMessageID
-  sessionID: SessionID
-  time: { created: number }
-  type: "user"
-  payload: SessionInboxUserPayload
-  delivery: SessionInboxDelivery
-}
-
-export type SessionMessageAssistantTool = {
-  type: "tool"
-  id: string
-  name: string
-  executed?: boolean
-  native?: SessionMessageNative
-  state:
-    | SessionMessageToolStateStreaming
-    | SessionMessageToolStateRunning
-    | SessionMessageToolStateCompleted
-    | SessionMessageToolStateError
-  time: { created: number; ran?: number; completed?: number }
-}
-
-export type FormFields = [FormField, ...Array<FormField>]
-
-export type SessionInboxItem =
-  | { type: "user"; payload: SessionInboxUserPayload1; delivery: SessionInboxDelivery }
-  | { type: "synthetic"; payload: SessionInboxSyntheticPayload1; delivery: SessionInboxDelivery }
-  | { type: "compaction"; payload: SessionInboxCompactionPayload; delivery: SessionInboxDelivery }
-  | { type: "move"; payload: SessionInboxMovePayload1; delivery: SessionInboxDelivery }
-
-export type SessionMessageAssistantTool1 = {
-  type: "tool"
-  id: string
-  name: string
-  executed?: boolean
-  native?: SessionMessageNative1
-  state:
-    | SessionMessageToolStateStreaming
-    | SessionMessageToolStateRunning1
-    | SessionMessageToolStateCompleted1
-    | SessionMessageToolStateError1
-  time: { created: number; ran?: number; completed?: number }
-}
-
-export type GenerateVideoCompleted = { id: GenerateVideoID; status: "completed"; blobs: Array<BlobInfo> }
-
-export type BlobListResponse = {
-  data: Array<BlobInfo>
-  cursor: { previous?: BlobListCursor | undefined; next?: BlobListCursor | undefined }
-}
-
-export type GenerateDecisionResult = {
-  answers: Array<GenerateDecisionAnswer>
-  cost?: MoneyUSD
-  tokens?: GenerateUsage
-  native?: GenerateNative
-}
-
-export type CredentialEntry = {
-  id: CredentialID
-  integrationID: IntegrationID
-  label: string
-  active: boolean
-  value: CredentialValue
-}
-
-export type ExperimentalJobUpdated = {
-  id: EventID
-  created: number
-  metadata?: { [x: string]: any }
-  type: "experimental.job.updated"
-  location?: LocationRef
-  data: { info: JobInfo }
-}
-
-export type FormFields1 = [FormField1, ...Array<FormField1>]
-
-export type SpacePage = SpaceSnapshot | SpaceDelta
-
-export type PushInfo = { settings: PushSettings; devices: Array<PushDevice>; sessions: { [x: string]: PushBell } }
 
 export type AgentInfo = {
   id: AgentID
@@ -4333,6 +4356,27 @@ export type ModelDefaultInput = { readonly location?: { readonly directory?: str
 
 export type ModelDefaultOutput = { location: LocationPublicRef; data: ModelInfo | null }
 
+export type ExperimentalModelDiscoverInput = {
+  readonly location?: { readonly directory?: string | undefined } | undefined
+  readonly providerID: string
+  readonly baseURL?: string | undefined
+  readonly apiKey?: string | undefined
+  readonly protocol?: "openai" | "openai-responses" | "anthropic" | "google" | undefined
+}
+
+export type ExperimentalModelDiscoverOutput = {
+  location: LocationPublicRef
+  data: Array<ConfigProviderModelSuggestion>
+}
+
+export type ExperimentalModelSuggestInput = {
+  readonly location?: { readonly directory?: string | undefined } | undefined
+  readonly providerID: string
+  readonly id: string
+}
+
+export type ExperimentalModelSuggestOutput = { location: LocationPublicRef; data: ConfigProviderModelSuggestion }
+
 export type ExperimentalGenerateTextInput = {
   readonly prompt: string
   readonly model?: { readonly id: string; readonly providerID: string; readonly variant?: string } | null | undefined
@@ -5406,6 +5450,33 @@ export type ConfigGetOutput = Array<ConfigEntry>
 export type ConfigShellsOutput = Array<ConfigShellOption>
 
 export type ExperimentalConfigUpdateInput = {
+  readonly experimental?:
+    | {
+        readonly model_list?: {
+          readonly [x: string]: {
+            readonly [x: string]: {
+              readonly visible: boolean
+              readonly parameters?: {
+                readonly name?: string
+                readonly context?: number
+                readonly output?: number
+                readonly input?: ReadonlyArray<string>
+                readonly levels?: ReadonlyArray<string>
+              }
+            }
+          }
+        }
+        readonly model_parameters?: {
+          readonly [x: string]: {
+            readonly name?: string
+            readonly context?: number
+            readonly output?: number
+            readonly input?: ReadonlyArray<string>
+            readonly levels?: ReadonlyArray<string>
+          } | null
+        }
+      }
+    | undefined
   readonly shell?: string | null | undefined
   readonly agents?: { readonly title?: { readonly model?: string | null } } | undefined
   readonly providers?:

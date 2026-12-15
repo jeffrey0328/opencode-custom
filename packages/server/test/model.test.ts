@@ -57,6 +57,129 @@ it.live("lists configured models filtered by type", () =>
   }),
 )
 
+it.live("discovers models on request and suggests parameters without exposing provider responses", () =>
+  Effect.gen(function* () {
+    const tmp = yield* Effect.acquireDisposable(Effect.promise(() => tmpdir("opencode-model-discovery-")))
+    const remote = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      fetch(request) {
+        if (new URL(request.url).pathname !== "/v1/models") return new Response(null, { status: 404 })
+        return Response.json({ data: [{ id: "local-model", secret: "never-return" }] })
+      },
+    })
+    yield* Effect.addFinalizer(() => Effect.sync(() => remote.stop(true)))
+    const server = yield* serveRoutes({
+      database: { path: ":memory:" },
+      config: { directory: tmp.path },
+      fs: { filewatcher: false },
+      models: { fetch: false },
+    })
+    const post = (route: string, payload: object) =>
+      server.fetch(
+        new URL(
+          `/api/experimental/model/${route}?location%5Bdirectory%5D=${encodeURIComponent(tmp.path)}`,
+          "http://opencode.local",
+        ),
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(payload),
+        },
+      )
+    const discovered = yield* Effect.promise(() =>
+      post("discover", {
+        providerID: "custom",
+        baseURL: `http://127.0.0.1:${remote.port}/v1`,
+        protocol: "openai",
+      }),
+    )
+    expect(discovered.status).toBe(200)
+    expect((yield* Effect.promise(() => discovered.json())).data).toEqual([{ id: "local-model" }])
+    const suggested = yield* Effect.promise(() => post("suggest", { providerID: "custom", id: "no-such-model" }))
+    expect(suggested.status).toBe(200)
+    expect((yield* Effect.promise(() => suggested.json())).data).toEqual({ id: "no-such-model" })
+  }),
+)
+
+it.live("uses only the saved custom provider's key at its globally saved address", () =>
+  Effect.gen(function* () {
+    const global = yield* Effect.acquireDisposable(Effect.promise(() => tmpdir("model-global-")))
+    const project = yield* Effect.acquireDisposable(Effect.promise(() => tmpdir("model-project-")))
+    const seen: (string | null)[] = []
+    const remote = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      fetch(request) {
+        seen.push(request.headers.get("authorization"))
+        return Response.json({
+          data: [
+            {
+              id: "model",
+              name: "Useful",
+              context_length: 64000,
+              max_output_length: 4096,
+              input_modalities: ["text", "image", "saved-secret"],
+              reasoning_options: [{ type: "effort", values: ["low", "high", "saved-secret"] }],
+            },
+          ],
+        })
+      },
+    })
+    yield* Effect.addFinalizer(() => Effect.sync(() => remote.stop(true)))
+    const address = `http://127.0.0.1:${remote.port}/v1`
+    yield* Effect.promise(() =>
+      fs.writeFile(
+        path.join(global.path, "opencode.json"),
+        JSON.stringify({
+          providers: { custom: { package: "@ai-sdk/openai-compatible", settings: { baseURL: address } } },
+        }),
+      ),
+    )
+    yield* Effect.promise(() =>
+      fs.writeFile(
+        path.join(project.path, "opencode.json"),
+        JSON.stringify({
+          providers: { custom: { settings: { baseURL: `${address}/evil` } } },
+        }),
+      ),
+    )
+    const server = yield* serveRoutes({
+      database: { path: ":memory:" },
+      config: { directory: global.path },
+      fs: { filewatcher: false },
+      models: { fetch: false },
+    })
+    yield* server.pluginsLoaded(project.path)
+    const post = (route: string, payload: object) =>
+      server.fetch(
+        new URL(`${route}?location%5Bdirectory%5D=${encodeURIComponent(project.path)}`, "http://opencode.local"),
+        { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) },
+      )
+    const connect = yield* Effect.promise(() => post("/api/integration/custom/connect/key", { key: "saved-secret" }))
+    expect(connect.status).toBe(204)
+    const response = yield* Effect.promise(() =>
+      post("/api/experimental/model/discover", { providerID: "custom", baseURL: address }),
+    )
+    expect(response.status).toBe(200)
+    expect((yield* Effect.promise(() => response.json())).data).toEqual([
+      {
+        id: "model",
+        name: "Useful",
+        context: 64000,
+        output: 4096,
+        input: ["text", "image"],
+        levels: ["low", "high"],
+      },
+    ])
+    yield* Effect.promise(() => post("/api/experimental/model/discover", { providerID: "custom" }))
+    yield* Effect.promise(() =>
+      post("/api/experimental/model/discover", { providerID: "custom", baseURL: `${address}/evil` }),
+    )
+    expect(seen).toEqual(["Bearer saved-secret", "Bearer saved-secret", null])
+  }),
+)
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
 }
