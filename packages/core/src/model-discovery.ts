@@ -13,14 +13,35 @@ export type Input = {
 
 export class Error extends Schema.TaggedError<Error>()("ModelDiscovery.Error", {
   message: Schema.String,
+  reason: Schema.Literals([
+    "authentication",
+    "permission",
+    "not_found",
+    "quota",
+    "rate_limit",
+    "timeout",
+    "connection",
+    "unsupported",
+    "failed",
+  ]),
 }) {}
 
-const failure = () =>
-  new Error({ message: "Model discovery failed. Check the address and credentials, or enter models manually." })
+const failure = (reason: Error["reason"] = "failed") =>
+  new Error({ reason, message: "Model discovery failed. Check the address and credentials, or enter models manually." })
 const unsupported = () =>
-  new Error({ message: "Model discovery is not supported for this provider. Enter models manually." })
+  new Error({
+    reason: "unsupported",
+    message: "Model discovery is not supported for this provider. Enter models manually.",
+  })
 const List = Schema.Struct({ data: Schema.Array(Schema.Unknown) })
 const decode = Schema.decodeUnknownOption(List)
+const decodeAnthropic = Schema.decodeUnknownOption(
+  Schema.Struct({
+    data: Schema.Array(Schema.Unknown),
+    has_more: Schema.Boolean,
+    last_id: Schema.NullOr(Schema.String),
+  }),
+)
 const fields = Schema.Struct({
   id: Schema.NonEmptyString,
   name: Schema.optional(Schema.Unknown),
@@ -33,6 +54,9 @@ const fields = Schema.Struct({
   max_output_length: Schema.optional(Schema.Unknown),
   input_modalities: Schema.optional(Schema.Unknown),
   reasoning_options: Schema.optional(Schema.Unknown),
+  display_name: Schema.optional(Schema.Unknown),
+  max_input_tokens: Schema.optional(Schema.Unknown),
+  max_tokens: Schema.optional(Schema.Unknown),
 })
 const decodeFields = Schema.decodeUnknownOption(fields)
 const number = Schema.decodeUnknownOption(Schema.Int.check(Schema.isGreaterThan(0)))
@@ -46,33 +70,50 @@ const reasoning = Schema.decodeUnknownOption(
   ),
 )
 
-/** Only the OpenAI-compatible list shape has an existing implementation in this repository. */
 export const discover = Effect.fnUntraced(function* (input: Input, saved?: { baseURL: string; apiKey?: string }) {
-  if (input.protocol && input.protocol !== "openai" && input.protocol !== "openai-responses")
-    return yield* unsupported()
+  if (input.protocol === "google") return yield* unsupported()
   const baseURL = input.baseURL || saved?.baseURL
-  if (!baseURL || !URL.canParse(baseURL)) return yield* failure()
+  if (!baseURL || !URL.canParse(baseURL)) return yield* failure("connection")
   const url = new URL(baseURL)
   if (!["http:", "https:"].includes(url.protocol) || url.username || url.password || url.search || url.hash)
-    return yield* failure()
-  url.pathname = `${url.pathname.replace(/\/+$/, "")}/models${input.providerID === "openrouter" ? "/user" : ""}`
+    return yield* failure("connection")
+  url.pathname = `${url.pathname.replace(/\/+$/, "")}/models${input.providerID === "openrouter" && input.protocol !== "anthropic" ? "/user" : ""}`
   const apiKey = input.apiKey ?? (!input.baseURL || input.baseURL === saved?.baseURL ? saved?.apiKey : undefined)
   const result = yield* Effect.tryPromise({
     try: async (signal) => {
-      const response = await fetch(url, {
-        headers: apiKey ? { authorization: `Bearer ${apiKey}` } : {},
-        redirect: "manual",
-        signal,
-      })
-      if (!response.ok) throw new globalThis.Error()
-      return response.json() as Promise<unknown>
+      const headers: Record<string, string> = {}
+      if (input.protocol === "anthropic") {
+        headers["anthropic-version"] = "2023-06-01"
+        if (apiKey) headers["x-api-key"] = apiKey
+      } else if (apiKey) headers.authorization = `Bearer ${apiKey}`
+      const data: unknown[] = []
+      const cursors = new Set<string>()
+      for (let page = 0; page < 100; page++) {
+        const response = await fetch(url, { headers, redirect: "manual", signal })
+        const body: unknown = await response.json().catch(() => undefined)
+        const reason = classify(response.status, body)
+        if (reason) throw failure(reason)
+        if (input.protocol !== "anthropic") {
+          const parsed = decode(body)
+          if (Option.isNone(parsed)) throw failure()
+          return parsed.value.data
+        }
+        const parsed = decodeAnthropic(body)
+        if (Option.isNone(parsed)) throw failure()
+        data.push(...parsed.value.data)
+        if (!parsed.value.has_more) return data
+        const cursor = parsed.value.last_id
+        if (!cursor || cursors.has(cursor)) throw failure()
+        cursors.add(cursor)
+        url.searchParams.set("after_id", cursor)
+      }
+      throw failure()
     },
-    catch: failure,
-  }).pipe(Effect.timeout("10 seconds"), Effect.mapError(failure))
-  const parsed = decode(result)
-  if (Option.isNone(parsed)) return yield* failure()
+    catch: (error) => (error instanceof Error ? error : failure("connection")),
+  }).pipe(Effect.timeoutOption("10 seconds"))
+  if (Option.isNone(result)) return yield* failure("timeout")
   const seen = new Set<string>()
-  return parsed.value.data.flatMap((value) => {
+  return result.value.flatMap((value) => {
     const decoded = decodeFields(value)
     if (Option.isNone(decoded)) return []
     const model = decoded.value
@@ -83,8 +124,12 @@ export const discover = Effect.fnUntraced(function* (input: Input, saved?: { bas
     const context =
       Option.getOrUndefined(number(model.context)) ??
       Option.getOrUndefined(number(model.context_length)) ??
-      Option.getOrUndefined(number(model.max_model_len))
-    const output = Option.getOrUndefined(number(model.output)) ?? Option.getOrUndefined(number(model.max_output_length))
+      Option.getOrUndefined(number(model.max_model_len)) ??
+      Option.getOrUndefined(number(model.max_input_tokens))
+    const output =
+      Option.getOrUndefined(number(model.output)) ??
+      Option.getOrUndefined(number(model.max_output_length)) ??
+      Option.getOrUndefined(number(model.max_tokens))
     const input = Option.getOrUndefined(strings(model.input)) ?? Option.getOrUndefined(strings(model.input_modalities))
     const levels =
       Option.getOrUndefined(strings(model.levels)) ??
@@ -94,7 +139,9 @@ export const discover = Effect.fnUntraced(function* (input: Input, saved?: { bas
     return [
       {
         id,
-        ...(typeof model.name === "string" && model.name.trim() && safe(model.name) ? { name: model.name } : {}),
+        ...((name) => (typeof name === "string" && name.trim() && safe(name) ? { name } : {}))(
+          model.name ?? model.display_name,
+        ),
         ...(context !== undefined && Number.isSafeInteger(context) ? { context } : {}),
         ...(output !== undefined && Number.isSafeInteger(output) ? { output } : {}),
         ...(input ? { input: input.filter(safe) } : {}),
@@ -102,6 +149,180 @@ export const discover = Effect.fnUntraced(function* (input: Input, saved?: { bas
       },
     ]
   })
+})
+
+const VerifyBody = Schema.Struct({
+  error: Schema.optional(Schema.Unknown),
+  type: Schema.optional(Schema.String),
+  status: Schema.optional(Schema.String),
+  choices: Schema.optional(
+    Schema.Array(
+      Schema.Struct({
+        message: Schema.optional(Schema.Struct({ content: Schema.optional(Schema.NullOr(Schema.String)) })),
+      }),
+    ),
+  ),
+  output: Schema.optional(
+    Schema.Array(
+      Schema.Struct({
+        type: Schema.optional(Schema.String),
+        content: Schema.optional(
+          Schema.Array(Schema.Struct({ type: Schema.optional(Schema.String), text: Schema.optional(Schema.String) })),
+        ),
+      }),
+    ),
+  ),
+  content: Schema.optional(
+    Schema.Array(Schema.Struct({ type: Schema.optional(Schema.String), text: Schema.optional(Schema.String) })),
+  ),
+  candidates: Schema.optional(
+    Schema.Array(
+      Schema.Struct({
+        content: Schema.optional(
+          Schema.Struct({
+            parts: Schema.optional(Schema.Array(Schema.Struct({ text: Schema.optional(Schema.String) }))),
+          }),
+        ),
+      }),
+    ),
+  ),
+})
+const decodeVerify = Schema.decodeUnknownOption(VerifyBody)
+const ErrorBody = Schema.Struct({
+  error: Schema.optional(
+    Schema.Struct({
+      code: Schema.optional(Schema.Unknown),
+      type: Schema.optional(Schema.Unknown),
+      status: Schema.optional(Schema.Unknown),
+    }),
+  ),
+})
+const decodeError = Schema.decodeUnknownOption(ErrorBody)
+
+function classify(status: number, data: unknown): Error["reason"] | undefined {
+  const error = decodeError(data)
+  const details = Option.isSome(error) ? error.value.error : undefined
+  if (status >= 200 && status < 300 && !details) return
+  const codes = [details?.code, details?.type, details?.status]
+  if (
+    status === 402 ||
+    codes.some(
+      (code) =>
+        code === 402 || code === "402" || (typeof code === "string" && /quota|billing|insufficient/i.test(code)),
+    )
+  )
+    return "quota"
+  if (
+    status === 401 ||
+    codes.some(
+      (code) =>
+        code === 401 ||
+        code === "401" ||
+        code === "authentication_error" ||
+        code === "invalid_api_key" ||
+        code === "UNAUTHENTICATED",
+    )
+  )
+    return "authentication"
+  if (
+    status === 403 ||
+    codes.some((code) => code === 403 || code === "403" || code === "permission_error" || code === "PERMISSION_DENIED")
+  )
+    return "permission"
+  if (
+    status === 404 ||
+    codes.some((code) => code === 404 || code === "404" || code === "not_found_error" || code === "NOT_FOUND")
+  )
+    return "not_found"
+  if (
+    status === 429 ||
+    codes.some((code) => code === 429 || code === "429" || code === "rate_limit_error" || code === "RESOURCE_EXHAUSTED")
+  )
+    return "rate_limit"
+  return "failed"
+}
+
+export const verify = Effect.fnUntraced(function* (
+  input: Input & { readonly id: string },
+  saved?: { baseURL: string; apiKey?: string },
+) {
+  const protocol = input.protocol
+  if (!protocol) return { status: "unsupported" as const }
+  const baseURL = input.baseURL || saved?.baseURL
+  if (!baseURL || !URL.canParse(baseURL)) return { status: "connection" as const }
+  const url = new URL(baseURL)
+  if (!["http:", "https:"].includes(url.protocol) || url.username || url.password || url.search || url.hash)
+    return { status: "connection" as const }
+  const apiKey = input.apiKey ?? (!input.baseURL || input.baseURL === saved?.baseURL ? saved?.apiKey : undefined)
+  const path =
+    protocol === "openai"
+      ? "/chat/completions"
+      : protocol === "openai-responses"
+        ? "/responses"
+        : protocol === "anthropic"
+          ? "/messages"
+          : `/models/${encodeURIComponent(input.id)}:generateContent`
+  url.pathname = `${url.pathname.replace(/\/+$/, "")}${path}`
+  const headers: Record<string, string> = { "content-type": "application/json" }
+  if (apiKey) {
+    if (protocol === "anthropic") headers["x-api-key"] = apiKey
+    else if (protocol === "google") headers["x-goog-api-key"] = apiKey
+    else headers.authorization = `Bearer ${apiKey}`
+  }
+  if (protocol === "anthropic") headers["anthropic-version"] = "2023-06-01"
+  const body =
+    protocol === "google"
+      ? { contents: [{ role: "user", parts: [{ text: "Hi" }] }], generationConfig: { maxOutputTokens: 16 } }
+      : protocol === "openai-responses"
+        ? { model: input.id, input: "Hi", max_output_tokens: 16 }
+        : {
+            model: input.id,
+            messages: [{ role: "user", content: "Hi" }],
+            ...(protocol === "openai" && url.hostname === "api.openai.com"
+              ? { max_completion_tokens: 16 }
+              : { max_tokens: 16 }),
+          }
+  const result = yield* Effect.tryPromise({
+    try: async (signal) => {
+      const response = await fetch(url, {
+        method: "POST",
+        headers,
+        body: JSON.stringify(body),
+        redirect: "manual",
+        signal,
+      })
+      const data: unknown = await response.json().catch(() => undefined)
+      const reason = classify(response.status, data)
+      if (reason) return { status: reason }
+      const parsed = decodeVerify(data)
+      if (
+        Option.isNone(parsed) ||
+        parsed.value.error != null ||
+        parsed.value.type === "error" ||
+        parsed.value.status === "failed"
+      )
+        return { status: "failed" as const }
+      const value = parsed.value
+      const valid =
+        protocol === "openai"
+          ? value.choices?.some((choice) => !!choice.message?.content?.trim())
+          : protocol === "openai-responses"
+            ? value.output?.some(
+                (item) =>
+                  item.type === "message" &&
+                  item.content?.some((part) => part.type === "output_text" && !!part.text?.trim()),
+              )
+            : protocol === "anthropic"
+              ? value.content?.some((part) => part.type === "text" && !!part.text?.trim())
+              : value.candidates?.some((candidate) => candidate.content?.parts?.some((part) => !!part.text?.trim()))
+      return { status: valid ? ("ok" as const) : ("failed" as const) }
+    },
+    catch: () => ({ status: "connection" as const }),
+  }).pipe(
+    Effect.catch((error) => Effect.succeed(error)),
+    Effect.timeoutOption("10 seconds"),
+  )
+  return Option.getOrElse(result, () => ({ status: "timeout" as const }))
 })
 
 export const suggest = Effect.fnUntraced(function* (input: { readonly providerID: string; readonly id: string }) {

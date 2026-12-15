@@ -1537,6 +1537,7 @@ export type ExperimentalModelDiscoverInput = {
   readonly providerID: string
   readonly baseURL?: string | undefined
   readonly apiKey?: string | undefined
+  readonly credentialID?: string | undefined
   readonly protocol?: "openai" | "openai-responses" | "anthropic" | "google" | undefined
 }
 export type ExperimentalModelDiscoverOutput = {
@@ -1553,6 +1554,35 @@ export type ExperimentalModelDiscoverOutput = {
 export type ExperimentalModelDiscoverOperation<E = never> = (
   input: ExperimentalModelDiscoverInput,
 ) => Effect.Effect<ExperimentalModelDiscoverOutput, E>
+
+export type ExperimentalModelVerifyInput = {
+  readonly location?: { readonly directory?: string | undefined } | undefined
+  readonly providerID: string
+  readonly id: string
+  readonly baseURL?: string | undefined
+  readonly apiKey?: string | undefined
+  readonly credentialID?: string | undefined
+  readonly protocol?: "openai" | "openai-responses" | "anthropic" | "google" | undefined
+}
+export type ExperimentalModelVerifyOutput = {
+  readonly location: Location.PublicRef
+  readonly data: {
+    readonly status:
+      | "ok"
+      | "authentication"
+      | "permission"
+      | "not_found"
+      | "quota"
+      | "rate_limit"
+      | "timeout"
+      | "connection"
+      | "unsupported"
+      | "failed"
+  }
+}
+export type ExperimentalModelVerifyOperation<E = never> = (
+  input: ExperimentalModelVerifyInput,
+) => Effect.Effect<ExperimentalModelVerifyOutput, E>
 
 export type ExperimentalModelSuggestInput = {
   readonly location?: { readonly directory?: string | undefined } | undefined
@@ -1576,6 +1606,7 @@ export type ExperimentalModelSuggestOperation<E = never> = (
 
 export interface ExperimentalModelApi<E = never> {
   readonly discover: ExperimentalModelDiscoverOperation<E>
+  readonly verify: ExperimentalModelVerifyOperation<E>
   readonly suggest: ExperimentalModelSuggestOperation<E>
 }
 

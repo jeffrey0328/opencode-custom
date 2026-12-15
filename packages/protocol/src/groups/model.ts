@@ -37,6 +37,7 @@ export const ModelGroup = HttpApiGroup.make("server.model")
         providerID: Schema.String,
         baseURL: Schema.optional(Schema.String),
         apiKey: Schema.optional(Schema.String),
+        credentialID: Schema.optional(Schema.String),
         protocol: Schema.optional(Schema.Literals(["openai", "openai-responses", "anthropic", "google"])),
       }),
       success: Location.response(Schema.Array(ConfigProvider.ModelSuggestion)),
@@ -48,6 +49,45 @@ export const ModelGroup = HttpApiGroup.make("server.model")
           identifier: "experimental.model.discover",
           summary: "Discover provider models",
           description: "Experimental: may change without compatibility guarantees. Query the provider on demand.",
+        }),
+      ),
+  )
+  .add(
+    HttpApiEndpoint.post("experimental.model.verify", "/api/experimental/model/verify", {
+      query: LocationQuery,
+      payload: Schema.Struct({
+        providerID: Schema.String,
+        id: Schema.NonEmptyString,
+        baseURL: Schema.optional(Schema.String),
+        apiKey: Schema.optional(Schema.String),
+        credentialID: Schema.optional(Schema.String),
+        protocol: Schema.optional(Schema.Literals(["openai", "openai-responses", "anthropic", "google"])),
+      }),
+      success: Location.response(
+        Schema.Struct({
+          status: Schema.Literals([
+            "ok",
+            "authentication",
+            "permission",
+            "not_found",
+            "quota",
+            "rate_limit",
+            "timeout",
+            "connection",
+            "unsupported",
+            "failed",
+          ]),
+        }),
+      ),
+      error: [InvalidRequestError, ServiceUnavailableError],
+    })
+      .annotateMerge(locationQueryOpenApi)
+      .annotateMerge(
+        OpenApi.annotations({
+          identifier: "experimental.model.verify",
+          summary: "Verify model access",
+          description:
+            "Experimental: may change without compatibility guarantees. Test a model with a minimal inference request.",
         }),
       ),
   )

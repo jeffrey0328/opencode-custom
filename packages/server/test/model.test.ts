@@ -1,4 +1,5 @@
 import fs from "node:fs/promises"
+import net from "node:net"
 import path from "node:path"
 import { expect } from "bun:test"
 import { Effect } from "effect"
@@ -65,6 +66,12 @@ it.live("discovers models on request and suggests parameters without exposing pr
       port: 0,
       fetch(request) {
         if (new URL(request.url).pathname !== "/v1/models") return new Response(null, { status: 404 })
+        if (request.headers.has("anthropic-version"))
+          return Response.json({
+            data: [{ id: "claude-local", display_name: "Claude", max_input_tokens: 1000, max_tokens: 100 }],
+            has_more: false,
+            last_id: "claude-local",
+          })
         return Response.json({ data: [{ id: "local-model", secret: "never-return" }] })
       },
     })
@@ -96,9 +103,318 @@ it.live("discovers models on request and suggests parameters without exposing pr
     )
     expect(discovered.status).toBe(200)
     expect((yield* Effect.promise(() => discovered.json())).data).toEqual([{ id: "local-model" }])
+    const anthropic = yield* Effect.promise(() =>
+      post("discover", {
+        providerID: "custom",
+        baseURL: `http://127.0.0.1:${remote.port}/v1`,
+        protocol: "anthropic",
+      }),
+    )
+    expect(anthropic.status).toBe(200)
+    expect((yield* Effect.promise(() => anthropic.json())).data).toEqual([
+      { id: "claude-local", name: "Claude", context: 1000, output: 100 },
+    ])
     const suggested = yield* Effect.promise(() => post("suggest", { providerID: "custom", id: "no-such-model" }))
     expect(suggested.status).toBe(200)
     expect((yield* Effect.promise(() => suggested.json())).data).toEqual({ id: "no-such-model" })
+  }),
+)
+
+it.live("verifies models with a minimal request for each protocol", () =>
+  Effect.gen(function* () {
+    const tmp = yield* Effect.acquireDisposable(Effect.promise(() => tmpdir("model-verify-")))
+    const requests: { path: string; headers: Headers; body: unknown }[] = []
+    const remote = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      async fetch(request) {
+        const url = new URL(request.url)
+        requests.push({ path: url.pathname, headers: request.headers, body: await request.json() })
+        if (url.pathname.endsWith("/chat/completions"))
+          return Response.json({ choices: [{ message: { role: "assistant", content: "ok" }, finish_reason: "stop" }] })
+        if (url.pathname.endsWith("/responses"))
+          return Response.json({
+            output: [{ type: "message", role: "assistant", content: [{ type: "output_text", text: "ok" }] }],
+          })
+        if (url.pathname.endsWith("/messages"))
+          return Response.json({ type: "message", role: "assistant", content: [{ type: "text", text: "ok" }] })
+        return Response.json({ candidates: [{ content: { role: "model", parts: [{ text: "ok" }] } }] })
+      },
+    })
+    yield* Effect.addFinalizer(() => Effect.sync(() => remote.stop(true)))
+    const server = yield* serveRoutes({
+      database: { path: ":memory:" },
+      config: { directory: tmp.path },
+      fs: { filewatcher: false },
+      models: { fetch: false },
+    })
+    for (const protocol of ["openai", "openai-responses", "anthropic", "google"] as const) {
+      const response = yield* Effect.promise(() =>
+        server.fetch(
+          new URL(
+            `/api/experimental/model/verify?location%5Bdirectory%5D=${encodeURIComponent(tmp.path)}`,
+            "http://opencode.local",
+          ),
+          {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              providerID: "custom",
+              id: "local-model",
+              protocol,
+              baseURL: `http://127.0.0.1:${remote.port}/v1`,
+              apiKey: "form-secret",
+            }),
+          },
+        ),
+      )
+      expect(response.status).toBe(200)
+      expect((yield* Effect.promise(() => response.json())).data).toEqual({ status: "ok" })
+    }
+    expect(requests).toHaveLength(4)
+    expect(requests[0]?.path).toBe("/v1/chat/completions")
+    expect(requests[1]?.path).toBe("/v1/responses")
+    expect(requests[2]?.path).toBe("/v1/messages")
+    expect(requests[3]?.path).toContain("local-model")
+    expect(requests[0]?.headers.get("authorization")).toBe("Bearer form-secret")
+    expect(requests[2]?.headers.get("x-api-key")).toBe("form-secret")
+    expect(requests[3]?.headers.get("x-goog-api-key")).toBe("form-secret")
+    for (const request of requests) {
+      if (!isRecord(request.body)) throw new Error("Expected a JSON request body")
+      expect(JSON.stringify(request.body).length).toBeLessThan(2048)
+    }
+    for (const request of requests.slice(0, 3)) {
+      if (!isRecord(request.body)) throw new Error("Expected a JSON request body")
+      expect(request.body["model"]).toBe("local-model")
+      const limit = request.body["max_tokens"] ?? request.body["max_output_tokens"]
+      expect(typeof limit === "number" && limit > 0 && limit <= 32).toBeTrue()
+    }
+    const google = requests[3]?.body
+    if (!isRecord(google) || !isRecord(google["generationConfig"])) throw new Error("Expected Google generation config")
+    expect(google["generationConfig"]["maxOutputTokens"]).toBeGreaterThan(0)
+    expect(google["generationConfig"]["maxOutputTokens"]).toBeLessThanOrEqual(32)
+  }),
+)
+
+it.live("classifies verification failures without exposing provider responses or following redirects", () =>
+  Effect.gen(function* () {
+    const tmp = yield* Effect.acquireDisposable(Effect.promise(() => tmpdir("model-verify-failures-")))
+    const paths: string[] = []
+    const remote = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      fetch(request) {
+        const url = new URL(request.url)
+        paths.push(url.pathname)
+        const scenario = url.pathname.split("/")[1]
+        if (scenario === "redirect") return Response.redirect(`${url.origin}/target/chat/completions`)
+        if (scenario === "empty") return new Response(null, { status: 200 })
+        if (scenario === "error") return Response.json({ error: { message: "form-secret private-provider-detail" } })
+        if (scenario === "quota")
+          return Response.json({ error: { code: "insufficient_quota", message: "form-secret" } }, { status: 429 })
+        if (scenario === "quota200") return Response.json({ error: { code: "insufficient_quota" } })
+        if (scenario === "auth200") return Response.json({ error: { type: "authentication_error" } })
+        if (scenario === "permission200") return Response.json({ error: { status: "PERMISSION_DENIED" } })
+        if (scenario === "missing200") return Response.json({ error: { type: "not_found_error" } })
+        if (scenario === "rate200") return Response.json({ error: { type: "rate_limit_error" } })
+        const code = Number(scenario)
+        return Response.json({ error: { message: "form-secret private-provider-detail" } }, { status: code })
+      },
+    })
+    yield* Effect.addFinalizer(() => Effect.sync(() => remote.stop(true)))
+    const server = yield* serveRoutes({
+      database: { path: ":memory:" },
+      config: { directory: tmp.path },
+      fs: { filewatcher: false },
+      models: { fetch: false },
+    })
+    for (const [scenario, status] of [
+      ["401", "authentication"],
+      ["402", "quota"],
+      ["403", "permission"],
+      ["404", "not_found"],
+      ["429", "rate_limit"],
+      ["quota", "quota"],
+      ["quota200", "quota"],
+      ["auth200", "authentication"],
+      ["permission200", "permission"],
+      ["missing200", "not_found"],
+      ["rate200", "rate_limit"],
+      ["500", "failed"],
+      ["empty", "failed"],
+      ["error", "failed"],
+      ["redirect", "failed"],
+    ]) {
+      const response = yield* Effect.promise(() =>
+        server.fetch(
+          new URL(
+            `/api/experimental/model/verify?location%5Bdirectory%5D=${encodeURIComponent(tmp.path)}`,
+            "http://opencode.local",
+          ),
+          {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              providerID: "custom",
+              id: "local-model",
+              protocol: "openai",
+              baseURL: `http://127.0.0.1:${remote.port}/${scenario}`,
+              apiKey: "form-secret",
+            }),
+          },
+        ),
+      )
+      expect(response.status).toBe(200)
+      const text = yield* Effect.promise(() => response.text())
+      expect(JSON.parse(text).data).toEqual({ status })
+      expect(text).not.toContain("form-secret")
+      expect(text).not.toContain("private-provider-detail")
+    }
+    expect(paths).not.toContain("/target/chat/completions")
+  }),
+)
+
+it.live("classifies discovery failures without exposing provider details", () =>
+  Effect.gen(function* () {
+    const tmp = yield* Effect.acquireDisposable(Effect.promise(() => tmpdir("model-discovery-errors-")))
+    const remote = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      fetch(request) {
+        const scenario = new URL(request.url).pathname.split("/")[1]
+        if (scenario === "quota200")
+          return Response.json({ error: { code: "insufficient_quota", message: "private-secret" } })
+        if (scenario === "empty") return Response.json({ data: [] })
+        return Response.json({ error: { message: "private-secret" } }, { status: Number(scenario) })
+      },
+    })
+    yield* Effect.addFinalizer(() => Effect.sync(() => remote.stop(true)))
+    const server = yield* serveRoutes({
+      database: { path: ":memory:" },
+      config: { directory: tmp.path },
+      fs: { filewatcher: false },
+      models: { fetch: false },
+    })
+    for (const [scenario, reason] of [
+      ["401", "authentication"],
+      ["402", "quota"],
+      ["403", "permission"],
+      ["404", "not_found"],
+      ["429", "rate_limit"],
+      ["500", "failed"],
+      ["quota200", "quota"],
+    ] as const) {
+      const response = yield* Effect.promise(() =>
+        server.fetch(
+          new URL(
+            `/api/experimental/model/discover?location%5Bdirectory%5D=${encodeURIComponent(tmp.path)}`,
+            "http://opencode.local",
+          ),
+          {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              providerID: "custom",
+              protocol: "openai",
+              baseURL: `http://127.0.0.1:${remote.port}/${scenario}`,
+              apiKey: "private-secret",
+            }),
+          },
+        ),
+      )
+      expect(response.status).toBe(400)
+      const text = yield* Effect.promise(() => response.text())
+      expect(JSON.parse(text)).toMatchObject({ kind: "model_discovery", field: reason })
+      expect(text).not.toContain("private-secret")
+    }
+    const empty = yield* Effect.promise(() =>
+      server.fetch(
+        new URL(
+          `/api/experimental/model/discover?location%5Bdirectory%5D=${encodeURIComponent(tmp.path)}`,
+          "http://opencode.local",
+        ),
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            providerID: "custom",
+            protocol: "openai",
+            baseURL: `http://127.0.0.1:${remote.port}/empty`,
+          }),
+        },
+      ),
+    )
+    expect((yield* Effect.promise(() => empty.json())).data).toEqual([])
+  }),
+)
+
+it.live("reports connection failures and unsupported providers without exposing secrets", () =>
+  Effect.gen(function* () {
+    const tmp = yield* Effect.acquireDisposable(Effect.promise(() => tmpdir("model-verify-connection-")))
+    const remote = net.createServer((socket) => socket.once("data", () => socket.destroy()))
+    yield* Effect.promise(() => new Promise<void>((resolve) => remote.listen(0, "127.0.0.1", resolve)))
+    yield* Effect.addFinalizer(() => Effect.sync(() => remote.close()))
+    const address = remote.address()
+    if (!address || typeof address === "string") throw new Error("Expected a TCP address")
+    const server = yield* serveRoutes({
+      database: { path: ":memory:" },
+      config: { directory: tmp.path },
+      fs: { filewatcher: false },
+      models: { fetch: false },
+    })
+    const verify = (payload: object) =>
+      server.fetch(
+        new URL(
+          `/api/experimental/model/verify?location%5Bdirectory%5D=${encodeURIComponent(tmp.path)}`,
+          "http://opencode.local",
+        ),
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(payload),
+        },
+      )
+    for (const [payload, status] of [
+      [
+        {
+          providerID: "custom",
+          id: "model",
+          protocol: "openai",
+          baseURL: `http://127.0.0.1:${address.port}/v1`,
+          apiKey: "form-secret",
+        },
+        "connection",
+      ],
+      [{ providerID: "unknown-custom-provider", id: "model", apiKey: "form-secret" }, "unsupported"],
+    ] as const) {
+      const response = yield* Effect.promise(() => verify(payload))
+      expect(response.status).toBe(200)
+      const text = yield* Effect.promise(() => response.text())
+      expect(JSON.parse(text).data).toEqual({ status })
+      expect(text).not.toContain("form-secret")
+    }
+    const discovery = yield* Effect.promise(() =>
+      server.fetch(
+        new URL(
+          `/api/experimental/model/discover?location%5Bdirectory%5D=${encodeURIComponent(tmp.path)}`,
+          "http://opencode.local",
+        ),
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            providerID: "custom",
+            protocol: "openai",
+            baseURL: `http://127.0.0.1:${address.port}/v1`,
+            apiKey: "form-secret",
+          }),
+        },
+      ),
+    )
+    expect(discovery.status).toBe(400)
+    const text = yield* Effect.promise(() => discovery.text())
+    expect(JSON.parse(text)).toMatchObject({ kind: "model_discovery", field: "connection" })
+    expect(text).not.toContain("form-secret")
   }),
 )
 
@@ -112,6 +428,8 @@ it.live("uses only the saved custom provider's key at its globally saved address
       port: 0,
       fetch(request) {
         seen.push(request.headers.get("authorization"))
+        if (new URL(request.url).pathname.endsWith("/chat/completions"))
+          return Response.json({ choices: [{ message: { role: "assistant", content: "ok" }, finish_reason: "stop" }] })
         return Response.json({
           data: [
             {
@@ -158,6 +476,15 @@ it.live("uses only the saved custom provider's key at its globally saved address
       )
     const connect = yield* Effect.promise(() => post("/api/integration/custom/connect/key", { key: "saved-secret" }))
     expect(connect.status).toBe(204)
+    const second = yield* Effect.promise(() =>
+      post("/api/credential", {
+        id: "cred_second",
+        integrationID: "custom",
+        value: { type: "key", key: "second-secret" },
+        activate: false,
+      }),
+    )
+    expect(second.status).toBe(200)
     const response = yield* Effect.promise(() =>
       post("/api/experimental/model/discover", { providerID: "custom", baseURL: address }),
     )
@@ -177,6 +504,31 @@ it.live("uses only the saved custom provider's key at its globally saved address
       post("/api/experimental/model/discover", { providerID: "custom", baseURL: `${address}/evil` }),
     )
     expect(seen).toEqual(["Bearer saved-secret", "Bearer saved-secret", null])
+    const verify = (payload: object) =>
+      post("/api/experimental/model/verify", { providerID: "custom", id: "model", protocol: "openai", ...payload })
+    for (const payload of [
+      { baseURL: address },
+      {},
+      { baseURL: `${address}/evil` },
+      { baseURL: address, apiKey: "new-secret" },
+      { baseURL: address, credentialID: "cred_second" },
+    ]) {
+      const verified = yield* Effect.promise(() => verify(payload))
+      expect(verified.status).toBe(200)
+      expect((yield* Effect.promise(() => verified.json())).data).toEqual({ status: "ok" })
+    }
+    expect(seen.slice(3)).toEqual([
+      "Bearer saved-secret",
+      "Bearer saved-secret",
+      null,
+      "Bearer new-secret",
+      "Bearer second-secret",
+    ])
+    const count = seen.length
+    const invalid = yield* Effect.promise(() => verify({ baseURL: address, credentialID: "cred_nonexistent" }))
+    expect(invalid.status).toBe(200)
+    expect((yield* Effect.promise(() => invalid.json())).data).toEqual({ status: "authentication" })
+    expect(seen).toHaveLength(count)
   }),
 )
 

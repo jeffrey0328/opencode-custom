@@ -123,6 +123,8 @@ import type {
   ModelDefaultOutput,
   ExperimentalModelDiscoverInput,
   ExperimentalModelDiscoverOutput,
+  ExperimentalModelVerifyInput,
+  ExperimentalModelVerifyOutput,
   ExperimentalModelSuggestInput,
   ExperimentalModelSuggestOutput,
   ExperimentalGenerateTextInput,
@@ -1025,6 +1027,22 @@ const EndpointExperimentalModelDiscover = (raw: RawClient["server.model"]) => (i
         providerID: input["providerID"],
         baseURL: input["baseURL"],
         apiKey: input["apiKey"],
+        credentialID: input["credentialID"],
+        protocol: input["protocol"],
+      },
+    }).pipe(Effect.mapError(mapClientError)),
+  )
+
+const EndpointExperimentalModelVerify = (raw: RawClient["server.model"]) => (input: ExperimentalModelVerifyInput) =>
+  preserveEffect<ExperimentalModelVerifyOutput>()(
+    raw["experimental.model.verify"]({
+      query: { location: input["location"] },
+      payload: {
+        providerID: input["providerID"],
+        id: input["id"],
+        baseURL: input["baseURL"],
+        apiKey: input["apiKey"],
+        credentialID: input["credentialID"],
         protocol: input["protocol"],
       },
     }).pipe(Effect.mapError(mapClientError)),
@@ -1040,6 +1058,7 @@ const EndpointExperimentalModelSuggest = (raw: RawClient["server.model"]) => (in
 
 const adaptGroupExperimentalModel = (raw: RawClient["server.model"]) => ({
   discover: EndpointExperimentalModelDiscover(raw),
+  verify: EndpointExperimentalModelVerify(raw),
   suggest: EndpointExperimentalModelSuggest(raw),
 })
 

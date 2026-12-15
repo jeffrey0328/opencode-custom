@@ -4361,12 +4361,40 @@ export type ExperimentalModelDiscoverInput = {
   readonly providerID: string
   readonly baseURL?: string | undefined
   readonly apiKey?: string | undefined
+  readonly credentialID?: string | undefined
   readonly protocol?: "openai" | "openai-responses" | "anthropic" | "google" | undefined
 }
 
 export type ExperimentalModelDiscoverOutput = {
   location: LocationPublicRef
   data: Array<ConfigProviderModelSuggestion>
+}
+
+export type ExperimentalModelVerifyInput = {
+  readonly location?: { readonly directory?: string | undefined } | undefined
+  readonly providerID: string
+  readonly id: string
+  readonly baseURL?: string | undefined
+  readonly apiKey?: string | undefined
+  readonly credentialID?: string | undefined
+  readonly protocol?: "openai" | "openai-responses" | "anthropic" | "google" | undefined
+}
+
+export type ExperimentalModelVerifyOutput = {
+  location: LocationPublicRef
+  data: {
+    status:
+      | "ok"
+      | "authentication"
+      | "permission"
+      | "not_found"
+      | "quota"
+      | "rate_limit"
+      | "timeout"
+      | "connection"
+      | "unsupported"
+      | "failed"
+  }
 }
 
 export type ExperimentalModelSuggestInput = {
