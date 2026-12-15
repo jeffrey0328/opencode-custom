@@ -2742,6 +2742,51 @@ test("opening a completed conversation leaves it where it was in the conversatio
   await expect(rows).toHaveText([/Running conversation/, /Newer conversation/, /Older conversation/])
 })
 
+test("a conversation's and a project's context menu rows each carry their icon", async ({ page }) => {
+  const alpha = project({ id: "proj_menu_icons_a", name: "Icons Alpha", directory: "C:/OpenCode/IconsAlpha" })
+  const beta = project({ id: "proj_menu_icons_b", name: "Icons Beta", directory: "C:/OpenCode/IconsBeta" })
+
+  await mockWorkspace(page, {
+    name: "MenuIcons",
+    project: alpha,
+    projects: () => [alpha, beta],
+    sessions: [
+      { id: "ses_menu_icons_a", title: "Icon conversation", time: { created: T0, updated: T0 } },
+      {
+        id: "ses_menu_icons_b",
+        title: "Other conversation",
+        projectID: beta.id,
+        directory: beta.worktree,
+        time: { created: T0, updated: T0 + 1 },
+      },
+    ],
+    seed: {
+      usedProjects: { local: [alpha.id, beta.id] },
+      tabs: [],
+      settings: { appearance: { conversationSidebar: true, sidebarOpen: true } },
+    },
+  })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+
+  const sidebar = page.locator("#vertical-tabs-sidebar")
+
+  await sidebar.locator(".conversation-row").first().click({ button: "right" })
+  const rowMenu = page.getByRole("menu")
+  await expect(rowMenu.getByRole("menuitem")).toHaveText([
+    "Pin conversation",
+    "Archive conversation",
+    "Delete conversation",
+  ])
+  await expect(rowMenu.getByRole("menuitem").locator('[data-slot="icon-svg"]')).toHaveCount(3)
+  await page.keyboard.press("Escape")
+  await expect(rowMenu).toBeHidden()
+
+  await sidebar.getByRole("button", { name: "Icons Alpha", exact: true }).click({ button: "right" })
+  const projectMenu = page.getByRole("menu")
+  await expect(projectMenu.getByRole("menuitem")).toHaveText(["Pin project", "Close project"])
+  await expect(projectMenu.getByRole("menuitem").locator('[data-slot="icon-svg"]')).toHaveCount(2)
+})
+
 test("the conversation sidebar bell gives each notification room for its two lines", async ({ page }) => {
   await mockWorkspace(page, {
     name: "NotificationRoom",

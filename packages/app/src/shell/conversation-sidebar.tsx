@@ -418,15 +418,18 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
     return (
       <>
         <Menu.Item onSelect={() => togglePin(list, key)}>
+          <Icon name="pin" />
           {language.t(index() < 0 ? `${label}.pin` : `${label}.unpin`)}
         </Menu.Item>
         <Show when={index() > 0}>
           <Menu.Item onSelect={() => movePin(list, keys(), key, visible()[index() - 1], false)}>
+            <Icon name="arrow-up" />
             {language.t("sidebar.recent.moveUp")}
           </Menu.Item>
         </Show>
         <Show when={index() >= 0 && index() < visible().length - 1}>
           <Menu.Item onSelect={() => movePin(list, keys(), key, visible()[index() + 1], true)}>
+            <Icon name="chevron-down" />
             {language.t("sidebar.recent.moveDown")}
           </Menu.Item>
         </Show>
@@ -488,6 +491,7 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
         <Menu.Item
           onSelect={() => void (inboxArchived(entry()) ? inbox.unarchive(entry()) : inbox.archive(entry()))}
         >
+          <Icon name="archive" />
           {language.t(
             inboxArchived(entry())
               ? "sidebar.conversations.session.unarchive"
@@ -502,6 +506,7 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
             ))
           }}
         >
+          <Icon name="close" />
           {language.t("sidebar.conversations.session.delete")}
         </Menu.Item>
       </>
@@ -556,12 +561,12 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
               aria-label={language.t("common.moreOptions")}
             />
             <Menu.Portal>
-              <Menu.Content>{menuItems()}</Menu.Content>
+              <Menu.Content class="bean-flyout">{menuItems()}</Menu.Content>
             </Menu.Portal>
           </Menu>
         </Menu.Context.Trigger>
         <Menu.Context.Portal>
-          <Menu.Context.Content>{menuItems()}</Menu.Context.Content>
+          <Menu.Context.Content class="bean-flyout">{menuItems()}</Menu.Context.Content>
         </Menu.Context.Portal>
       </Menu.Context>
     )
@@ -574,7 +579,7 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
             <Icon name="outline-dots" />{language.t("desktop.more")}
           </Menu.Trigger>
           <Menu.Portal>
-            <Menu.Content class="bean-more-menu !min-w-[218px] text-[13px] [&_[role=menuitem]]:!min-h-11">
+            <Menu.Content class="bean-flyout bean-more-menu !min-w-[218px] text-[13px] [&_[role=menuitem]]:!min-h-11">
               <Menu.Item onSelect={() => command.trigger("automations.open")}>
                 <Icon name="clock" />{language.t("automations.title")}
               </Menu.Item>
@@ -614,7 +619,7 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
             title={language.t("settings.tab.notifications")}
           />
           <Menu.Portal>
-            <Menu.Content class="w-64">
+            <Menu.Content class="bean-flyout w-64">
               <MenuScroll>
                 <Show
                   when={notifications().length}
@@ -730,7 +735,7 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
                   title={language.t("sidebar.conversations.projects.manage")}
                 />
                 <Menu.Portal>
-                  <Menu.Content>
+                  <Menu.Content class="bean-flyout">
                     <Menu.Item
                       disabled={!projectKeys().length}
                       onSelect={() => setState({ selectedProjects: [], selectionAnchor: undefined })}
@@ -754,7 +759,7 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
                   }
                 />
                 <Menu.Portal>
-                  <Menu.Content>
+                  <Menu.Content class="bean-flyout">
                     <Menu.RadioGroup
                       value={prefs.order}
                       onChange={(value) => {
@@ -834,7 +839,7 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
                               setPrefs("collapsed", key(), !closed())
                             }}
                           >
-                            <Icon name={closed() ? "chevron-right" : "phone-folder"} class="shrink-0" />
+                            <Icon name={closed() ? "phone-folder" : "phone-folder-open"} class="shrink-0" />
                             <bdi class="truncate" title={group().name}>
                               {group().name}
                             </bdi>
@@ -843,10 +848,11 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
                             </Show>
                           </Menu.Context.Trigger>
                           <Menu.Context.Portal>
-                            <Menu.Context.Content>
+                            <Menu.Context.Content class="bean-flyout">
                               {pinMenu("pinnedProjects", groupKey, projectKeys)}
                               <Menu.Separator />
                               <Menu.Item onSelect={() => closeProjects([groupKey])}>
+                                <Icon name="close" />
                                 {language.t("sidebar.conversations.projects.close")}
                               </Menu.Item>
                             </Menu.Context.Content>

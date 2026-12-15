@@ -1,4 +1,5 @@
 import { createMemo, createSignal, For, onCleanup, Show, untrack } from "solid-js"
+import { Button } from "@opencode/ui/button"
 import { createKeyed, usePlugin, type IpcClient } from "@opencode/plugin/gui"
 import type { Pairing } from "./contract"
 import type definition from "./index"
@@ -68,20 +69,20 @@ export function Visitors(props: {
   onCleanup(() => dispatch({ type: "disposed" }))
 
   return (
-    <section class="flex flex-col gap-3 pb-4" data-focus-scope>
+    <section class="settings-section" data-focus-scope>
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <h3 class="text-12-regular text-text-weak">{ctx.t("visitors.title")}</h3>
+        <h3 class="settings-section-title">{ctx.t("visitors.title")}</h3>
         <div class="flex gap-2">
-          <ui.Button
-            variant="ghost"
+          <Button
+            variant="ghost-muted"
             disabled={view().disabled || view().busy}
             onClick={() => dispatch({ type: "refresh" })}
           >
             {ctx.t("visitors.refresh")}
-          </ui.Button>
-          <ui.Button disabled={props.inviteDisabled} onClick={() => props.invite()}>
+          </Button>
+          <Button variant="outline" disabled={props.inviteDisabled} onClick={() => props.invite()}>
             {ctx.t("visitors.invite")}
-          </ui.Button>
+          </Button>
         </div>
       </div>
       <Show when={view().disabled}>
@@ -95,9 +96,9 @@ export function Visitors(props: {
           <p class="text-text-danger-base" role="alert">
             {ctx.t(view().error === "load" ? "visitors.loadError" : "visitors.revokeError")}
           </p>
-          <ui.Button variant="ghost" onClick={() => dispatch({ type: view().error === "load" ? "refresh" : "revoke" })}>
+          <Button variant="ghost" onClick={() => dispatch({ type: view().error === "load" ? "refresh" : "revoke" })}>
             {ctx.t("retry")}
-          </ui.Button>
+          </Button>
         </div>
       </Show>
       <Show when={!view().disabled && !view().busy && !view().error && view().visitors.length === 0}>
@@ -105,28 +106,35 @@ export function Visitors(props: {
       </Show>
       <For each={view().visitors}>
         {(visitor) => (
-          <div class="flex min-h-12 flex-wrap items-center gap-2 border-b border-border-weak-base">
-            <span class="min-w-0 flex-1">{visitor.name || visitor.id.slice(0, 8)}</span>
-            <Show
-              when={view().confirming === visitor.id}
-              fallback={
-                <ui.Button
-                  variant="ghost"
-                  disabled={view().busy || view().confirming !== undefined}
-                  onClick={() => dispatch({ type: "confirm", id: visitor.id })}
-                >
+          <div data-component="settings-row">
+            <ui.Icon name="phone-laptop" size="large" class="shrink-0 text-v2-icon-icon-muted" />
+            <div data-slot="settings-row-copy">
+              <span data-slot="settings-row-title" class="truncate">
+                {visitor.name || visitor.id.slice(0, 8)}
+              </span>
+            </div>
+            <div data-slot="settings-row-control">
+              <Show
+                when={view().confirming === visitor.id}
+                fallback={
+                  <Button
+                    variant="ghost-danger"
+                    disabled={view().busy || view().confirming !== undefined}
+                    onClick={() => dispatch({ type: "confirm", id: visitor.id })}
+                  >
+                    {ctx.t("visitors.revoke")}
+                  </Button>
+                }
+              >
+                <span>{ctx.t("visitors.confirm")}</span>
+                <Button variant="ghost" onClick={() => dispatch({ type: "cancel" })}>
+                  {ctx.t("visitors.cancel")}
+                </Button>
+                <Button variant="ghost" onClick={() => dispatch({ type: "revoke" })}>
                   {ctx.t("visitors.revoke")}
-                </ui.Button>
-              }
-            >
-              <span>{ctx.t("visitors.confirm")}</span>
-              <ui.Button variant="ghost" onClick={() => dispatch({ type: "cancel" })}>
-                {ctx.t("visitors.cancel")}
-              </ui.Button>
-              <ui.Button variant="ghost" onClick={() => dispatch({ type: "revoke" })}>
-                {ctx.t("visitors.revoke")}
-              </ui.Button>
-            </Show>
+                </Button>
+              </Show>
+            </div>
           </div>
         )}
       </For>

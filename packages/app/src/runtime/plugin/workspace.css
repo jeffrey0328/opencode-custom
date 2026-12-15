@@ -149,6 +149,40 @@
     font-weight: 400;
   }
 
+  /* The prototype's side strip: a 36px tab list with 6px gaps, flush to the bar's own 12px inset. */
+  #review-panel .session-review-v2-tabs-bar [data-slot="tabs-list"] {
+    height: 36px;
+    gap: 6px;
+    padding-inline-start: 0;
+  }
+
+  /* The close pill sits against the label: 24px, a 7px radius, its 5px outset pulled back over the tab's 8px inset. */
+  #review-panel [data-slot="tabs-trigger-close-button"] {
+    margin-inline: -5px 5px;
+  }
+
+  #review-panel [data-slot="tabs-trigger-close-button"] [data-component="icon-button-v2"],
+  #review-panel [data-slot="tabs-trigger-close-button"] [data-slot="tabs-close-button"] {
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
+    color: light-dark(#63656a, var(--bean-muted));
+  }
+
+  /* The strip's add and close controls are 36px pills, one size up from the icon button's large. */
+  #review-panel [data-slot="tabs-list"] .sticky [data-component="icon-button-v2"],
+  #review-panel [data-slot="session-side-panel-toggle"] [data-component="icon-button-v2"] {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    color: light-dark(#63656a, var(--bean-muted));
+  }
+
+  #review-panel [data-slot="session-side-panel-toggle"] {
+    width: 36px;
+    height: 36px;
+  }
+
   [data-slot="session-review-content"],
   [data-slot="session-review-content"] > div,
   [data-slot="session-side-pane"] {

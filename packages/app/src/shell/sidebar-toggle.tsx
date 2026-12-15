@@ -44,8 +44,8 @@ export function macVerticalTrafficLights(zoom: number) {
 
 const macTrafficLightsGap = 10
 
-// The toggle's 28px plus a 4px gap before the header contents.
-const slotWidth = 32
+// The toggle's 36px plus a 4px gap before the header contents.
+const slotWidth = 40
 
 // The shell's 8px inline inset plus the session header's 10px start padding.
 const contentStart = 18
@@ -109,6 +109,7 @@ export function SidebarToggle(props: { handoff?: "out" | "in" }) {
       <IconButton
         ref={ref}
         type="button"
+        data-slot="sidebar-toggle"
         variant="ghost-muted"
         size="large"
         class="shrink-0 focus-visible:-outline-offset-2"

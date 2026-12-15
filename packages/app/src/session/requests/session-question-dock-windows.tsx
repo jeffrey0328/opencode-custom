@@ -138,6 +138,7 @@ export function SessionQuestionDockWindows(props: {
                 aria-label={language.t(minimized() ? "session.question.restore" : "session.question.minimize")}
                 onClick={(event) => {
                   event.stopPropagation()
+
                   if (!active()) return activate()
                   setStore("minimized", (value) => !value)
                 }}
@@ -269,6 +270,7 @@ export function SessionQuestionDockWindows(props: {
             <Show when={question()?.custom}>
               <div
                 data-slot="windows-question-custom-row"
+                data-chosen={form.draft(form.tab()).customSelected || undefined}
                 data-unchosen={
                   (!form.draft(form.tab()).customSelected && !!form.draft(form.tab()).customText.trim()) || undefined
                 }
@@ -289,7 +291,7 @@ export function SessionQuestionDockWindows(props: {
                       form.selectCustom()
                     }}
                   >
-                    <span data-slot="windows-question-mark" data-multiple={question()?.multiple} />
+                    <Icon name="edit" size="normal" />
                   </button>
                 </Show>
                 <textarea

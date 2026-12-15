@@ -15,6 +15,9 @@ const Entry = Persistence.struct({
 
 const Workspaces = Persistence.struct({ entries: Persistence.record(Entry) })
 
+// The layout bounds the panel by the room the chat panel needs; this ceiling only keeps a stored width finite.
+const RIGHT_MAX = 4096
+
 export function createConversationWorkspace(
   key: Accessor<string | undefined>,
   defaultLeftOpen: Accessor<boolean>,
@@ -49,7 +52,7 @@ export function createConversationWorkspace(
     ready,
     key,
     left: () => width(entry()?.left ?? 278, 240, 388),
-    right: () => width(entry()?.right ?? 404, 304, 556),
+    right: () => width(entry()?.right ?? 404, 304, RIGHT_MAX),
     leftOpen: () => entry()?.leftOpen ?? defaultLeftOpen(),
     rightOpen: () => entry()?.rightOpen ?? defaultRightOpen(),
     tool: () => entry()?.tool,
@@ -58,7 +61,7 @@ export function createConversationWorkspace(
       if (Number.isFinite(value)) update({ left: width(value, 240, 388) })
     },
     setRight: (value: number) => {
-      if (Number.isFinite(value)) update({ right: width(value, 304, 556) })
+      if (Number.isFinite(value)) update({ right: width(value, 304, RIGHT_MAX) })
     },
     setLeftOpen: (value: boolean) => update({ leftOpen: value }),
     setRightOpen: (value: boolean) => update({ rightOpen: value }),

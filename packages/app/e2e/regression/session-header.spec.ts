@@ -189,6 +189,31 @@ test("the desktop titlebar toggles the workspace and carries no review toggle", 
   await expect(page.locator("[data-session-title]")).toBeVisible()
 })
 
+test("the desktop titlebar keeps only the current conversation's header after switching conversations", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1286, height: 852 })
+  await mockStressTimeline(page)
+  await seed(page, { usedProjects: { local: [fixture.project.id] } })
+  await page.goto(`/e2e/utils/windows-menu.html?server=${encodeURIComponent(fixture.serverKey)}`)
+
+  const rows = page.locator(".conversation-row")
+  const headers = page.locator('[data-slot="session-titlebar"] .session-titlebar-content .session-header-layout')
+  await expect(rows.nth(0)).toBeVisible()
+
+  await rows.nth(0).click()
+  await expect(headers).toHaveCount(1)
+  await expect(headers).toContainText(fixture.expected.targetTitle)
+
+  await rows.nth(1).click()
+  await expect(headers).toHaveCount(1)
+  await expect(headers).toContainText(fixture.expected.sourceTitle)
+
+  await rows.nth(0).click()
+  await expect(headers).toHaveCount(1)
+  await expect(headers).toContainText(fixture.expected.targetTitle)
+})
+
 
 for (const direction of ["ltr", "rtl"] as const) {
   test(`the desktop session header drags the window from the gap after the title in ${direction}`, async ({ page }) => {

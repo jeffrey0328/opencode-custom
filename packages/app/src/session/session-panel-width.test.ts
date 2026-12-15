@@ -25,11 +25,12 @@ test.each([
 })
 
 test.each([
-  ["keeps the prototype cap at its reference window", 1286, 980, 556],
-  ["grows the cap with a wider window", 2572, 1966, 1112],
-  ["leaves the chat its minimum before the cap applies", 1286, 700, 304],
-  ["scales down on a narrower window and keeps the floor", 1000, 700, 304],
-  ["returns the scaled cap before the row is measured", 1286, undefined, 556],
+  ["leaves the chat its 420px minimum at the reference window", 1286, 980, 560],
+  ["lets a 1920px window take 1194px", 1920, 1614, 1194],
+  ["keeps the floor when the row cannot hold both panels", 1286, 700, 304],
+  ["keeps the floor on a narrower window", 1000, 700, 304],
+  ["estimates from the window before the row is measured", 1286, undefined, 574],
+  ["reserves the sidebar, the gap and the chat minimum in that estimate", 1920, undefined, 1208],
 ])("%s", (_name, viewport, available, expected) => {
   expect(workspacePanelWidthMax({ viewport, available })).toBe(expected)
 })

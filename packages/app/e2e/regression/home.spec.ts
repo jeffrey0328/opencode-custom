@@ -72,7 +72,7 @@ test("desktop Home does not open a draft while the project list is still loading
   expect(failures).toEqual([])
 })
 
-test("the home brand glyph paints across its 82px frame in light and dark", async ({ page }) => {
+test("the home brand glyph keeps its natural proportions inside its 82px frame in light and dark", async ({ page }) => {
   await page.setViewportSize({ width: 1286, height: 852 })
   await mockStressTimeline(page)
   await seed(page, { usedProjects: { local: [fixture.project.id] }, tabs: [] })
@@ -134,7 +134,7 @@ test("the home brand glyph paints across its 82px frame in light and dark", asyn
     const { filter, ...geometry } = result
     expect(geometry).toEqual({
       frame: [82, 82],
-      paint: [82, 82],
+      paint: [52, 63],
       wordmark: ["31px", "650"],
       subtitle: ["15px", "500", "0.525px"],
     })

@@ -456,7 +456,7 @@ function RootSettings(props: { project?: LocalProject }) {
           </SettingsServerDataScope>
         )}
       </Show>
-      <SettingsPanel value="servers">
+      <SettingsPanel value="servers" class="settings-devices">
         <Show
           when={multiple() || surface.desktop() ? undefined : inventory()[0]}
           fallback={

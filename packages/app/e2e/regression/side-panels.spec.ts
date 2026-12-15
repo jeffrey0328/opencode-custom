@@ -43,7 +43,7 @@ test("review content stays aligned with the side region in both directions", asy
   await expectTreeSentinel(page)
 })
 
-test("the right panel scales its cap with the window and the chooser has no title row", async ({ page }) => {
+test("the right panel takes the room the chat leaves, and the chooser has no title row", async ({ page }) => {
   await page.setViewportSize({ width: 1286, height: 900 })
   const alpha = project({ id: "proj_panel_cap", name: "Panel Cap", directory: "C:/OpenCode/PanelCap" })
   await mockWorkspace(page, {
@@ -60,17 +60,41 @@ test("the right panel scales its cap with the window and the chooser has no titl
   await toggleReview(page)
   await expectReviewOpened(page)
 
-  // 1286 is the prototype's reference window, where its right panel cap is 556px.
-  await expect.poll(async () => Number(await handle.getAttribute("aria-valuemax"))).toBe(556)
+  // The cap is the draft row less its 14px gap and the chat panel's 420px minimum, at any window.
+  const sideMax = async () => Math.round(Number(await handle.getAttribute("aria-valuemax")))
+
+  const rowCap = () =>
+    page.locator("[data-draft-row]").evaluate((row) => Math.round(row.getBoundingClientRect().width) - 14 - 420)
+
+  await expect.poll(sideMax).toBe(await rowCap())
 
   // The chooser drops the old title row: its top right holds only the full-page action, and the strip's end closes it.
   await expect(panel.getByText("Workspace", { exact: true })).toHaveCount(0)
   await expect(panel.getByRole("button", { name: "Open in independent tab", exact: true })).toBeVisible()
   await expect(panel.getByRole("button", { name: "Close workspace", exact: true })).toBeVisible()
 
-  // A wider window raises the cap in proportion: 556 * width / 1286, still leaving the chat its 420px minimum.
+  // A wider window adds its room to the cap: more than the prototype's 556px and its old 1800px-scaled 778px.
   await page.setViewportSize({ width: 1800, height: 900 })
-  await expect.poll(async () => Number(await handle.getAttribute("aria-valuemax"))).toBe(Math.round((556 * 1800) / 1286))
+  await expect.poll(sideMax).toBeGreaterThan(778)
+  await expect.poll(sideMax).toBe(await rowCap())
+
+  // The layout stops a drag only at the chat's minimum, so the panel passes the old 556px cap and stays there.
+  const presence = page.locator('[data-slot="session-side-panel-presence"]')
+  const width = (locator: Locator) => locator.evaluate((element) => Math.round(element.getBoundingClientRect().width))
+  // The opening flight moves the handle, so the drag starts once the panel has landed on its 404px default.
+  await expect.poll(() => width(presence)).toBe(404)
+  const box = (await handle.boundingBox())!
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(40, box.y + box.height / 2, { steps: 8 })
+  await page.mouse.up()
+  await expect.poll(() => width(presence)).toBeGreaterThan(556)
+  await expect.poll(() => width(presence)).toBe(await rowCap())
+  const dragged = await width(presence)
+
+  await page.reload()
+  await expect(panel).toBeVisible()
+  await expect.poll(() => width(presence)).toBe(dragged)
 })
 
 test("the draft titlebar toggles the workspace and carries no review toggle", async ({ page }) => {
@@ -103,6 +127,32 @@ test("the draft titlebar toggles the workspace and carries no review toggle", as
   await toggle.click()
   await expect(toggle).toHaveAttribute("aria-pressed", "false")
   await expect(panel).toBeHidden()
+})
+
+test("the draft's workspace strip keeps the 36px tab list, 8px tab inset and 24px close", async ({ page }) => {
+  await page.setViewportSize({ width: 1286, height: 900 })
+  const draftProject = project({ id: "proj_tab_metrics", name: "Tab Metrics", directory: "C:/OpenCode/TabMetrics" })
+  await mockWorkspace(page, {
+    name: "TabMetrics",
+    project: draftProject,
+    seed: {
+      usedProjects: { local: [draftProject.id] },
+      tabs: [],
+      settings: { appearance: { conversationSidebar: true } },
+    },
+  })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+  await expect(page.locator('[data-component="new-session"]')).toBeVisible({ timeout: APP_READY_TIMEOUT })
+  await page.getByRole("button", { name: "Toggle workspace", exact: true }).click()
+
+  const panel = page.locator("#review-panel")
+  await panel.getByRole("button", { name: "Files", exact: true }).click()
+  const tab = panel.locator('[data-slot="tabs-list"] [data-pane-tab]').first()
+
+  // The fourth draft's strip: a 36px list, and a tab that insets its own label so a text-only tab is not flush.
+  await expect(panel.locator('[data-slot="tabs-list"]').first()).toHaveCSS("height", "36px")
+  await expect(tab.locator('[data-slot="tabs-trigger"]')).toHaveCSS("padding-inline", "8px")
+  await expect(tab.locator('[data-slot="tabs-trigger-close-button"] button')).toHaveCSS("width", "24px")
 })
 
 test("the session workspace keeps the draft geometry and restores Home", async ({ page }) => {

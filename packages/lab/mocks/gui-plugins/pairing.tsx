@@ -35,6 +35,7 @@ export function pairingRemote(input: {
   screenActive?: boolean
   response?: Response
   expiresIn?: number
+  visitors?: readonly { id: string; name: string }[]
 }) {
   const state = {
     enabled: input.enabled,
@@ -71,7 +72,7 @@ export function pairingRemote(input: {
 
       return { code, expires_in: input.expiresIn ?? 120 }
     },
-    visitors: async () => [],
+    visitors: async () => [...(input.visitors ?? [])],
     revokeVisitor: async () => true,
     remote: async () => {
       fail("Remote read fails")
@@ -103,7 +104,7 @@ export function pairingRemote(input: {
  * Stands in for the HostApis the pairing page reads that plugin pages do not provide: dialogs through the app's
  * dialog stack, and a fixture clipboard.
  */
-export function PairingHost(props: { children: JSX.Element; copy?: () => Promise<void> }) {
+export function PairingHost(props: { children: JSX.Element; copy?: () => Promise<void>; desktop?: boolean }) {
   const base = usePlugin()
 
   const dialog = useDialog()
@@ -129,7 +130,11 @@ export function PairingHost(props: { children: JSX.Element; copy?: () => Promise
   })
 
   return scoped(() => (
-    <div class="settings-screen" style={{ "max-width": "820px", padding: "32px", margin: "0 auto" }}>
+    <div
+      class="settings-screen"
+      data-bean-settings={props.desktop ? "" : undefined}
+      style={{ "max-width": "820px", padding: "32px", margin: "0 auto" }}
+    >
       {props.children}
     </div>
   ))

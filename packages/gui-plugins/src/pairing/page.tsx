@@ -28,6 +28,7 @@ type Client = IpcClient<typeof Pairing.spec>
 
 /** The open pairing dialog, closed with the page. */
 type DialogMode = "invite" | "phone"
+
 type OpenedDialog = { dialog?: DialogHandle; mode: DialogMode }
 
 /** The pending clipboard timeout, or the return from "Copied" to the copy label. */
@@ -268,7 +269,7 @@ export default function PairingPage(props: {
               />
             )}
           </Show>
-          <h3 class="pt-4 text-12-regular text-text-weak">{ctx.t("phone.title")}</h3>
+          <h3 class="pt-4 settings-section-title">{ctx.t("phone.title")}</h3>
           <ui.SettingsRow title={ctx.t("pair.title")}>
             <ui.Button disabled={pageView().pairDisabled} onClick={openPhoneQr}>
               {ctx.t("pair.open")}
@@ -412,7 +413,8 @@ function DialogPairing(props: {
   // The QR code's frame, which also holds the setup progress and its failure, so the dialog keeps its size.
   // It spans the dialog's content width, inset as the header is, and shrinks only to fit a short window.
   const frame = "mx-auto w-full shrink-0 rounded-[6px]"
-  const frameShape = () =>
+
+  const frameSize = () =>
     invite() ? "min-h-32" : "aspect-square max-w-[calc(100dvh-360px)]"
 
   return (
@@ -432,7 +434,7 @@ function DialogPairing(props: {
                   when={invite()}
                   fallback={
                     <div
-                      class={`${frame} ${frameShape()} bg-v2-background-bg-base p-6 [&>svg]:size-full`}
+                      class={`${frame} ${frameSize()} bg-v2-background-bg-base p-6 [&>svg]:size-full`}
                       role="img"
                       aria-label={ctx.t("qr")}
                       innerHTML={qr()}
@@ -474,7 +476,7 @@ function DialogPairing(props: {
           <Match when={loading()}>
             {(current) => (
               <div
-                class={`${frame} ${frameShape()} flex flex-col items-center justify-center gap-2 bg-v2-background-bg-layer-01 p-6 text-center`}
+                class={`${frame} ${frameSize()} flex flex-col items-center justify-center gap-2 bg-v2-background-bg-layer-01 p-6 text-center`}
                 role="status"
               >
                 <Loader class="size-5 text-v2-icon-icon-muted" />
@@ -491,7 +493,7 @@ function DialogPairing(props: {
           </Match>
           <Match when={view().kind === "failed"}>
             <div
-              class={`${frame} ${frameShape()} flex flex-col items-center justify-center gap-3 bg-v2-background-bg-layer-01 p-6 text-center`}
+              class={`${frame} ${frameSize()} flex flex-col items-center justify-center gap-3 bg-v2-background-bg-layer-01 p-6 text-center`}
             >
               <p class="text-text-danger-base" role="alert">
                 {ctx.t("setup.error")}
@@ -512,7 +514,7 @@ function DialogPairing(props: {
           </Match>
           <Match when={view().kind === "unavailable"}>
             <div
-              class={`${frame} ${frameShape()} flex flex-col items-center justify-center gap-3 bg-v2-background-bg-layer-01 p-6 text-center`}
+              class={`${frame} ${frameSize()} flex flex-col items-center justify-center gap-3 bg-v2-background-bg-layer-01 p-6 text-center`}
             >
               <p class="text-text-danger-base" role="alert">
                 {ctx.t("pair.unavailable")}

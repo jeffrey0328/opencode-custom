@@ -8,6 +8,8 @@ type Args = {
   localServer: boolean
   remoteAccess: boolean
   keepScreenActive: boolean
+  desktop: boolean
+  visitors: boolean
   response: (typeof pairingResponses)[number]
   codeLifetimeSeconds: number
 }
@@ -19,14 +21,21 @@ function PairingLab(args: Args) {
       screenActive: args.keepScreenActive,
       response: args.response,
       expiresIn: args.codeLifetimeSeconds,
+      visitors: args.visitors
+        ? [
+            { id: "dev_phone", name: "随身手机" },
+            { id: "dev_laptop", name: "书房笔记本" },
+          ]
+        : [],
     }),
   )
 
   return (
     <Show when={fixture()} keyed>
       {(mock) => (
-        <PairingHost copy={mock.copy}>
+        <PairingHost copy={mock.copy} desktop={args.desktop}>
           <PairingPage
+            desktop={args.desktop}
             server={() => (args.localServer ? mock.server : undefined)}
             pairing={() => {
               if (args.mainProcess === "pending") return { status: "pending" }
@@ -56,6 +65,8 @@ export default {
     localServer: true,
     remoteAccess: true,
     keepScreenActive: false,
+    desktop: false,
+    visitors: false,
     response: "Normal",
     codeLifetimeSeconds: 120,
   } satisfies Args,
@@ -90,6 +101,9 @@ export const WithoutMainProcess = state({ remoteAccess: false, mainProcess: "ina
 export const ScreenSettingFails = state({ response: "Screen read fails" })
 
 export const MainStarting = state({ mainProcess: "pending" })
+
+/** The desktop settings page: the visitors list and the connect-phone switches, as Settings › Devices renders them. */
+export const Desktop = state({ desktop: true, visitors: true })
 
 export const WithoutLocalServer = state({ localServer: false })
 
