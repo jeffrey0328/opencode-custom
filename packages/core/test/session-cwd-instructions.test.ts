@@ -115,6 +115,7 @@ describe("SessionCwdInstructions", () => {
       expect(loaded.values["core/cwd-instructions"]).toBeUndefined()
       expect(loaded.text).toContain(`  Working directory: ${directory}`)
       expect(loaded.text).toContain(`  Workspace root folder: ${directory}`)
+      expect(loaded.text).toContain(`  Global config directory: ${temporary}`)
     }),
   )
 
@@ -153,6 +154,7 @@ describe("SessionCwdInstructions", () => {
         ].join("\n"),
       )
       expect(loaded.text).toContain("Instructions from: gpu:/work/app/AGENTS.md\nUse pnpm.")
+      expect(loaded.text).not.toContain(`  Global config directory: ${temporary}`)
     }),
   )
 
@@ -198,6 +200,7 @@ describe("SessionCwdInstructions", () => {
 
       expect(loaded.text).toContain("  Working directory: /elsewhere")
       expect(loaded.text).toContain(`  Platform: ${process.platform}`)
+      expect(loaded.text).toContain(`  Global config directory: ${temporary}`)
       expect(loaded.text).not.toContain("Workspace root folder")
       expect(loaded.text).toContain("Instructions from: /elsewhere/AGENTS.md\nElsewhere rules")
     }),

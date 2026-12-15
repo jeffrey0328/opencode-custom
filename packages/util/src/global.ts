@@ -84,7 +84,7 @@ async function importDir(
   const marker = path.join(service.home, ".blackbean-locks", lock + ".imported")
   if (fs.existsSync(marker)) return
   // A missing source writes nothing, so the old directory can still be imported if it appears later.
-  if (!fs.statSync(source, { throwIfNoEntry: false })?.isDirectory()) return
+  if (!fs.lstatSync(source, { throwIfNoEntry: false })?.isDirectory()) return
 
   await Flock.withLock(
     lock,
@@ -92,13 +92,14 @@ async function importDir(
       if (fs.existsSync(marker)) return
       if (await options.defer?.()) return
       const copy = (file: string) => {
-        if (path.basename(file) === ".git") return false
         if (path.dirname(file) === source && options.exclude?.includes(path.basename(file))) return false
         const stat = fs.lstatSync(file)
         return stat.isDirectory() || stat.isFile()
       }
       await fs.promises.mkdir(path.dirname(target), { recursive: true })
-      if (fs.existsSync(target)) await mergeInto(source, target, copy)
+      const existing = fs.lstatSync(target, { throwIfNoEntry: false })
+      if (existing && !existing.isDirectory()) return
+      if (existing) await mergeInto(source, target, copy)
       else await publishAll(source, target, copy)
       await fs.promises.writeFile(marker, source)
     },
@@ -121,16 +122,27 @@ async function publishAll(source: string, target: string, copy: (file: string) =
 // file, so only entries it is missing are copied and every one of them is published atomically.
 // Nothing that is already in the target is replaced.
 async function mergeInto(source: string, target: string, copy: (file: string) => boolean) {
+  // Never merge into a repository that already has its own history.
+  if (fs.lstatSync(path.join(target, ".git"), { throwIfNoEntry: false })) return
+  const database = (entry: string) => entry.match(/^(.+\.(?:db|sqlite|sqlite3))(?:-(?:wal|shm|journal))?$/i)?.[1]
+  const occupied = new Set((await fs.promises.readdir(target)).map(database).filter((name) => name !== undefined))
   const missing = (await fs.promises.readdir(source)).filter((entry) => copy(path.join(source, entry)))
   for (const entry of missing) {
     const published = path.join(target, entry)
-    if (fs.existsSync(published)) continue
+    const group = database(entry)
+    if (group && occupied.has(group)) continue
+    const existing = fs.lstatSync(published, { throwIfNoEntry: false })
+    if (existing) {
+      if (existing.isDirectory() && fs.lstatSync(path.join(source, entry)).isDirectory())
+        await mergeInto(path.join(source, entry), published, copy)
+      continue
+    }
     const stage = await fs.promises.mkdtemp(path.join(target, ".import-"))
     try {
       await fs.promises.cp(path.join(source, entry), path.join(stage, entry), { recursive: true, filter: copy })
       await fs.promises.rename(path.join(stage, entry), published).catch((err) => {
         // Another start published this entry first; its copy stays.
-        if (!fs.existsSync(published)) throw err
+        if (!fs.lstatSync(published, { throwIfNoEntry: false })) throw err
       })
     } finally {
       await fs.promises.rm(stage, { recursive: true, force: true })
