@@ -36,12 +36,15 @@ function fail(message: string) {
 }
 
 /**
- * The default registration file. An empty `XDG_STATE_HOME` means unset, matching the XDG
- * specification and `roots()` in `packages/util/src/global-roots.ts`, so the client and server
- * always resolve the same registration path.
+ * The default registration file, mirroring `roots()` in `packages/util/src/global-roots.ts` so the
+ * client and the server always resolve the same path: a non-empty `XDG_STATE_HOME` gives
+ * `<XDG_STATE_HOME>/opencode/service.json`, while an unset (or empty, which the XDG specification
+ * treats as unset) one gives `~/.blackbean/state/service.json`.
  */
 export function fallback() {
-  return join(process.env["XDG_STATE_HOME"] || join(homedir(), ".blackbean", "state"), "opencode", "service.json")
+  const env = process.env["XDG_STATE_HOME"]
+
+  return env ? join(env, "opencode", "service.json") : join(homedir(), ".blackbean", "state", "service.json")
 }
 
 /** Whether two registrations describe the same service instance. */

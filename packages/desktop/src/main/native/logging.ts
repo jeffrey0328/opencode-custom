@@ -348,9 +348,14 @@ function manifest(path: Path.Path, netLogPath: string | undefined) {
 }
 
 function serverLogRoots(path: Path.Path) {
-  const xdgData = process.env.XDG_DATA_HOME || path.join(homedir(), ".blackbean", "data")
+  // An empty XDG_DATA_HOME counts as unset, matching `roots()` in `packages/util/src/global-roots.ts`.
+  const env = process.env.XDG_DATA_HOME
 
-  return [...new Set([path.join(xdgData, "opencode", "log"), path.join(app.getPath("userData"), "opencode", "log")])]
+  const server = env
+    ? path.join(env, "opencode", "log")
+    : path.join(homedir(), ".blackbean", "data", "log")
+
+  return [...new Set([server, path.join(app.getPath("userData"), "opencode", "log")])]
 }
 
 type Entry = { name: string; path: string; offset: number } | { name: string; data: Uint8Array }
