@@ -16,6 +16,7 @@ import pkg from "../package.json"
 import { ServerConnection } from "@/runtime/server/registry"
 import { HubGate } from "@/phone-hub"
 import { phoneHub } from "@/runtime/platform/phone-hub"
+import { WebSplash, webSplashDue } from "@/runtime/platform/web-splash"
 
 const getLocale = () => {
   if (typeof navigator === "undefined") return "en" as const
@@ -101,6 +102,8 @@ if (root instanceof HTMLElement && root.dataset.opencodeMounted === undefined) {
         }
       : undefined
 
+    const splash = !phoneHub && webSplashDue(web.platform.settingsWindow ?? false)
+
     const app = (servers: ServerConnection.Http[]) => (
       <AppInterface
         canonicalLocalServer={!phoneHub && server ? ServerConnection.key(server) : undefined}
@@ -116,6 +119,7 @@ if (root instanceof HTMLElement && root.dataset.opencodeMounted === undefined) {
         <PlatformProvider value={web.platform}>
           <AppBaseProviders locale={locale}>
             {phoneHub ? <HubGate>{app}</HubGate> : app(server ? [server] : [])}
+            {splash && <WebSplash />}
           </AppBaseProviders>
         </PlatformProvider>
       ),

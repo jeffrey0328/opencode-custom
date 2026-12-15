@@ -20,6 +20,24 @@ import { APP_READY_TIMEOUT, expectAppVisible } from "../utils/waits"
 
 test.use({ serviceWorkers: "block" })
 
+test("browser startup splash plays once per tab session and never blocks input", async ({ page }) => {
+  await mockWorkspace(page, {
+    name: "WebSplash",
+    sessions: [{ id: "ses_web_splash", title: "Splash session" }],
+    seed: { tabs: [] },
+  })
+  // The real web entry (not the windows-menu harness) is what mounts the startup veil.
+  await page.goto(sessionHref("ses_web_splash"))
+  const splash = page.locator('[data-component="web-splash"]')
+  await expect(splash).toBeVisible()
+  await expect(page.getByRole("button", { name: "Home", exact: true })).toBeVisible()
+  await expect(splash).toHaveCount(0)
+  // Same tab session: a reload must not replay the veil.
+  await page.reload()
+  await expect(page.getByRole("button", { name: "Home", exact: true })).toBeVisible()
+  await expect(splash).toHaveCount(0)
+})
+
 test("desktop Home does not open a draft while the project list is still loading", async ({ page }) => {
   const alpha = project({ id: "proj_home_pending", name: "Project Pending", directory: "C:/OpenCode/ProjectPending" })
   await mockWorkspace(page, {
