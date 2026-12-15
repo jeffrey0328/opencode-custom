@@ -5,7 +5,7 @@ import { timelinePresets } from "@opencode/session-ui/timeline/detail"
 import { createMemo, onMount } from "solid-js"
 import { SessionPreview } from "@/session/lab-model"
 import type { SessionActivityItem } from "./activity-chips"
-import { sessionTodos, todoFinished, type Todo } from "./todos"
+import { sessionTodos, type Todo } from "./todos"
 
 const timelineDetail = timelinePresets[2].value
 
@@ -100,7 +100,7 @@ type PreviewArgs = { progress: number; scenario: Scenario; open: boolean; activi
 
 function Preview(props: PreviewArgs) {
   const value = createMemo(() => document(todosAt(props.progress, props.scenario)))
-  const todos = createMemo(() => sessionTodos(value().messages))
+  const todos = sessionTodos(() => value().messages)
 
   onMount(() =>
     setTimeout(() => {
@@ -116,7 +116,7 @@ function Preview(props: PreviewArgs) {
       document={value()}
       timelineDetail={timelineDetail}
       activity={props.activity ? activity : undefined}
-      todos={todos().every(todoFinished) ? undefined : { items: todos(), open: props.open }}
+      todos={{ items: todos(), open: props.open }}
     />
   )
 }

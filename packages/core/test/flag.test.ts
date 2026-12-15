@@ -30,11 +30,10 @@ const document = (experimental?: ConstructorParameters<typeof ConfigExperimental
     info: new Info(experimental === undefined ? {} : { experimental: new ConfigExperimental.Info(experimental) }),
   })
 
-// todo is opt-in only, so the build defaults and both wildcards leave it off. draft_side_region and session_watch are on
-// in every build.
+// todo, draft_side_region and session_watch default on in every build; opencode_api and google_ai_plan follow the
+// local and dev builds.
 const every = (state: Flag.State, local: Flag.State = { enabled: false, source: "default" }): Record<Flag.Key, Flag.State> => ({
   ...Record.map(ConfigFlag.registry, () => state),
-  todo: { enabled: false, source: "default" },
   opencode_api: local,
   google_ai_plan: local,
 })
@@ -48,40 +47,29 @@ describe("Flag.resolve", () => {
   ] as const)("applies %s build defaults", (channel, enabled) => {
     expect(Flag.resolve({ entries: [], channel })).toEqual({
       ...every({ enabled, source: "default" }, { enabled, source: "default" }),
+      todo: { enabled: true, source: "default" },
       draft_side_region: { enabled: true, source: "default" },
       session_watch: { enabled: true, source: "default" },
     })
   })
 
-  test("draft_side_region defaults to on in every build and still turns off by config or OPENCODE_FLAGS", () => {
-    const resolve = (channel: string, overrides?: string, experimental?: { draft_side_region?: boolean }) =>
-      Flag.resolve({ entries: experimental ? [document(experimental)] : [], channel, overrides }).draft_side_region
-    for (const channel of ["local", "dev", "latest", "beta", "unknown"])
-      expect([
-        resolve(channel),
-        resolve(channel, "-draft_side_region"),
-        resolve(channel, undefined, { draft_side_region: false }),
-      ]).toEqual([
-        { enabled: true, source: "default" },
-        { enabled: false, source: "env" },
-        { enabled: false, source: "config" },
-      ])
-  })
-
-  test.each(["todo"] as const)("%s is opt-in only: on only when named in OPENCODE_FLAGS or experimental.%s", (key) => {
-    expect(Flag.resolve({ entries: [], channel: "dev", overrides: "all" })[key]).toEqual({
-      enabled: false,
-      source: "default",
-    })
-    expect(Flag.resolve({ entries: [], channel: "latest", overrides: key })[key]).toEqual({
-      enabled: true,
-      source: "env",
-    })
-    expect(Flag.resolve({ entries: [document({ [key]: true })], channel: "latest" })[key]).toEqual({
-      enabled: true,
-      source: "config",
-    })
-  })
+  test.each(["todo", "draft_side_region"] as const)(
+    "%s defaults to on in every build and still turns off by config or OPENCODE_FLAGS",
+    (key) => {
+      const resolve = (channel: string, overrides?: string, experimental?: { draft_side_region?: boolean; todo?: boolean }) =>
+        Flag.resolve({ entries: experimental ? [document(experimental)] : [], channel, overrides })[key]
+      for (const channel of ["local", "dev", "latest", "beta", "unknown"])
+        expect([
+          resolve(channel),
+          resolve(channel, `-${key}`),
+          resolve(channel, undefined, { [key]: false }),
+        ]).toEqual([
+          { enabled: true, source: "default" },
+          { enabled: false, source: "env" },
+          { enabled: false, source: "config" },
+        ])
+    },
+  )
 
   test("opencode_api defaults to on in local and dev builds and stays unavailable in releases", () => {
     const resolve = (channel: string, overrides?: string, experimental?: { opencode_api?: boolean }) =>
@@ -203,6 +191,7 @@ describe("Flag.resolve", () => {
     ).toEqual({ ...every({ enabled: true, source: "config" }), full_codemode: { enabled: false, source: "config" } })
     expect(Flag.resolve({ entries: [global, document({ all_flags: false })], channel: "latest" })).toEqual({
       ...every({ enabled: false, source: "default" }),
+      todo: { enabled: true, source: "default" },
       draft_side_region: { enabled: true, source: "default" },
       session_watch: { enabled: true, source: "default" },
     })

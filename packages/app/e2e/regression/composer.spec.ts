@@ -1,8 +1,10 @@
 import { expect, test, type Locator, type Page } from "@playwright/test"
+import type { SessionMessageInfo } from "@opencode/client/promise"
 import { NO_PROVIDER, SERVER, T0, expectPath, holdRoute, pageMessagesFrom, provider, sessionHref } from "../utils/app"
 import { dictationDirectory, mockDictation, setupDesktopDictation } from "../utils/dictation"
 import { mockWorkspace, openDraft, openSession } from "../utils/workspace"
 import { mockPluginsActivating, type MockServerConfig } from "../utils/mock-server"
+import { APP_READY_TIMEOUT } from "../utils/waits"
 
 test.use({ permissions: ["clipboard-read", "clipboard-write"] })
 
@@ -1538,6 +1540,7 @@ test("lists slash commands in their built-in order", async ({ page }) => {
   })
 
   await editor.fill("/")
+  // `/agent` joins this list only while Show agent is on; the desktop composer hides the agent switch by default.
   await expect(page.locator('[data-component="composer-suggestions"] [data-suggestion-id] bdi')).toHaveText([
     "/init",
     "/review",
@@ -1553,7 +1556,6 @@ test("lists slash commands in their built-in order", async ({ page }) => {
     "/model",
     "/connect",
     "/reload",
-    "/agent",
     "/btw",
   ])
 })
@@ -1842,6 +1844,8 @@ test("shows thinking on hover or a non-default selection while preserving keyboa
   const { editor: input } = await openSession(page, {
     name: "ComposerThinking",
     provider: provider({ id: "thinking-model", name: "Thinking Model", variants: { high: {} } }),
+    // The composer keeps an agent control only while Show agent is on; this walk covers it.
+    seed: { settings: { general: { showAgentPicker: true } } },
   })
 
   const composer = page.locator('[data-component="composer"]')
@@ -1893,6 +1897,52 @@ test("shows thinking on hover or a non-default selection while preserving keyboa
   await expect(control).toBeFocused()
   await page.keyboard.press("Tab")
   await expect(control).toHaveCSS("opacity", "0")
+})
+
+test("the composer hides the agent picker and sends with build, never from a subagent Session", async ({ page }) => {
+  const sent = new Map<string, unknown>()
+
+  // Plan is a picker agent here, so a Session that recorded it would keep sending it with the picker open.
+  const plan = "ses_agent_plan_parent"
+  const child = "ses_agent_child"
+  await openSession(page, {
+    name: "ComposerAgentPicker",
+    agents: [{ id: "plan" }, { id: "explore", mode: "subagent" }],
+    sessions: [
+      { id: plan, title: "Recorded plan", agent: "plan" },
+      { id: child, title: "Child task", agent: "explore", parentID: plan },
+    ],
+    sessionID: plan,
+    onPrompt: (input) => sent.set(input.sessionID, input.body),
+  })
+
+  const controls = page.locator('[data-component="composer"] [data-slot="composer-controls"]')
+  const agent = controls.getByRole("button", { name: "Choose agent", exact: true })
+  const editor = page.locator('[data-component="composer-editor"]')
+  await expect(agent).toHaveCount(0)
+
+  await editor.fill("Refactor the parser")
+  await editor.press("Enter")
+  await expect
+    .poll(() => sent.get(plan))
+    .toEqual(expect.objectContaining({ metadata: expect.objectContaining({ agent: "build" }) }))
+
+  // A subagent Session has no composer at all, so nothing rewrites its own agent.
+  await page.goto(sessionHref(child))
+  await expect(page.locator('[data-component="subagent-bar"]')).toBeVisible()
+  await expect(editor).toHaveCount(0)
+
+  await page.goto(sessionHref(plan))
+  await expect(editor).toBeEditable()
+  await page.keyboard.press("Control+,")
+  const settings = page.getByTestId("settings-screen")
+  await expect(settings).toBeFocused({ timeout: APP_READY_TIMEOUT })
+  await settings.locator('[data-action="settings-show-custom-agents"] [data-slot="switch-control"]').click()
+  await settings.getByRole("button", { name: "Back to app", exact: true }).click()
+  await expect(page.getByTestId("settings-screen")).toHaveCount(0)
+  await expect(agent).toBeVisible()
+  // Shown again, it names the agent the Session recorded, as it did before.
+  await expect(agent).toHaveText("Plan")
 })
 
 test("pastes into the composer from the session view but not into other inputs", async ({ page }) => {
@@ -2006,4 +2056,169 @@ test("local dictation hides alternate delivery while recording and reports a loc
   await expect(voice.getByText("Voice recognition stopped unexpectedly. Try again.")).toBeVisible()
   await expect(editor).toHaveText("Keep this draft")
   expect(prompts).toEqual([])
+})
+
+// A conversation whose model wrote `statuses` as one todo per step of its plan, optionally followed by another request.
+const todoPlan = [
+  "Read the task list pipeline",
+  "Derive the list from the transcript",
+  "Show the card beside the activity capsule",
+  "Keep the finished list visible",
+  "Run the app typecheck",
+]
+
+function todoTranscript(id: string, statuses: readonly string[], next?: string): SessionMessageInfo[] {
+  const todos = todoPlan.map((content, index) => ({ content, status: statuses[index] ?? "pending" }))
+
+  const messages: SessionMessageInfo[] = [
+    { id: `msg_${id}_user`, type: "user", text: "Plan the work above the composer.", time: { created: 1 } },
+    {
+      id: `msg_${id}_assistant`,
+      type: "assistant",
+      agent: "build",
+      model: { id: "model", providerID: "provider" },
+      content: [
+        { type: "text", text: "I'll plan the work, then take it step by step." },
+        {
+          type: "tool",
+          id: `call_${id}_todo`,
+          name: "todowrite",
+          state: {
+            status: "completed",
+            input: { todos },
+            content: [{ type: "text", text: "Todos updated" }],
+            metadata: { todos },
+          },
+          time: { created: 2, ran: 3, completed: 4 },
+        },
+      ],
+      time: { created: 2 },
+    },
+  ]
+
+  return next ? [...messages, { id: `msg_${id}_next`, type: "user", text: next, time: { created: 5 } }] : messages
+}
+
+test("the task list card shows the plan, expands, and stays once the turn ends", async ({ page }) => {
+  const id = "ses_todo_visible"
+  // The server resolves `todo` on with no config, as every build now ships it.
+  await openSession(page, {
+    name: "TodoVisible",
+    sessionID: id,
+    sessions: [{ id, title: "Plan the work" }],
+    sessionStatus: { [id]: { type: "idle" } },
+    flags: { todo: true },
+    pageMessages: () => ({ items: todoTranscript(id, ["completed", "completed", "in_progress", "pending", "pending"]) }),
+  })
+
+  const pill = page.locator('[data-slot="session-todo-pill"]')
+  await expect(pill).toBeVisible()
+  await expect(pill).toHaveAccessibleName("2 of 5 todos done")
+  await expect(pill).toContainText("Show the card beside the activity capsule")
+
+  await pill.click()
+  await expect(page.locator('[data-slot="session-todo-row"]')).toHaveText(todoPlan.map((step) => step))
+  await expect(page.locator('[data-slot="session-todo-row"][data-status="completed"]')).toHaveText([
+    todoPlan[0]!,
+    todoPlan[1]!,
+  ])
+  await expect(page.locator('[data-slot="session-todo-row"][data-status="in_progress"]')).toHaveText(todoPlan[2]!)
+  await expect(page.locator('[data-slot="session-todo-row"][data-status="pending"]')).toHaveText([
+    todoPlan[3]!,
+    todoPlan[4]!,
+  ])
+  await page.keyboard.press("Escape")
+  await expect(page.locator('[data-slot="session-todo-panel"]')).toBeHidden()
+  await expect(pill).toBeFocused()
+})
+
+test("a finished task list stays as its count", async ({ page }) => {
+  const id = "ses_todo_finished"
+  await openSession(page, {
+    name: "TodoFinished",
+    sessionID: id,
+    sessions: [{ id, title: "Plan the work" }],
+    sessionStatus: { [id]: { type: "idle" } },
+    flags: { todo: true },
+    pageMessages: () => ({
+      items: todoTranscript(id, ["completed", "completed", "completed", "completed", "completed"]),
+    }),
+  })
+
+  const pill = page.locator('[data-slot="session-todo-pill"]')
+  await expect(pill).toBeVisible()
+  await expect(pill).toContainText("5/5")
+  await expect(pill).toHaveAccessibleName("5 of 5 todos done")
+})
+
+test("the task list ignores messages at and after the revert point", async ({ page }) => {
+  const id = "ses_todo_reverted"
+
+  const earlier = todoTranscript("earlier", ["completed", "in_progress"]).map((message, index) => ({
+    ...message,
+    id: `msg_0${index}`,
+  }))
+
+  const reverted = todoTranscript("reverted", ["completed", "completed", "completed", "in_progress"]).map(
+    (message, index) => ({ ...message, id: `msg_1${index}` }),
+  )
+
+  await openSession(page, {
+    name: "TodoReverted",
+    sessionID: id,
+    sessions: [{ id, title: "Plan the work", revert: { messageID: "msg_10" } }],
+    flags: { todo: true },
+    pageMessages: () => ({ items: [...earlier, ...reverted] }),
+  })
+
+  const pill = page.locator('[data-slot="session-todo-pill"]')
+  await expect(pill).toHaveAccessibleName("1 of 5 todos done")
+  await expect(pill).toContainText("Derive the list from the transcript")
+})
+
+test("the task list card hides without a list, after a newer request, and when todo is off", async ({ page }) => {
+  const stale = "ses_todo_stale"
+  const none = "ses_todo_none"
+  await openSession(page, {
+    name: "TodoHidden",
+    sessionID: stale,
+    sessions: [
+      { id: stale, title: "Plan the work" },
+      { id: none, title: "Answer a question" },
+    ],
+    flags: { todo: true },
+    pageMessages: (sessionID) =>
+      sessionID === stale
+        ? { items: todoTranscript(stale, ["completed", "in_progress"], "Now also add a test.") }
+        : {
+            items: [
+              { id: `msg_${none}_user`, type: "user", text: "What does this do?", time: { created: 1 } },
+              {
+                id: `msg_${none}_assistant`,
+                type: "assistant",
+                agent: "build",
+                model: { id: "model", providerID: "provider" },
+                content: [{ type: "text", text: "It reads the file." }],
+                time: { created: 2 },
+              },
+            ],
+          },
+  })
+
+  await expect(page.locator('[data-slot="session-todo-pill"]')).toHaveCount(0)
+
+  await page.goto(sessionHref(none))
+  await expect(page.locator('[data-component="composer-editor"]')).toBeEditable()
+  await expect(page.locator('[data-slot="session-todo-pill"]')).toHaveCount(0)
+
+  const off = "ses_todo_off"
+  await mockWorkspace(page, {
+    name: "TodoOff",
+    sessions: [{ id: off, title: "Plan the work" }],
+    flags: { todo: false },
+    pageMessages: () => ({ items: todoTranscript(off, ["completed", "in_progress"]) }),
+  })
+  await page.goto(sessionHref(off))
+  await expect(page.locator('[data-component="composer-editor"]')).toBeEditable()
+  await expect(page.locator('[data-slot="session-todo-pill"]')).toHaveCount(0)
 })

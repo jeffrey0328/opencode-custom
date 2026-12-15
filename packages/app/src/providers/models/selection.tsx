@@ -10,7 +10,7 @@ import { retryCatalog } from "@/providers/catalog/retry"
 import { Persist, persisted } from "@/runtime/persistence/storage"
 import { Persistence } from "@/runtime/persistence/schema"
 import { usePlatform, type Platform } from "@/runtime/platform/platform"
-import { hasCustomAgent, resolveAgent } from "./agent"
+import { pickerAgents, resolveAgent, resolveComposerAgent } from "./agent"
 import {
   createModelSelectionState,
   editSelection,
@@ -323,9 +323,7 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
     const id = createMemo(() => params.id || undefined)
 
     const list = createMemo(() =>
-      normalizeAgentList(data.location.agent.list({ directory: sdk().directory }) ?? []).filter(
-        (item) => item.mode !== "subagent" && !item.hidden,
-      ),
+      pickerAgents(normalizeAgentList(data.location.agent.list({ directory: sdk().directory }) ?? [])),
     )
 
     createEffect(() => {
@@ -341,7 +339,7 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
       )
     })
 
-    const agentsVisible = createMemo(() => settings.visibility.customAgents() || hasCustomAgent(list()))
+    const agentsVisible = settings.visibility.customAgents
     const connected = createMemo(() => new Set(providers.connected().map((item) => item.id)))
 
     // The location object is rebuilt whenever its info loads, so key on the folder: reopening the same workspace
@@ -432,7 +430,7 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
       list,
       visible: agentsVisible,
       current() {
-        return pickAgent(scope()?.agent ?? durable()?.agent ?? (agentsVisible() ? list()[0]?.name : "build"))
+        return resolveComposerAgent(list(), scope()?.agent ?? durable()?.agent, agentsVisible())
       },
       set(name: string | undefined) {
         const item = pickAgent(name)

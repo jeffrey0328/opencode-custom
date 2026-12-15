@@ -881,6 +881,7 @@ export const dict = {
   "session.queue.moreQuotes.one": "+{{count}} quote",
   "session.queue.moreQuotes.other": "+{{count}} quotes",
   "session.todo.moreInProgress": "+{{count}}",
+  "session.todo.count": "{{done}}/{{count}}",
   "session.todo.label.one": "{{done}} of {{count}} todo done",
   "session.todo.label.other": "{{done}} of {{count}} todos done",
   "session.timeline.working": "Working",

@@ -195,7 +195,7 @@ for (const visible of [false, true]) {
   }, testInfo) => {
     await setupTimeline(page, {
       messages: [userMessage(), assistantMessage([textPart("prt_agent_meta", "Done.")])],
-      settings: { showCustomAgents: visible },
+      settings: { showAgentPicker: visible },
       seedHistory: true,
     })
     const user = page.locator(`[data-timeline-row="UserMessage"][data-message-id="${userID}"]`)

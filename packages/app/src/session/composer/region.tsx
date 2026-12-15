@@ -45,7 +45,7 @@ import { SessionFreeLimitPanel, useFreeLimit } from "./free-limit-panel"
 import { reuseActivityItems, SessionActivityChips, type SessionActivityItem } from "./activity-chips"
 import { SessionComposerLane, useComposerLaneAlignment } from "./composer-lane"
 import { SessionTodoPill } from "./todo-pill"
-import { sessionTodos, todoFinished } from "./todos"
+import { sessionTodos } from "./todos"
 import { useOpenSessionRoute } from "../session-identity-header"
 import { resolveSessionComposerSelection } from "./selection"
 import { composerModelLabelKey, composerModelLabels, composerProviderName } from "@/composer/model-label"
@@ -501,24 +501,15 @@ export function ActiveSessionComposerRegion(props: {
   )
 
   const alignment = useComposerLaneAlignment()
-  // Matches the server: the highest-priority document that sets `experimental` decides. Migrated V1 sessions keep their
-  // old `todowrite` calls, so without this check their last plan would come back.
 
-  const todoEnabled = () =>
-    data.location.config
-      .list({ directory: location().directory })
-      ?.flatMap((entry) => (entry.type === "document" && entry.info.experimental ? [entry.info.experimental] : []))
-      .at(-1)?.todo === true
+  // The server resolves `todo` for every build; a server that does not report it keeps the card hidden.
+  const todoEnabled = () => data.location.flag("todo", { directory: props.session.workspace.directory() })
 
-  // Like the old dock: the plan shows while the turn runs and still has work left, so stale todos never linger. The
-  // transcript is read only then, so its changes cost nothing while no plan can show.
-  const todos = createMemo(() =>
-    todoEnabled() && props.session.data.working()
-      ? sessionTodos(props.session.history.messages(), props.session.data.revertMessageID())
-      : [],
-  )
+  // The card shows the newest list the conversation's model wrote, and it stays once the turn ends so the user can see
+  // what is done. A user message ends it: the next list belongs to the model's next answer.
+  const todos = sessionTodos(props.session.history.messages, props.session.data.revertMessageID)
 
-  const todosVisible = () => todos().length > 0 && !todos().every(todoFinished)
+  const todosVisible = () => todoEnabled() && todos().length > 0
 
   const stop = (item: SessionActivityItem) => {
     const background = props.model.region.state.background

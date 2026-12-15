@@ -41,6 +41,24 @@ describe("settings timeline detail migration", () => {
   })
 })
 
+describe("settings agent picker migration", () => {
+  test("clears the old default-on agent picker once and keeps a later choice", () => {
+    const stored = decode({ general: { showCustomAgents: true } })
+
+    expect(stored.general.showAgentPicker).toBe(false)
+    expect(stored.general).not.toHaveProperty("showCustomAgents")
+
+    // Turning it on afterwards writes the current key, which the migration leaves alone on the next load.
+    const chosen = { ...stored, general: { ...stored.general, showAgentPicker: true } }
+
+    expect(decode(encode(chosen)).general.showAgentPicker).toBe(true)
+  })
+
+  test("supplies the picker off for an empty document", () => {
+    expect(decode({}).general.showAgentPicker).toBe(false)
+  })
+})
+
 describe("settings schema", () => {
   test("keeps the values plugins copy out once and discards retired preferences", () => {
     const settings = decode({
@@ -98,7 +116,7 @@ describe("settings schema", () => {
     expect(decode({})).toEqual({
       general: {
         timelineDetail: timelinePresets[2].value,
-        showCustomAgents: true,
+        showAgentPicker: false,
         showTurnDiffs: false,
         backgroundActivity: "left",
         timelineWidth: "comfortable",

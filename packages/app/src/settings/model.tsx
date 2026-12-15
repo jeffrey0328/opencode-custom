@@ -146,7 +146,9 @@ const generalSchema = Persistence.struct({
     tools: placementOnlySchema,
     commentary: placementOnlySchema,
   }),
-  showCustomAgents: Schema.Boolean,
+  // Stored under a new name (`showCustomAgents` is the retired one, read once by the migration): its old `true` was
+  // only the old default, so it must not carry over. It still shows agent names on messages, not just in the composer.
+  showAgentPicker: Schema.Boolean,
   showTurnDiffs: Schema.Boolean,
   backgroundActivity: Schema.Literals(["off", "left", "center", "right"]),
   timelineWidth: Schema.Literals(["focused", "comfortable", "wide"]),
@@ -358,6 +360,8 @@ export const settingsPersistence = Persistence.migrate(
         showReasoningSummaries: Persistence.optional(Schema.Boolean),
         shellToolPartsExpanded: Persistence.optional(Schema.Boolean),
         editToolPartsExpanded: Persistence.optional(Schema.Boolean),
+        // The old name of `showAgentPicker`, which the migration below clears once.
+        showCustomAgents: Persistence.optional(Schema.Boolean),
       }),
     ),
   }).pipe(
@@ -365,21 +369,23 @@ export const settingsPersistence = Persistence.migrate(
       decode: SchemaGetter.transform((value) => {
         const general = value.general
 
-        if (!general || general.timelineDetail !== undefined) return value
+        if (!general) return value
 
-        return {
-          ...value,
-          general: {
-            ...general,
-            timelineDetail: {
-              shell: legacyTimelineActivity(general.shellToolPartsExpanded),
-              edit: legacyTimelineActivity(general.editToolPartsExpanded),
-              thinking: legacyTimelineActivity(
-                general.reasoningMode === undefined ? general.showReasoningSummaries : general.reasoningMode,
-              ),
-            },
-          },
-        }
+        const next = { ...general }
+
+        // `showCustomAgents: true` was only the old default rather than a choice, so it turns the picker off once.
+        if (general.showCustomAgents !== undefined) next.showAgentPicker = false
+
+        if (general.timelineDetail === undefined)
+          next.timelineDetail = {
+            shell: legacyTimelineActivity(general.shellToolPartsExpanded),
+            edit: legacyTimelineActivity(general.editToolPartsExpanded),
+            thinking: legacyTimelineActivity(
+              general.reasoningMode === undefined ? general.showReasoningSummaries : general.reasoningMode,
+            ),
+          }
+
+        return { ...value, general: next }
       }),
       encode: SchemaGetter.transform((value) => value),
     }),
@@ -389,7 +395,7 @@ export const settingsPersistence = Persistence.migrate(
 export const defaultSettings: Settings = {
   general: {
     timelineDetail: { ...timelinePresets[2].value },
-    showCustomAgents: true,
+    showAgentPicker: false,
     showTurnDiffs: false,
     backgroundActivity: "left",
     timelineWidth: "comfortable",
@@ -519,9 +525,9 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
       import.meta.env.DEV && import.meta.env.VITE_OPENCODE_TEST_FIXTURES !== "1",
     )
 
-    const showCustomAgents = withFallback(
-      () => store.general?.showCustomAgents,
-      defaultSettings.general.showCustomAgents,
+    const showAgentPicker = withFallback(
+      () => store.general?.showAgentPicker,
+      defaultSettings.general.showAgentPicker,
     )
 
     createEffect(() => {
@@ -593,9 +599,9 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
         setTimelineDetail(value: TimelineDetail) {
           setStore("general", "timelineDetail", structuredClone(unwrap(value)))
         },
-        showCustomAgents,
+        showCustomAgents: showAgentPicker,
         setShowCustomAgents(value: boolean) {
-          setStore("general", "showCustomAgents", value)
+          setStore("general", "showAgentPicker", value)
         },
         showTurnDiffs: withFallback(() => store.general?.showTurnDiffs, defaultSettings.general.showTurnDiffs),
         setShowTurnDiffs(value: boolean) {
@@ -670,7 +676,7 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
         },
       },
       visibility: {
-        customAgents: showCustomAgents,
+        customAgents: showAgentPicker,
       },
       navigation: {
         /** Every New navigation setting, defaults filled in. Read the effective switch with `general.newNavigation()`. */
