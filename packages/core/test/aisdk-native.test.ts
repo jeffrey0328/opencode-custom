@@ -312,6 +312,13 @@ describe("AISDKNative", () => {
     )
   })
 
+  test("runs AIHubMix Claude on the native compatible route", () => {
+    expect(map("@aihubmix/ai-sdk-provider", {}, "claude-sonnet-5-5", "aihubmix")?.package).toBe(
+      "@opencode/ai/providers/openai-compatible",
+    )
+    expect(map("@aihubmix/ai-sdk-provider", {}, "gpt-5.4", "aihubmix")).toBeUndefined()
+  })
+
   test("maps Bedrock provider and request options", () => {
     expect(
       map(
