@@ -5,12 +5,14 @@ import { Keybind } from "@opencode/ui/keybind"
 import { Icon } from "@opencode/ui/icon"
 import { IconButton } from "@opencode/ui/icon-button"
 import { Tooltip } from "@opencode/ui/tooltip"
+import { Menu } from "@opencode/ui/menu"
+import { LineCommentOverflowIcon } from "@opencode/ui/line-comment"
 import type { SessionReviewDiffStyle } from "../../components/session-review"
 import { ResizeHandle } from "@opencode/ui/resize-handle"
 import { useLocale } from "@kobalte/core/i18n"
 import { makeEventListener } from "@solid-primitives/event-listener"
 import { prefersReducedMotion } from "@opencode/ui/motion"
-import { Show, createEffect, createMemo, createSignal, on, onCleanup, untrack, type JSX } from "solid-js"
+import { Show, createContext, createEffect, createMemo, createSignal, on, onCleanup, untrack, type JSX } from "solid-js"
 import { getWorkerPool } from "../../pierre/worker"
 import {
   SIDEBAR_EXIT_TIMEOUT_MS,
@@ -33,7 +35,10 @@ export const SESSION_REVIEW_V2_SIDEBAR_WIDTH_MAX = 480
 
 export type SessionReviewExpandMode = "expand" | "collapse"
 
+export const SessionReviewV2HeaderContext = createContext<{ actions: () => JSX.Element }>()
+
 export type SessionReviewV2Props = {
+  compact?: boolean
   title?: JSX.Element
   stats?: JSX.Element
   empty?: JSX.Element
@@ -204,6 +209,7 @@ export function SessionReviewV2(props: SessionReviewV2Props) {
   const locale = useLocale()
   let previousButton: HTMLButtonElement | undefined
   let nextButton: HTMLButtonElement | undefined
+  let compactButton: HTMLButtonElement | undefined
 
   createEffect(() => {
     getWorkerPool()
@@ -247,6 +253,21 @@ export function SessionReviewV2(props: SessionReviewV2Props) {
     props.onSelectFile(file)
   }
 
+  const cycleCompact = (file: string | undefined) => {
+    if (!file || file === props.activeFile) return
+    const previous = compactButton
+
+    cycle(file)
+    queueMicrotask(() => {
+      const active = document.activeElement
+
+      if (active !== document.body && active !== previous && !active?.closest('[role="menu"]')) return
+
+      if (compactButton === previous || !compactButton?.isConnected) return
+      compactButton.focus({ preventScroll: true })
+    })
+  }
+
   // Keep the advertised arrow keys working while the
   // pane is mounted, but never while typing in an input or comment editor.
   makeEventListener(document, "keydown", (event) => {
@@ -257,6 +278,8 @@ export function SessionReviewV2(props: SessionReviewV2Props) {
 
     if (target instanceof HTMLElement && (target.isContentEditable || target.closest("input, textarea, select"))) return
 
+    if (props.compact && target instanceof HTMLElement && target.closest('[role="menu"]')) return
+
     if (!props.hasDiffs || !canCycle()) return
     const previous = event.key === previousKey()
     const file = previous ? prev() : next()
@@ -265,7 +288,7 @@ export function SessionReviewV2(props: SessionReviewV2Props) {
     const active = document.activeElement
 
     event.preventDefault()
-    cycle(file)
+    ;(props.compact && active === compactButton ? cycleCompact : cycle)(file)
 
     if (active !== previousButton && active !== nextButton) return
     ;(previous ? previousButton : nextButton)?.focus({ preventScroll: true })
@@ -381,23 +404,68 @@ export function SessionReviewV2(props: SessionReviewV2Props) {
     </>
   )
 
+  const compactActions = () => (
+    <>
+      {props.toolbarAction}
+      <Menu gutter={4}>
+        <Menu.Trigger
+          as="button"
+          ref={compactButton}
+          type="button"
+          data-slot="session-review-v2-compact-menu"
+          aria-label={i18n.t("ui.message.moreActions")}
+        >
+          <LineCommentOverflowIcon />
+        </Menu.Trigger>
+        <Menu.Portal>
+          <Menu.Content>
+            <Menu.Item disabled={!prev()} onSelect={() => cycleCompact(prev())}>
+              {i18n.t("ui.sessionReviewV2.previousFile")}
+            </Menu.Item>
+            <Menu.Item disabled={!next()} onSelect={() => cycleCompact(next())}>
+              {i18n.t("ui.sessionReviewV2.nextFile")}
+            </Menu.Item>
+            <Menu.Item onSelect={() => props.onExpandModeChange(props.expandMode === "expand" ? "collapse" : "expand")}>
+              {i18n.t(
+                props.expandMode === "expand"
+                  ? "ui.sessionReviewV2.hideNonDiffLines"
+                  : "ui.sessionReviewV2.showAllLines",
+              )}
+            </Menu.Item>
+            <Show when={props.onDiffStyleChange}>
+              <Menu.Item
+                onSelect={() => props.onDiffStyleChange?.(props.diffStyle === "unified" ? "split" : "unified")}
+              >
+                {i18n.t(
+                  props.diffStyle === "unified" ? "ui.sessionReviewV2.splitDiff" : "ui.sessionReviewV2.unifiedDiff",
+                )}
+              </Menu.Item>
+            </Show>
+          </Menu.Content>
+        </Menu.Portal>
+      </Menu>
+    </>
+  )
+
   return (
-    <SessionFilePanelV2
-      sidebar={props.sidebar}
-      sidebarToggle={props.sidebarToggle}
-      sidebarCollapsed={props.sidebarOpen === false}
-      sidebarSide={props.sidebarSide}
-      onSidebarSideChange={props.onSidebarSideChange}
-      toolbar={props.hasDiffs || props.sidebarOpen === false}
-      toolbarStart={toolbarStart()}
-      toolbarEnd={toolbarEnd()}
-    >
-      <Show when={props.hasDiffs} fallback={props.empty}>
-        <Show when={props.activeFile} fallback={<SessionFilePanelV2Empty>{props.empty}</SessionFilePanelV2Empty>}>
-          {props.preview}
+    <SessionReviewV2HeaderContext.Provider value={props.compact ? { actions: compactActions } : undefined}>
+      <SessionFilePanelV2
+        sidebar={props.sidebar}
+        sidebarToggle={props.sidebarToggle}
+        sidebarCollapsed={props.sidebarOpen === false}
+        sidebarSide={props.sidebarSide}
+        onSidebarSideChange={props.onSidebarSideChange}
+        toolbar={!props.compact && (props.hasDiffs || props.sidebarOpen === false)}
+        toolbarStart={props.compact ? undefined : toolbarStart()}
+        toolbarEnd={props.compact ? undefined : toolbarEnd()}
+      >
+        <Show when={props.hasDiffs} fallback={props.empty}>
+          <Show when={props.activeFile} fallback={<SessionFilePanelV2Empty>{props.empty}</SessionFilePanelV2Empty>}>
+            {props.preview}
+          </Show>
         </Show>
-      </Show>
-    </SessionFilePanelV2>
+      </SessionFilePanelV2>
+    </SessionReviewV2HeaderContext.Provider>
   )
 }
 

@@ -518,6 +518,16 @@ function PaneStrip(props: PaneTabsProps & { strip: StripActions; fixed?: boolean
         >
           <Menu.Portal>
             <Menu.Content>
+              <Show when={props.workspace?.tools().find((tool) => tool.plugin === props.region.entry(tabMenu.key)?.plugin && tool.value.hideSideToolbar)}>
+                {(tool) => (
+                  <Menu.Item onSelect={() => {
+                    props.region.select(tabMenu.key)
+                    props.workspace?.detach(tool().plugin)
+                  }}>
+                    {language.t("workspace.openIndependent")}
+                  </Menu.Item>
+                )}
+              </Show>
               <Menu.Item disabled={!closable().includes(tabMenu.key)} onSelect={() => props.region.close(tabMenu.key)}>
                 {language.t("common.closeTab")}
               </Menu.Item>
@@ -564,7 +574,7 @@ function PaneStrip(props: PaneTabsProps & { strip: StripActions; fixed?: boolean
       </div>
       </Show>
 
-      <Show when={props.toolbar}>
+      <Show when={props.toolbar && (props.workspace?.sideToolbar() ?? true)}>
         <div class="shrink-0">{props.toolbar}</div>
       </Show>
 

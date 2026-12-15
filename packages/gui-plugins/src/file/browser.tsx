@@ -27,6 +27,7 @@ import {
   type PanelTab,
   type SessionScreen,
 } from "@opencode/plugin/gui"
+import { builtinContext } from "@opencode/plugin/gui/builtin"
 import { current, useShared } from "./context"
 import SessionFileList, { applyFileListKeyDown } from "./list"
 import OpenInAppButton, { useOpenInApp } from "./open-in-app"
@@ -69,7 +70,8 @@ export function SessionFileBrowserTab(props: {
   const filter = () => shared.filter.get(props.session.key)
   const setFilter = (value: string) => shared.filter.set(props.session.key, value)
   const setExplicitHighlight = (value: string) => setStore("explicitHighlight", value)
-  const sidebarOpened = () => props.placeholder || props.state.opened()
+  const fixedSidebar = () => !props.mobile && !!builtinContext(ctx).conversationSidebar?.()
+  const sidebarOpened = () => fixedSidebar() || props.placeholder || props.state.opened()
   const query = createMemo(() => filter().trim())
 
   const openIn = ctx.desktop
@@ -245,9 +247,9 @@ export function SessionFileBrowserTab(props: {
         sidebarCollapsed={!sidebarOpened()}
         sidebarSide={props.mobile ? undefined : props.state.side()}
         onSidebarSideChange={props.mobile ? undefined : props.state.move}
-        sidebarToggleGap={10}
+        sidebarToggleGap={fixedSidebar() ? undefined : 10}
         sidebarToggle={
-          props.mobile ? undefined : (
+          props.mobile || fixedSidebar() ? undefined : (
             <SessionReviewV2SidebarToggle
               opened={sidebarOpened()}
               disabled={props.placeholder}

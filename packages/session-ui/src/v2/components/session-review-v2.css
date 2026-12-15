@@ -381,6 +381,56 @@
   unicode-bidi: isolate;
 }
 
+[data-component="session-review-v2"] [data-slot="session-review-v2-file-header"][data-compact] {
+  gap: 6px;
+  padding: 4px 8px;
+}
+
+[data-component="session-review-v2"]
+  [data-slot="session-review-v2-file-header"][data-compact]
+  [data-slot="session-review-v2-file-name"] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+[data-component="session-review-v2"]
+  [data-slot="session-review-v2-file-header"][data-compact]
+  [data-slot="session-review-v2-file-diff"]::before,
+[data-component="session-review-v2"]
+  [data-slot="session-review-v2-file-header"][data-compact]
+  [data-slot="session-review-v2-file-diff"]::after {
+  content: none;
+}
+
+[data-component="session-review-v2"] [data-slot="session-review-v2-compact-actions"] {
+  display: flex;
+  align-items: center;
+  flex: none;
+}
+
+[data-component="session-review-v2"] [data-slot="session-review-v2-compact-menu"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  color: var(--v2-icon-icon-base);
+  background: transparent;
+}
+
+[data-component="session-review-v2"] [data-slot="session-review-v2-compact-menu"]:hover {
+  background: var(--v2-overlay-simple-overlay-hover);
+}
+
+[data-component="session-review-v2"] [data-slot="session-review-v2-compact-menu"]:focus-visible {
+  outline: 2px solid var(--v2-border-border-focus);
+  outline-offset: -2px;
+}
+
 [data-component="session-review-v2"] [data-slot="session-review-v2-file-diff"] {
   position: relative;
   flex-shrink: 0;

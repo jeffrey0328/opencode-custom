@@ -685,6 +685,12 @@ export function createWorkspace(input: {
     dock,
     close,
     tools,
+    sideToolbar: () => {
+      if (state().type === "independent" || choosing()) return true
+      const entry = input.region.entry(input.region.pane("side").active() ?? "")
+
+      return !tools().find((tool) => tool.plugin === entry?.plugin)?.value.hideSideToolbar
+    },
     choices,
     choosing,
     choose,

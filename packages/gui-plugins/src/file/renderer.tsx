@@ -83,7 +83,14 @@ import {
   type PickerEvent,
 } from "./picker-machine"
 import tabStyles from "./tabs.css?inline"
-import { onIdle, BuiltinPanel, BuiltinSlot, BuiltinWorkspaceTool, type BuiltinPanelTab } from "@opencode/plugin/gui/builtin"
+import {
+  builtinContext,
+  onIdle,
+  BuiltinPanel,
+  BuiltinSlot,
+  BuiltinWorkspaceTool,
+  type BuiltinPanelTab,
+} from "@opencode/plugin/gui/builtin"
 import { Browser } from "@opencode/plugin/gui/browser"
 import { Changes } from "@opencode/plugin/gui/review"
 
@@ -604,6 +611,7 @@ const setup: Plugin.Setup<typeof File> = (ctx) => {
     order: 10,
     enabled: !!(sessions.current() ?? sessions.draft()),
     restore: true,
+    hideSideToolbar: true,
     open: browse,
   }))
 
@@ -700,6 +708,7 @@ const setup: Plugin.Setup<typeof File> = (ctx) => {
       <FileProvider>
         <Suspense>
           <List
+            compact={!!builtinContext(ctx).conversationSidebar?.()}
             session={props.session}
             screen={props.screen}
             files={props.files}

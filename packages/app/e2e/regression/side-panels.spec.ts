@@ -135,6 +135,8 @@ test("the draft's workspace strip keeps the 36px tab list, 8px tab inset and 24p
   await mockWorkspace(page, {
     name: "TabMetrics",
     project: draftProject,
+    fileList: () => [fileNode("C:/OpenCode/TabMetrics", "notes.txt")],
+    fileContent: () => ({ type: "text", content: "notes content" }),
     seed: {
       usedProjects: { local: [draftProject.id] },
       tabs: [],
@@ -148,11 +150,22 @@ test("the draft's workspace strip keeps the 36px tab list, 8px tab inset and 24p
   const panel = page.locator("#review-panel")
   await panel.getByRole("button", { name: "Files", exact: true }).click()
   const tab = panel.locator('[data-slot="tabs-list"] [data-pane-tab]').first()
+  await expect(panel.getByRole("navigation", { name: "Workspace tools" })).toHaveCount(0)
 
   // The fourth draft's strip: a 36px list, and a tab that insets its own label so a text-only tab is not flush.
   await expect(panel.locator('[data-slot="tabs-list"]').first()).toHaveCSS("height", "36px")
   await expect(tab.locator('[data-slot="tabs-trigger"]')).toHaveCSS("padding-inline", "8px")
   await expect(tab.locator('[data-slot="tabs-trigger-close-button"] button')).toHaveCSS("width", "24px")
+  await panel.getByRole("treeitem", { name: "notes.txt" }).click()
+  const file = panel.getByRole("tab", { name: "notes.txt", exact: true })
+  await expect(file).toHaveAttribute("aria-selected", "true")
+  await expect(panel.getByRole("navigation", { name: "Workspace tools" })).toHaveCount(0)
+  await file.click({ button: "right" })
+  await page.getByRole("menuitem", { name: "Open in independent tab", exact: true }).click()
+  await expect(page.getByRole("button", { name: "Show in the side panel", exact: true })).toBeVisible()
+  await page.getByRole("button", { name: "Show in the side panel", exact: true }).click()
+  await expect(file).toHaveAttribute("aria-selected", "true")
+  await expect(panel.getByRole("navigation", { name: "Workspace tools" })).toHaveCount(0)
 })
 
 test("the session workspace keeps the draft geometry and restores Home", async ({ page }) => {
@@ -206,6 +219,9 @@ test("the session workspace keeps the draft geometry and restores Home", async (
   expect(Math.round(dockBox.x + dockBox.width)).toBeLessThanOrEqual(page.viewportSize()!.width - 138)
 
   await page.getByRole("button", { name: "Show in the side panel", exact: true }).click()
+  await panel.getByRole("button", { name: "Files", exact: true }).click()
+  await expect(panel.getByRole("tab", { name: "Open file", exact: true })).toHaveAttribute("aria-selected", "true")
+  await expect(panel.getByRole("navigation", { name: "Workspace tools" })).toHaveCount(0)
   await page.getByRole("button", { name: "Close workspace", exact: true }).click()
   await expect(panel).toBeHidden()
 

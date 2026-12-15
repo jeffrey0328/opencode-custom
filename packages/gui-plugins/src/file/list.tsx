@@ -2,6 +2,7 @@ import { createFileTreeIconResolver, getBuiltInSpriteSheet } from "@pierre/trees
 import { createMemo, createSignal, For, Show } from "solid-js"
 import { createVirtualizer, defaultRangeExtractor } from "@tanstack/solid-virtual"
 import { getDirectory, getFilename } from "@opencode/util/path"
+import { Icon } from "@opencode/ui/icon"
 import type { ChangeKind } from "@opencode/plugin/gui/review"
 import { createKeyed, usePlugin, type MountedSession, type SessionScreen } from "@opencode/plugin/gui"
 import { OpenInAppContextMenuV2, useOpenInApp } from "./open-in-app"
@@ -55,6 +56,7 @@ export default function SessionFileList(props: {
   session: MountedSession
   screen: SessionScreen
   files: readonly string[]
+  compact?: boolean
   active?: string
   highlighted?: string
   kinds?: ReadonlyMap<string, ChangeKind>
@@ -71,6 +73,52 @@ export default function SessionFileList(props: {
   const active = () => normalizeFileTreeV2Path(props.active ?? "")
   const highlighted = () => normalizeFileTreeV2Path(props.highlighted ?? "")
   const normalized = createMemo(() => props.files.map(normalizeFileTreeV2Path))
+
+  const disambiguation = createMemo(() => {
+    if (!props.compact) return new Map<string, string>()
+    const paths = normalized()
+    const groups = new Map<string, string[]>()
+
+    paths.forEach((path) => {
+      const name = getFilename(path)
+      const group = groups.get(name)
+
+      if (group) group.push(path)
+      else groups.set(name, [path])
+    })
+    const result = new Map<string, string>()
+
+    groups.forEach((group) => {
+      if (group.length < 2) return
+
+      const suffixes = new Map<string, number>()
+
+      group.forEach((path) => {
+        const parts = getDirectory(path).split("/").filter(Boolean)
+        let suffix = ""
+
+        parts.toReversed().forEach((part) => {
+          suffix = suffix ? `${part}/${suffix}` : part
+          suffixes.set(suffix, (suffixes.get(suffix) ?? 0) + 1)
+        })
+      })
+      group.forEach((path) => {
+        const parts = getDirectory(path).split("/").filter(Boolean)
+        let suffix = ""
+
+        for (const part of parts.toReversed()) {
+          suffix = suffix ? `${part}/${suffix}` : part
+
+          if (suffixes.get(suffix) === 1) break
+        }
+
+        result.set(path, suffix || "/")
+      })
+    })
+
+    return result
+  })
+
   const [root, setRoot] = createSignal<HTMLDivElement>()
   const [focused, setFocused] = createSignal<string>()
   const iconResolver = createFileTreeIconResolver("complete")
@@ -82,7 +130,12 @@ export default function SessionFileList(props: {
     },
     getScrollElement: () => virtualScrollElement(root()),
     initialRect: { width: 0, height: 600 },
-    estimateSize: () => FILE_TREE_ROW_HEIGHT,
+    get estimateSize() {
+      const directories = disambiguation()
+      const files = normalized()
+
+      return (index: number) => (directories.has(files[index] ?? "") ? 44 : FILE_TREE_ROW_HEIGHT)
+    },
     gap: 2,
     overscan: 10,
     get getItemKey() {
@@ -126,11 +179,7 @@ export default function SessionFileList(props: {
 
   const resolveContextPath = (event: MouseEvent) => {
     for (const target of event.composedPath()) {
-      if (
-        target instanceof HTMLElement &&
-        target.dataset.slot === "file-tree-v2-row" &&
-        target.dataset.path
-      ) {
+      if (target instanceof HTMLElement && target.dataset.slot === "file-tree-v2-row" && target.dataset.path) {
         return resolveOpenInAppPath(props.screen.file.root, target.dataset.path)
       }
     }
@@ -167,7 +216,7 @@ export default function SessionFileList(props: {
                       top: "0",
                       "inset-inline-start": "0",
                       width: "100%",
-                      "min-width": "max-content",
+                      "min-width": props.compact ? "0" : "max-content",
                       height: `${item().size}px`,
                       transform: `translateY(${item().start}px)`,
                     }}
@@ -177,32 +226,55 @@ export default function SessionFileList(props: {
                       id={props.optionID?.(path)}
                       role={props.role ? "option" : undefined}
                       aria-selected={props.role ? selected() : undefined}
+                      aria-expanded={props.compact && path.endsWith("/") ? !!props.screen.file.tree.state(value)?.expanded : undefined}
                       data-slot="file-tree-v2-row"
                       data-path={path}
                       data-selected={selected() ? "" : undefined}
                       data-highlighted={highlightedRow() ? "" : undefined}
+                      data-compact-duplicate={props.compact && disambiguation().has(value) ? "" : undefined}
+                      title={props.compact ? path : undefined}
+                      aria-label={props.compact ? path : undefined}
                       style="padding-inline-start: 8px"
                       onFocus={() => setFocused(path)}
                       onBlur={() => setFocused(undefined)}
                       onClick={() => props.onFileClick(path)}
                       onDblClick={() => props.onFileDoubleClick?.(path)}
                     >
-                      <svg
-                        aria-hidden="true"
-                        viewBox="0 0 16 16"
-                        width="16"
-                        height="16"
-                        data-icon-name={icon().remappedFrom ?? icon().name}
-                        data-icon-token={icon().token}
-                        class="size-4 shrink-0"
-                      >
-                        <use href={`#${icon().name}`} />
-                      </svg>
+                      <Show when={!props.compact}>
+                        <svg
+                          aria-hidden="true"
+                          viewBox="0 0 16 16"
+                          width="16"
+                          height="16"
+                          data-icon-name={icon().remappedFrom ?? icon().name}
+                          data-icon-token={icon().token}
+                          class="size-4 shrink-0"
+                        >
+                          <use href={`#${icon().name}`} />
+                        </svg>
+                      </Show>
+                      <Show when={props.compact && path.endsWith("/")}>
+                        <Icon
+                          name={props.screen.file.tree.state(value)?.expanded ? "chevron-down" : "chevron-right"}
+                          size="small"
+                          class="shrink-0 rtl:scale-x-[-1]"
+                        />
+                      </Show>
                       <span data-slot="file-tree-v2-label" class="flex flex-1 shrink-0 items-center whitespace-nowrap">
-                        <Show when={directory()}>
+                        <Show when={!props.compact && directory()}>
                           {(value) => <span class="text-12-medium text-text-muted shrink-0">{value()}</span>}
                         </Show>
-                        <span class="text-12-medium text-text-base shrink-0">{filename()}</span>
+                        <span data-slot="file-list-name" class="text-12-medium text-text-base shrink-0">
+                          {filename()}
+                          {props.compact && path.endsWith("/") ? "/" : ""}
+                        </span>
+                        <Show when={props.compact && disambiguation().get(value)}>
+                          {(value) => (
+                            <span data-slot="file-list-directory" class="text-12-medium text-text-muted">
+                              {value()}
+                            </span>
+                          )}
+                        </Show>
                       </span>
                       <Show when={kind()} fallback={<span data-slot="file-tree-v2-end" />}>
                         {(value) => (

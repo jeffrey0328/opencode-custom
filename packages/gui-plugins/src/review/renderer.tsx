@@ -18,6 +18,7 @@ import {
   LinkHandler,
   MenuItem,
   SettingsPage,
+  Style,
   usePanel,
   type SessionScreen,
   type SessionRef,
@@ -28,6 +29,7 @@ import {
 import { builtinContext, BuiltinPanel, BuiltinWorkspaceTool, onIdle, type BuiltinPanelTab } from "@opencode/plugin/gui/builtin"
 import { Changes, type ChangeKind } from "@opencode/plugin/gui/review"
 import type Review from "./index"
+import workspaceStyles from "./workspace.css?inline"
 import { ReviewDetails, type ReviewDetailsView } from "./contract"
 import { createReviewModel, type Demand, type ReviewModel } from "./model"
 import {
@@ -45,6 +47,7 @@ const TAB = "changes"
 const KEY = `review:${TAB}`
 
 const setup: Plugin.Setup<typeof Review> = (ctx) => {
+  ctx.add(Style, workspaceStyles)
   const owner = getOwner()
   const sessions = ctx.sessions
   const layout = ctx.layout
@@ -304,6 +307,7 @@ const setup: Plugin.Setup<typeof Review> = (ctx) => {
     order: 40,
     enabled: !!(sessions.current() ?? sessions.draft())?.project && !layout.narrow(),
     restore: true,
+    hideSideToolbar: true,
     open: show,
   }))
 

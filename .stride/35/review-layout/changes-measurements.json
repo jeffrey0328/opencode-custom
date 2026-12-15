@@ -1,0 +1,1690 @@
+{
+  "light404": {
+    "panel": {
+      "tag": "ASIDE",
+      "role": null,
+      "component": null,
+      "slot": null,
+      "label": "审查和文件",
+      "text": "5 个文件已更改Git 变更\n  \n    \n  \n  \n    \n  \n  \n    \n    \n  \n  \n    \n  \n  \n    \n  \n\n  \n  \n  \n\n  \n  \n\n  \n  \n\n",
+      "rect": {
+        "x": 1022,
+        "y": 63,
+        "width": 404,
+        "height": 823
+      },
+      "scrollWidth": 404,
+      "clientWidth": 404,
+      "background": "rgb(248, 248, 249) none repeat scroll 0% 0% / auto padding-box border-box",
+      "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+      "afterContent": "none"
+    },
+    "nodes": [
+      {
+        "tag": "BUTTON",
+        "role": "tab",
+        "component": null,
+        "slot": "tabs-trigger",
+        "label": "5 个文件已更改",
+        "text": "5 个文件已更改",
+        "rect": {
+          "x": 1034,
+          "y": 75,
+          "width": 121.015625,
+          "height": 36
+        },
+        "scrollWidth": 121,
+        "clientWidth": 121,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": "icon-button-v2",
+        "slot": null,
+        "label": "关闭标签页",
+        "text": "",
+        "rect": {
+          "x": 1150.015625,
+          "y": 81,
+          "width": 24,
+          "height": 24
+        },
+        "scrollWidth": 24,
+        "clientWidth": 24,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": "icon-button-v2",
+        "slot": null,
+        "label": "添加标签页",
+        "text": "",
+        "rect": {
+          "x": 1185.015625,
+          "y": 75,
+          "width": 36,
+          "height": 36
+        },
+        "scrollWidth": 36,
+        "clientWidth": 36,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": "icon-button-v2",
+        "slot": null,
+        "label": "关闭工作区",
+        "text": "",
+        "rect": {
+          "x": 1368,
+          "y": 75,
+          "width": 36,
+          "height": 36
+        },
+        "scrollWidth": 36,
+        "clientWidth": 36,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "DIV",
+        "role": null,
+        "component": null,
+        "slot": "session-review-v2-sidebar-header",
+        "label": null,
+        "text": "Git 变更",
+        "rect": {
+          "x": 1028,
+          "y": 131,
+          "width": 115,
+          "height": 48
+        },
+        "scrollWidth": 115,
+        "clientWidth": 115,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": null,
+        "slot": "file-tree-v2-row",
+        "label": "bun.lock",
+        "text": "bun.lock",
+        "rect": {
+          "x": 1036,
+          "y": 218,
+          "width": 99,
+          "height": 30
+        },
+        "scrollWidth": 99,
+        "clientWidth": 99,
+        "background": "rgba(0, 0, 0, 0.08) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "SPAN",
+        "role": null,
+        "component": null,
+        "slot": "file-list-name",
+        "label": null,
+        "text": "bun.lock",
+        "rect": {
+          "x": 1044,
+          "y": 223.25,
+          "width": 53.53125,
+          "height": 19.5
+        },
+        "scrollWidth": 54,
+        "clientWidth": 54,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": null,
+        "slot": "file-tree-v2-row",
+        "label": "packages/app/src/features/review/components/sidebar/index.tsx",
+        "text": "index.tsxsidebar",
+        "rect": {
+          "x": 1036,
+          "y": 250,
+          "width": 99,
+          "height": 44
+        },
+        "scrollWidth": 99,
+        "clientWidth": 99,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "SPAN",
+        "role": null,
+        "component": null,
+        "slot": "file-list-name",
+        "label": null,
+        "text": "index.tsx",
+        "rect": {
+          "x": 1044,
+          "y": 254.25,
+          "width": 77,
+          "height": 19.5
+        },
+        "scrollWidth": 77,
+        "clientWidth": 77,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "SPAN",
+        "role": null,
+        "component": null,
+        "slot": "file-list-directory",
+        "label": null,
+        "text": "sidebar",
+        "rect": {
+          "x": 1044,
+          "y": 273.75,
+          "width": 77,
+          "height": 16
+        },
+        "scrollWidth": 77,
+        "clientWidth": 77,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": null,
+        "slot": "file-tree-v2-row",
+        "label": "packages/app/src/features/review/components/diff/index.tsx",
+        "text": "index.tsxdiff",
+        "rect": {
+          "x": 1036,
+          "y": 296,
+          "width": 99,
+          "height": 44
+        },
+        "scrollWidth": 99,
+        "clientWidth": 99,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "SPAN",
+        "role": null,
+        "component": null,
+        "slot": "file-list-name",
+        "label": null,
+        "text": "index.tsx",
+        "rect": {
+          "x": 1044,
+          "y": 300.25,
+          "width": 77,
+          "height": 19.5
+        },
+        "scrollWidth": 77,
+        "clientWidth": 77,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "SPAN",
+        "role": null,
+        "component": null,
+        "slot": "file-list-directory",
+        "label": null,
+        "text": "diff",
+        "rect": {
+          "x": 1044,
+          "y": 319.75,
+          "width": 77,
+          "height": 16
+        },
+        "scrollWidth": 77,
+        "clientWidth": 77,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": null,
+        "slot": "file-tree-v2-row",
+        "label": "packages/gui-plugins/src/file/review/components/renderer.tsx",
+        "text": "renderer.tsx",
+        "rect": {
+          "x": 1036,
+          "y": 342,
+          "width": 99,
+          "height": 30
+        },
+        "scrollWidth": 99,
+        "clientWidth": 99,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "SPAN",
+        "role": null,
+        "component": null,
+        "slot": "file-list-name",
+        "label": null,
+        "text": "renderer.tsx",
+        "rect": {
+          "x": 1044,
+          "y": 347.25,
+          "width": 75.03125,
+          "height": 19.5
+        },
+        "scrollWidth": 75,
+        "clientWidth": 75,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": null,
+        "slot": "file-tree-v2-row",
+        "label": "packages/session-ui/src/timeline/components/review/index.tsx",
+        "text": "index.tsxreview",
+        "rect": {
+          "x": 1036,
+          "y": 374,
+          "width": 99,
+          "height": 44
+        },
+        "scrollWidth": 99,
+        "clientWidth": 99,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "SPAN",
+        "role": null,
+        "component": null,
+        "slot": "file-list-name",
+        "label": null,
+        "text": "index.tsx",
+        "rect": {
+          "x": 1044,
+          "y": 378.25,
+          "width": 77,
+          "height": 19.5
+        },
+        "scrollWidth": 77,
+        "clientWidth": 77,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "SPAN",
+        "role": null,
+        "component": null,
+        "slot": "file-list-directory",
+        "label": null,
+        "text": "review",
+        "rect": {
+          "x": 1044,
+          "y": 397.75,
+          "width": 77,
+          "height": 16
+        },
+        "scrollWidth": 77,
+        "clientWidth": 77,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": "split-button-v2-action",
+        "slot": null,
+        "label": "在 文件资源管理器 中打开",
+        "text": "",
+        "rect": {
+          "x": 1342,
+          "y": 125,
+          "width": 28,
+          "height": 28
+        },
+        "scrollWidth": 28,
+        "clientWidth": 28,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": "split-button-v2-menu-trigger",
+        "slot": null,
+        "label": "打开选项",
+        "text": "",
+        "rect": {
+          "x": 1370,
+          "y": 125,
+          "width": 20,
+          "height": 28
+        },
+        "scrollWidth": 20,
+        "clientWidth": 20,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": null,
+        "slot": "session-review-v2-compact-menu",
+        "label": "更多操作",
+        "text": "",
+        "rect": {
+          "x": 1390,
+          "y": 125,
+          "width": 28,
+          "height": 28
+        },
+        "scrollWidth": 28,
+        "clientWidth": 28,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      }
+    ]
+  },
+  "light550": {
+    "panel": {
+      "tag": "ASIDE",
+      "role": null,
+      "component": null,
+      "slot": null,
+      "label": "审查和文件",
+      "text": "5 个文件已更改Git 变更\n  \n    \n  \n  \n    \n  \n  \n    \n    \n  \n  \n    \n  \n  \n    \n  \n\n  \n  \n  \n\n  \n  \n\n  \n  \n\n",
+      "rect": {
+        "x": 876,
+        "y": 63,
+        "width": 550,
+        "height": 823
+      },
+      "scrollWidth": 550,
+      "clientWidth": 550,
+      "background": "rgb(248, 248, 249) none repeat scroll 0% 0% / auto padding-box border-box",
+      "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+      "afterContent": "none"
+    },
+    "nodes": [
+      {
+        "tag": "BUTTON",
+        "role": "tab",
+        "component": null,
+        "slot": "tabs-trigger",
+        "label": "5 个文件已更改",
+        "text": "5 个文件已更改",
+        "rect": {
+          "x": 888,
+          "y": 75,
+          "width": 121.015625,
+          "height": 36
+        },
+        "scrollWidth": 121,
+        "clientWidth": 121,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": "icon-button-v2",
+        "slot": null,
+        "label": "关闭标签页",
+        "text": "",
+        "rect": {
+          "x": 1004.015625,
+          "y": 81,
+          "width": 24,
+          "height": 24
+        },
+        "scrollWidth": 24,
+        "clientWidth": 24,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": "icon-button-v2",
+        "slot": null,
+        "label": "添加标签页",
+        "text": "",
+        "rect": {
+          "x": 1039.015625,
+          "y": 75,
+          "width": 36,
+          "height": 36
+        },
+        "scrollWidth": 36,
+        "clientWidth": 36,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": "icon-button-v2",
+        "slot": null,
+        "label": "关闭工作区",
+        "text": "",
+        "rect": {
+          "x": 1368,
+          "y": 75,
+          "width": 36,
+          "height": 36
+        },
+        "scrollWidth": 36,
+        "clientWidth": 36,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "DIV",
+        "role": null,
+        "component": null,
+        "slot": "session-review-v2-sidebar-header",
+        "label": null,
+        "text": "Git 变更",
+        "rect": {
+          "x": 882,
+          "y": 131,
+          "width": 152,
+          "height": 48
+        },
+        "scrollWidth": 152,
+        "clientWidth": 152,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": null,
+        "slot": "file-tree-v2-row",
+        "label": "bun.lock",
+        "text": "bun.lock",
+        "rect": {
+          "x": 890,
+          "y": 218,
+          "width": 136,
+          "height": 30
+        },
+        "scrollWidth": 136,
+        "clientWidth": 136,
+        "background": "rgba(0, 0, 0, 0.08) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "SPAN",
+        "role": null,
+        "component": null,
+        "slot": "file-list-name",
+        "label": null,
+        "text": "bun.lock",
+        "rect": {
+          "x": 898,
+          "y": 223.25,
+          "width": 53.53125,
+          "height": 19.5
+        },
+        "scrollWidth": 54,
+        "clientWidth": 54,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": null,
+        "slot": "file-tree-v2-row",
+        "label": "packages/app/src/features/review/components/sidebar/index.tsx",
+        "text": "index.tsxsidebar",
+        "rect": {
+          "x": 890,
+          "y": 250,
+          "width": 136,
+          "height": 44
+        },
+        "scrollWidth": 136,
+        "clientWidth": 136,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "SPAN",
+        "role": null,
+        "component": null,
+        "slot": "file-list-name",
+        "label": null,
+        "text": "index.tsx",
+        "rect": {
+          "x": 898,
+          "y": 254.25,
+          "width": 114,
+          "height": 19.5
+        },
+        "scrollWidth": 114,
+        "clientWidth": 114,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "SPAN",
+        "role": null,
+        "component": null,
+        "slot": "file-list-directory",
+        "label": null,
+        "text": "sidebar",
+        "rect": {
+          "x": 898,
+          "y": 273.75,
+          "width": 114,
+          "height": 16
+        },
+        "scrollWidth": 114,
+        "clientWidth": 114,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": null,
+        "slot": "file-tree-v2-row",
+        "label": "packages/app/src/features/review/components/diff/index.tsx",
+        "text": "index.tsxdiff",
+        "rect": {
+          "x": 890,
+          "y": 296,
+          "width": 136,
+          "height": 44
+        },
+        "scrollWidth": 136,
+        "clientWidth": 136,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "SPAN",
+        "role": null,
+        "component": null,
+        "slot": "file-list-name",
+        "label": null,
+        "text": "index.tsx",
+        "rect": {
+          "x": 898,
+          "y": 300.25,
+          "width": 114,
+          "height": 19.5
+        },
+        "scrollWidth": 114,
+        "clientWidth": 114,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "SPAN",
+        "role": null,
+        "component": null,
+        "slot": "file-list-directory",
+        "label": null,
+        "text": "diff",
+        "rect": {
+          "x": 898,
+          "y": 319.75,
+          "width": 114,
+          "height": 16
+        },
+        "scrollWidth": 114,
+        "clientWidth": 114,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": null,
+        "slot": "file-tree-v2-row",
+        "label": "packages/gui-plugins/src/file/review/components/renderer.tsx",
+        "text": "renderer.tsx",
+        "rect": {
+          "x": 890,
+          "y": 342,
+          "width": 136,
+          "height": 30
+        },
+        "scrollWidth": 136,
+        "clientWidth": 136,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "SPAN",
+        "role": null,
+        "component": null,
+        "slot": "file-list-name",
+        "label": null,
+        "text": "renderer.tsx",
+        "rect": {
+          "x": 898,
+          "y": 347.25,
+          "width": 75.03125,
+          "height": 19.5
+        },
+        "scrollWidth": 75,
+        "clientWidth": 75,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": null,
+        "slot": "file-tree-v2-row",
+        "label": "packages/session-ui/src/timeline/components/review/index.tsx",
+        "text": "index.tsxreview",
+        "rect": {
+          "x": 890,
+          "y": 374,
+          "width": 136,
+          "height": 44
+        },
+        "scrollWidth": 136,
+        "clientWidth": 136,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "SPAN",
+        "role": null,
+        "component": null,
+        "slot": "file-list-name",
+        "label": null,
+        "text": "index.tsx",
+        "rect": {
+          "x": 898,
+          "y": 378.25,
+          "width": 114,
+          "height": 19.5
+        },
+        "scrollWidth": 114,
+        "clientWidth": 114,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "SPAN",
+        "role": null,
+        "component": null,
+        "slot": "file-list-directory",
+        "label": null,
+        "text": "review",
+        "rect": {
+          "x": 898,
+          "y": 397.75,
+          "width": 114,
+          "height": 16
+        },
+        "scrollWidth": 114,
+        "clientWidth": 114,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": "split-button-v2-action",
+        "slot": null,
+        "label": "在 文件资源管理器 中打开",
+        "text": "",
+        "rect": {
+          "x": 1342,
+          "y": 125,
+          "width": 28,
+          "height": 28
+        },
+        "scrollWidth": 28,
+        "clientWidth": 28,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": "split-button-v2-menu-trigger",
+        "slot": null,
+        "label": "打开选项",
+        "text": "",
+        "rect": {
+          "x": 1370,
+          "y": 125,
+          "width": 20,
+          "height": 28
+        },
+        "scrollWidth": 20,
+        "clientWidth": 20,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": null,
+        "slot": "session-review-v2-compact-menu",
+        "label": "更多操作",
+        "text": "",
+        "rect": {
+          "x": 1390,
+          "y": 125,
+          "width": 28,
+          "height": 28
+        },
+        "scrollWidth": 28,
+        "clientWidth": 28,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      }
+    ]
+  },
+  "dark550": {
+    "panel": {
+      "tag": "ASIDE",
+      "role": null,
+      "component": null,
+      "slot": null,
+      "label": "审查和文件",
+      "text": "5 个文件已更改Git 变更\n  \n    \n  \n  \n    \n  \n  \n    \n    \n  \n  \n    \n  \n  \n    \n  \n\n  \n  \n  \n\n  \n  \n\n  \n  \n\n",
+      "rect": {
+        "x": 876,
+        "y": 63,
+        "width": 550,
+        "height": 823
+      },
+      "scrollWidth": 550,
+      "clientWidth": 550,
+      "background": "color(srgb 0.122039 0.122039 0.122039) none repeat scroll 0% 0% / auto padding-box border-box",
+      "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+      "afterContent": "none"
+    },
+    "nodes": [
+      {
+        "tag": "BUTTON",
+        "role": "tab",
+        "component": null,
+        "slot": "tabs-trigger",
+        "label": "5 个文件已更改",
+        "text": "5 个文件已更改",
+        "rect": {
+          "x": 888,
+          "y": 75,
+          "width": 121.015625,
+          "height": 36
+        },
+        "scrollWidth": 121,
+        "clientWidth": 121,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": "icon-button-v2",
+        "slot": null,
+        "label": "关闭标签页",
+        "text": "",
+        "rect": {
+          "x": 1004.015625,
+          "y": 81,
+          "width": 24,
+          "height": 24
+        },
+        "scrollWidth": 24,
+        "clientWidth": 24,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": "icon-button-v2",
+        "slot": null,
+        "label": "添加标签页",
+        "text": "",
+        "rect": {
+          "x": 1039.015625,
+          "y": 75,
+          "width": 36,
+          "height": 36
+        },
+        "scrollWidth": 36,
+        "clientWidth": 36,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": "icon-button-v2",
+        "slot": null,
+        "label": "关闭工作区",
+        "text": "",
+        "rect": {
+          "x": 1368,
+          "y": 75,
+          "width": 36,
+          "height": 36
+        },
+        "scrollWidth": 36,
+        "clientWidth": 36,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "DIV",
+        "role": null,
+        "component": null,
+        "slot": "session-review-v2-sidebar-header",
+        "label": null,
+        "text": "Git 变更",
+        "rect": {
+          "x": 882,
+          "y": 131,
+          "width": 152,
+          "height": 48
+        },
+        "scrollWidth": 152,
+        "clientWidth": 152,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": null,
+        "slot": "file-tree-v2-row",
+        "label": "bun.lock",
+        "text": "bun.lock",
+        "rect": {
+          "x": 890,
+          "y": 218,
+          "width": 136,
+          "height": 30
+        },
+        "scrollWidth": 136,
+        "clientWidth": 136,
+        "background": "rgba(255, 255, 255, 0.1) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "SPAN",
+        "role": null,
+        "component": null,
+        "slot": "file-list-name",
+        "label": null,
+        "text": "bun.lock",
+        "rect": {
+          "x": 898,
+          "y": 223.25,
+          "width": 53.53125,
+          "height": 19.5
+        },
+        "scrollWidth": 54,
+        "clientWidth": 54,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": null,
+        "slot": "file-tree-v2-row",
+        "label": "packages/app/src/features/review/components/sidebar/index.tsx",
+        "text": "index.tsxsidebar",
+        "rect": {
+          "x": 890,
+          "y": 250,
+          "width": 136,
+          "height": 44
+        },
+        "scrollWidth": 136,
+        "clientWidth": 136,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "SPAN",
+        "role": null,
+        "component": null,
+        "slot": "file-list-name",
+        "label": null,
+        "text": "index.tsx",
+        "rect": {
+          "x": 898,
+          "y": 254.25,
+          "width": 114,
+          "height": 19.5
+        },
+        "scrollWidth": 114,
+        "clientWidth": 114,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "SPAN",
+        "role": null,
+        "component": null,
+        "slot": "file-list-directory",
+        "label": null,
+        "text": "sidebar",
+        "rect": {
+          "x": 898,
+          "y": 273.75,
+          "width": 114,
+          "height": 16
+        },
+        "scrollWidth": 114,
+        "clientWidth": 114,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": null,
+        "slot": "file-tree-v2-row",
+        "label": "packages/app/src/features/review/components/diff/index.tsx",
+        "text": "index.tsxdiff",
+        "rect": {
+          "x": 890,
+          "y": 296,
+          "width": 136,
+          "height": 44
+        },
+        "scrollWidth": 136,
+        "clientWidth": 136,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "SPAN",
+        "role": null,
+        "component": null,
+        "slot": "file-list-name",
+        "label": null,
+        "text": "index.tsx",
+        "rect": {
+          "x": 898,
+          "y": 300.25,
+          "width": 114,
+          "height": 19.5
+        },
+        "scrollWidth": 114,
+        "clientWidth": 114,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "SPAN",
+        "role": null,
+        "component": null,
+        "slot": "file-list-directory",
+        "label": null,
+        "text": "diff",
+        "rect": {
+          "x": 898,
+          "y": 319.75,
+          "width": 114,
+          "height": 16
+        },
+        "scrollWidth": 114,
+        "clientWidth": 114,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": null,
+        "slot": "file-tree-v2-row",
+        "label": "packages/gui-plugins/src/file/review/components/renderer.tsx",
+        "text": "renderer.tsx",
+        "rect": {
+          "x": 890,
+          "y": 342,
+          "width": 136,
+          "height": 30
+        },
+        "scrollWidth": 136,
+        "clientWidth": 136,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "SPAN",
+        "role": null,
+        "component": null,
+        "slot": "file-list-name",
+        "label": null,
+        "text": "renderer.tsx",
+        "rect": {
+          "x": 898,
+          "y": 347.25,
+          "width": 75.03125,
+          "height": 19.5
+        },
+        "scrollWidth": 75,
+        "clientWidth": 75,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": null,
+        "slot": "file-tree-v2-row",
+        "label": "packages/session-ui/src/timeline/components/review/index.tsx",
+        "text": "index.tsxreview",
+        "rect": {
+          "x": 890,
+          "y": 374,
+          "width": 136,
+          "height": 44
+        },
+        "scrollWidth": 136,
+        "clientWidth": 136,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "SPAN",
+        "role": null,
+        "component": null,
+        "slot": "file-list-name",
+        "label": null,
+        "text": "index.tsx",
+        "rect": {
+          "x": 898,
+          "y": 378.25,
+          "width": 114,
+          "height": 19.5
+        },
+        "scrollWidth": 114,
+        "clientWidth": 114,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "SPAN",
+        "role": null,
+        "component": null,
+        "slot": "file-list-directory",
+        "label": null,
+        "text": "review",
+        "rect": {
+          "x": 898,
+          "y": 397.75,
+          "width": 114,
+          "height": 16
+        },
+        "scrollWidth": 114,
+        "clientWidth": 114,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": "split-button-v2-action",
+        "slot": null,
+        "label": "在 文件资源管理器 中打开",
+        "text": "",
+        "rect": {
+          "x": 1342,
+          "y": 125,
+          "width": 28,
+          "height": 28
+        },
+        "scrollWidth": 28,
+        "clientWidth": 28,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": "split-button-v2-menu-trigger",
+        "slot": null,
+        "label": "打开选项",
+        "text": "",
+        "rect": {
+          "x": 1370,
+          "y": 125,
+          "width": 20,
+          "height": 28
+        },
+        "scrollWidth": 20,
+        "clientWidth": 20,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": null,
+        "slot": "session-review-v2-compact-menu",
+        "label": "更多操作",
+        "text": "",
+        "rect": {
+          "x": 1390,
+          "y": 125,
+          "width": 28,
+          "height": 28
+        },
+        "scrollWidth": 28,
+        "clientWidth": 28,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      }
+    ]
+  },
+  "dark404": {
+    "panel": {
+      "tag": "ASIDE",
+      "role": null,
+      "component": null,
+      "slot": null,
+      "label": "审查和文件",
+      "text": "5 个文件已更改Git 变更\n  \n    \n  \n  \n    \n  \n  \n    \n    \n  \n  \n    \n  \n  \n    \n  \n\n  \n  \n  \n\n  \n  \n\n  \n  \n\n",
+      "rect": {
+        "x": 1022,
+        "y": 63,
+        "width": 404,
+        "height": 823
+      },
+      "scrollWidth": 404,
+      "clientWidth": 404,
+      "background": "color(srgb 0.122039 0.122039 0.122039) none repeat scroll 0% 0% / auto padding-box border-box",
+      "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+      "afterContent": "none"
+    },
+    "nodes": [
+      {
+        "tag": "BUTTON",
+        "role": "tab",
+        "component": null,
+        "slot": "tabs-trigger",
+        "label": "5 个文件已更改",
+        "text": "5 个文件已更改",
+        "rect": {
+          "x": 1034,
+          "y": 75,
+          "width": 121.015625,
+          "height": 36
+        },
+        "scrollWidth": 121,
+        "clientWidth": 121,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": "icon-button-v2",
+        "slot": null,
+        "label": "关闭标签页",
+        "text": "",
+        "rect": {
+          "x": 1150.015625,
+          "y": 81,
+          "width": 24,
+          "height": 24
+        },
+        "scrollWidth": 24,
+        "clientWidth": 24,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": "icon-button-v2",
+        "slot": null,
+        "label": "添加标签页",
+        "text": "",
+        "rect": {
+          "x": 1185.015625,
+          "y": 75,
+          "width": 36,
+          "height": 36
+        },
+        "scrollWidth": 36,
+        "clientWidth": 36,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": "icon-button-v2",
+        "slot": null,
+        "label": "关闭工作区",
+        "text": "",
+        "rect": {
+          "x": 1368,
+          "y": 75,
+          "width": 36,
+          "height": 36
+        },
+        "scrollWidth": 36,
+        "clientWidth": 36,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "DIV",
+        "role": null,
+        "component": null,
+        "slot": "session-review-v2-sidebar-header",
+        "label": null,
+        "text": "Git 变更",
+        "rect": {
+          "x": 1028,
+          "y": 131,
+          "width": 115,
+          "height": 48
+        },
+        "scrollWidth": 115,
+        "clientWidth": 115,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": null,
+        "slot": "file-tree-v2-row",
+        "label": "bun.lock",
+        "text": "bun.lock",
+        "rect": {
+          "x": 1036,
+          "y": 218,
+          "width": 99,
+          "height": 30
+        },
+        "scrollWidth": 99,
+        "clientWidth": 99,
+        "background": "rgba(255, 255, 255, 0.1) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "SPAN",
+        "role": null,
+        "component": null,
+        "slot": "file-list-name",
+        "label": null,
+        "text": "bun.lock",
+        "rect": {
+          "x": 1044,
+          "y": 223.25,
+          "width": 53.53125,
+          "height": 19.5
+        },
+        "scrollWidth": 54,
+        "clientWidth": 54,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": null,
+        "slot": "file-tree-v2-row",
+        "label": "packages/app/src/features/review/components/sidebar/index.tsx",
+        "text": "index.tsxsidebar",
+        "rect": {
+          "x": 1036,
+          "y": 250,
+          "width": 99,
+          "height": 44
+        },
+        "scrollWidth": 99,
+        "clientWidth": 99,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "SPAN",
+        "role": null,
+        "component": null,
+        "slot": "file-list-name",
+        "label": null,
+        "text": "index.tsx",
+        "rect": {
+          "x": 1044,
+          "y": 254.25,
+          "width": 77,
+          "height": 19.5
+        },
+        "scrollWidth": 77,
+        "clientWidth": 77,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "SPAN",
+        "role": null,
+        "component": null,
+        "slot": "file-list-directory",
+        "label": null,
+        "text": "sidebar",
+        "rect": {
+          "x": 1044,
+          "y": 273.75,
+          "width": 77,
+          "height": 16
+        },
+        "scrollWidth": 77,
+        "clientWidth": 77,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": null,
+        "slot": "file-tree-v2-row",
+        "label": "packages/app/src/features/review/components/diff/index.tsx",
+        "text": "index.tsxdiff",
+        "rect": {
+          "x": 1036,
+          "y": 296,
+          "width": 99,
+          "height": 44
+        },
+        "scrollWidth": 99,
+        "clientWidth": 99,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "SPAN",
+        "role": null,
+        "component": null,
+        "slot": "file-list-name",
+        "label": null,
+        "text": "index.tsx",
+        "rect": {
+          "x": 1044,
+          "y": 300.25,
+          "width": 77,
+          "height": 19.5
+        },
+        "scrollWidth": 77,
+        "clientWidth": 77,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "SPAN",
+        "role": null,
+        "component": null,
+        "slot": "file-list-directory",
+        "label": null,
+        "text": "diff",
+        "rect": {
+          "x": 1044,
+          "y": 319.75,
+          "width": 77,
+          "height": 16
+        },
+        "scrollWidth": 77,
+        "clientWidth": 77,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": null,
+        "slot": "file-tree-v2-row",
+        "label": "packages/gui-plugins/src/file/review/components/renderer.tsx",
+        "text": "renderer.tsx",
+        "rect": {
+          "x": 1036,
+          "y": 342,
+          "width": 99,
+          "height": 30
+        },
+        "scrollWidth": 99,
+        "clientWidth": 99,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "SPAN",
+        "role": null,
+        "component": null,
+        "slot": "file-list-name",
+        "label": null,
+        "text": "renderer.tsx",
+        "rect": {
+          "x": 1044,
+          "y": 347.25,
+          "width": 75.03125,
+          "height": 19.5
+        },
+        "scrollWidth": 75,
+        "clientWidth": 75,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": null,
+        "slot": "file-tree-v2-row",
+        "label": "packages/session-ui/src/timeline/components/review/index.tsx",
+        "text": "index.tsxreview",
+        "rect": {
+          "x": 1036,
+          "y": 374,
+          "width": 99,
+          "height": 44
+        },
+        "scrollWidth": 99,
+        "clientWidth": 99,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "SPAN",
+        "role": null,
+        "component": null,
+        "slot": "file-list-name",
+        "label": null,
+        "text": "index.tsx",
+        "rect": {
+          "x": 1044,
+          "y": 378.25,
+          "width": 77,
+          "height": 19.5
+        },
+        "scrollWidth": 77,
+        "clientWidth": 77,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "SPAN",
+        "role": null,
+        "component": null,
+        "slot": "file-list-directory",
+        "label": null,
+        "text": "review",
+        "rect": {
+          "x": 1044,
+          "y": 397.75,
+          "width": 77,
+          "height": 16
+        },
+        "scrollWidth": 77,
+        "clientWidth": 77,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": "split-button-v2-action",
+        "slot": null,
+        "label": "在 文件资源管理器 中打开",
+        "text": "",
+        "rect": {
+          "x": 1342,
+          "y": 125,
+          "width": 28,
+          "height": 28
+        },
+        "scrollWidth": 28,
+        "clientWidth": 28,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": "split-button-v2-menu-trigger",
+        "slot": null,
+        "label": "打开选项",
+        "text": "",
+        "rect": {
+          "x": 1370,
+          "y": 125,
+          "width": 20,
+          "height": 28
+        },
+        "scrollWidth": 20,
+        "clientWidth": 20,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      },
+      {
+        "tag": "BUTTON",
+        "role": null,
+        "component": null,
+        "slot": "session-review-v2-compact-menu",
+        "label": "更多操作",
+        "text": "",
+        "rect": {
+          "x": 1390,
+          "y": 125,
+          "width": 28,
+          "height": 28
+        },
+        "scrollWidth": 28,
+        "clientWidth": 28,
+        "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterBackground": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+        "afterContent": "none"
+      }
+    ]
+  }
+}

@@ -1,7 +1,7 @@
 import type { OpenCodeEvent, SessionMessageInfo } from "@opencode/client/promise"
 import { expect, test, type Locator } from "@playwright/test"
 import { base64Encode } from "@opencode/util/encode"
-import { SERVER, holdRoute, project, provider, session } from "../utils/app"
+import { SERVER, holdRoute, project, provider, session, sessionHref } from "../utils/app"
 import {
   browseFiles,
   expectReviewClosed,
@@ -12,11 +12,83 @@ import {
   toggleReview,
 } from "../utils/side-panel"
 import { mockOpenCodeServer } from "../utils/mock-server"
-import { fileDiff, fileNode, openSession } from "../utils/workspace"
+import { fileDiff, fileNode, mockWorkspace, openSession } from "../utils/workspace"
 import { expectSessionTitle } from "../utils/waits"
 import { readFile } from "node:fs/promises"
 
 test.use({ viewport: { width: 1440, height: 900 } })
+
+test("desktop narrow review lists deep changed files beside a unified diff", async ({ page }) => {
+  const id = "ses_review_narrow_desktop"
+  const files = ["src/features/alpha/first.ts", "src/features/beta/second.ts"]
+  await mockWorkspace(page, {
+    name: "ReviewNarrowDesktop",
+    sessions: [{ id, title: "Narrow review" }],
+    vcsDiff: files.map((file) => fileDiff(file)),
+    seed: { settings: { appearance: { conversationSidebar: true } } },
+  })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER, path: sessionHref(id, "sidecar") })}`)
+  await expectSessionTitle(page, "Narrow review")
+  await toggleReview(page)
+  const panel = page.locator("#review-panel")
+  await panel.getByRole("button", { name: "Add tab", exact: true }).click()
+  await openReviewLauncher(panel)
+  const rows = panel.locator('[data-slot="file-tree-v2-row"]')
+  await expect(rows).toHaveCount(2)
+  await expect(panel.getByRole("button", { name: "Toggle file tree", exact: true })).toHaveCount(0)
+
+  const first = rows.filter({ hasText: "first.ts" })
+  await first.click()
+  await expect(first).toHaveAttribute("data-selected", "")
+  const preview = panel.locator('[data-slot="session-review-v2-file-name"]')
+  await expect(preview).toHaveText("first.ts")
+  const diff = panel.locator('[data-component="file"][data-mode="diff"]')
+  await expect(diff).toBeVisible()
+  await expect.poll(async () => {
+    const row = await first.boundingBox()
+    const viewer = await diff.boundingBox()
+
+    return row && viewer ? row.x + row.width <= viewer.x : false
+  }).toBe(true)
+  const before = diff.getByText("export const value = 'before'", { exact: true })
+  const after = diff.getByText("export const value = 'after'", { exact: true })
+  await expect(before).toBeVisible()
+  await expect(after).toBeVisible()
+  await expect.poll(async () => {
+    const oldLine = await before.boundingBox()
+    const newLine = await after.boundingBox()
+
+    return oldLine && newLine ? oldLine.y + oldLine.height <= newLine.y : false
+  }).toBe(true)
+  await panel.getByRole("button", { name: "More actions", exact: true }).click()
+  await expect(page.getByRole("menuitem", { name: "Split diff", exact: true })).toHaveCount(0)
+  await page.getByRole("menuitem", { name: "Next file", exact: true }).click()
+  await expect(preview).toHaveText("second.ts")
+  await expect(rows.filter({ hasText: "second.ts" })).toHaveAttribute("data-selected", "")
+  await expect(diff).toBeVisible()
+  await expect(before).toBeVisible()
+  await expect(after).toBeVisible()
+})
+
+test("desktop review with no changes shows its empty state without an empty file list", async ({ page }) => {
+  const id = "ses_review_empty_desktop"
+  await mockWorkspace(page, {
+    name: "ReviewEmptyDesktop",
+    sessions: [{ id, title: "Empty review" }],
+    vcsDiff: [],
+    seed: { settings: { appearance: { conversationSidebar: true } } },
+  })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER, path: sessionHref(id, "sidecar") })}`)
+  await expectSessionTitle(page, "Empty review")
+  await toggleReview(page)
+  const panel = page.locator("#review-panel")
+  await panel.getByRole("button", { name: "Add tab", exact: true }).click()
+  await openReviewLauncher(panel)
+  await expect(panel.getByText("No changes", { exact: true })).toBeVisible()
+  await expect(panel.getByText("No changed files. Use Open file to browse the workspace.")).toHaveCount(0)
+  await expect(panel.locator('[data-slot="file-tree-v2-row"]')).toHaveCount(0)
+  await expect(panel.getByRole("button", { name: "Toggle file tree", exact: true })).toHaveCount(0)
+})
 
 test("the side region's own close shows its tooltip, and the command opens it again", async ({ page }) => {
   await openSession(page, {

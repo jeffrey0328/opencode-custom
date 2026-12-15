@@ -154,6 +154,8 @@ export interface BuiltinWorkspaceTool {
   readonly enabled: boolean
   /** Whether restoring a saved selection may open this tool when no panel exists. Defaults to false. */
   readonly restore?: boolean
+  /** Hide the workspace tool header in the side region; full-page navigation remains available. Defaults to false. */
+  readonly hideSideToolbar?: boolean
   /** Opens the tool when no existing panel is available. */
   open(): void
 }

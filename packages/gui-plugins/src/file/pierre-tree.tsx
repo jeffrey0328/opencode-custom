@@ -37,10 +37,10 @@ const TREE_UNSAFE_CSS = `
     color-scheme: inherit;
     --trees-font-family: var(--font-family-sans); --trees-font-size: 13px;
     --trees-fg: var(--v2-text-text-muted); --trees-fg-muted: var(--v2-text-text-muted);
-    --trees-bg: #f7f7f8; --trees-bg-muted: var(--v2-overlay-simple-overlay-hover);
+    --trees-bg: light-dark(#f7f7f8, var(--v2-background-bg-layer-01)); --trees-bg-muted: var(--v2-overlay-simple-overlay-hover);
     --trees-border-color: color-mix(in srgb, var(--v2-border-border-muted) 50%, transparent);
     --trees-indent-guide-bg: color-mix(in srgb, var(--v2-border-border-muted) 50%, transparent);
-    --trees-selected-bg: #e8e9eb; --trees-selected-fg: #202123;
+    --trees-selected-bg: light-dark(#e8e9eb, var(--v2-background-bg-layer-02)); --trees-selected-fg: light-dark(#202123, var(--v2-text-text-base));
     --trees-selected-focused-border-color: transparent; --trees-focus-ring-color: transparent; --trees-focus-ring-width: 0px;
     --trees-git-modified-color: var(--v2-state-fg-info); --trees-git-renamed-color: var(--v2-state-fg-info);
     --trees-git-added-color: var(--v2-state-fg-success); --trees-git-untracked-color: var(--v2-state-fg-success);
@@ -77,7 +77,7 @@ const TREE_UNSAFE_CSS = `
   }
   button[data-type="item"] {
     --row-overlay: transparent;
-    box-shadow: none !important; cursor: inherit; font-weight: 400; color: #414247;
+    box-shadow: none !important; cursor: inherit; font-weight: 400; color: light-dark(#414247, var(--v2-text-text-muted));
     border-radius: 8px; padding-inline-start: 4px;
   }
   button[data-type="item"]:hover, button[data-type="item"][data-item-context-hover="true"] {
@@ -85,8 +85,8 @@ const TREE_UNSAFE_CSS = `
     background-color: var(--row-overlay) !important;
   }
   button[data-type="item"][data-item-selected="true"], button[data-type="item"][data-item-selected="true"]:hover {
-    --row-overlay: #e8e9eb;
-    color: #202123 !important; background-color: #e8e9eb !important;
+    --row-overlay: var(--trees-selected-bg);
+    color: var(--trees-selected-fg) !important; background-color: var(--trees-selected-bg) !important;
   }
   ${treeFocusCss}
   button[data-type="item"]::before,
