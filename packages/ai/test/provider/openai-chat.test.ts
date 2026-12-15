@@ -1388,6 +1388,36 @@ describe("OpenAI Chat route", () => {
     }),
   )
 
+  it.effect("reads AIHubMix Claude cache read/write counts from claude_cache_tokens_details", () =>
+    Effect.gen(function* () {
+      const generate = (usage: object) =>
+        AI.generate(request).pipe(
+          Effect.provide(fixedResponse(sseEvents(deltaChunk({ content: "Hi" }, "stop"), usageChunk(usage)))),
+          Effect.map((response) => response.usage),
+        )
+
+      // Cache write: only the nested Claude details carry the created count.
+      expect(
+        yield* generate({
+          prompt_tokens: 2734,
+          completion_tokens: 4,
+          total_tokens: 2738,
+          claude_cache_tokens_details: { cache_creation_input_tokens: 2730, cache_read_input_tokens: 0 },
+        }),
+      ).toMatchObject({ inputTokens: 2734, cacheWriteInputTokens: 2730, nonCachedInputTokens: 4 })
+      // Cache hit: OpenAI-style cached_tokens plus the nested read count.
+      expect(
+        yield* generate({
+          prompt_tokens: 2734,
+          completion_tokens: 4,
+          total_tokens: 2738,
+          prompt_tokens_details: { cached_tokens: 2730 },
+          claude_cache_tokens_details: { cache_creation_input_tokens: 0, cache_read_input_tokens: 2730 },
+        }),
+      ).toMatchObject({ inputTokens: 2734, cacheReadInputTokens: 2730, nonCachedInputTokens: 4 })
+    }),
+  )
+
   it.effect("converts the GitHub Copilot billing beside usage to USD", () =>
     Effect.gen(function* () {
       const response = yield* AI.generate(request).pipe(
