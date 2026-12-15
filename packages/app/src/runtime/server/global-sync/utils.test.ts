@@ -57,6 +57,7 @@ describe("normalizeProviderList", () => {
         name: "GPT-5",
         capabilities: { tools: true, input: ["text", "image"], output: ["text"] },
         variants: [{ id: "high" }],
+        experimental: { listed: true },
         time: { released },
         cost: [{ input: 1, output: 2, cache: { read: 0.1, write: 0.2 } }],
         status: "active",
@@ -90,6 +91,7 @@ describe("normalizeProviderList", () => {
       capabilities: { toolcall: true, attachment: true, reasoning: true },
       cost: { input: 1, output: 2 },
       variants: { high: {} },
+      listed: true,
     })
   })
 

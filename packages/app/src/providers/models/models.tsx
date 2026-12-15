@@ -6,6 +6,11 @@ import { useGlobal } from "@/runtime/server/runtime"
 import { useServerSDK } from "@/runtime/server/client"
 import { ScopedKey } from "@/runtime/server/scope"
 import { useSettings } from "@/settings/model"
+import { useData } from "@/runtime/server/current"
+import { useLanguage } from "@/runtime/i18n/language"
+import { showToast } from "@/shell/notifications/toast"
+import { createVisibilityQueue } from "./visibility-queue"
+import { explicitlyHidden } from "./hidden-model"
 
 type ModelKey = { providerID: string; modelID: string }
 
@@ -57,6 +62,25 @@ const createModelsController = (directory: Accessor<string | undefined>) => {
   const setStore = models.set
   const server = useServerSDK()
   const settings = useSettings()
+  const data = useData()
+  const language = useLanguage()
+
+  const queue = createVisibilityQueue({
+    write: async (key) => {
+      await server.api.experimental.config.update(
+        { experimental: { model_list: { [key.providerID]: { [key.modelID]: { visible: false } } } } },
+        { signal: AbortSignal.timeout(30_000) },
+      )
+    },
+    sync: async () => {
+      const dir = directory()
+      const ref = dir ? { directory: dir } : data.location.default()
+      data.location.model.invalidate(ref)
+      data.location.config.invalidate(ref)
+      await Promise.all([data.location.model.sync(ref), data.location.config.sync(ref)])
+    },
+    error: () => showToast({ variant: "error", title: language.t("common.requestFailed") }),
+  })
 
   const available = createMemo(() =>
     providers.connected().flatMap((p) =>
@@ -195,6 +219,7 @@ const createModelsController = (directory: Accessor<string | undefined>) => {
   }
 
   const visible = (model: ModelKey) => {
+    if (find(model)?.listed) return !queue.pending(standard(model))
     const key = modelKey(model)
     const state = visibility().get(key)
 
@@ -209,14 +234,38 @@ const createModelsController = (directory: Accessor<string | undefined>) => {
   }
 
   const setVisibility = (model: ModelKey, state: boolean) => {
+    if (find(model)?.listed) {
+      if (!state) queue.hide(standard(model))
+
+      return
+    }
+
     update(standard(model), state ? "show" : "hide")
   }
 
   // Only an explicit hide changes the selection. An old release or a temporarily missing catalog must not.
   const resolveSelection = (selected: ModelKey | undefined) => {
-    if (!selected || !settings.appearance.conversationSidebar() || !find(selected)) return selected
+    if (!selected) return selected
+    const item = find(selected)
+    const dir = directory()
+    const ref = dir ? { directory: dir } : undefined
+    const entries = data.location.config.list(ref)
 
-    if (visibility().get(modelKey(standard(selected))) !== "hide") return selected
+    const hidden =
+      !item &&
+      server.connection.status() === "connected" &&
+      providers.ready() &&
+      providers.connected().some((provider) => provider.id === selected.providerID) &&
+      entries !== undefined &&
+      explicitlyHidden(entries, selected)
+
+    if (!hidden) {
+      if (!item || !settings.appearance.conversationSidebar()) return selected
+
+      if (item.listed ? !queue.pending(standard(selected)) : visibility().get(modelKey(standard(selected))) !== "hide")
+        return selected
+    }
+
     const next = listed().find((item) => visible({ providerID: item.provider.id, modelID: item.id }))
 
     return next && { providerID: next.provider.id, modelID: next.id }
@@ -238,7 +287,8 @@ const createModelsController = (directory: Accessor<string | undefined>) => {
 
         for (const key of Object.keys(state.speed ?? {})) if (legacy(key)) delete state.speed![key]
 
-        for (const key of Object.keys(state.scopedVariant ?? {})) if (key.startsWith(scoped)) delete state.scopedVariant![key]
+        for (const key of Object.keys(state.scopedVariant ?? {}))
+          if (key.startsWith(scoped)) delete state.scopedVariant![key]
 
         for (const key of Object.keys(state.providerNames ?? {}))
           if (key.startsWith(scoped)) delete state.providerNames![key]

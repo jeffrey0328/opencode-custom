@@ -69,7 +69,7 @@ export const FLYOUT_WARM_MS = 300
 /** How long the arrow keys rest on a row before the flyout moves to it, so holding one down does not flicker. */
 export const FLYOUT_KEYBOARD_DELAY_MS = 100
 
-export const FLYOUT_WIDTH_PX = 160
+export const FLYOUT_WIDTH_PX = 168
 
 export const FLYOUT_GAP_PX = 6
 
