@@ -4,8 +4,8 @@ import { Switch } from "@opencode/ui/switch"
 import { TextInput } from "@opencode/ui/text-input"
 import type { ConfigEntry } from "@opencode/client/promise"
 import type { ConfigProvider } from "@opencode/schema/config/provider"
-import { createMemo, createSignal, For, onCleanup, Show, untrack } from "solid-js"
-import { createStore } from "solid-js/store"
+import { createEffect, createMemo, createSignal, For, on, onCleanup, Show, untrack } from "solid-js"
+import { createStore, reconcile } from "solid-js/store"
 import { useLanguage } from "@/runtime/i18n/language"
 import { useServerSDK } from "@/runtime/server/client"
 import { formatServerError } from "@/runtime/server/errors"
@@ -13,7 +13,14 @@ import { thinkingLevelLabelKey } from "@/providers/models/thinking-menu"
 import type { useModels } from "@/providers/models/models"
 import { modelList, modelParameters, parameterLibrary } from "./model-parameters"
 import { customProviderDefinition } from "./custom"
-import { transitionLibrary, type LibraryEvent, type LibraryOperation, type LibraryState } from "./model-library-machine"
+import {
+  transitionLibrary,
+  unverifiedModels,
+  type LibraryEvent,
+  type LibraryOperation,
+  type LibraryState,
+} from "./model-library-machine"
+import { ModelVerification, modelDiscoveryReason, type ModelVerificationStatus } from "./model-verification"
 
 type Parameters = ConfigProvider.ModelParameters
 
@@ -21,17 +28,7 @@ type Suggestion = ConfigProvider.ModelSuggestion
 
 type Draft = { id: string; name: string; context: string; output: string; input: string[]; levels: string[] }
 
-const inputs = ["text", "image", "audio", "video", "pdf"] as const
-
 const levels = ["none", "low", "medium", "high", "xhigh", "max"] as const
-
-const inputKeys = {
-  text: "model.details.input.text",
-  image: "model.details.input.image",
-  audio: "model.details.input.audio",
-  video: "model.details.input.video",
-  pdf: "model.details.input.pdf",
-} as const
 
 const levelKeys = {
   none: "model.thinking.level.none",
@@ -66,6 +63,7 @@ function parameters(value: Draft, inputEdited: boolean, levelsEdited: boolean): 
 export function ModelLibrary(props: {
   directory?: string
   providerID?: string
+  credentialID?: string
   entries: readonly ConfigEntry[]
   catalog?: ReturnType<ReturnType<typeof useModels>["listed"]>
   refresh: () => void
@@ -74,6 +72,12 @@ export function ModelLibrary(props: {
   const sdk = useServerSDK()
   const library = createMemo(() => parameterLibrary(props.entries))
   const list = createMemo(() => (props.providerID ? (modelList(props.entries)[props.providerID] ?? {}) : {}))
+
+  const configuredModels = createMemo(() =>
+    props.providerID ? customProviderDefinition(props.entries, props.providerID)?.models : undefined,
+  )
+
+  const added = (id: string) => Object.hasOwn(list(), id) || Object.hasOwn(configuredModels() ?? {}, id)
   const [machine, setMachine] = createSignal<LibraryState>({ status: "idle", next: 1 })
 
   const [form, setForm] = createStore<{
@@ -85,6 +89,7 @@ export function ModelLibrary(props: {
     suggestions: Suggestion[]
     selected: string[]
     fetchOpen: boolean
+    verification: Record<string, ModelVerificationStatus>
   }>({
     editing: false,
     existing: false,
@@ -94,6 +99,7 @@ export function ModelLibrary(props: {
     suggestions: [],
     selected: [],
     fetchOpen: false,
+    verification: {},
   })
 
   const [builtin, setBuiltin] = createSignal<Parameters>()
@@ -112,6 +118,7 @@ export function ModelLibrary(props: {
 
   const location = () => (props.directory ? { directory: props.directory } : undefined)
   const runs = new Map<number, ReturnType<typeof setTimeout>>()
+  const controllers = new Map<number, AbortController>()
   let suggestTimer: ReturnType<typeof setTimeout> | undefined
 
   const suggest = () => {
@@ -137,17 +144,32 @@ export function ModelLibrary(props: {
 
     if (state.status !== "running" || state.operation !== operation) return
     const attempt = state.attempt
-    runs.set(
-      attempt,
-      setTimeout(() => dispatch({ type: "timeout", attempt }), 30000),
-    )
+    const controller = new AbortController()
+    controllers.set(attempt, controller)
+
+    if (operation.type !== "models.resolve") {
+      runs.set(
+        attempt,
+        setTimeout(() => {
+          controller.abort()
+          dispatch({ type: "timeout", attempt })
+        }, 30000),
+      )
+    }
 
     const task = async () => {
       if (operation.type === "discover") {
-        const result = await sdk.api.experimental.model.discover({
-          providerID: operation.providerID,
-          location: location(),
-        })
+        const signal = AbortSignal.timeout(15_000)
+
+        const result = await sdk.api.experimental.model
+          .discover(
+            { providerID: operation.providerID, credentialID: props.credentialID, location: location() },
+            { signal: AbortSignal.any([controller.signal, signal]) },
+          )
+          .catch((error) => {
+            if (signal.aborted) throw { kind: "model_discovery", field: "timeout" }
+            throw error
+          })
 
         return { type: "discover" as const, data: result.data }
       }
@@ -155,7 +177,7 @@ export function ModelLibrary(props: {
       if (operation.type === "suggest") {
         const result = await sdk.api.experimental.model.suggest(
           { providerID: operation.providerID, id: operation.id, location: location() },
-          { signal: AbortSignal.timeout(15_000) },
+          { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]) },
         )
 
         return { type: "suggest" as const, data: result.data }
@@ -170,36 +192,65 @@ export function ModelLibrary(props: {
       }
 
       if (operation.type === "models.resolve") {
-        const models = await Promise.all(
-          Object.entries(operation.models).map(async ([id, item]) => {
-            const result = await sdk.api.experimental.model
-              .suggest(
-                { providerID: operation.providerID, id, location: location() },
-                { signal: AbortSignal.timeout(15_000) },
-              )
-              .then(
-                (response) => response.data,
-                () => undefined,
-              )
+        const models: Array<readonly [string, ConfigProvider.ModelEntry]> = []
 
-            return [
-              id,
-              {
-                visible: item.visible,
-                parameters: modelParameters(item.manual, item.personal, item.discovered, result),
-              },
-            ] as const
-          }),
-        )
+        for (const [id, item] of Object.entries(operation.models)) {
+          setForm("verification", id, "checking")
+
+          const signal = AbortSignal.timeout(15_000)
+
+          const verification = await sdk.api.experimental.model
+            .verify(
+              { providerID: operation.providerID, id, credentialID: props.credentialID, location: location() },
+              { signal: AbortSignal.any([controller.signal, signal]) },
+            )
+            .then(
+              (response) => response.data?.status ?? "failed",
+              () => (signal.aborted ? ("timeout" as const) : ("failed" as const)),
+            )
+
+          const active = untrack(machine)
+
+          if (active.status !== "running" || active.attempt !== attempt) return
+
+          setForm("verification", id, verification)
+
+          if (verification !== "ok") continue
+
+          const result = await sdk.api.experimental.model
+            .suggest(
+              { providerID: operation.providerID, id, location: location() },
+              { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]) },
+            )
+            .then(
+              (response) => response.data,
+              () => undefined,
+            )
+
+          if (controller.signal.aborted) return
+          models.push([
+            id,
+            {
+              visible: item.visible,
+              parameters: modelParameters(item.manual, item.personal, item.discovered, result),
+            },
+          ])
+        }
 
         const active = untrack(machine)
 
         if (active.status !== "running" || active.attempt !== attempt) return
-        await sdk.api.experimental.config.update({
-          experimental: { model_list: { [operation.providerID]: Object.fromEntries(models) } },
-        })
 
-        return
+        if (models.length) {
+          await sdk.api.experimental.config.update(
+            {
+              experimental: { model_list: { [operation.providerID]: Object.fromEntries(models) } },
+            },
+            { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(30_000)]) },
+          )
+        }
+
+        return { type: "resolved" as const, failed: unverifiedModels(Object.keys(operation.models), form.verification) }
       }
 
       await sdk.api.experimental.config.update({
@@ -221,17 +272,22 @@ export function ModelLibrary(props: {
 
           if (active.status !== "running" || active.attempt !== attempt) return
 
-          if (result?.type === "discover") setForm({ suggestions: result.data, selected: [], fetchOpen: true })
+          if (result?.type === "discover") {
+            setForm({ suggestions: result.data, selected: [], fetchOpen: true })
+            setForm("verification", reconcile({}))
+          }
 
           if (result?.type === "suggest" && operation.type === "suggest" && form.value.id.trim() === operation.id)
             setBuiltin(result.data)
 
           if (
             operation.type === "models.save" ||
-            operation.type === "models.resolve" ||
+            (operation.type === "models.resolve" && result?.type === "resolved" && !result.failed.length) ||
             operation.type === "library.save"
           )
             setForm({ editing: false, fetchOpen: false })
+
+          if (result?.type === "resolved" && result.failed.length) setForm("selected", result.failed)
           dispatch({ type: "success", attempt })
         },
         (cause) => dispatch({ type: "failure", attempt, error: cause }),
@@ -239,11 +295,28 @@ export function ModelLibrary(props: {
       .finally(() => {
         clearTimeout(runs.get(attempt))
         runs.delete(attempt)
+        controllers.delete(attempt)
       })
   }
 
+  createEffect(
+    on(
+      () => props.credentialID,
+      () => {
+        const current = untrack(machine)
+        const next = dispatch({ type: "connection.changed" })
+
+        if (current.status === "running" && next !== current) controllers.get(current.attempt)?.abort()
+        setForm({ fetchOpen: false, suggestions: [], selected: [] })
+        setForm("verification", reconcile({}))
+      },
+      { defer: true },
+    ),
+  )
+
   onCleanup(() => {
     dispatch({ type: "dispose" })
+    controllers.forEach((controller) => controller.abort())
     runs.forEach(clearTimeout)
     clearTimeout(suggestTimer)
   })
@@ -280,7 +353,7 @@ export function ModelLibrary(props: {
 
   const configured = (id: string): Parameters | undefined => {
     if (!props.providerID) return
-    const model = customProviderDefinition(props.entries, props.providerID)?.models?.[id]
+    const model = configuredModels()?.[id]
 
     if (!model) return
     const reasoning = model.capabilities?.reasoning
@@ -309,6 +382,7 @@ export function ModelLibrary(props: {
       levelsEdited: value?.levels !== undefined,
       fetchOpen: false,
     })
+    setForm("verification", reconcile({}))
 
     if (id && props.providerID) start({ type: "suggest", providerID: props.providerID, id })
   }
@@ -339,13 +413,10 @@ export function ModelLibrary(props: {
     })
   }
 
-  const toggle = (field: "input" | "levels", value: string) => {
-    const current = (field === "input" ? form.inputEdited : form.levelsEdited)
-      ? form.value[field]
-      : (fallback()[field] ?? [])
-
-    setForm("value", field, current.includes(value) ? current.filter((item) => item !== value) : [...current, value])
-    setForm(field === "input" ? "inputEdited" : "levelsEdited", true)
+  const toggle = (value: string) => {
+    const current = form.levelsEdited ? form.value.levels : (fallback().levels ?? [])
+    setForm("value", "levels", current.includes(value) ? current.filter((item) => item !== value) : [...current, value])
+    setForm("levelsEdited", true)
   }
 
   return (
@@ -382,7 +453,17 @@ export function ModelLibrary(props: {
       <Show when={error()}>
         {(cause) => (
           <div role="alert" class="settings-custom-provider-error">
-            {cause() === "timeout" ? language.t("common.requestFailed") : formatServerError(cause(), language.t)}
+            {(() => {
+              const reason = modelDiscoveryReason(cause())
+
+              return reason === "failed"
+                ? language.t("settings.providers.custom.models.fetch.failed")
+                : reason
+                  ? language.t(`settings.modelVerification.${reason}`)
+                  : cause() === "timeout"
+                    ? language.t("common.requestFailed")
+                    : formatServerError(cause(), language.t)
+            })()}
           </div>
         )}
       </Show>
@@ -396,8 +477,8 @@ export function ModelLibrary(props: {
                   <label class="model-library-choice">
                     <input
                       type="checkbox"
-                      checked={form.selected.includes(item.id)}
-                      disabled={busy()}
+                      checked={added(item.id) || form.selected.includes(item.id)}
+                      disabled={busy() || added(item.id)}
                       onChange={() =>
                         setForm("selected", (ids) =>
                           ids.includes(item.id) ? ids.filter((id) => id !== item.id) : [...ids, item.id],
@@ -409,6 +490,7 @@ export function ModelLibrary(props: {
                       <Show when={item.name && item.name !== item.id}>
                         <small>{item.id}</small>
                       </Show>
+                      <ModelVerification status={form.verification[item.id]} />
                     </span>
                   </label>
                 )}
@@ -422,7 +504,7 @@ export function ModelLibrary(props: {
             <Button
               variant="contrast"
               size="small"
-              disabled={busy() || !form.selected.length}
+              disabled={busy() || !form.selected.some((id) => !added(id))}
               onClick={() => {
                 const providerID = props.providerID
 
@@ -432,17 +514,11 @@ export function ModelLibrary(props: {
                   providerID,
                   models: Object.fromEntries(
                     form.suggestions
-                      .filter((item) => form.selected.includes(item.id))
+                      .filter((item) => form.selected.includes(item.id) && !added(item.id))
                       .map((item) => [
                         item.id,
                         {
                           visible: true,
-                          manual: modelParameters(
-                            list()[item.id]?.parameters,
-                            configured(item.id),
-                            undefined,
-                            undefined,
-                          ),
                           personal: library()[item.id],
                           discovered: item,
                         },
@@ -467,6 +543,7 @@ export function ModelLibrary(props: {
               disabled={busy() || form.existing}
               onInput={(event) => {
                 setBuiltin(undefined)
+                setForm("verification", reconcile({}))
                 setForm("value", "id", event.currentTarget.value)
                 suggest()
               }}
@@ -508,24 +585,7 @@ export function ModelLibrary(props: {
               />
             </label>
           </div>
-          <fieldset>
-            <legend>{language.t("model.details.input")}</legend>
-            <div class="model-library-choices">
-              <For each={inputs}>
-                {(value) => (
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={(form.inputEdited ? form.value.input : (fallback().input ?? [])).includes(value)}
-                      disabled={busy()}
-                      onChange={() => toggle("input", value)}
-                    />{" "}
-                    {language.t(inputKeys[value])}
-                  </label>
-                )}
-              </For>
-            </div>
-          </fieldset>
+          <ModelVerification status={form.verification[form.value.id.trim()]} />
           <fieldset>
             <legend>{language.t("settings.providers.custom.models.thinking.label")}</legend>
             <div class="model-library-choices">
@@ -536,7 +596,7 @@ export function ModelLibrary(props: {
                       type="checkbox"
                       checked={(form.levelsEdited ? form.value.levels : (fallback().levels ?? [])).includes(value)}
                       disabled={busy()}
-                      onChange={() => toggle("levels", value)}
+                      onChange={() => toggle(value)}
                     />{" "}
                     {language.t(levelKeys[value])}
                   </label>

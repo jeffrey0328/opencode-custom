@@ -1397,6 +1397,11 @@
   gap: 4px;
 }
 
+.settings-provider-actions > .settings-provider-account-actions {
+  width: max-content;
+  max-width: 100%;
+}
+
 .settings-custom-provider-form {
   display: flex;
   min-height: 0;

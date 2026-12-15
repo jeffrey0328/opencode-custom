@@ -7,6 +7,7 @@ import type { IntegrationInfo } from "@opencode/client/promise"
 import { createMemo, createSignal, For, Show } from "solid-js"
 import { useLanguage } from "@/runtime/i18n/language"
 import { useIntegrations } from "@/providers/catalog/integrations"
+import { useProviderNames } from "@/providers/names"
 import { connectMethods } from "@/providers/connect/machine"
 import { CustomProviderForm } from "./custom-form"
 import { PresetProviderForm } from "./preset-form"
@@ -37,7 +38,14 @@ export function PresetList(props: {
 }) {
   const language = useLanguage()
 
-  const presets = createMemo(() => presetIntegrations(props.integrations, props.query))
+  const names = useProviderNames()
+
+  const presets = createMemo(() =>
+    presetIntegrations(
+      props.integrations.map((item) => ({ ...item, name: names.label(item.id, item.name) })),
+      props.query,
+    ),
+  )
 
   return (
     <>

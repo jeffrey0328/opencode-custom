@@ -3,6 +3,7 @@ import type { ExperimentalConfigUpdateInput } from "@opencode/client/promise"
 import type { CustomProviderInfo } from "./custom"
 import type { ConfigProvider } from "@opencode/schema/config/provider"
 import { modelParameters } from "./model-parameters"
+import type { ModelVerificationStatus } from "./model-verification"
 
 /** What a config patch writes for one provider id. */
 type ProviderEntry = NonNullable<NonNullable<ExperimentalConfigUpdateInput["providers"]>[string]>
@@ -99,10 +100,15 @@ type CustomProviderFetch =
       readonly status: "ready"
       readonly models: readonly ConfigProvider.ModelSuggestion[]
       readonly selected: readonly string[]
+      readonly added: readonly string[]
     }
 
 type Base = {
   readonly mode: "add" | "edit"
+  readonly preset: boolean
+  readonly verification: Readonly<Record<string, ModelVerificationStatus>>
+  readonly storedKey?: string
+  readonly discoveredExisting?: boolean
   readonly attempt: number
   readonly draft: CustomProviderDraft
   /** The saved entry an edit started from; a save keeps every field the form does not ask about. */
@@ -144,7 +150,6 @@ export type CustomProviderFormEvent =
       readonly value: string
     }
   | { readonly type: "model.level.toggled"; readonly index: number; readonly level: CustomProviderThinkingLevel }
-  | { readonly type: "model.input.toggled"; readonly index: number; readonly input: string }
   | { readonly type: "library.loaded"; readonly library: Readonly<Record<string, ConfigProvider.ModelParameters>> }
   | { readonly type: "model.suggested"; readonly id: string; readonly parameters: ConfigProvider.ModelParameters }
   | { readonly type: "models.fetch.opened" }
@@ -152,12 +157,21 @@ export type CustomProviderFormEvent =
       readonly type: "models.fetch.succeeded"
       readonly attempt: number
       readonly models: readonly ConfigProvider.ModelSuggestion[]
+      readonly added?: readonly string[]
     }
   | { readonly type: "models.fetch.failed"; readonly attempt: number; readonly error: unknown }
   | { readonly type: "models.fetch.toggled"; readonly id: string }
   | { readonly type: "models.fetch.applied" }
   | { readonly type: "models.fetch.cancelled" }
   | { readonly type: "submitted" }
+  | {
+      readonly type: "verification"
+      readonly attempt: number
+      readonly id: string
+      readonly status: ModelVerificationStatus
+    }
+  | { readonly type: "verification.failed"; readonly attempt: number }
+  | { readonly type: "save.partial"; readonly attempt: number }
   | { readonly type: "save.succeeded"; readonly attempt: number }
   | {
       readonly type: "save.failed"
@@ -172,6 +186,8 @@ export type CustomProviderFormEffect =
   | { readonly type: "suggest"; readonly id: string; readonly providerID: string }
   | {
       readonly type: "save"
+      readonly verify: readonly string[]
+      readonly connectionOnly: boolean
       readonly attempt: number
       readonly id: string
       readonly entry: CustomProviderEntry
@@ -186,7 +202,6 @@ export type CustomProviderFormEffect =
   /** The provider is saved: the driver closes the dialog and tells the opener which id it saved. */
   | { readonly type: "saved"; readonly id: string }
   | { readonly type: "catalog.refresh" }
-  | { readonly type: "toast.key-failed"; readonly error: unknown }
 
 export type CustomProviderFormTransition = {
   readonly state: CustomProviderFormState
@@ -195,6 +210,7 @@ export type CustomProviderFormTransition = {
 
 export type CustomProviderFormInput = {
   readonly mode: "add" | "edit"
+  readonly presetName?: string
   readonly providerID?: string
   readonly definition?: CustomProviderInfo
 }
@@ -233,14 +249,16 @@ export function createCustomProviderFormState(input: CustomProviderFormInput): C
   return {
     status: "editing",
     mode: input.mode,
+    preset: input.presetName !== undefined,
+    verification: {},
     attempt: 0,
     original: definition,
     library: {},
     suggestions: {},
     draft: {
-      name: definition?.name ?? "",
+      name: input.presetName ?? definition?.name ?? "",
       id: input.providerID ?? "",
-      idEdited: input.mode === "edit",
+      idEdited: input.mode === "edit" || !!input.presetName,
       protocol,
       package: definition?.package ?? CUSTOM_PROVIDER_PACKAGES[protocol],
       baseURL: Predicate.isString(baseURL) ? baseURL : "",
@@ -262,10 +280,21 @@ export function transitionCustomProviderForm(
     return { state: { ...base(state), status: "disposed" }, effects: [] }
   }
 
-  if (event.type === "save.succeeded" || event.type === "save.failed") {
+  if (event.type === "verification" || event.type === "verification.failed") {
+    if (state.status !== "saving" || state.attempt !== event.attempt) return same
+
+    if (event.type === "verification.failed") return { state: { ...base(state), status: "editing" }, effects: [] }
+
+    return {
+      state: { ...state, verification: { ...state.verification, [event.id]: event.status } },
+      effects: [],
+    }
+  }
+
+  if (event.type === "save.succeeded" || event.type === "save.failed" || event.type === "save.partial") {
     // The form moved on while the server worked. A provider it did save still has to reach the catalogs.
     if (state.status !== "saving" || state.attempt !== event.attempt) {
-      const saved = event.type === "save.succeeded" || event.stage === "key"
+      const saved = event.type !== "save.failed" || event.stage === "key"
 
       return saved ? { state, effects: [{ type: "catalog.refresh" }] } : same
     }
@@ -273,23 +302,18 @@ export function transitionCustomProviderForm(
     if (event.type === "save.succeeded")
       return {
         state: { ...base(state), status: "saved" },
-        effects: [{ type: "saved", id: state.draft.id.trim() }, { type: "catalog.refresh" }],
+        effects: [{ type: "saved", id: state.draft.id.trim() }],
       }
 
-    // The provider is in the configuration; only the key it could not store is reported.
-    if (event.stage === "key")
+    if (event.type === "save.partial")
       return {
-        state: { ...base(state), status: "saved" },
-        effects: [
-          { type: "saved", id: state.draft.id.trim() },
-          { type: "catalog.refresh" },
-          { type: "toast.key-failed", error: event.error },
-        ],
+        state: { ...base(state), status: "editing", storedKey: state.draft.apiKey.trim() || undefined },
+        effects: [{ type: "catalog.refresh" }],
       }
 
     return {
       state: { ...base(state), status: "editing", issue: { kind: "request", error: event.error } },
-      effects: [],
+      effects: event.stage === "key" ? [{ type: "catalog.refresh" }] : [],
     }
   }
 
@@ -385,23 +409,6 @@ export function transitionCustomProviderForm(
     return { ...result, effects: [{ type: "suggest", id: event.value.trim(), providerID: state.draft.id.trim() }] }
   }
 
-  if (event.type === "model.input.toggled") {
-    const row = state.draft.models[event.index]
-
-    if (!row) return same
-
-    const input = row.input.includes(event.input)
-      ? row.input.filter((item) => item !== event.input)
-      : [...row.input, event.input]
-
-    return changed(state, {
-      ...state.draft,
-      models: state.draft.models.map((item, index) =>
-        index === event.index ? { ...item, input, manual: { ...item.manual, input }, edited: true } : item,
-      ),
-    })
-  }
-
   if (event.type === "model.level.toggled") {
     const row = state.draft.models[event.index]
 
@@ -430,6 +437,7 @@ export function transitionCustomProviderForm(
         ...base(state),
         status: "editing",
         attempt,
+        discoveredExisting: false,
         draft: state.draft,
         issue: state.issue,
         fetch: { status: "loading", attempt },
@@ -444,9 +452,18 @@ export function transitionCustomProviderForm(
     return {
       state: {
         ...state,
+        discoveredExisting:
+          event.type === "models.fetch.succeeded" &&
+          !!state.draft.apiKey.trim() &&
+          event.models.some((model) => event.added?.includes(model.id)),
         fetch:
           event.type === "models.fetch.succeeded"
-            ? { status: "ready", models: event.models, selected: [] }
+            ? {
+                status: "ready",
+                models: event.models,
+                selected: [],
+                added: [...new Set([...(event.added ?? []), ...state.draft.models.map((row) => row.id.trim())])],
+              }
             : { status: "failed", error: event.error },
       },
       effects: [],
@@ -456,7 +473,12 @@ export function transitionCustomProviderForm(
   if (event.type === "models.fetch.toggled") {
     const fetch = state.fetch
 
-    if (fetch?.status !== "ready" || !fetch.models.some((model) => model.id === event.id)) return same
+    if (
+      fetch?.status !== "ready" ||
+      fetch.added.includes(event.id) ||
+      !fetch.models.some((model) => model.id === event.id)
+    )
+      return same
 
     const selected = fetch.selected.includes(event.id)
       ? fetch.selected.filter((id) => id !== event.id)
@@ -537,6 +559,8 @@ export function customProviderFormView(state: CustomProviderFormState) {
 
   return {
     draft: state.draft,
+    verification: state.verification,
+    stored: !!state.storedKey && state.storedKey === state.draft.apiKey.trim(),
     busy: state.status === "saving",
     disabled: state.status !== "editing",
     errors: issue?.kind === "validation" ? issue.errors : {},
@@ -653,10 +677,21 @@ export function customProviderEntry(draft: CustomProviderDraft, original?: Custo
 }
 
 function submit(state: Extract<CustomProviderFormState, { status: "editing" }>): CustomProviderFormTransition {
+  const connectionOnly =
+    state.mode === "add" &&
+    state.preset &&
+    !!state.draft.apiKey.trim() &&
+    !!state.discoveredExisting &&
+    state.draft.models.every(
+      (row) => !row.id.trim() && !row.name.trim() && !row.context.trim() && !row.output.trim() && !row.levels.length,
+    )
+
   const errors: { -readonly [Field in keyof CustomProviderFormErrors]?: CustomProviderFormErrorKey } =
     customProviderFormErrors(state.draft)
 
-  if (!state.draft.baseURL.trim()) errors.baseURL = "settings.providerModels.urlRequired"
+  if (connectionOnly) delete errors.models
+
+  if (!state.preset && !state.draft.baseURL.trim()) errors.baseURL = "settings.providerModels.urlRequired"
 
   if (state.mode === "add" && !state.draft.apiKey.trim()) errors.apiKey = "settings.providers.custom.error.keyRequired"
 
@@ -666,11 +701,26 @@ function submit(state: Extract<CustomProviderFormState, { status: "editing" }>):
   const attempt = state.attempt + 1
   const apiKey = state.draft.apiKey.trim()
 
+  const unchanged =
+    !apiKey &&
+    state.original?.settings?.baseURL === state.draft.baseURL.trim() &&
+    protocolOf(state.original.package) === state.draft.protocol
+
+  const verify = (connectionOnly ? [] : state.draft.models)
+    .map((row) => row.id.trim())
+    .filter((id) => {
+      if (unchanged && state.original?.models?.[id]) return false
+
+      return !apiKey || state.verification[id] !== "ok"
+    })
+
   return {
     state: { ...base(state), status: "saving", attempt },
     effects: [
       {
         type: "save",
+        verify,
+        connectionOnly,
         attempt,
         id: state.draft.id.trim(),
         entry: customProviderEntry(state.draft, state.original),
@@ -687,7 +737,7 @@ function submit(state: Extract<CustomProviderFormState, { status: "editing" }>):
             .filter((id) => id && !state.original?.models?.[id])
             .map((id) => [id, { visible: true }] as const),
         ]),
-        apiKey: apiKey || undefined,
+        apiKey: apiKey && apiKey !== state.storedKey ? apiKey : undefined,
       },
     ],
   }
@@ -697,12 +747,32 @@ function changed(
   state: Extract<CustomProviderFormState, { status: "editing" }>,
   draft: CustomProviderDraft,
 ): CustomProviderFormTransition {
-  return { state: { ...base(state), status: "editing", draft }, effects: [] }
+  const reset =
+    draft.id !== state.draft.id ||
+    draft.protocol !== state.draft.protocol ||
+    draft.apiKey.trim() !== state.draft.apiKey.trim() ||
+    draft.baseURL.trim() !== state.draft.baseURL.trim()
+
+  return {
+    state: {
+      ...base(state),
+      status: "editing",
+      draft,
+      verification: reset ? {} : state.verification,
+      discoveredExisting: reset ? false : state.discoveredExisting,
+      storedKey: draft.id === state.draft.id ? state.storedKey : undefined,
+    },
+    effects: [],
+  }
 }
 
 function base(state: Base): Base {
   return {
     mode: state.mode,
+    preset: state.preset,
+    verification: state.verification,
+    storedKey: state.storedKey,
+    discoveredExisting: state.discoveredExisting,
     attempt: state.attempt,
     draft: state.draft,
     original: state.original,
