@@ -265,16 +265,6 @@ export const OpenAIChatUsage = Schema.StructWithRest(
     prompt_cache_hit_tokens: optionalNull(Schema.Number),
     cache_read_input_tokens: optionalNull(Schema.Number),
     cache_created_input_tokens: optionalNull(Schema.Number),
-    // AIHubMix reports Claude cache accounting in a nested object instead of the OpenAI details fields.
-    claude_cache_tokens_details: optionalNull(
-      Schema.StructWithRest(
-        Schema.Struct({
-          cache_creation_input_tokens: optionalNull(Schema.Number),
-          cache_read_input_tokens: optionalNull(Schema.Number),
-        }),
-        [Schema.Record(Schema.String, Schema.Unknown)],
-      ),
-    ),
     // GitHub Copilot reports reasoning at the top level instead of in `completion_tokens_details`.
     reasoning_tokens: optionalNull(Schema.Number),
     prompt_tokens_details: optionalNull(
@@ -982,9 +972,8 @@ const mapFinishReason = Effect.fnUntraced(function* (event: OpenAIChatEvent, rea
 // satisfied on both sides.
 // Providers differ on cache-hit location: OpenAI uses
 // `prompt_tokens_details.cached_tokens`, DeepSeek uses
-// `prompt_cache_hit_tokens`, Zai uses top-level `cached_tokens`,
-// DigitalOcean uses top-level `cache_read_input_tokens` / `cache_created_input_tokens`,
-// and AIHubMix nests Claude's read/write counts in `claude_cache_tokens_details`.
+// `prompt_cache_hit_tokens`, Zai uses top-level `cached_tokens`, and
+// DigitalOcean uses top-level `cache_read_input_tokens` / `cache_created_input_tokens`.
 const mapUsage = (
   usage: OpenAIChatEvent["usage"],
   providerMetadataKey: string,
@@ -993,19 +982,13 @@ const mapUsage = (
   if (!usage) return undefined
   const input = usage.prompt_tokens ?? undefined
   const completion = usage.completion_tokens ?? undefined
-  const claudeCache = usage.claude_cache_tokens_details
   const cached =
     usage.prompt_tokens_details?.cached_tokens ??
     usage.prompt_cache_hit_tokens ??
     usage.cached_tokens ??
     usage.cache_read_input_tokens ??
-    claudeCache?.cache_read_input_tokens ??
     undefined
-  const cacheWrite =
-    usage.prompt_tokens_details?.cache_write_tokens ??
-    usage.cache_created_input_tokens ??
-    claudeCache?.cache_creation_input_tokens ??
-    undefined
+  const cacheWrite = usage.prompt_tokens_details?.cache_write_tokens ?? usage.cache_created_input_tokens ?? undefined
   const reasoning = usage.completion_tokens_details?.reasoning_tokens ?? usage.reasoning_tokens ?? undefined
   // Copilot's Gemini counts reasoning beside `completion_tokens` rather than inside it; the total tells which.
   const output =

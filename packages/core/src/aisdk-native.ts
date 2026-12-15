@@ -190,10 +190,10 @@ const azureChat = (context: Context & { readonly settings?: Provider.Settings })
   context.shape === "completions" || context.settings?.useCompletionUrls === true
 
 // AIHubMix's own package sends Claude through Anthropic Messages on the AI SDK bridge, which carries no cache
-// breakpoints. Its OpenAI-compatible chat takes `cache_control` on system, user and tool blocks, so Claude runs on
-// the native compatible route; every other model stays on the package.
+// breakpoints. The native Anthropic-compatible route speaks the same Messages shape (which AIHubMix accepts for
+// Claude) and places `cache_control` breakpoints itself, so Claude runs there; every other model stays on the package.
 const aihubmix = (modelID: string | undefined) =>
-  modelID?.startsWith("claude-") ? "@opencode/ai/providers/openai-compatible" : undefined
+  modelID?.startsWith("claude-") ? "@opencode/ai/providers/anthropic-compatible" : undefined
 
 // Mantle serves Claude only through Anthropic Messages and GPT-OSS only through Chat.
 const mantle = (modelID: string | undefined) => {

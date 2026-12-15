@@ -1,4 +1,3 @@
-import { AIHubMixPlugin } from "./provider/aihubmix.js"
 import { AmazonBedrockPlugin } from "./provider/amazon-bedrock.js"
 import {
   CerebrasPlugin,
@@ -35,7 +34,6 @@ import { XAIPlugin } from "./provider/xai.js"
 import type { PluginInternal } from "./internal.js"
 
 export const ProviderPlugins: PluginInternal.InternalPlugin[] = [
-  AIHubMixPlugin,
   AmazonBedrockPlugin,
   AzurePlugin,
   CerebrasPlugin,
