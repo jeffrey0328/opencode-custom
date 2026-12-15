@@ -157,13 +157,14 @@ function serviceListenArgs(isolated: boolean) {
 function serviceFile(path: Path.Path, reuse: boolean) {
   if (reuse) return process.env.OPENCODE_DESKTOP_REUSE_SERVICE_FILE || undefined
 
-  return process.env.OPENCODE_DESKTOP_SERVER_CHANNEL === "local"
-    ? path.join(
-        process.env.XDG_STATE_HOME ?? path.join(app.getPath("home"), ".blackbean", "state"),
-        "opencode",
-        "service-local.json",
-      )
-    : undefined
+  if (process.env.OPENCODE_DESKTOP_SERVER_CHANNEL !== "local") return undefined
+
+  // Same rule as the server's registration path: an empty XDG_STATE_HOME counts as unset.
+  const env = process.env.XDG_STATE_HOME
+
+  return env
+    ? path.join(env, "opencode", "service-local.json")
+    : path.join(app.getPath("home"), ".blackbean", "state", "service-local.json")
 }
 
 const adopt = Effect.fn("BackgroundService.adopt")(function* (
