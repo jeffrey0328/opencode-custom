@@ -2,10 +2,6 @@
   max-height: 55dvh;
 }
 
-[data-new-desktop][data-requests="both"] [data-component="dock-prompt"] {
-  max-height: 30dvh;
-}
-
 /* Leave room for both request headers while the preserved draft is inactive. */
 [data-new-desktop][data-requests="both"] > [inert] [data-slot="composer-content"] {
   max-height: 80px;
@@ -16,7 +12,8 @@
   width: 698px;
   max-width: 100%;
   margin-inline: auto;
-  margin-block-end: 14px;
+  /* The request wrapper supplies the other 8px, for the prototype's 14px gap. */
+  margin-block-end: 6px;
   max-height: 55dvh;
   padding: 14px 20px 16px;
   border-radius: 23px;
@@ -102,15 +99,30 @@
     overflow-y: auto;
   }
 
+  [data-slot="permission-new-collapsed-title"] {
+    margin: 5px 0 0;
+    color: var(--v2-text-text-base);
+    font-size: 14px;
+    font-weight: 610;
+    line-height: 22px;
+    letter-spacing: -0.02em;
+    overflow-wrap: anywhere;
+  }
+
   [data-slot="permission-new-scope"] {
     flex: none;
     max-width: 60%;
     margin-inline-start: auto;
-    font-size: 13px;
+    font-size: 12px;
     line-height: var(--line-height-compact);
     color: var(--v2-text-text-muted);
     text-align: end;
     overflow-wrap: anywhere;
+  }
+
+  &[data-collapsed] [data-slot="permission-new-header"],
+  &[data-collapsed] [data-slot="permission-new-collapsed-title"] {
+    cursor: pointer;
   }
 
   [data-slot="permission-new-title"] {
@@ -185,7 +197,10 @@
 
     &:has([aria-checked="true"]) {
       background: var(--v2-background-bg-layer-02);
-      font-weight: 550;
+
+      button {
+        font-weight: 550;
+      }
     }
   }
 
@@ -242,67 +257,6 @@
   }
 }
 
-[data-new-desktop][data-requests="both"] [data-component="dock-prompt"][data-kind="permission"] {
-  max-height: 34dvh;
-  padding: 8px 16px;
-
-  [data-slot="permission-body"] {
-    padding: 0;
-  }
-
-  [data-slot="permission-new-header"] {
-    min-height: 26px;
-  }
-
-  [data-slot="permission-new-title"] {
-    margin: 2px 0 4px;
-    font-size: 15px;
-    line-height: 22px;
-  }
-
-  [data-slot="permission-new-detail"] {
-    margin-block-end: 2px;
-    padding: 4px 10px;
-    font-size: 13px;
-
-    > div {
-      gap: 8px;
-    }
-  }
-
-  [data-slot="permission-new-options"] {
-    display: flex;
-    flex-wrap: wrap;
-  }
-
-  [data-slot="permission-new-choice"] {
-    gap: 8px;
-    min-height: 32px;
-    padding: 4px 10px;
-    font-size: 14px;
-  }
-
-  [data-slot="permission-new-scope"] {
-    max-width: none;
-    margin-inline-start: 0;
-    text-align: start;
-  }
-
-  [data-slot="permission-new-radio"] {
-    width: 15px;
-    height: 15px;
-  }
-
-  [data-slot="permission-footer"] {
-    margin: 8px 0 0;
-    padding: 6px 0 0;
-
-    button {
-      min-height: 30px;
-    }
-  }
-}
-
 [data-new-desktop]
   [data-component="dock-prompt"][data-kind="permission"]:has(
     [data-slot="permission-new-header"] button[aria-expanded="false"]
@@ -311,3 +265,11 @@
     padding-bottom: 0;
   }
 }
+
+[data-slot="permission-new-save"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+

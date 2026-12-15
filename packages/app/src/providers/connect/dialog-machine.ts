@@ -74,6 +74,10 @@ type DialogMeta = {
   readonly attempt: number
   readonly standalone: boolean
   readonly naming?: boolean
+  /** An embedded form adds an API key connection, so it goes straight to the provider's key method. */
+  readonly keyOnly?: boolean
+  /** Rendered inside a settings page; completion reports back without closing a dialog. */
+  readonly embedded?: boolean
   /** The user picked a model to start with. */
   readonly completed: boolean
   readonly chatgptWelcome: boolean
@@ -192,13 +196,20 @@ type ProviderState = Extract<ProviderDialogState, { status: "provider" }>
 
 type ConnectStep = Extract<ProviderDialogStep, { connect: ProviderConnectState }>
 
-export function createProviderDialogState(input: { standalone: boolean; naming?: boolean }): ProviderDialogState {
+export function createProviderDialogState(input: {
+  standalone: boolean
+  naming?: boolean
+  keyOnly?: boolean
+  embedded?: boolean
+}): ProviderDialogState {
   return {
     status: "picker",
     session: 0,
     attempt: 0,
     standalone: input.standalone,
     naming: input.naming,
+    keyOnly: input.keyOnly,
+    embedded: input.embedded,
     completed: false,
     chatgptWelcome: false,
   }
@@ -277,7 +288,7 @@ export function transitionProviderDialog(
 
     return {
       state: { ...state, completed: true, closed: true },
-      effects: [{ type: "dialog.close" }, { type: "model.apply", selection: event.selection }],
+      effects: [...dialogClose(state), { type: "model.apply", selection: event.selection }],
     }
   }
 
@@ -531,7 +542,7 @@ function account(
     if (action.type === "removing" && action.final && state.accounts.count === 0)
       return {
         state: { ...state, step: { ...step, action: { type: "idle" } }, closed: true },
-        effects: [{ type: "dialog.close" }],
+        effects: dialogClose(state),
       }
 
     return unchanged({ ...state, step: afterAccounts(state, { ...step, action: { type: "idle" } }) })
@@ -745,7 +756,7 @@ function connectTransition(
   if (catalog?.returnToPicker && (catalog.hasModels || state.provider !== CONSOLE_INTEGRATION))
     return {
       state: { ...notified, completed: true, closed: true },
-      effects: [...reveal, { type: "toast.connected", provider: state.provider }, { type: "dialog.close" }],
+      effects: [...reveal, { type: "toast.connected", provider: state.provider }, ...dialogClose(state)],
     }
 
   if (catalog?.signInModel)
@@ -754,7 +765,7 @@ function connectTransition(
       effects: [
         ...reveal,
         { type: "toast.connected", provider: state.provider },
-        { type: "dialog.close" },
+        ...dialogClose(state),
         { type: "model.apply", selection: catalog.signInModel },
       ],
     }
@@ -786,7 +797,7 @@ function finish(
       effects: announce,
     }
 
-  return { state: { ...state, closed: true }, effects: [...announce, { type: "dialog.close" }] }
+  return { state: { ...state, closed: true }, effects: [...announce, ...dialogClose(state)] }
 }
 
 function connected(
@@ -801,20 +812,36 @@ function connected(
       wrap(event.session, event.provider, transitionProviderConnect({ status: "disposed" }, event.event)),
     )
 
+  if (event.event.type !== "integration.loaded")
+    return connectTransition(state, step, transitionProviderConnect(step.connect, event.event), event.catalog)
+
   // Whether a lone method starts on its own depends on the step: the accounts list and the Claude Agent setup
   // wait for the user.
-  const input =
-    event.event.type === "integration.loaded"
-      ? {
-          ...event.event,
-          manual:
-            step.kind === "accounts" ||
-            step.kind === "claude" ||
-            (!!state.naming && event.event.catalog.methods[0]?.type !== "key"),
-        }
-      : event.event
+  const loaded = transitionProviderConnect(step.connect, {
+    ...event.event,
+    manual:
+      step.kind === "accounts" ||
+      step.kind === "claude" ||
+      (!!state.naming && event.event.catalog.methods[0]?.type !== "key"),
+  })
 
-  return connectTransition(state, step, transitionProviderConnect(step.connect, input), event.catalog)
+  // An embedded add form never asks for an interactive sign-in when the provider also accepts an API key.
+  if (state.keyOnly && loaded.state.status === "choosing") {
+    const index = loaded.state.catalog.methods.findIndex((method) => method.type === "key")
+
+    if (index >= 0) {
+      const selected = transitionProviderConnect(loaded.state, { type: "method.selected", index })
+
+      return connectTransition(
+        state,
+        step,
+        { state: selected.state, effects: [...loaded.effects, ...selected.effects] },
+        event.catalog,
+      )
+    }
+  }
+
+  return connectTransition(state, step, loaded, event.catalog)
 }
 
 function toPicker(state: ProviderState): ProviderDialogTransition {
@@ -856,9 +883,15 @@ function meta(state: ProviderDialogState): DialogMeta {
     attempt: state.attempt,
     standalone: state.standalone,
     naming: state.naming,
+    keyOnly: state.keyOnly,
+    embedded: state.embedded,
     completed: state.completed,
     chatgptWelcome: state.chatgptWelcome,
   }
+}
+
+function dialogClose(state: ProviderDialogState): ProviderDialogEffect[] {
+  return state.embedded ? [] : [{ type: "dialog.close" }]
 }
 
 function unchanged(

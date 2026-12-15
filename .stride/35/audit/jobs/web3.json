@@ -1,0 +1,1 @@
+[{"out":"shots/after-web3.png","steps":["role:button=多设备连接方案","wait:700","css:[aria-label=切换工作区]","wait:500","css:[data-component=panel-trigger] button","wait:500"]}]

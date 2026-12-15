@@ -76,7 +76,7 @@ export const resolve = Effect.fn("DriveManifest.resolve")(function* () {
   if (name === "1") return defaults
 
   const state = yield* Config.String("XDG_STATE_HOME").pipe(
-    Config.withDefault(join(homedir(), ".local", "state")),
+    Config.withDefault(join(homedir(), ".blackbean", "state")),
     Effect.mapError(configError),
   )
   const directory = yield* Config.String("DRIVE_REGISTRY_DIR").pipe(

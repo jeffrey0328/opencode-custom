@@ -95,6 +95,12 @@ import type {
   ExperimentalSessionSkillOutput,
   ExperimentalSessionWaitInput,
   ExperimentalSessionWaitOutput,
+  ExperimentalSessionWatchInput,
+  ExperimentalSessionWatchOutput,
+  ExperimentalSessionUnwatchInput,
+  ExperimentalSessionUnwatchOutput,
+  ExperimentalSessionWatchesInput,
+  ExperimentalSessionWatchesOutput,
   ExperimentalSessionInstructionsEntryListInput,
   ExperimentalSessionInstructionsEntryListOutput,
   ExperimentalSessionInstructionsEntryPutInput,
@@ -1177,6 +1183,41 @@ export function make(options: ClientOptions) {
             },
             requestOptions,
           ),
+        watch: (input: ExperimentalSessionWatchInput, requestOptions?: RequestOptions) =>
+          request<{ readonly data: ExperimentalSessionWatchOutput }>(
+            {
+              method: "POST",
+              path: `/api/experimental/session/${encodeURIComponent(input.sessionID)}/watch`,
+              body: { watched: input["watched"] },
+              successStatus: 200,
+              declaredStatuses: [400, 401, 404],
+              empty: false,
+            },
+            requestOptions,
+          ).then((value) => value.data),
+        unwatch: (input: ExperimentalSessionUnwatchInput, requestOptions?: RequestOptions) =>
+          request<ExperimentalSessionUnwatchOutput>(
+            {
+              method: "DELETE",
+              path: `/api/experimental/session/${encodeURIComponent(input.sessionID)}/watch`,
+              query: { watched: input["watched"] },
+              successStatus: 204,
+              declaredStatuses: [400, 401],
+              empty: true,
+            },
+            requestOptions,
+          ),
+        watches: (input: ExperimentalSessionWatchesInput, requestOptions?: RequestOptions) =>
+          request<{ readonly data: ExperimentalSessionWatchesOutput }>(
+            {
+              method: "GET",
+              path: `/api/experimental/session/${encodeURIComponent(input.sessionID)}/watches`,
+              successStatus: 200,
+              declaredStatuses: [400, 401],
+              empty: false,
+            },
+            requestOptions,
+          ).then((value) => value.data),
         instructions: {
           entry: {
             list: (input: ExperimentalSessionInstructionsEntryListInput, requestOptions?: RequestOptions) =>

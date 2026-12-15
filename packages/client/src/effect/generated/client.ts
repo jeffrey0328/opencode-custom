@@ -101,6 +101,12 @@ import type {
   ExperimentalSessionSkillOutput,
   ExperimentalSessionWaitInput,
   ExperimentalSessionWaitOutput,
+  ExperimentalSessionWatchInput,
+  ExperimentalSessionWatchOutput,
+  ExperimentalSessionUnwatchInput,
+  ExperimentalSessionUnwatchOutput,
+  ExperimentalSessionWatchesInput,
+  ExperimentalSessionWatchesOutput,
   ExperimentalSessionInstructionsEntryListInput,
   ExperimentalSessionInstructionsEntryListOutput,
   ExperimentalSessionInstructionsEntryPutInput,
@@ -897,6 +903,31 @@ const EndpointExperimentalSessionWait = (raw: RawClient["server.session"]) => (i
     raw["session.wait"]({ params: { sessionID: input["sessionID"] } }).pipe(Effect.mapError(mapClientError)),
   )
 
+const EndpointExperimentalSessionWatch = (raw: RawClient["server.session"]) => (input: ExperimentalSessionWatchInput) =>
+  preserveEffect<ExperimentalSessionWatchOutput>()(
+    raw["session.watch"]({ params: { sessionID: input["sessionID"] }, payload: { watched: input["watched"] } }).pipe(
+      Effect.mapError(mapClientError),
+      Effect.map((value) => value.data),
+    ),
+  )
+
+const EndpointExperimentalSessionUnwatch =
+  (raw: RawClient["server.session"]) => (input: ExperimentalSessionUnwatchInput) =>
+    preserveEffect<ExperimentalSessionUnwatchOutput>()(
+      raw["session.unwatch"]({ params: { sessionID: input["sessionID"] }, query: { watched: input["watched"] } }).pipe(
+        Effect.mapError(mapClientError),
+      ),
+    )
+
+const EndpointExperimentalSessionWatches =
+  (raw: RawClient["server.session"]) => (input: ExperimentalSessionWatchesInput) =>
+    preserveEffect<ExperimentalSessionWatchesOutput>()(
+      raw["session.watches"]({ params: { sessionID: input["sessionID"] } }).pipe(
+        Effect.mapError(mapClientError),
+        Effect.map((value) => value.data),
+      ),
+    )
+
 const EndpointExperimentalSessionInstructionsEntryList =
   (raw: RawClient["server.session"]) => (input: ExperimentalSessionInstructionsEntryListInput) =>
     preserveEffect<ExperimentalSessionInstructionsEntryListOutput>()(
@@ -942,6 +973,9 @@ const adaptGroupExperimentalSession = (raw: RawClient["server.session"]) => ({
   export: EndpointExperimentalSessionExport(raw),
   skill: EndpointExperimentalSessionSkill(raw),
   wait: EndpointExperimentalSessionWait(raw),
+  watch: EndpointExperimentalSessionWatch(raw),
+  unwatch: EndpointExperimentalSessionUnwatch(raw),
+  watches: EndpointExperimentalSessionWatches(raw),
   instructions: {
     entry: {
       list: EndpointExperimentalSessionInstructionsEntryList(raw),

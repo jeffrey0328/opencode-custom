@@ -200,8 +200,8 @@ test("new tab selection and closing stay in the focused pane", async ({ page }) 
   const side = page.locator('[data-pane-content="side"]')
   const split = page.locator('[data-pane-content="split"]')
   const mod = (await page.evaluate(() => /Mac|iPhone|iPad/.test(navigator.platform))) ? "Meta" : "Control"
-  const sideTabs = side.getByRole("tab", { name: "New tab", exact: true })
-  const splitTabs = split.getByRole("tab", { name: "New tab", exact: true })
+  const sideTabs = side.getByRole("tab", { name: /^New tab(?: \d+)?$/, exact: true })
+  const splitTabs = split.getByRole("tab", { name: /^New tab(?: \d+)?$/, exact: true })
   await expect(side.getByRole("tab", { name: "README.md", exact: true })).toHaveAttribute("aria-selected", "true")
   await expect(split.getByRole("tab", { name: "notes.md", exact: true })).toHaveAttribute("aria-selected", "true")
 
@@ -209,11 +209,13 @@ test("new tab selection and closing stay in the focused pane", async ({ page }) 
   await expect(sideTabs).toHaveCount(1)
   await side.getByRole("button", { name: "Add tab", exact: true }).click()
   await expect(sideTabs).toHaveCount(2)
+  await expect(sideTabs).toHaveText(["New tab", "New tab 2"])
   // Pick the older New tab, so a fallback to the newest one cannot pass unnoticed.
   await sideTabs.nth(0).click()
   await expect(sideTabs.nth(0)).toHaveAttribute("aria-selected", "true")
 
   await split.getByRole("button", { name: "Add tab", exact: true }).click()
+  await expect(splitTabs).toHaveText(["New tab"])
   await expect(splitTabs).toHaveAttribute("aria-selected", "true")
   await expect(sideTabs.nth(0)).toHaveAttribute("aria-selected", "true")
   await expect(sideTabs.nth(1)).toHaveAttribute("aria-selected", "false")
@@ -317,13 +319,14 @@ test("New tabs stay when a launcher in another one opens a tab, or when the tab 
   await openSession(page, { name: "ManyNewTabs", seed: { panes: { ses_manynewtabs: { review: true } } } })
 
   const panel = page.locator("#review-panel")
-  const newTabs = panel.getByRole("tab", { name: "New tab", exact: true })
+  const newTabs = panel.getByRole("tab", { name: /^New tab(?: \d+)?$/, exact: true })
   const review = panel.getByRole("tab", { name: "Review", exact: true })
 
   await expect(newTabs).toHaveCount(1)
   await panel.getByRole("button", { name: "Add tab", exact: true }).click()
   await panel.getByRole("button", { name: "Add tab", exact: true }).click()
   await expect(newTabs).toHaveCount(3)
+  await expect(newTabs).toHaveText(["New tab", "New tab 2", "New tab 3"])
   await expect(newTabs.nth(2)).toHaveAttribute("aria-selected", "true")
 
   // A launcher in the middle New tab replaces only that one.

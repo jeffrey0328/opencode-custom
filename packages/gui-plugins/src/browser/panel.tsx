@@ -43,7 +43,7 @@ import {
 import { addressParts, connection, externalAction, externalPage, loopback } from "./address"
 import { FileSource } from "../file/contract"
 import { remotePath, workspacePrefix } from "./remote-address"
-import { AddressField, BrowserNavigation, PageRow, type AddressControls } from "./address-field"
+import { AddressField, PageRow, type AddressControls } from "./address-field"
 import { commentNote, pageNote } from "./comment"
 import { Glyph } from "./choices"
 import { bare } from "./history/page"
@@ -839,25 +839,8 @@ export default function SessionBrowserPane(props: {
     >
       <div
         data-component="browser-bar"
-        class="h-11 shrink-0 flex items-center gap-2 px-3 border-b-[0.5px] border-v2-border-border-muted"
+        class="h-11 shrink-0 flex items-center gap-1.5 px-3 border-b-[0.5px] border-v2-border-border-muted"
       >
-        <BrowserNavigation
-          back={!!state()?.canGoBack}
-          forward={!!state()?.canGoForward}
-          loading={!!state()?.loading}
-          reloadable={!!address()}
-          go={(direction) => {
-            const tab = state()
-
-            if (tab) command({ type: direction, tabID: tab.id })
-          }}
-          reload={(ignoreCache) => {
-            const tab = state()
-
-            if (!tab) return
-            command(tab.loading ? { type: "stop", tabID: tab.id } : { type: "reload", tabID: tab.id, ignoreCache })
-          }}
-        />
         <AddressField
           model={props.model}
           page={() => ({
@@ -915,7 +898,31 @@ export default function SessionBrowserPane(props: {
           }
           controls={setAddressField}
         />
-        <div class="flex shrink-0 items-center gap-1">
+        <div data-slot="browser-actions" class="flex shrink-0 items-center gap-1">
+          <Tooltip placement="top" value={tip(plugin.t("inspect"), keybinds.keybind("browser.inspect"))}>
+            <IconButton
+              variant="ghost-muted"
+              size="large"
+              disabled={!inspectable() || overlayed().frozen}
+              aria-label={plugin.t("inspect")}
+              title={plugin.t("inspect")}
+              aria-pressed={picking()}
+              classList={{ "!text-v2-icon-icon-accent": overlayed().accent }}
+              onClick={toggleInspect}
+              icon={<Icon name="select-element" />}
+            />
+          </Tooltip>
+          <Tooltip placement="top" value={plugin.t("page.add")}>
+            <IconButton
+              variant="ghost-muted"
+              size="large"
+              disabled={!inspectable() || overlayed().frozen}
+              aria-label={plugin.t("page.add")}
+              title={plugin.t("page.add")}
+              onClick={addPage}
+              icon={<AddPageIcon />}
+            />
+          </Tooltip>
           {/* Extensions load into the profile, where pages of a server on this computer browse. */}
           {/* Keyed by the tab: when an agent's show request changes the tab on screen, an open menu closes rather than
               act on the other tab. */}
@@ -992,6 +999,38 @@ export default function SessionBrowserPane(props: {
               </Tooltip>
               <Menu.Portal>
                 <Menu.Content class="w-[220px]" data-browser-popup>
+                  <Menu.Item
+                    disabled={!state()?.canGoBack}
+                    onSelect={() => {
+                      const tab = state()
+
+                      if (tab) command({ type: "back", tabID: tab.id })
+                    }}
+                  >
+                    {plugin.t("common.goBack")}
+                  </Menu.Item>
+                  <Menu.Item
+                    disabled={!state()?.canGoForward}
+                    onSelect={() => {
+                      const tab = state()
+
+                      if (tab) command({ type: "forward", tabID: tab.id })
+                    }}
+                  >
+                    {plugin.t("common.goForward")}
+                  </Menu.Item>
+                  <Menu.Item
+                    disabled={!state() || (!state()?.loading && !address())}
+                    onSelect={() => {
+                      const tab = state()
+
+                      if (!tab) return
+                      command(tab.loading ? { type: "stop", tabID: tab.id } : { type: "reload", tabID: tab.id })
+                    }}
+                  >
+                    {plugin.t(state()?.loading ? "action.stop" : "action.reload")}
+                  </Menu.Item>
+                  <Menu.Separator />
                   {/* What most people reach for comes first; the rest is one step away under "More tools". */}
                   <Menu.Item
                     disabled={!inspectable()}
@@ -1091,32 +1130,6 @@ export default function SessionBrowserPane(props: {
             </Menu>
           </Show>
         </div>
-      </div>
-      <div data-component="browser-page-actions">
-        <Tooltip placement="top" value={tip(plugin.t("inspect"), keybinds.keybind("browser.inspect"))}>
-          <Button
-            variant="ghost-muted"
-            size="small"
-            disabled={!inspectable() || overlayed().frozen}
-            aria-label={plugin.t("inspect")}
-            aria-pressed={picking()}
-            classList={{ "!text-v2-icon-icon-accent": overlayed().accent }}
-            onClick={toggleInspect}
-          >
-            <Icon name="select-element" />
-          </Button>
-        </Tooltip>
-        <Tooltip placement="top" value={plugin.t("page.add")}>
-          <Button
-            variant="ghost-muted"
-            size="small"
-            disabled={!inspectable() || overlayed().frozen}
-            aria-label={plugin.t("page.add")}
-            onClick={addPage}
-          >
-            <Icon name="plus" />
-          </Button>
-        </Tooltip>
       </div>
       {/*
         The bars above the page, always in this order: the sign-in offer, the site's permission request, the tab's
@@ -1419,7 +1432,7 @@ export default function SessionBrowserPane(props: {
                 if (event.target === event.currentTarget) dispatchOverlay({ type: "backdrop.pressed" })
               }}
             >
-              {/* Under the page actions at the address field's end, which opened it. */}
+              {/* Under the actions at the address field's end, which opened it. */}
               <div
                 data-slot="browser-comment-editor"
                 data-prevent-autofocus
@@ -1487,6 +1500,20 @@ export default function SessionBrowserPane(props: {
         {picking() ? plugin.t("inspect.active") : ""}
       </p>
     </aside>
+  )
+}
+
+function AddPageIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M13 21H5V3h9l5 5v4M13 3v6h6M15 18h7m-3.5-3.5v7"
+        stroke="currentColor"
+        stroke-width="1.7"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+    </svg>
   )
 }
 
@@ -1613,7 +1640,7 @@ function SiteInformation(props: {
           variant="ghost-muted"
           size="small"
           aria-label={plugin.t("site.info")}
-          icon={<Icon name="sliders" />}
+          icon={<Icon name="globe" />}
         />
       </Tooltip>
       <Popover.Portal>

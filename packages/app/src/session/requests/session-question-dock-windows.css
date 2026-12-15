@@ -5,7 +5,8 @@
     width: 698px;
     max-width: 100%;
     margin-inline: auto;
-    margin-block-end: 14px;
+    /* The request wrapper supplies the other 8px, for the prototype's 14px gap. */
+    margin-block-end: 6px;
     max-block-size: 55dvh;
     overflow: hidden;
     padding: 14px 20px 16px;
@@ -26,10 +27,29 @@
     box-shadow: none;
   }
 
+  [data-slot="question-header"] {
+    gap: 0;
+  }
+
   [data-slot="question-header-top"] {
     min-block-size: 36px;
     color: var(--v2-text-text-base);
     font-size: 14px;
+  }
+
+  [data-slot="question-collapsed-title"] {
+    margin: 5px 0 0;
+    color: var(--v2-text-text-base);
+    font-size: 14px;
+    font-weight: 610;
+    line-height: 22px;
+    letter-spacing: -0.02em;
+    overflow-wrap: anywhere;
+  }
+
+  &[data-minimized] [data-slot="question-header-top"],
+  &[data-minimized] [data-slot="question-collapsed-title"] {
+    cursor: pointer;
   }
 
   [data-slot="question-header-top"] button {
@@ -266,83 +286,6 @@
 
   &[data-minimized] [data-slot="question-body"] {
     flex: none;
-    padding-block-end: 12px;
-  }
-}
-
-/* Two pending requests share the height: both stay usable, with tighter type and rows. */
-[data-requests="both"]
-  [data-component="session-question-dock"][data-variant="windows"]
-  > [data-component="dock-prompt"] {
-  max-block-size: 34dvh;
-  padding: 8px 16px;
-}
-
-[data-requests="both"] [data-component="session-question-dock"][data-variant="windows"]:not([data-minimized]) {
-  [data-slot="question-body"] {
-    padding: 0;
-  }
-
-  [data-slot="question-header-top"] {
-    min-block-size: 26px;
-  }
-
-  [data-slot="question-text"] {
-    margin: 2px 0 4px;
-
-    &,
-    [data-component="markdown"],
-    [data-component="markdown"] :is(p, li) {
-      font-size: 15px;
-      line-height: 22px;
-    }
-  }
-
-  [role="listbox"] {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-  }
-
-  [data-slot="windows-question-option"] {
-    width: auto;
-    min-height: 32px;
-    padding: 4px 10px;
-    gap: 8px;
-    font-size: 14px;
-  }
-
-  [data-slot="windows-question-mark"] {
-    width: 15px;
-    height: 15px;
-  }
-
-  [data-slot="windows-question-custom-row"] {
-    margin-block-start: 2px;
-    padding-inline-start: 10px;
-    gap: 8px;
-
-    > [data-slot="icon-svg"] {
-      margin-block-start: 8px;
-    }
-  }
-
-  [data-slot="windows-question-custom-toggle"] {
-    min-block-size: 34px;
-  }
-
-  [data-slot="windows-question-custom"] {
-    min-height: 34px;
-    padding-block: 7px;
-    font-size: 13px;
-  }
-
-  [data-slot="question-footer"] {
-    margin: 8px 0 0;
-    padding: 6px 0 0;
-  }
-
-  [data-slot="windows-question-advance"] {
-    min-block-size: 30px;
+    padding-block-end: 0;
   }
 }

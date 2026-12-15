@@ -1,0 +1,1 @@
+[{"out":"shots/after-preset.png","steps":["keep","eval:[...document.querySelectorAll(\".settings-provider-row\")].find(b=>b.textContent.includes(\"Anthropic\"))?.querySelector(\"button\")?.click()","wait:1000"]}]

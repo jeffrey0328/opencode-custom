@@ -1,0 +1,1 @@
+["eval:[...document.querySelectorAll('bdi[title=\"黑豆试用 · 问题与权限\"]')][0].closest('a,button,[role=button],li,div[class*=row]').click() || 'ok'", "wait:1200", "eval:document.querySelector('button[aria-label=\"收起问题\"]').click() || 'ok'", "wait:800"]

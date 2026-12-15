@@ -317,7 +317,7 @@ export function formatKeybind(config: string, t?: (key: KeyLabel) => string): st
 }
 
 function joinParts(parts: string[]) {
-  return IS_MAC ? parts.join("") : parts.join("+")
+  return IS_MAC ? parts.join("") : parts.join(" ")
 }
 
 function isEditableTarget(target: EventTarget | null) {

@@ -51,6 +51,49 @@ describe("global", () => {
     }
   })
 
+  test("first launch imports old data and state into .blackbean once and keeps the originals", async () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "blackbean-data-upgrade-"))
+    const bean = path.join(home, ".blackbean")
+    const oldData = path.join(home, ".local", "share", "opencode")
+    const oldState = path.join(home, ".local", "state", "opencode")
+    const start = () =>
+      Effect.runPromise(
+        Effect.scoped(
+          Layer.build(
+            Global.layerWith({
+              home,
+              config: bean,
+              data: path.join(bean, "data"),
+              cache: path.join(bean, "cache"),
+              state: path.join(bean, "state"),
+              log: path.join(bean, "data", "log"),
+              bin: path.join(bean, "cache", "bin"),
+              repos: path.join(bean, "data", "repos"),
+              tmp: path.join(home, "tmp"),
+            }),
+          ),
+        ),
+      )
+    try {
+      fs.mkdirSync(path.join(oldData, "log"), { recursive: true })
+      fs.writeFileSync(path.join(oldData, "opencode.db"), "database")
+      fs.writeFileSync(path.join(oldData, "log", "a.log"), "log")
+      fs.mkdirSync(oldState, { recursive: true })
+      fs.writeFileSync(path.join(oldState, "service.json"), "{}")
+      await start()
+      expect(fs.readFileSync(path.join(bean, "data", "opencode.db"), "utf8")).toBe("database")
+      expect(fs.readFileSync(path.join(bean, "data", "log", "a.log"), "utf8")).toBe("log")
+      expect(fs.readFileSync(path.join(bean, "state", "service.json"), "utf8")).toBe("{}")
+      // Originals stay untouched, and a second launch never replaces user edits in the new tree.
+      fs.writeFileSync(path.join(bean, "data", "opencode.db"), "edited")
+      await start()
+      expect(fs.readFileSync(path.join(bean, "data", "opencode.db"), "utf8")).toBe("edited")
+      expect(fs.readFileSync(path.join(oldData, "opencode.db"), "utf8")).toBe("database")
+    } finally {
+      fs.rmSync(home, { recursive: true, force: true })
+    }
+  })
+
   test("importing the module does not create directories", () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "opencode-global-import-"))
     const directories = ["data", "cache", "config", "state", "tmp"].map((directory) => path.join(root, directory))

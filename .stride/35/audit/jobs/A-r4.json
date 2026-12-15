@@ -1,0 +1,5 @@
+[
+{"out": "shots/A-r-s0b.png", "steps": ["jsclick:[aria-label=\"首页\"]", "jsclick:input[type=search]", "wait:300", "eval:document.querySelector('input[type=search]').focus()", "wait:300", "type:zzzqq", "wait:1000", "dump"]},
+{"out": "shots/A-r-selrow2.png", "steps": ["jsclick:[aria-label=\"首页\"]", "eval:(()=>{const r=[...document.querySelectorAll('.conversation-row')].find(e=>(e.innerText||'').startsWith('多设备连接方案'));r.click();return 'clicked'})()", "wait:1200", "dump"]},
+{"out": "shots/A-r-devhover2.png", "steps": ["jsclick:[aria-label=\"首页\"]", "jsclick:.conversation-device", "wait:500", "eval:(()=>{const b=[...document.querySelectorAll('div,button')].filter(e=>(e.innerText||'').trim()==='本机\\nCurrent computer'||(e.innerText||'').trim()==='本机\nCurrent computer').sort((a,b)=>a.querySelectorAll('*').length-b.querySelectorAll('*').length)[0];if(!b)return 'NOT FOUND';['pointerover','pointerenter','mouseover','mouseenter'].forEach(t=>b.dispatchEvent(new MouseEvent(t,{bubbles:true})));return b.className.toString().slice(0,80)})()", "wait:500", "dump"]}
+]

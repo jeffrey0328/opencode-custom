@@ -364,11 +364,19 @@ const AgentActivityNotices = {
             time: { created: LAB_TIME + 3 },
           },
           {
+            id: "msg_notice_watch",
+            type: "synthetic",
+            text: '<background-result kind="session-watch" sessionID="ses_watched" state="completed">\nThe session finished its run and is idle.\n</background-result>',
+            description: "Session ses_watched completed",
+            metadata: { source: "session.watch", watched: "ses_watched", state: "completed" },
+            time: { created: LAB_TIME + 4 },
+          },
+          {
             id: "msg_notice_restart",
             type: "synthetic",
             text: "continue",
             description: "Continuing after restart",
-            time: { created: LAB_TIME + 4 },
+            time: { created: LAB_TIME + 5 },
           },
           {
             id: "msg_notice_skill",
@@ -376,7 +384,7 @@ const AgentActivityNotices = {
             skill: "review",
             name: "Review",
             text: "instructions",
-            time: { created: LAB_TIME + 5 },
+            time: { created: LAB_TIME + 6 },
           },
         ],
       }}

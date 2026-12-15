@@ -55,12 +55,16 @@ export function projectSettingsKey(scope: ServerScope, projectID: string | undef
 
 export const monoDefault = "OpenMono"
 
+export const monoSystem = "system-mono"
+
 export const sansDefault = "Inter"
 
 export const terminalDefault = "OpenMono"
 
-const monoFallback =
-  '"OpenMono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace'
+const systemMonoFallback =
+  'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace'
+
+const monoFallback = `"OpenMono", ${systemMonoFallback}`
 
 const sansFallback =
   '"Inter", "Noto Sans SC", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
@@ -68,8 +72,6 @@ const sansFallback =
 const monoBase = monoFallback
 
 const sansBase = sansFallback
-
-const terminalBase = monoFallback
 
 function input(font: string | undefined) {
   return font ?? ""
@@ -97,8 +99,12 @@ export function sansInput(font: string | undefined) {
   return input(font)
 }
 
+function monoStack(font: string | undefined) {
+  return font?.trim() === monoSystem ? systemMonoFallback : stack(font, monoBase)
+}
+
 export function monoFontFamily(font: string | undefined) {
-  return stack(font, monoBase)
+  return monoStack(font)
 }
 
 export function sansFontFamily(font: string | undefined) {
@@ -110,7 +116,7 @@ export function terminalInput(font: string | undefined) {
 }
 
 export function terminalFontFamily(font: string | undefined) {
-  return stack(font, terminalBase)
+  return monoStack(font)
 }
 
 const placementSchema = Schema.Literals(["separate", "grouped", "hidden"])

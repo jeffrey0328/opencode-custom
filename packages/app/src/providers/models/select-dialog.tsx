@@ -27,11 +27,9 @@ import { Button } from "@opencode/ui/button"
 import { Badge } from "@opencode/ui/badge"
 import { Dialog, DialogBody, DialogTitle } from "@opencode/ui/dialog"
 import { Icon } from "@opencode/ui/icon"
-import { IconButton } from "@opencode/ui/icon-button"
 import { Keybind } from "@opencode/ui/keybind"
 import { MenuScroll } from "@opencode/ui/menu-scroll"
 import { SearchHighlight, SearchList, type SearchListHandle, type SearchListRow } from "@opencode/ui/search-list"
-import { Tooltip } from "@opencode/ui/tooltip"
 import { TextInput } from "@opencode/ui/text-input"
 import { ModelDetails } from "./details"
 import { useLanguage } from "@/runtime/i18n/language"
@@ -101,6 +99,16 @@ type ModelItem = ReturnType<ModelState["list"]>[number]
 
 const modelKey = (model: ModelItem) => `${model.provider.id}:${model.id}`
 
+function selectFirstModelForProvider(selection: ModelState | undefined, providerID: string) {
+  const first = selection
+    ?.list()
+    .find((item) => item.provider.id === providerID || item.provider.integrationID === providerID)
+
+  if (!first) return
+
+  selection?.set({ providerID: first.provider.id, modelID: first.id }, { recent: true })
+}
+
 const providerRank = (id: string) => {
   const rank = popularProviders.indexOf(id)
 
@@ -150,28 +158,13 @@ export function ModelSelectorDrawer(props: {
   }
 
   const connect = async () => {
-    const [add, provider] = await Promise.all([
-      import("@/settings/providers/add-provider"),
-      import("@/providers/connect/dialog"),
-    ])
+    const add = await import("@/settings/providers/add-provider")
 
     // The same add flow as Settings: presets, or the complete custom form.
     void dialog.show(() => (
       <add.DialogAddProvider
         directory={location().directory}
-        onPreset={(providerID) => {
-          const controller = provider.useProviderConnectController()
-          controller.select(providerID)
-          void dialog.push(() => (
-            <provider.DialogConnectProvider
-              directory={location().directory}
-              controller={controller}
-              standalone
-              selection={props.model}
-              returnToPicker
-            />
-          ))
-        }}
+        onConnected={(providerID) => selectFirstModelForProvider(props.model, providerID)}
       />
     ))
   }
@@ -235,6 +228,7 @@ function ModelDrawer(props: {
   const variants = () => Object.keys(selectedModel()?.variants ?? {}).filter((item) => item !== "none")
 
   const levelLabel = (value: string) => {
+    if (value === "thinking") return language.t("model.thinking.on")
     const key = thinkingLevelLabelKey(value)
 
     return key ? language.t(key) : value
@@ -870,6 +864,7 @@ function ModelPickerDialog(props: {
   }
 
   const levelLabel = (value: string) => {
+    if (value === "thinking") return language.t("model.thinking.on")
     const key = thinkingLevelLabelKey(value)
 
     return key ? language.t(key) : value
@@ -887,6 +882,25 @@ function ModelPickerDialog(props: {
     return value ? levelLabel(value) : undefined
   }
 
+  const thinkingTitle = () => language.t("settings.providers.custom.models.thinking.label")
+
+  const openLevelMenu = (item: ModelItem) => {
+    const options = menuOptions(item)
+
+    if (options.length === 0) return
+
+    const id = modelKey(item)
+    list?.setActive(`model:${id}`, "pointer")
+    dispatch({
+      type: "menu.entered",
+      id,
+      index: Math.max(
+        0,
+        options.findIndex((option) => option.type === "level" && option.value === effectiveVariant(item)),
+      ),
+    })
+  }
+
   const navigate = (event: { type: "provider.opened"; providerID: string } | { type: "list.back" }) => {
     batch(() => {
       dispatch({ type: "keyboard", id: undefined, repeat: false })
@@ -896,34 +910,14 @@ function ModelPickerDialog(props: {
     viewportEl?.scrollTo({ top: 0 })
   }
 
-  const manage = async () => {
-    const { DialogManageModels } = await import("./manage")
-    void dialog.show(() => <DialogManageModels />)
-  }
-
   const connect = async () => {
-    const [add, provider] = await Promise.all([
-      import("@/settings/providers/add-provider"),
-      import("@/providers/connect/dialog"),
-    ])
+    const add = await import("@/settings/providers/add-provider")
 
     // The same add flow as Settings: presets, or the complete custom form. Finishing or cancelling it lands back here.
     void dialog.push(() => (
       <add.DialogAddProvider
         directory={location().directory}
-        onPreset={(providerID) => {
-          const controller = provider.useProviderConnectController()
-          controller.select(providerID)
-          void dialog.push(() => (
-            <provider.DialogConnectProvider
-              directory={location().directory}
-              controller={controller}
-              standalone
-              selection={props.model}
-              returnToPicker
-            />
-          ))
-        }}
+        onConnected={(providerID) => selectFirstModelForProvider(props.model, providerID)}
       />
     ))
   }
@@ -1372,8 +1366,7 @@ function ModelPickerDialog(props: {
     const budget = createMemo(() => usage(item()))
 
     return (
-      <button
-        type="button"
+      <div
         {...row.attrs}
         // The highlight moves with the arrow keys while the search field keeps focus, so Tab skips the rows and reaches
         // the controls among them, such as the OpenCode account menu.
@@ -1405,11 +1398,6 @@ function ModelPickerDialog(props: {
           dispatch({ type: "row.left", into, point: { x: event.clientX, y: event.clientY }, flyout: flyoutRect() })
         }}
       >
-        <span data-slot="model-dialog-check">
-          <Show when={selected()}>
-            <Icon name="check" />
-          </Show>
-        </span>
         <span data-slot="model-dialog-name">
           <span class="min-w-0 truncate">
             <SearchHighlight text={item().name} />
@@ -1432,23 +1420,35 @@ function ModelPickerDialog(props: {
             <Badge class="shrink-0">{language.t("model.tag.latest")}</Badge>
           </Show>
         </span>
-        {/* The active row shows its variant instead; its flyout leads with the budget. */}
+        <span data-slot="model-dialog-check">
+          <Show when={selected()}>
+            <Icon name="check" />
+          </Show>
+        </span>
         <Show when={!active() && budget()}>
           {(value) => (
             <span data-slot="model-dialog-variant">
               <ModelUsageTag usage={value()} />
-              {/* Holds the chevron's space, so the tag ends where the active row's variant label does. */}
-              <Icon name="chevron-right" class="invisible" />
             </span>
           )}
         </Show>
-        <Show when={active() && menuOptions(item()).length > 0}>
-          <span data-slot="model-dialog-variant">
-            <span class="truncate capitalize">{variantLabel(item())}</span>
+        <Show when={menuOptions(item()).length > 0}>
+          <button
+            type="button"
+            tabIndex={-1}
+            data-slot="model-dialog-variant"
+            aria-label={`${item().name} ${thinkingTitle()}`}
+            aria-haspopup="menu"
+            onClick={(event) => {
+              event.stopPropagation()
+              openLevelMenu(item())
+            }}
+          >
+            <span class="truncate">{variantLabel(item())}</span>
             <Icon name="chevron-right" />
-          </span>
+          </button>
         </Show>
-      </button>
+      </div>
     )
   }
 
@@ -1500,23 +1500,6 @@ function ModelPickerDialog(props: {
                     placeholder={language.t("dialog.model.search.placeholder")}
                     aria-label={language.t("dialog.model.search.placeholder")}
                     leadingIcon={<Icon name="magnifying-glass" />}
-                    trailing={
-                      <>
-                        <Tooltip
-                          placement="top"
-                          gutter={4}
-                          value={language.t("dialog.model.manage")}
-                          ignoreSafeArea={false}
-                        >
-                          <IconButton
-                            variant="ghost-muted"
-                            icon={<Icon name="sliders" />}
-                            aria-label={language.t("dialog.model.manage")}
-                            onClick={manage}
-                          />
-                        </Tooltip>
-                      </>
-                    }
                   />
                 </div>
                 <Show when={view().type === "models"}>
@@ -1707,17 +1690,19 @@ function ModelPickerDialog(props: {
               )
             }}
           </SearchList>
-          <div data-slot="model-dialog-connect-wrap" class="shrink-0 p-1.5">
-            <Button
-              variant="ghost-muted"
-              data-slot="model-dialog-connect"
-              class="w-full !justify-start"
-              icon="plus"
-              onClick={connect}
-            >
-              {language.t("settings.providerModels.add")}
-            </Button>
-          </div>
+          <Show when={view().type === "providers" || view().type === "search"}>
+            <div data-slot="model-dialog-connect-wrap" class="shrink-0 p-1.5">
+              <Button
+                variant="ghost-muted"
+                data-slot="model-dialog-connect"
+                class="w-full !justify-start"
+                icon="plus"
+                onClick={connect}
+              >
+                {language.t("settings.providerModels.add")}
+              </Button>
+            </div>
+          </Show>
           <div data-slot="model-dialog-keys">
             <span>{language.t("dialog.model.keys.navigate")}</span>
             <span>{language.t("dialog.model.keys.select")}</span>
@@ -1740,6 +1725,8 @@ function ModelPickerDialog(props: {
               }}
               data-component="menu-v2-content"
               data-slot="model-dialog-flyout"
+              role="menu"
+              aria-label={thinkingTitle()}
               style={{
                 left: `${selectFlyoutPosition(flyout())?.left ?? 0}px`,
                 top: `${selectFlyoutPosition(flyout())?.top ?? 0}px`,
@@ -1747,6 +1734,9 @@ function ModelPickerDialog(props: {
               onMouseEnter={() => dispatch({ type: "flyout.entered" })}
             >
               <MenuScroll>
+                <div data-slot="model-dialog-flyout-title" role="presentation">
+                  {thinkingTitle()}
+                </div>
                 <Show when={usage(item())}>
                   {(value) => (
                     <>

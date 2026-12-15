@@ -1,0 +1,3 @@
+[
+ {"out": "-", "steps": ["key:Escape", "wait:300", "key:Escape", "wait:300", "dump"]}
+]

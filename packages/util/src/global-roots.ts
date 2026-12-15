@@ -2,21 +2,22 @@ import os from "os"
 import path from "path"
 
 const home = os.homedir()
-const data = process.env.XDG_DATA_HOME || (home ? path.join(home, ".local", "share") : undefined)
-const cache = process.env.XDG_CACHE_HOME || (home ? path.join(home, ".cache") : undefined)
+const bean = home ? path.join(home, ".blackbean") : undefined
 const config = process.env.XDG_CONFIG_HOME
-const state = process.env.XDG_STATE_HOME || (home ? path.join(home, ".local", "state") : undefined)
 
-/** Keep explicit XDG locations and the existing data, cache and state roots. */
+/** Keep explicit XDG locations; otherwise everything lives under ~/.blackbean. */
 export function roots(app: string) {
+  const under = (env: string | undefined, sub: string) =>
+    env ? path.join(env, app) : bean ? path.join(bean, sub) : undefined
+
   return {
-    data: path.join(data!, app),
-    cache: path.join(cache!, app),
+    data: under(process.env.XDG_DATA_HOME, "data")!,
+    cache: under(process.env.XDG_CACHE_HOME, "cache")!,
     config:
       config && path.relative(path.join(home, ".config"), config) !== ""
         ? path.join(config, app)
-        : path.join(home, ".blackbean"),
-    state: path.join(state!, app),
+        : bean!,
+    state: under(process.env.XDG_STATE_HOME, "state")!,
     tmp: path.join(os.tmpdir(), app),
   }
 }

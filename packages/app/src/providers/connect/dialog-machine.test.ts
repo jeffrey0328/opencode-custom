@@ -665,6 +665,53 @@ test("a standalone dialog has no way back to the provider list", () => {
   expect(replay([goBack(entering.state)], entering.state).state).toBe(entering.state)
 })
 
+test("a key-only embedded form selects the API key method instead of interactive sign-in", () => {
+  const opened = replay(
+    [selected("anthropic", false)],
+    createProviderDialogState({ standalone: true, keyOnly: true, embedded: true }),
+  )
+
+  const entering = replay([loaded(opened.state, [oauth, key])], opened.state)
+
+  expect(selectProviderDialogView(entering.state).body).toEqual({ kind: "key" })
+  expect(types(entering.effects)).not.toContain("connect.start")
+})
+
+test("an embedded key-only form completes without emitting a dialog close", () => {
+  const opened = replay(
+    [selected("anthropic", false)],
+    createProviderDialogState({ standalone: true, keyOnly: true, embedded: true }),
+  )
+
+  const entering = replay([loaded(opened.state, [oauth, key])], opened.state)
+  const submitting = replay(
+    [{ type: "connect.input", event: { type: "entry.submitted", value: "sk-1" } }],
+    entering.state,
+  )
+  const refreshing = replay(
+    [
+      result(submitting.state, {
+        type: "submit.succeeded",
+        attempt: connectEffect(submitting.effects, "submit").attempt,
+      }),
+    ],
+    submitting.state,
+  )
+  const done = replay(
+    [
+      result(
+        refreshing.state,
+        { type: "refresh.succeeded", attempt: connectEffect(refreshing.effects, "refresh").attempt },
+        { hasModels: false },
+      ),
+    ],
+    refreshing.state,
+  )
+
+  expect(types(done.effects)).toEqual(["connected.notify", "models.reveal", "toast.connected"])
+  expect(done.state).toMatchObject({ status: "provider", closed: true })
+})
+
 test("the Console sign-in link copy result belongs to its attempt", () => {
   const opened = replay([selected("opencode", false)])
   const choosing = replay([loaded(opened.state, [oauth, key])], opened.state)

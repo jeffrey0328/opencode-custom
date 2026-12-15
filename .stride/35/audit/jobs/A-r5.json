@@ -1,0 +1,6 @@
+[
+{"out": "shots/A-r-collapse2.png", "steps": ["jsclick:[aria-label=\"首页\"]", "wait:800", "jsclick:[aria-label=\"切换侧边栏\"]", "wait:1500", "dump"]},
+{"out": "shots/A-r-s0c.png", "steps": ["jsclick:[aria-label=\"首页\"]", "wait:800", "jsclick:input[type=search]", "wait:300", "eval:document.querySelector('input[type=search]').focus()", "type:zzzqq", "wait:1200", "dump"]},
+{"out": "shots/A-r-selrow3.png", "steps": ["jsclick:[aria-label=\"首页\"]", "wait:800", "eval:(()=>{const r=[...document.querySelectorAll('.conversation-row')].find(e=>(e.innerText||'').startsWith('多设备连接方案'));r.click();return 'clicked'})()", "wait:1500", "dump"]},
+{"out": "shots/A-r-devhover3.png", "steps": ["jsclick:[aria-label=\"首页\"]", "wait:800", "jsclick:.conversation-device", "wait:800", "eval:(()=>{const e=[...document.querySelectorAll('div,button')].filter(x=>(x.innerText||'').trim()==='本机\nCurrent computer'||(x.innerText||'').trim()==='本机\nCurrent computer'.replace('\\n','\n')).sort((a,b)=>a.querySelectorAll('*').length-b.querySelectorAll('*').length)[0];if(!e)return 'NOT FOUND';['pointerover','pointerenter','mouseover','mouseenter'].forEach(t=>e.dispatchEvent(new MouseEvent(t,{bubbles:true})));return e.className.toString().slice(0,80)})()", "wait:600", "dump"]}
+]

@@ -1,0 +1,12 @@
+[
+{"out": "shots/A-r-s1.png", "steps": ["jsclick:[aria-label=\"首页\"]", "jsclick:input[type=search]", "eval:document.querySelector('input[type=search]').focus()", "type:多设备", "wait:800", "dump"]},
+{"out": "shots/A-r-s0.png", "steps": ["jsclick:[aria-label=\"首页\"]", "jsclick:input[type=search]", "eval:document.querySelector('input[type=search]').focus()", "type:zzzqq", "wait:800", "dump"]},
+{"out": "shots/A-r-rowhover.png", "steps": ["jsclick:[aria-label=\"首页\"]", "eval:(()=>{const r=document.querySelector('.conversation-row');['pointerover','pointerenter','mouseover','mouseenter'].forEach(t=>r.dispatchEvent(new MouseEvent(t,{bubbles:true})));return [...r.querySelectorAll('button')].map(b=>(b.getAttribute('aria-label')||'')+'|'+b.innerText.trim()+'|'+b.getBoundingClientRect().x+','+b.getBoundingClientRect().y)})()", "wait:400", "dump"]},
+{"out": "shots/A-r-rowctx.png", "steps": ["jsclick:[aria-label=\"首页\"]", "eval:(()=>{const r=document.querySelector('.conversation-row');const b=r.getBoundingClientRect();r.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:b.x+60,clientY:b.y+15,button:2}));return 'ok'})()", "wait:600", "dump"]},
+{"out": "shots/A-r-projctx.png", "steps": ["jsclick:[aria-label=\"首页\"]", "eval:(()=>{const r=[...document.querySelectorAll('button')].find(b=>(b.innerText||'').trim()==='设计工作室');const b=r.getBoundingClientRect();r.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:b.x+60,clientY:b.y+10,button:2}));return 'ok'})()", "wait:600", "dump"]},
+{"out": "shots/A-r-more-custom.png", "steps": ["jsclick:[aria-label=\"首页\"]", "jsxy:60,821", "wait:500", "jsxy:90,720", "wait:1500", "dump"]},
+{"out": "shots/A-r-more-settings2.png", "steps": ["jsclick:[aria-label=\"首页\"]", "jsxy:60,821", "wait:500", "jsxy:90,748", "wait:1500", "dump"]},
+{"out": "shots/A-r-more-updates2.png", "steps": ["jsclick:[aria-label=\"首页\"]", "jsxy:60,821", "wait:500", "jsxy:90,782", "wait:1500", "dump"]},
+{"out": "shots/A-r-selrow.png", "steps": ["jsclick:[aria-label=\"首页\"]", "jsclick:.conversation-row", "wait:1200", "dump"]},
+{"out": "shots/A-r-devhover.png", "steps": ["jsclick:[aria-label=\"首页\"]", "jsclick:.conversation-device", "wait:500", "eval:(()=>{const b=[...document.querySelectorAll('button')].find(e=>(e.innerText||'').includes('Current computer'));['pointerover','pointerenter','mouseover','mouseenter'].forEach(t=>b.dispatchEvent(new MouseEvent(t,{bubbles:true})));return b.className.toString().slice(0,60)})()", "wait:400", "dump"]}
+]

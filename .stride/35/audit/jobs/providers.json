@@ -1,0 +1,10 @@
+[
+  {
+    "out": "shots/after-providers.png",
+    "steps": ["css:.conversation-footer button", "role:menuitem=设置", "text:提供商与模型", "text:添加提供商", "wait:800"]
+  },
+  {
+    "out": "shots/after-preset.png",
+    "steps": ["keep", "text:Anthropic", "wait:900"]
+  }
+]

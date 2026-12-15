@@ -1,0 +1,8 @@
+[
+ {"out": "shots/D-r-notifications.png", "steps": ["sec:通知", "wait:300"]},
+ {"out": "shots/D-r-shortcuts.png", "steps": ["sec:快捷键", "wait:300"]},
+ {"out": "shots/D-r-archives.png", "steps": ["sec:已归档对话", "wait:300"]},
+ {"out": "shots/D-r-providers.png", "steps": ["sec:提供商与模型", "wait:300"]},
+ {"out": "shots/D-r-addprov.png", "steps": ["sec:提供商与模型", "sec:添加提供商", "wait:300", "dump"]},
+ {"out": "shots/D-r-custom.png", "steps": ["sec:提供商与模型", "sec:添加提供商", "sec:自定义", "wait:300", "dump"]}
+]

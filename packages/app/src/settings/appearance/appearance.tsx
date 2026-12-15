@@ -2,7 +2,6 @@ import { Component, Show } from "solid-js"
 import { Select } from "@opencode/ui/select"
 import { Switch } from "@opencode/ui/switch"
 import { createMediaQuery } from "@solid-primitives/media"
-import { TextInput } from "@opencode/ui/text-input"
 import { useLanguage } from "@/runtime/i18n/language"
 import { ExternalLink } from "@/runtime/platform/external-link"
 import { SettingsList } from "@/settings/list"
@@ -26,22 +25,16 @@ const fontSettings = {
     action: "settings-ui-font",
     title: "settings.general.row.uiFont.title",
     description: "settings.general.row.uiFont.description",
-    font: "ui",
-    input: "setUI",
   },
   code: {
     action: "settings-code-font",
     title: "settings.general.row.font.title",
     description: "settings.general.row.font.description",
-    font: "code",
-    input: "setCode",
   },
   terminal: {
     action: "settings-terminal-font",
     title: "settings.general.row.terminalFont.title",
     description: "settings.general.row.terminalFont.description",
-    font: "terminal",
-    input: "setTerminal",
   },
 } as const
 
@@ -51,25 +44,21 @@ const FontSetting: Component<{
 }> = (props) => {
   const language = useLanguage()
   const config = () => fontSettings[props.kind]
+  const font = () => props.fonts[props.kind]
 
   return (
     <SettingsRow title={language.t(config().title)} description={language.t(config().description)}>
-      <div class="w-full sm:w-[220px]">
-        <TextInput
-          data-action={config().action}
-          type="text"
-          appearance="base"
-          value={props.fonts[config().font]().value}
-          onInput={(event) => props.fonts[config().input](event.currentTarget.value)}
-          placeholder={props.fonts[config().font]().placeholder}
-          spellcheck={false}
-          autocorrect="off"
-          autocomplete="off"
-          autocapitalize="off"
-          aria-label={language.t(config().title)}
-          style={{ "font-family": props.fonts[config().font]().family }}
-        />
-      </div>
+      <Select
+        data-action={config().action}
+        aria-label={language.t(config().title)}
+        options={font().options()}
+        current={font().current()}
+        value={(option) => option.value}
+        label={(option) => option.label}
+        placement="bottom-end"
+        gutter={6}
+        onSelect={(option) => option && font().select(option.value)}
+      />
     </SettingsRow>
   )
 }

@@ -1,0 +1,457 @@
+﻿bun test v1.4.4 (38afee6c8)
+bun : 
+所在位置 行:1 字符: 107
++ ... +$env:PATH; bun script/test.ts test/config/config.test.ts test/config ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+test\config\config.test.ts:
+[09:26:42.396] ERROR (#1069): 457 |         const global = AbsolutePath.make(path.join(real, ".opencode"))
+458 |         const once = Effect.gen(function* () {
+459 |           const config = yield* Config.Service
+460 |           const watcher = yield* Watcher.Test
+461 |           const entries = yield* config.entries()
+462 |           expect(entries.flatMap((entry) => (entry.type === "directory" ? [entry.path] : []))).toEqual([global])
+      ^
+error: expect(received).toEqual(expected)
+
+@@ -2,2 +2,3 @@
+    "C:\Users\Administrator\AppData\Local\Temp\oc-aKD3YF\tmp\opencode-core-test-zjVrGq\real\.opencode",
++   "C:\Users\Administrator\.blackbean",
+  ]
+
+- Expected  - 0
++ Received  + 1
+
+      at toEqual (unknown:1:1)
+      at D:\ProductDev\opencode-custom\packages\core\test\config\config.test.ts:462:96
+
+457 |         const global = AbsolutePath.make(path.join(real, ".opencode"))
+458 |         const once = Effect.gen(function* () {
+459 |           const config = yield* Config.Service
+460 |           const watcher = yield* Watcher.Test
+461 |           const entries = yield* config.entries()
+462 |           expect(entries.flatMap((entry) => (entry.type === "directory" ? [entry.path] : []))).toEqual([global])
+      ^
+error: expect(received).toEqual(expected)
+
+@@ -2,2 +2,3 @@
+    "C:\Users\Administrator\AppData\Local\Temp\oc-aKD3YF\tmp\opencode-core-test-zjVrGq\real\.opencode",
++   "C:\Users\Administrator\.blackbean",
+  ]
+
+- Expected  - 0
++ Received  + 1
+
+      at toEqual (unknown:1:1)
+      at D:\ProductDev\opencode-custom\packages\core\test\config\config.test.ts:462:96
+      at ~effect/Effect/successCont (D:\ProductDev\opencode-custom\node_modules\.bun\effect@4.1.0\node_modules\effect\d
+ist\internal\effect.js:1017:28)
+      at runLoop (D:\ProductDev\opencode-custom\node_modules\.bun\effect@4.1.0\node_modules\effect\dist\internal\effect
+.js:476:88)
+      at evaluate (D:\ProductDev\opencode-custom\node_modules\.bun\effect@4.1.0\node_modules\effect\dist\internal\effec
+t.js:425:23)
+      at runInAsyncScope (node:async_hooks:207:23)
+      at evaluate (D:\ProductDev\opencode-custom\node_modules\.bun\effect@4.1.0\node_modules\effect\dist\internal\effec
+t.js:414:29)
+      at D:\ProductDev\opencode-custom\node_modules\.bun\effect@4.1.0\node_modules\effect\dist\internal\effect.js:836:1
+7
+      at D:\ProductDev\opencode-custom\node_modules\.bun\effect@4.1.0\node_modules\effect\dist\internal\effect.js:2338:
+17
+      at evaluate (D:\ProductDev\opencode-custom\node_modules\.bun\effect@4.1.0\node_modules\effect\dist\internal\effec
+t.js:446:19)
+(fail) Config > discovers the global config directory once when the project walk reaches it [39.38ms]
+[09:26:42.440] ERROR (#1168): 510 |               const config = yield* Config.Service
+511 |               const entries = yield* config.entries()
+512 |               expect(
+513 |                 entries.flatMap((entry) => (entry.type === "document" && entry.info.shell ? [entry.info.shell] : [])),
+514 |               ).toEqual(["global", "project", "system"])
+515 |               expect(entries.flatMap((entry) => (entry.type === "directory" ? [entry.path] : []))).toEqual([
+      ^
+error: expect(received).toEqual(expected)
+
+@@ -2,2 +2,3 @@
+    "C:\Users\Administrator\AppData\Local\Temp\oc-aKD3YF\tmp\opencode-core-test-Efo2cR\global",
++   "C:\Users\Administrator\.blackbean",
+    "C:\Users\Administrator\AppData\Local\Temp\oc-aKD3YF\tmp\opencode-core-test-Efo2cR\system",
+
+- Expected  - 0
++ Received  + 1
+
+      at toEqual (unknown:1:1)
+      at D:\ProductDev\opencode-custom\packages\core\test\config\config.test.ts:515:100
+
+510 |               const config = yield* Config.Service
+511 |               const entries = yield* config.entries()
+512 |               expect(
+513 |                 entries.flatMap((entry) => (entry.type === "document" && entry.info.shell ? [entry.info.shell] : 
+[])),
+514 |               ).toEqual(["global", "project", "system"])
+515 |               expect(entries.flatMap((entry) => (entry.type === "directory" ? [entry.path] : []))).toEqual([
+      ^
+error: expect(received).toEqual(expected)
+
+@@ -2,2 +2,3 @@
+    "C:\Users\Administrator\AppData\Local\Temp\oc-aKD3YF\tmp\opencode-core-test-Efo2cR\global",
++   "C:\Users\Administrator\.blackbean",
+    "C:\Users\Administrator\AppData\Local\Temp\oc-aKD3YF\tmp\opencode-core-test-Efo2cR\system",
+
+- Expected  - 0
++ Received  + 1
+
+      at toEqual (unknown:1:1)
+      at D:\ProductDev\opencode-custom\packages\core\test\config\config.test.ts:515:100
+      at ~effect/Effect/successCont (D:\ProductDev\opencode-custom\node_modules\.bun\effect@4.1.0\node_modules\effect\d
+ist\internal\effect.js:1017:28)
+      at runLoop (D:\ProductDev\opencode-custom\node_modules\.bun\effect@4.1.0\node_modules\effect\dist\internal\effect
+.js:476:88)
+      at evaluate (D:\ProductDev\opencode-custom\node_modules\.bun\effect@4.1.0\node_modules\effect\dist\internal\effec
+t.js:425:23)
+      at runInAsyncScope (node:async_hooks:207:23)
+      at evaluate (D:\ProductDev\opencode-custom\node_modules\.bun\effect@4.1.0\node_modules\effect\dist\internal\effec
+t.js:414:29)
+      at D:\ProductDev\opencode-custom\node_modules\.bun\effect@4.1.0\node_modules\effect\dist\internal\effect.js:836:1
+7
+      at D:\ProductDev\opencode-custom\node_modules\.bun\effect@4.1.0\node_modules\effect\dist\internal\effect.js:2338:
+17
+      at evaluate (D:\ProductDev\opencode-custom\node_modules\.bun\effect@4.1.0\node_modules\effect\dist\internal\effec
+t.js:446:19)
+(fail) Config > loads system configuration at highest priority [43.68ms]
+[09:26:44.888] ERROR (#3271): 1408 |           return { config, bus, wellknown: yield* WellKnown.Service, reload, switched }
+1409 |         })
+1410 | 
+1411 |         yield* Effect.gen(function* () {
+1412 |           const warm = yield* services
+1413 |           expect(yield* warm.reload("initial", warm.wellknown.add(origin))).toEqual(loaded)
+       ^
+error: expect(received).toEqual(expected)
+
+@@ -13,3 +13,3 @@
+    ],
+-   "provider": "aisdk:@ai-sdk/openai-compatible",
++   "provider": undefined,
+  }
+
+- Expected  - 1
++ Received  + 1
+
+      at toEqual (unknown:1:1)
+      at D:\ProductDev\opencode-custom\packages\core\test\config\config.test.ts:1413:77
+
+1408 |           return { config, bus, wellknown: yield* WellKnown.Service, reload, switched }
+1409 |         })
+1410 | 
+1411 |         yield* Effect.gen(function* () {
+1412 |           const warm = yield* services
+1413 |           expect(yield* warm.reload("initial", warm.wellknown.add(origin))).toEqual(loaded)
+       ^
+error: expect(received).toEqual(expected)
+
+@@ -13,3 +13,3 @@
+    ],
+-   "provider": "aisdk:@ai-sdk/openai-compatible",
++   "provider": undefined,
+  }
+
+- Expected  - 1
++ Received  + 1
+
+      at toEqual (unknown:1:1)
+      at D:\ProductDev\opencode-custom\packages\core\test\config\config.test.ts:1413:77
+      at ~effect/Effect/successCont (D:\ProductDev\opencode-custom\node_modules\.bun\effect@4.1.0\node_modules\effect\d
+ist\internal\effect.js:1017:28)
+      at runLoop (D:\ProductDev\opencode-custom\node_modules\.bun\effect@4.1.0\node_modules\effect\dist\internal\effect
+.js:476:88)
+      at evaluate (D:\ProductDev\opencode-custom\node_modules\.bun\effect@4.1.0\node_modules\effect\dist\internal\effec
+t.js:425:23)
+      at runInAsyncScope (node:async_hooks:207:23)
+      at evaluate (D:\ProductDev\opencode-custom\node_modules\.bun\effect@4.1.0\node_modules\effect\dist\internal\effec
+t.js:414:29)
+      at D:\ProductDev\opencode-custom\node_modules\.bun\effect@4.1.0\node_modules\effect\dist\internal\effect.js:836:1
+7
+      at evaluate (D:\ProductDev\opencode-custom\node_modules\.bun\effect@4.1.0\node_modules\effect\dist\internal\effec
+t.js:446:19)
+      at runInAsyncScope (node:async_hooks:207:23)
+(fail) Config > keeps the last resolved wellknown config across failures and restarts while a credential exists [100.77
+ms]
+[09:26:45.136] ERROR (#4028): 1878 |           )
+1879 |           return yield* Effect.gen(function* () {
+1880 |             const config = yield* Config.Service
+1881 |             const documents = (yield* config.entries()).filter((entry) => entry.type === "document")
+1882 | 
+1883 |             expect(documents).toHaveLength(2)
+       ^
+error: expect(received).toHaveLength(expected)
+
+Expected length: 2
+Received length: 3
+
+      at toHaveLength (unknown:1:1)
+      at D:\ProductDev\opencode-custom\packages\core\test\config\config.test.ts:1883:31
+
+1878 |           )
+1879 |           return yield* Effect.gen(function* () {
+1880 |             const config = yield* Config.Service
+1881 |             const documents = (yield* config.entries()).filter((entry) => entry.type === "document")
+1882 | 
+1883 |             expect(documents).toHaveLength(2)
+       ^
+error: expect(received).toHaveLength(expected)
+
+Expected length: 2
+Received length: 3
+
+      at toHaveLength (unknown:1:1)
+      at D:\ProductDev\opencode-custom\packages\core\test\config\config.test.ts:1883:31
+      at ~effect/Effect/successCont (D:\ProductDev\opencode-custom\node_modules\.bun\effect@4.1.0\node_modules\effect\d
+ist\internal\effect.js:1017:28)
+      at runLoop (D:\ProductDev\opencode-custom\node_modules\.bun\effect@4.1.0\node_modules\effect\dist\internal\effect
+.js:476:88)
+      at evaluate (D:\ProductDev\opencode-custom\node_modules\.bun\effect@4.1.0\node_modules\effect\dist\internal\effec
+t.js:425:23)
+      at runInAsyncScope (node:async_hooks:207:23)
+      at evaluate (D:\ProductDev\opencode-custom\node_modules\.bun\effect@4.1.0\node_modules\effect\dist\internal\effec
+t.js:414:29)
+      at D:\ProductDev\opencode-custom\node_modules\.bun\effect@4.1.0\node_modules\effect\dist\internal\effect.js:836:1
+7
+      at D:\ProductDev\opencode-custom\node_modules\.bun\effect@4.1.0\node_modules\effect\dist\internal\effect.js:2338:
+17
+      at evaluate (D:\ProductDev\opencode-custom\node_modules\.bun\effect@4.1.0\node_modules\effect\dist\internal\effec
+t.js:446:19)
+(fail) Config > loads opencode JSON and JSONC files from lowest to highest priority [48.40ms]
+[09:26:45.223] ERROR (#4242): 1982 | 
+1983 |           return yield* Effect.gen(function* () {
+1984 |             const config = yield* Config.Service
+1985 |             const documents = (yield* config.entries()).filter((entry) => entry.type === "document")
+1986 | 
+1987 |             expect(documents).toHaveLength(0)
+       ^
+error: expect(received).toHaveLength(expected)
+
+Expected length: 0
+Received length: 1
+
+      at toHaveLength (unknown:1:1)
+      at D:\ProductDev\opencode-custom\packages\core\test\config\config.test.ts:1987:31
+
+1982 | 
+1983 |           return yield* Effect.gen(function* () {
+1984 |             const config = yield* Config.Service
+1985 |             const documents = (yield* config.entries()).filter((entry) => entry.type === "document")
+1986 | 
+1987 |             expect(documents).toHaveLength(0)
+       ^
+error: expect(received).toHaveLength(expected)
+
+Expected length: 0
+Received length: 1
+
+      at toHaveLength (unknown:1:1)
+      at D:\ProductDev\opencode-custom\packages\core\test\config\config.test.ts:1987:31
+      at ~effect/Effect/successCont (D:\ProductDev\opencode-custom\node_modules\.bun\effect@4.1.0\node_modules\effect\d
+ist\internal\effect.js:1017:28)
+      at runLoop (D:\ProductDev\opencode-custom\node_modules\.bun\effect@4.1.0\node_modules\effect\dist\internal\effect
+.js:476:88)
+      at evaluate (D:\ProductDev\opencode-custom\node_modules\.bun\effect@4.1.0\node_modules\effect\dist\internal\effec
+t.js:425:23)
+      at runInAsyncScope (node:async_hooks:207:23)
+      at evaluate (D:\ProductDev\opencode-custom\node_modules\.bun\effect@4.1.0\node_modules\effect\dist\internal\effec
+t.js:414:29)
+      at D:\ProductDev\opencode-custom\node_modules\.bun\effect@4.1.0\node_modules\effect\dist\internal\effect.js:836:1
+7
+      at D:\ProductDev\opencode-custom\node_modules\.bun\effect@4.1.0\node_modules\effect\dist\internal\effect.js:2338:
+17
+      at evaluate (D:\ProductDev\opencode-custom\node_modules\.bun\effect@4.1.0\node_modules\effect\dist\internal\effec
+t.js:446:19)
+(fail) Config > does not load legacy config.json files [41.26ms]
+[09:26:45.312] ERROR (#4439): 2107 | 
+2108 |           return yield* Effect.gen(function* () {
+2109 |             const config = yield* Config.Service
+2110 |             const documents = (yield* config.entries()).filter((entry) => entry.type === "document")
+2111 | 
+2112 |             expect(documents).toHaveLength(1)
+       ^
+error: expect(received).toHaveLength(expected)
+
+Expected length: 1
+Received length: 2
+
+      at toHaveLength (unknown:1:1)
+      at D:\ProductDev\opencode-custom\packages\core\test\config\config.test.ts:2112:31
+
+2107 | 
+2108 |           return yield* Effect.gen(function* () {
+2109 |             const config = yield* Config.Service
+2110 |             const documents = (yield* config.entries()).filter((entry) => entry.type === "document")
+2111 | 
+2112 |             expect(documents).toHaveLength(1)
+       ^
+error: expect(received).toHaveLength(expected)
+
+Expected length: 1
+Received length: 2
+
+      at toHaveLength (unknown:1:1)
+      at D:\ProductDev\opencode-custom\packages\core\test\config\config.test.ts:2112:31
+      at ~effect/Effect/successCont (D:\ProductDev\opencode-custom\node_modules\.bun\effect@4.1.0\node_modules\effect\d
+ist\internal\effect.js:1017:28)
+      at runLoop (D:\ProductDev\opencode-custom\node_modules\.bun\effect@4.1.0\node_modules\effect\dist\internal\effect
+.js:476:88)
+      at evaluate (D:\ProductDev\opencode-custom\node_modules\.bun\effect@4.1.0\node_modules\effect\dist\internal\effec
+t.js:425:23)
+      at runInAsyncScope (node:async_hooks:207:23)
+      at evaluate (D:\ProductDev\opencode-custom\node_modules\.bun\effect@4.1.0\node_modules\effect\dist\internal\effec
+t.js:414:29)
+      at D:\ProductDev\opencode-custom\node_modules\.bun\effect@4.1.0\node_modules\effect\dist\internal\effect.js:836:1
+7
+      at D:\ProductDev\opencode-custom\node_modules\.bun\effect@4.1.0\node_modules\effect\dist\internal\effect.js:2338:
+17
+      at evaluate (D:\ProductDev\opencode-custom\node_modules\.bun\effect@4.1.0\node_modules\effect\dist\internal\effec
+t.js:446:19)
+(fail) Config > migrates v1 configuration when a v1-only key is present [45.63ms]
+[09:26:45.355] ERROR (#4544): 2212 |           return yield* Effect.gen(function* () {
+2213 |             const config = yield* Config.Service
+2214 |             const watcher = yield* Watcher.Test
+2215 |             const documents = (yield* config.entries()).filter((entry) => entry.type === "document")
+2216 | 
+2217 |             expect(documents.map((document) => document.info.$schema)).toEqual(["base"])
+       ^
+error: expect(received).toEqual(expected)
+
+@@ -2,2 +2,3 @@
+    "base",
++   "https://opencode.ai/config.json",
+  ]
+
+- Expected  - 0
++ Received  + 1
+
+      at toEqual (unknown:1:1)
+      at D:\ProductDev\opencode-custom\packages\core\test\config\config.test.ts:2217:72
+
+2212 |           return yield* Effect.gen(function* () {
+2213 |             const config = yield* Config.Service
+2214 |             const watcher = yield* Watcher.Test
+2215 |             const documents = (yield* config.entries()).filter((entry) => entry.type === "document")
+2216 | 
+2217 |             expect(documents.map((document) => document.info.$schema)).toEqual(["base"])
+       ^
+error: expect(received).toEqual(expected)
+
+@@ -2,2 +2,3 @@
+    "base",
++   "https://opencode.ai/config.json",
+  ]
+
+- Expected  - 0
++ Received  + 1
+
+      at toEqual (unknown:1:1)
+      at D:\ProductDev\opencode-custom\packages\core\test\config\config.test.ts:2217:72
+      at ~effect/Effect/successCont (D:\ProductDev\opencode-custom\node_modules\.bun\effect@4.1.0\node_modules\effect\d
+ist\internal\effect.js:1017:28)
+      at runLoop (D:\ProductDev\opencode-custom\node_modules\.bun\effect@4.1.0\node_modules\effect\dist\internal\effect
+.js:476:88)
+      at evaluate (D:\ProductDev\opencode-custom\node_modules\.bun\effect@4.1.0\node_modules\effect\dist\internal\effec
+t.js:425:23)
+      at runInAsyncScope (node:async_hooks:207:23)
+      at evaluate (D:\ProductDev\opencode-custom\node_modules\.bun\effect@4.1.0\node_modules\effect\dist\internal\effec
+t.js:414:29)
+      at D:\ProductDev\opencode-custom\node_modules\.bun\effect@4.1.0\node_modules\effect\dist\internal\effect.js:836:1
+7
+      at D:\ProductDev\opencode-custom\node_modules\.bun\effect@4.1.0\node_modules\effect\dist\internal\effect.js:2338:
+17
+      at evaluate (D:\ProductDev\opencode-custom\node_modules\.bun\effect@4.1.0\node_modules\effect\dist\internal\effec
+t.js:446:19)
+(fail) Config > ignores an invalid file while loading valid config values [43.04ms]
+
+test\config\skill.test.ts:
+[09:26:45.835] ERROR (#5269): 329 |             project,
+330 |             emptyDiscovery,
+331 |             discovered.compatibility,
+332 |           )
+333 |           const list = yield* skill.list()
+334 |           expect(list.map((item) => item.id).toSorted()).toEqual([
+      ^
+error: expect(received).toEqual(expected)
+
+@@ -4,3 +4,17 @@
+    "blackbean-only",
++   "jeffrey-agent-check-skill",
++   "jeffrey-agent-config-skill",
++   "jeffrey-agent-toolbox-skill",
++   "jeffrey-agent-workflow-skill",
++   "jeffrey-design-taste-skill",
++   "jeffrey-human-like-skill",
++   "jeffrey-product-dev-skill",
++   "jeffrey-product-ops-skill",
++   "jeffrey-repo-sync-skill",
++   "jeffrey-storyboard-workbench-skill",
++   "jeffrey-video-edit-skill",
++   "jeffrey-video-publish-skill",
+    "review",
++   "stride-toolbox",
++   "stride-workbench",
+  ]
+
+- Expected  - 0
++ Received  + 14
+
+      at toEqual (unknown:1:1)
+      at D:\ProductDev\opencode-custom\packages\core\test\config\skill.test.ts:334:58
+
+329 |             project,
+330 |             emptyDiscovery,
+331 |             discovered.compatibility,
+332 |           )
+333 |           const list = yield* skill.list()
+334 |           expect(list.map((item) => item.id).toSorted()).toEqual([
+      ^
+error: expect(received).toEqual(expected)
+
+@@ -4,3 +4,17 @@
+    "blackbean-only",
++   "jeffrey-agent-check-skill",
++   "jeffrey-agent-config-skill",
++   "jeffrey-agent-toolbox-skill",
++   "jeffrey-agent-workflow-skill",
++   "jeffrey-design-taste-skill",
++   "jeffrey-human-like-skill",
++   "jeffrey-product-dev-skill",
++   "jeffrey-product-ops-skill",
++   "jeffrey-repo-sync-skill",
++   "jeffrey-storyboard-workbench-skill",
++   "jeffrey-video-edit-skill",
++   "jeffrey-video-publish-skill",
+    "review",
++   "stride-toolbox",
++   "stride-workbench",
+  ]
+
+- Expected  - 0
++ Received  + 14
+
+      at toEqual (unknown:1:1)
+      at D:\ProductDev\opencode-custom\packages\core\test\config\skill.test.ts:334:58
+      at ~effect/Effect/successCont (D:\ProductDev\opencode-custom\node_modules\.bun\effect@4.1.0\node_modules\effect\d
+ist\internal\effect.js:1017:28)
+      at runLoop (D:\ProductDev\opencode-custom\node_modules\.bun\effect@4.1.0\node_modules\effect\dist\internal\effect
+.js:476:88)
+      at evaluate (D:\ProductDev\opencode-custom\node_modules\.bun\effect@4.1.0\node_modules\effect\dist\internal\effec
+t.js:425:23)
+      at runInAsyncScope (node:async_hooks:207:23)
+      at evaluate (D:\ProductDev\opencode-custom\node_modules\.bun\effect@4.1.0\node_modules\effect\dist\internal\effec
+t.js:414:29)
+      at D:\ProductDev\opencode-custom\node_modules\.bun\effect@4.1.0\node_modules\effect\dist\internal\effect.js:836:1
+7
+      at D:\ProductDev\opencode-custom\node_modules\.bun\@effect+platform-node-shared@4.1.0+2155bb14b3e64f80\node_modul
+es\@effect\platform-node-shared\dist\NodeFileSystem.js:376:9
+      at guarded (internal:shared:114:26)
+(fail) ConfigSkillPlugin.Plugin > loads .blackbean and .agent skills while ignoring .agent config [105.77ms]
+
+ 67 pass
+ 1 skip
+ 8 fail
+ 228 expect() calls
+Ran 76 tests across 4 files. [9.10s]

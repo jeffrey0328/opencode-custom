@@ -44,6 +44,10 @@ export function createProviderDialogController(options: {
   connectionName?: (provider: string) => string | undefined
   returnToPicker?: boolean
   onConnected?: (provider: string) => void
+  /** Rendered inside a settings page instead of a dialog: completion does not close a dialog. */
+  embedded?: boolean
+  /** Starts on the provider's API key method instead of offering interactive sign-in. */
+  keyOnly?: boolean
 }) {
   const language = useLanguage()
   const platform = usePlatform()
@@ -61,7 +65,12 @@ export function createProviderDialogController(options: {
   // Not createResource: the dialog is owned by whichever page opened it, so reading a pending
   // resource here would suspend that page's <Suspense> and blank the screen behind the dialog.
   const [machine, setMachine] = createSignal(
-    createProviderDialogState({ standalone: options.standalone, naming: !!options.connectionName }),
+    createProviderDialogState({
+      standalone: options.standalone,
+      naming: !!options.connectionName,
+      keyOnly: !!options.keyOnly,
+      embedded: !!options.embedded,
+    }),
   )
 
   const view = createMemo(() => selectProviderDialogView(machine()))
@@ -267,7 +276,10 @@ export function createProviderDialogController(options: {
       return
     }
 
-    if (effect.type === "dialog.close") return dialog.close()
+    if (effect.type === "dialog.close") {
+      if (!options.embedded) dialog.close()
+      return
+    }
 
     if (options.selection) {
       options.selection.set(effect.selection)

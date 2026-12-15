@@ -1,0 +1,16 @@
+{
+  "home": "C:\\bean-audit-o8t52sj5",
+  "desktop": {
+    "parent": 32916,
+    "pid": 35916,
+    "path": "D:\\ProductDev\\opencode-custom\\.stride\\35\\preview-ship5\\win-unpacked\\OpenCode.exe",
+    "started": "2026-12-14T14:00:16.6854400Z"
+  },
+  "service": {
+    "parent": 35916,
+    "pid": 41000,
+    "path": "C:\\bean-audit-o8t52sj5\\desktop\\cli\\2.4.9-x64\\opencode-cli.exe",
+    "started": "2026-12-14T14:00:17.7150590Z"
+  },
+  "service_id": "1958a7f5-a570-4247-8bbf-acc8674dcb7b"
+}

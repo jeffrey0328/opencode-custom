@@ -45,6 +45,7 @@ import { SessionHeaderSeparator } from "./header/separator"
 import { createSessionHeaderFit } from "./header/fit"
 import { SessionWorkingIndicator } from "./header/session-working-indicator"
 import { CollapsedSidebarToggleSpace } from "@/shell/sidebar-toggle"
+import { CollapsedDeviceBreadcrumb } from "@/shell/conversation-device"
 import "./session-identity-header.css"
 
 const SessionHeaderCollapse = createContext<() => number>(() => 0)
@@ -56,6 +57,7 @@ export function SessionTitleHeader(props: ParentProps<{ separateFade?: boolean }
       <div data-session-title class="pointer-events-none sticky top-0 z-30 w-full pb-4">
         <div class="pointer-events-auto flex items-center bg-v2-background-bg-base pe-[var(--session-header-inset-end,12px)] ps-2.5">
           <CollapsedSidebarToggleSpace />
+          <CollapsedDeviceBreadcrumb />
           <div class="min-w-0 flex-1">{props.children}</div>
         </div>
       </div>

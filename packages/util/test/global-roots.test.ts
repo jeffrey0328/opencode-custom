@@ -36,10 +36,10 @@ describe("global roots", () => {
         ...(process.platform === "win32" ? { USERPROFILE: home } : { HOME: home }),
       }),
     ).toEqual({
-      data: path.join(home, ".local", "share", "opencode"),
-      cache: path.join(home, ".cache", "opencode"),
+      data: path.join(home, ".blackbean", "data"),
+      cache: path.join(home, ".blackbean", "cache"),
       config: path.join(home, ".blackbean"),
-      state: path.join(home, ".local", "state", "opencode"),
+      state: path.join(home, ".blackbean", "state"),
       tmp: path.join(os.tmpdir(), "opencode"),
     })
   })

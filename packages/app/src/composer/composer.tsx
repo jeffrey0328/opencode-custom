@@ -229,7 +229,7 @@ function ComposerModelControl(props: {
 
   const content = () => (
     <>
-      <Show when={mobile()}>
+      <Show when={mobile()} fallback={<Icon name="models" class="size-4 shrink-0" />}>
         <Icon name="phone-spark" class="size-4 shrink-0" />
       </Show>
       <span class="flex min-w-0 flex-1 whitespace-nowrap leading-4">
@@ -244,7 +244,7 @@ function ComposerModelControl(props: {
         </Show>
         <bdi class="min-w-0 flex-1 truncate">{props.label.model}</bdi>
         <Show when={thinkingLabel()}>
-          {(label) => <span class="shrink-0 text-v2-text-text-faint"> {label()}</span>}
+          {(label) => <span class="ms-1.5 shrink-0 text-v2-text-text-faint">{label()}</span>}
         </Show>
         <Show when={!mobile() && connection()}>
           {(name) => (

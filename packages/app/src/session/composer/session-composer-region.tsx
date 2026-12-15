@@ -6,6 +6,8 @@ import { SessionWebSearchDock } from "@/session/requests/session-websearch-dock"
 import type { SessionComposerRegionController } from "./session-composer-region-controller"
 import { ComposerMorph, Grow } from "./spring-height"
 
+type RequestCardKind = "question" | "permission"
+
 type SessionComposerRegionState = Pick<
   SessionComposerRegionController["state"],
   | "questionRequest"
@@ -32,6 +34,13 @@ export function SessionComposerRegion(props: {
   connected?: boolean
 }) {
   const controller = props.controller
+  // The pending requests form a deck: only the front card is drawn, and resolving it reveals the next.
+  const activeRequest = createMemo<RequestCardKind | undefined>(() => {
+    if (!props.newDesktop) return undefined
+    if (controller.state.questionRequest()) return "question"
+    if (controller.state.permissionRequest()) return "permission"
+    return undefined
+  })
 
   const face = createMemo(() => {
     const websearch = controller.state.websearch.request()
@@ -71,7 +80,12 @@ export function SessionComposerRegion(props: {
                 <Grow when={current().websearch} fade card class={controller.child() ? "mb-2" : undefined}>
                   <SessionWebSearchDock model={controller.state.websearch} onSubmit={controller.onResponseSubmit} />
                 </Grow>
-                <Grow when={current().question} instant fade card class={controller.child() ? "mb-2" : undefined}>
+                <Grow
+                  when={!activeRequest() || activeRequest() === "question" ? current().question : undefined}
+                  instant
+                  card
+                  class={controller.child() ? "mb-2" : undefined}
+                >
                   {(request) => <SessionQuestionDock request={request} onSubmit={controller.onResponseSubmit} />}
                 </Grow>
 
@@ -79,7 +93,11 @@ export function SessionComposerRegion(props: {
                   {(request) => <SessionElicitationDock request={request} onSubmit={controller.onResponseSubmit} />}
                 </Grow>
 
-                <Grow when={current().permission} fade card class={controller.child() ? "mb-2" : undefined}>
+                <Grow
+                  when={!activeRequest() || activeRequest() === "permission" ? current().permission : undefined}
+                  card
+                  class={controller.child() ? "mb-2" : undefined}
+                >
                   {(request) => (
                     <SessionPermissionDock
                       request={request}

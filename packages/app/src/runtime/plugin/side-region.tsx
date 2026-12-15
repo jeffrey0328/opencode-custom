@@ -362,6 +362,13 @@ function PaneStrip(props: PaneTabsProps & { strip: StripActions; fixed?: boolean
 
   const add = () => props.region.openNewTab(props.pane.id)
 
+  const newTabLabels = createMemo(() => {
+    const base = language.t("session.tab.new")
+    const tabs = newTabs()
+
+    return new Map(tabs.map((id, index) => [id, index === 0 ? base : `${base} ${index + 1}`]))
+  })
+
   let selectionEvent: Event | undefined
 
   return (
@@ -455,7 +462,7 @@ function PaneStrip(props: PaneTabsProps & { strip: StripActions; fixed?: boolean
                 }
                 hideCloseButton
               >
-                {language.t("session.tab.new")}
+                {newTabLabels().get(id) ?? language.t("session.tab.new")}
               </Tabs.Trigger>
             )}
           </For>

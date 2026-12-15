@@ -1,0 +1,13 @@
+[
+ {"out": "shots/D-r-general.png", "steps": ["wait:300"]},
+ {"out": "shots/D-r-appearance.png", "steps": ["sec:外观", "dump"]},
+ {"out": "shots/D-r-notifications.png", "steps": ["sec:通知", "dump"]},
+ {"out": "shots/D-r-shortcuts.png", "steps": ["sec:快捷键", "dump"]},
+ {"out": "shots/D-r-archives.png", "steps": ["sec:已归档对话", "dump"]},
+ {"out": "shots/D-r-providers.png", "steps": ["sec:提供商与模型", "dump"]},
+ {"out": "shots/D-r-extensions.png", "steps": ["sec:界面拓展", "dump"]},
+ {"out": "shots/D-r-projects.png", "steps": ["sec:项目", "dump"]},
+ {"out": "shots/D-r-devices.png", "steps": ["sec:设备与连接", "dump"]},
+ {"out": "shots/D-r-browser.png", "steps": ["sec:浏览器", "dump"]},
+ {"out": "shots/D-r-about.png", "steps": ["sec:关于", "dump"]}
+]

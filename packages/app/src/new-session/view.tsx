@@ -1,4 +1,5 @@
 import { Tooltip } from "@opencode/ui/tooltip"
+import { Menu } from "@opencode/ui/menu"
 import { MenuScroll } from "@opencode/ui/menu-scroll"
 import { Icon } from "@opencode/ui/icon"
 import { Keybind } from "@opencode/ui/keybind"
@@ -129,10 +130,10 @@ export function NewSessionView(props: {
                         <NewSessionLocation
                           desktop
                           project={project()}
+                          controller={props.project}
                           workspace={props.workspace}
                           onDone={props.composer.restoreFocus}
                           onboarding={onboardingReady() && !onboarding.used && props.workspace.bar.visible()}
-                          onProjects={() => location()}
                           onWorktree={project().id && project().vcs === "git" ? () => location(project()) : undefined}
                         />
                       )}
@@ -188,10 +189,10 @@ export function NewSessionView(props: {
                     {(project) => (
                       <NewSessionLocation
                         project={project()}
+                        controller={props.project}
                         workspace={props.workspace}
                         onDone={props.composer.restoreFocus}
                         onboarding={onboardingReady() && !onboarding.used && props.workspace.bar.visible()}
-                        onProjects={() => location()}
                         onWorktree={project().id && project().vcs === "git" ? () => location(project()) : undefined}
                       />
                     )}
@@ -330,10 +331,10 @@ const TRIGGER =
 function NewSessionLocation(props: {
   desktop?: boolean
   project: PromptProject
+  controller: PromptProjectController
   workspace: NewSessionWorkspaceController
   onDone: () => void
   onboarding: boolean
-  onProjects: () => void
   onWorktree?: () => void
 }) {
   const language = useLanguage()
@@ -411,40 +412,63 @@ function NewSessionLocation(props: {
     >
       <div class="flex min-w-0 max-w-full flex-wrap items-center gap-x-0 gap-y-1 py-1.5">
         <div class="flex min-w-0 max-w-full items-center">
-          <Tooltip
-            placement="top"
-            openDelay={800}
-            value={
-              <span class="flex items-center gap-2">
-                {language.t("session.new.project.trigger.tooltip")}
-                <Show when={command.keybindParts("project.select").length}>
-                  <Keybind keys={command.keybindParts("project.select")} variant="neutral" />
-                </Show>
-              </span>
-            }
-            class="flex min-w-0"
-          >
-            <button
-              type="button"
-              data-action="prompt-project"
-              aria-haspopup="dialog"
-              aria-description={language.t("session.new.project.trigger.tooltip")}
-              class={`${TRIGGER} min-w-0`}
-              onClick={props.onProjects}
+          <Menu placement="bottom-start" gutter={6}>
+            <Tooltip
+              placement="top"
+              openDelay={800}
+              value={
+                <span class="flex items-center gap-2">
+                  {language.t("session.new.project.trigger.tooltip")}
+                  <Show when={command.keybindParts("project.select").length}>
+                    <Keybind keys={command.keybindParts("project.select")} variant="neutral" />
+                  </Show>
+                </span>
+              }
+              class="flex min-w-0"
             >
-              <Show when={!props.desktop} fallback={<Icon name="phone-folder" class="size-[17px] shrink-0" />}>
-              <ProjectAvatar
-                class="shrink-0"
-                fallback={displayName(props.project)}
-                src={getProjectAvatarSource(props.project.id, props.project.icon)}
-                variant={getProjectAvatarVariant(props.project.icon?.color)}
-                generated={getProjectAvatarGenerated(props.project)}
-              />
-              </Show>
-              <bdi class="min-w-0 truncate">{displayName(props.project)}</bdi>
-              <Icon name="chevron-down" class="shrink-0 text-v2-icon-icon-muted" />
-            </button>
-          </Tooltip>
+              <Menu.Trigger
+                type="button"
+                data-action="prompt-project"
+                aria-description={language.t("session.new.project.trigger.tooltip")}
+                class={`${TRIGGER} min-w-0`}
+              >
+                <Show when={!props.desktop} fallback={<Icon name="phone-folder" class="size-[17px] shrink-0" />}>
+                <ProjectAvatar
+                  class="shrink-0"
+                  fallback={displayName(props.project)}
+                  src={getProjectAvatarSource(props.project.id, props.project.icon)}
+                  variant={getProjectAvatarVariant(props.project.icon?.color)}
+                  generated={getProjectAvatarGenerated(props.project)}
+                />
+                </Show>
+                <bdi class="min-w-0 truncate">{displayName(props.project)}</bdi>
+                <Icon name="chevron-down" class="shrink-0 text-v2-icon-icon-muted" />
+              </Menu.Trigger>
+            </Tooltip>
+            <Menu.Portal>
+              <Menu.Content class="min-w-52">
+                <Menu.Group>
+                  <Menu.GroupLabel>{language.t("session.new.project.trigger.tooltip")}</Menu.GroupLabel>
+                  <For each={props.controller.projects()}>
+                    {(item) => (
+                      <Menu.Item onSelect={() => props.controller.select(item)}>
+                        <Icon name="phone-folder" class="shrink-0 text-v2-icon-icon-muted" />
+                        <span class="min-w-0 flex-1 truncate">{displayName(item)}</span>
+                        <Show when={props.controller.isSelected(item)}>
+                          <Icon name="check" class="shrink-0 text-v2-icon-icon-muted" />
+                        </Show>
+                      </Menu.Item>
+                    )}
+                  </For>
+                </Menu.Group>
+                <Menu.Separator />
+                <Menu.Item onSelect={() => props.controller.add(props.project.server?.key)}>
+                  <Icon name="plus" class="shrink-0 text-v2-icon-icon-muted" />
+                  {language.t("session.new.project.add")}
+                </Menu.Item>
+              </Menu.Content>
+            </Menu.Portal>
+          </Menu>
           <Show when={props.onWorktree && !(props.desktop && conversations?.home()) ? props.onWorktree : undefined}>
             {(onWorktree) => (
               <Show

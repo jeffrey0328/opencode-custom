@@ -1,0 +1,1 @@
+["eval:[...document.querySelectorAll('bdi[title=\"黑豆试用 · 问题与权限\"]')][0].closest('a,button,[role=button],li,div[class*=row]').click() || 'ok'", "wait:1200", "eval:(()=>{const e=document.querySelector('[contenteditable=\"true\"],textarea');e.focus();return e.tagName})()", "type:@", "wait:900"]

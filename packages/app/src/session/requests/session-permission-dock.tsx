@@ -1,5 +1,5 @@
 import { Option, Schema } from "effect"
-import { For, Show } from "solid-js"
+import { createEffect, For, on, Show } from "solid-js"
 import { createStore } from "solid-js/store"
 import type { PermissionRequest } from "@opencode/client/promise"
 import { Button } from "@opencode/ui/button"
@@ -12,11 +12,33 @@ const decodeToolInput = Schema.decodeUnknownOption(Schema.Record(Schema.String, 
 
 const isString = Schema.is(Schema.String)
 
+const alwaysKeys = {
+  read: "session.permission.always.read",
+  write: "session.permission.always.write",
+  shell: "session.permission.always.shell",
+  directory: "session.permission.always.directory",
+  web: "session.permission.always.web",
+  generic: "session.permission.always.generic",
+} as const
+
+const denyKeys = {
+  read: "session.permission.deny.read",
+  write: "session.permission.deny.write",
+  shell: "session.permission.deny.shell",
+  directory: "session.permission.deny.directory",
+  web: "session.permission.deny.web",
+  generic: "session.permission.deny.generic",
+} as const
+
+type ActionKind = keyof typeof alwaysKeys
+
 export function SessionPermissionDock(props: {
   request: PermissionRequest
   responding: boolean
   onDecide: (response: "once" | "always" | "reject") => void
   newDesktop?: boolean
+  active?: boolean
+  onActivate?: () => void
   device?: string
   connected?: boolean
 }) {
@@ -25,6 +47,34 @@ export function SessionPermissionDock(props: {
   const [store, setStore] = createStore<{ choice?: "once" | "always" | "reject"; collapsed: boolean }>({
     collapsed: false,
   })
+  const active = () => props.active !== false
+  const collapsed = () => !active() || store.collapsed
+
+  createEffect(
+    on(
+      active,
+      (isActive, wasActive) => {
+        if (isActive && wasActive === false) setStore("collapsed", false)
+      },
+      { defer: true },
+    ),
+  )
+
+  const activate = () => {
+    setStore("collapsed", false)
+    props.onActivate?.()
+  }
+
+  const actionKind = (): ActionKind => {
+    if (props.request.action === "read") return "read"
+    if (["edit", "write", "patch"].includes(props.request.action)) return "write"
+    if (["shell", "bash"].includes(props.request.action)) return "shell"
+    if (props.request.action === "external_directory") return "directory"
+    if (["webfetch", "websearch"].includes(props.request.action)) return "web"
+    return "generic"
+  }
+
+  const heading = () => props.request.message || toolDescription() || props.request.action
 
   const toolDescription = () => {
     const key = `settings.permissions.tool.${props.request.action}.description`
@@ -37,11 +87,25 @@ export function SessionPermissionDock(props: {
   }
 
   const choices = () => [
-    { value: "once" as const, label: language.t("ui.permission.allowOnce") },
+    {
+      value: "once" as const,
+      label: language.t("ui.permission.allowOnce"),
+      description: language.t("session.permission.onceOnly"),
+    },
     ...(props.request.save?.length
-      ? [{ value: "always" as const, label: language.t("ui.permission.allowAlways") }]
+      ? [
+          {
+            value: "always" as const,
+            label: language.t("ui.permission.allowAlways"),
+            description: language.t(alwaysKeys[actionKind()]),
+          },
+        ]
       : []),
-    { value: "reject" as const, label: language.t("ui.permission.deny") },
+    {
+      value: "reject" as const,
+      label: language.t("ui.permission.deny"),
+      description: language.t(denyKeys[actionKind()]),
+    },
   ]
 
   const input = () =>
@@ -155,23 +219,35 @@ export function SessionPermissionDock(props: {
     >
       <DockPrompt
         kind="permission"
+        collapsed={collapsed()}
         header={
-          <div data-slot="permission-new-header">
-            <Icon name="shield" size="normal" />
-            <strong>{language.t("notification.permission.title")}</strong>
-            <span>{props.device}</span>
-            <button
-              type="button"
-              aria-expanded={!store.collapsed}
-              aria-label={language.t(store.collapsed ? "session.permission.restore" : "session.permission.minimize")}
-              onClick={() => setStore("collapsed", !store.collapsed)}
-            >
-              <Icon name={store.collapsed ? "chevron-up" : "chevron-down"} size="small" />
-            </button>
-          </div>
+          <>
+            <div data-slot="permission-new-header" onClick={() => collapsed() && activate()}>
+              <Icon name="shield" size="normal" />
+              <strong>{language.t("notification.permission.title")}</strong>
+              <span>{props.device}</span>
+              <button
+                type="button"
+                aria-expanded={!collapsed()}
+                aria-label={language.t(collapsed() ? "session.permission.restore" : "session.permission.minimize")}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  if (!active()) return activate()
+                  setStore("collapsed", (value) => !value)
+                }}
+              >
+                <Icon name={collapsed() ? "chevron-up" : "chevron-down"} size="small" />
+              </button>
+            </div>
+            <Show when={collapsed()}>
+              <div data-slot="permission-new-collapsed-title" onClick={activate}>
+                {heading()}
+              </div>
+            </Show>
+          </>
         }
         footer={
-          <Show when={!store.collapsed}>
+          <Show when={!collapsed()}>
             <span>{language.t("session.permission.choose")}</span>
             <Button
               variant="submit"
@@ -184,11 +260,9 @@ export function SessionPermissionDock(props: {
           </Show>
         }
       >
-        <Show when={!store.collapsed}>
+        <Show when={!collapsed()}>
           <div data-slot="permission-new-content" data-scrollable>
-            <strong data-slot="permission-new-title">
-              {props.request.message || toolDescription() || props.request.action}
-            </strong>
+            <strong data-slot="permission-new-title">{heading()}</strong>
             <div data-slot="permission-new-detail" aria-label={language.t("session.permission.resources")}>
               <Show when={!props.request.resources.length}>
                 <div>
@@ -218,32 +292,28 @@ export function SessionPermissionDock(props: {
                       type="button"
                       role="radio"
                       aria-checked={store.choice === choice.value}
-                      aria-describedby={
-                        choice.value === "always" || (choice.value === "once" && !props.request.save?.length)
-                          ? `${props.request.id}-scope`
-                          : undefined
-                      }
+                      aria-describedby={`${props.request.id}-${choice.value}-description`}
                       disabled={props.responding}
                       onClick={() => setStore("choice", choice.value)}
                     >
                       <span data-slot="permission-new-radio" data-picked={store.choice === choice.value} />
                       {choice.label}
                     </button>
-                    <Show when={choice.value === "always"}>
-                      <span data-slot="permission-new-scope" id={`${props.request.id}-scope`}>
-                        {language.t("session.permission.scope")}:{" "}
-                        <For each={props.request.save}>{(scope) => <code>{scope} </code>}</For>
-                      </span>
-                    </Show>
-                    <Show when={choice.value === "once" && !props.request.save?.length}>
-                      <span data-slot="permission-new-scope" id={`${props.request.id}-scope`}>
-                        {language.t("session.permission.onceOnly")}
-                      </span>
-                    </Show>
+                    <span
+                      data-slot="permission-new-scope"
+                      id={`${props.request.id}-${choice.value}-description`}
+                    >
+                      {choice.description}
+                    </span>
                   </div>
                 )}
               </For>
             </div>
+            <Show when={props.request.save?.length}>
+              <div data-slot="permission-new-save" aria-label={language.t("session.permission.scope")}>
+                <For each={props.request.save}>{(scope) => <code>{scope}</code>}</For>
+              </div>
+            </Show>
           </div>
         </Show>
       </DockPrompt>

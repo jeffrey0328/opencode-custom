@@ -6,6 +6,7 @@ import { createEffect, Show, untrack } from "solid-js"
 import { useLanguage } from "@/runtime/i18n/language"
 import { ServerConnection, useServers } from "@/runtime/server/registry"
 import { useConversations } from "@/shell/conversations"
+import { CollapsedDeviceBreadcrumb } from "@/shell/conversation-device"
 import { DesktopBrand } from "@/runtime/platform/brand-splash"
 import { SessionPanelFrame, SessionRouteFrame } from "@/session/session-frame"
 import { tabHref, useTabs } from "@/shell/tabs/tabs"
@@ -88,6 +89,7 @@ function DesktopLanding() {
     <>
       <h1 class="conversation-caption self-stretch" data-tauri-drag-region>
         <span class="conversation-caption-line">
+          <CollapsedDeviceBreadcrumb />
           <span class="conversation-topic">{language.t("desktop.home")}</span>
         </span>
       </h1>

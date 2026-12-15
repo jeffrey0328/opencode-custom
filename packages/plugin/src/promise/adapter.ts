@@ -711,6 +711,9 @@ export function fromPromise(plugin: Plugin) {
             update: adaptApiMethod(SessionEndpoints["session.update"], host.session.update),
             move: adaptApiMethod(SessionEndpoints["session.move"], host.session.move),
             wait: adaptApiMethod(SessionEndpoints["session.wait"], host.session.wait),
+            watch: adaptApiMethod(SessionEndpoints["session.watch"], host.session.watch),
+            unwatch: adaptApiMethod(SessionEndpoints["session.unwatch"], host.session.unwatch),
+            watches: adaptApiMethod(SessionEndpoints["session.watches"], host.session.watches),
             context: adaptApiMethod(SessionEndpoints["session.context"], host.session.context),
             instructions: {
               entry: {

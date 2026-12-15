@@ -1,6 +1,7 @@
 import { Button } from "@opencode/ui/button"
-import { Dialog, DialogBody, DialogHeader, DialogTitleGroup } from "@opencode/ui/dialog"
+import { Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitleGroup } from "@opencode/ui/dialog"
 import { Loader } from "@opencode/ui/loader"
+import { TextInput } from "@opencode/ui/text-input"
 import { createMemo, createSignal, Match, onCleanup, Show, Switch, untrack, type Accessor } from "solid-js"
 import { renderSVG } from "@opencode/util/qr"
 import { createKeyed, usePlugin, type DialogHandle, type Live, type IpcClient } from "@opencode/plugin/gui"
@@ -25,8 +26,9 @@ import {
 
 type Client = IpcClient<typeof Pairing.spec>
 
-/** The open "Pair a device" dialog, closed with the page. */
-type OpenedDialog = { dialog?: DialogHandle }
+/** The open pairing dialog, closed with the page. */
+type DialogMode = "invite" | "phone"
+type OpenedDialog = { dialog?: DialogHandle; mode: DialogMode }
 
 /** The pending clipboard timeout, or the return from "Copied" to the copy label. */
 type CopyTimer = { id?: ReturnType<typeof setTimeout> }
@@ -54,7 +56,7 @@ export default function PairingPage(props: {
   const pageView = createMemo(() => viewPairingPage(pairingState()))
   // Each attempt's request and its timeout or retry delay.
   const requests = new Map<number, { controller: AbortController; timer: ReturnType<typeof setTimeout> }>()
-  const opened: OpenedDialog = {}
+  const opened: OpenedDialog = { mode: "phone" }
 
   const dispatch = createDispatch({
     read: () => untrack(pairingState),
@@ -110,7 +112,15 @@ export default function PairingPage(props: {
     }
 
     if (effect.type === "open-dialog") {
-      opened.dialog = dialogs.open(() => <DialogPairing dialog={() => pairingState().dialog} onEvent={dispatch} />)
+      const mode = opened.mode
+      opened.dialog = dialogs.open(() => (
+        <DialogPairing
+          mode={mode}
+          dialog={() => pairingState().dialog}
+          onEvent={dispatch}
+          onClose={() => opened.dialog?.close()}
+        />
+      ))
 
       return
     }
@@ -176,6 +186,16 @@ export default function PairingPage(props: {
         }),
       failed,
     )
+  }
+
+  const openInvite = () => {
+    opened.mode = "invite"
+    dispatch({ type: "dialog.opened" })
+  }
+
+  const openPhoneQr = () => {
+    opened.mode = "phone"
+    dispatch({ type: "dialog.opened" })
   }
 
   // Follows pairing's main side through its generations, and its pending and inactive states, which a `Live`
@@ -244,11 +264,16 @@ export default function PairingPage(props: {
                 client={live.value}
                 enabled={pageView().remoteChecked}
                 inviteDisabled={pageView().pairDisabled}
-                invite={() => dispatch({ type: "dialog.opened" })}
+                invite={openInvite}
               />
             )}
           </Show>
           <h3 class="pt-4 text-12-regular text-text-weak">{ctx.t("phone.title")}</h3>
+          <ui.SettingsRow title={ctx.t("pair.title")}>
+            <ui.Button disabled={pageView().pairDisabled} onClick={openPhoneQr}>
+              {ctx.t("pair.open")}
+            </ui.Button>
+          </ui.SettingsRow>
         </Show>
         <Show when={pageView().mainActive}>
           <ui.SettingsRow
@@ -284,11 +309,14 @@ export default function PairingPage(props: {
 }
 
 function DialogPairing(props: {
+  mode: DialogMode
   dialog: Accessor<DialogState>
   onEvent: (event: Extract<PairingEvent, { type: "code.refresh" | "retry" | "tick" | "dialog.closed" }>) => void
+  onClose: () => void
 }) {
   const ctx = usePlugin()
   const system = ctx.system
+  const invite = () => props.mode === "invite"
   const view = createMemo(() => viewDialog(props.dialog()))
   const url = createMemo(() => dialogUrl(props.dialog()))
 
@@ -383,24 +411,42 @@ function DialogPairing(props: {
 
   // The QR code's frame, which also holds the setup progress and its failure, so the dialog keeps its size.
   // It spans the dialog's content width, inset as the header is, and shrinks only to fit a short window.
-  const frame = "mx-auto aspect-square w-full max-w-[calc(100dvh-360px)] shrink-0 rounded-[6px]"
+  const frame = "mx-auto w-full shrink-0 rounded-[6px]"
+  const frameShape = () =>
+    invite() ? "min-h-32" : "aspect-square max-w-[calc(100dvh-360px)]"
 
   return (
     <Dialog fit>
       <DialogHeader>
-        <DialogTitleGroup title={ctx.t("pair.title")} description={ctx.t("dialog.description")} />
+        <DialogTitleGroup
+          title={ctx.t(invite() ? "visitors.invite" : "pair.title")}
+          description={ctx.t(invite() ? "invite.description" : "dialog.description")}
+        />
       </DialogHeader>
       <DialogBody class="flex flex-col gap-4 px-4 pb-4">
         <Switch>
           <Match when={ready()}>
             {(current) => (
               <>
-                <div
-                  class={`${frame} bg-v2-background-bg-base p-6 [&>svg]:size-full`}
-                  role="img"
-                  aria-label={ctx.t("qr")}
-                  innerHTML={qr()}
-                />
+                <Show
+                  when={invite()}
+                  fallback={
+                    <div
+                      class={`${frame} ${frameShape()} bg-v2-background-bg-base p-6 [&>svg]:size-full`}
+                      role="img"
+                      aria-label={ctx.t("qr")}
+                      innerHTML={qr()}
+                    />
+                  }
+                >
+                  <TextInput
+                    readOnly
+                    appearance="base"
+                    value={current().url}
+                    aria-label={ctx.t("join.link")}
+                    onFocus={(event) => event.currentTarget.select()}
+                  />
+                </Show>
                 <div class="flex flex-wrap items-center gap-2">
                   <span
                     class="me-auto text-12-regular leading-[var(--line-height-compact)] tabular-nums text-v2-text-text-muted"
@@ -428,7 +474,7 @@ function DialogPairing(props: {
           <Match when={loading()}>
             {(current) => (
               <div
-                class={`${frame} flex flex-col items-center justify-center gap-2 bg-v2-background-bg-layer-01 p-6 text-center`}
+                class={`${frame} ${frameShape()} flex flex-col items-center justify-center gap-2 bg-v2-background-bg-layer-01 p-6 text-center`}
                 role="status"
               >
                 <Loader class="size-5 text-v2-icon-icon-muted" />
@@ -445,7 +491,7 @@ function DialogPairing(props: {
           </Match>
           <Match when={view().kind === "failed"}>
             <div
-              class={`${frame} flex flex-col items-center justify-center gap-3 bg-v2-background-bg-layer-01 p-6 text-center`}
+              class={`${frame} ${frameShape()} flex flex-col items-center justify-center gap-3 bg-v2-background-bg-layer-01 p-6 text-center`}
             >
               <p class="text-text-danger-base" role="alert">
                 {ctx.t("setup.error")}
@@ -466,7 +512,7 @@ function DialogPairing(props: {
           </Match>
           <Match when={view().kind === "unavailable"}>
             <div
-              class={`${frame} flex flex-col items-center justify-center gap-3 bg-v2-background-bg-layer-01 p-6 text-center`}
+              class={`${frame} ${frameShape()} flex flex-col items-center justify-center gap-3 bg-v2-background-bg-layer-01 p-6 text-center`}
             >
               <p class="text-text-danger-base" role="alert">
                 {ctx.t("pair.unavailable")}
@@ -480,6 +526,13 @@ function DialogPairing(props: {
           </p>
         </Show>
       </DialogBody>
+      <Show when={invite()}>
+        <DialogFooter>
+          <Button variant="ghost" onClick={() => props.onClose()}>
+            {ctx.t("invite.back")}
+          </Button>
+        </DialogFooter>
+      </Show>
     </Dialog>
   )
 }

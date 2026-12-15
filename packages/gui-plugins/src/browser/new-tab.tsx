@@ -3,7 +3,7 @@ import { IconButton } from "@opencode/ui/icon-button"
 import { createMemo, createUniqueId, For, onCleanup, onMount, Show } from "solid-js"
 import { createKeyed, usePlugin, type SessionRef } from "@opencode/plugin/gui"
 import { ADDRESS_SUGGESTIONS, type AddressPage } from "./address-machine"
-import { AddressField, BrowserNavigation, PageRow, type AddressControls } from "./address-field"
+import { AddressField, PageRow, type AddressControls } from "./address-field"
 
 import { bare } from "./history/page"
 import type definition from "./index"
@@ -32,9 +32,8 @@ export function NewTabBar(props: {
   return (
     <div
       data-component="browser-bar"
-      class="h-11 shrink-0 flex items-center gap-2 px-3 border-b-[0.5px] border-v2-border-border-muted"
+      class="h-11 shrink-0 flex items-center gap-1.5 px-3 border-b-[0.5px] border-v2-border-border-muted"
     >
-      <BrowserNavigation back={false} forward={false} loading={false} reloadable={false} go={() => {}} reload={() => {}} />
       <AddressField
         model={props.model}
         page={() => BLANK}
@@ -46,24 +45,40 @@ export function NewTabBar(props: {
           field = controls
         }}
       />
-      {/* The element picker and the page's options act on a page, and there is none yet. */}
-      <div class="flex shrink-0 items-center gap-1">
+      {/* The element picker and attaching the page act on a page, and there is none yet. */}
+      <div data-slot="browser-actions" class="flex shrink-0 items-center gap-1">
         <IconButton
           variant="ghost-muted"
           size="large"
           disabled
           aria-label={plugin.t("inspect")}
+          title={plugin.t("inspect")}
           icon={<Icon name="select-element" />}
         />
         <IconButton
           variant="ghost-muted"
           size="large"
           disabled
-          aria-label={plugin.t("options")}
-          icon={<Icon name="outline-dots" />}
+          aria-label={plugin.t("page.add")}
+          title={plugin.t("page.add")}
+          icon={<AddPageIcon />}
         />
       </div>
     </div>
+  )
+}
+
+function AddPageIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M13 21H5V3h9l5 5v4M13 3v6h6M15 18h7m-3.5-3.5v7"
+        stroke="currentColor"
+        stroke-width="1.7"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+    </svg>
   )
 }
 

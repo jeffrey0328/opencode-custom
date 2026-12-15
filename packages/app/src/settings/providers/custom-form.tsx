@@ -185,7 +185,7 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel: 
       <DialogBody>
         <div class="settings-custom-provider-body" data-scrollable>
           <Field invalid={view().errors.name !== undefined}>
-            <Field.Label>{language.t("settings.providers.custom.name.label")}</Field.Label>
+            <Field.Label>{language.t("settings.providers.custom.form.name.label")}</Field.Label>
             <TextInput
               class="!w-full"
               appearance="large"
@@ -201,7 +201,9 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel: 
           </Field>
 
           <div class="settings-custom-provider-field">
-            <span class="settings-custom-provider-label">{language.t("settings.providers.custom.protocol.label")}</span>
+            <span class="settings-custom-provider-label">
+              {language.t("settings.providers.custom.form.protocol.label")}
+            </span>
             <Select
               class="!w-full"
               appearance="large"
@@ -209,7 +211,7 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel: 
               current={protocols().find((option) => option.id === view().draft.protocol)}
               value={(option) => option.id}
               label={(option) => option.label}
-              aria-label={language.t("settings.providers.custom.protocol.label")}
+              aria-label={language.t("settings.providers.custom.form.protocol.label")}
               disabled={view().disabled}
               onSelect={(option) => option && dispatch({ type: "protocol.changed", protocol: option.id })}
             />
@@ -392,30 +394,35 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel: 
                       onClick={() => dispatch({ type: "model.removed", index })}
                     />
                   </div>
-                  <div class="flex w-full items-center gap-2">
-                    <TextInput
-                      class="w-40 shrink-0"
-                      appearance="large"
-                      type="number"
-                      min="1"
-                      step="1"
-                      numeric
-                      value={row().context}
-                      placeholder={language.t("settings.providers.custom.models.context.placeholder")}
-                      aria-label={language.t("settings.providers.custom.models.context.aria", {
-                        model: modelName(index),
-                      })}
-                      disabled={view().disabled}
-                      autocomplete="off"
-                      onInput={(event) =>
-                        dispatch({
-                          type: "model.changed",
-                          index,
-                          field: "context",
-                          value: event.currentTarget.value,
-                        })
-                      }
-                    />
+                  <div class="flex w-full items-start gap-2">
+                    <div class="flex shrink-0 flex-col gap-1">
+                      <span class="text-12-regular text-v2-text-text-muted">
+                        {language.t("settings.providers.custom.models.context.label")}
+                      </span>
+                      <TextInput
+                        class="w-40"
+                        appearance="large"
+                        type="number"
+                        min="1"
+                        step="1"
+                        numeric
+                        value={row().context}
+                        placeholder={language.t("settings.providers.custom.models.context.placeholder")}
+                        aria-label={language.t("settings.providers.custom.models.context.aria", {
+                          model: modelName(index),
+                        })}
+                        disabled={view().disabled}
+                        autocomplete="off"
+                        onInput={(event) =>
+                          dispatch({
+                            type: "model.changed",
+                            index,
+                            field: "context",
+                            value: event.currentTarget.value,
+                          })
+                        }
+                      />
+                    </div>
                     <div
                       class="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1"
                       role="group"
@@ -480,7 +487,7 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel: 
           {language.t("common.cancel")}
         </Button>
         <Button type="submit" variant="contrast" disabled={view().busy} aria-busy={view().busy}>
-          {language.t("common.save")}
+          {language.t(props.mode === "add" ? "settings.providerModels.submit" : "common.save")}
         </Button>
       </DialogFooter>
     </form>

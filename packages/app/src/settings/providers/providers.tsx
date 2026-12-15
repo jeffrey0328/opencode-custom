@@ -5,6 +5,7 @@ import { useDialog } from "@opencode/ui/context/dialog"
 import { Dialog, DialogFooter, DialogHeader, DialogTitleGroup } from "@opencode/ui/dialog"
 import { Icon } from "@opencode/ui/icon"
 import { IconButton } from "@opencode/ui/icon-button"
+import { Loader } from "@opencode/ui/loader"
 import { Menu } from "@opencode/ui/menu"
 import { Switch } from "@opencode/ui/switch"
 import { useProviderNames } from "@/providers/names"
@@ -44,6 +45,7 @@ import {
 } from "./accounts"
 import { AccountNameInput } from "./account-name"
 import { PresetList } from "./add-provider"
+import { PresetProviderForm } from "./preset-form"
 import { useProviderAccountActions } from "./account-actions"
 import { customProviderDefinition, customProviderIDs, projectProviderIDs } from "./custom"
 import { CustomProviderForm, DialogCustomProvider } from "./custom-form"
@@ -64,6 +66,11 @@ type ProviderSource = "env" | "api" | "account" | "config" | "custom"
 
 type ProviderItem = ReturnType<ReturnType<typeof useProviders>["connected"]>[number]
 
+type CombinedPage =
+  | { type: "list" }
+  | { type: "add"; tab: "preset" | "custom"; preset?: string }
+  | { type: "provider"; id: string }
+
 /** A preset's service name is fixed; only the connection a person adds is named. */
 function ConnectionName(props: {
   label: string
@@ -76,7 +83,9 @@ function ConnectionName(props: {
 
   return (
     <div class="settings-provider-connection">
-      <span class="settings-provider-connection-label">{language.t("settings.providers.account.name")}</span>
+      <span class="settings-provider-connection-label">
+        {language.t("settings.providers.connection.displayName")}
+      </span>
       <Show
         when={props.renaming}
         fallback={
@@ -142,9 +151,8 @@ export const SettingsProviders: Component<{
   const accountActions = useProviderAccountActions(() => props.directory)
   const models = useModels()
 
-  const [combinedPage, setCombinedPage] = createSignal<
-    { type: "list" } | { type: "add"; tab: "preset" | "custom" } | { type: "provider"; id: string }
-  >({ type: "list" })
+  const [combinedPage, setCombinedPage] = createSignal<CombinedPage>({ type: "list" })
+  const [pendingProvider, setPendingProvider] = createSignal<string>()
 
   const [consoleExpanded, setConsoleExpanded] = createSignal(false)
   const [presetFilter, setPresetFilter] = createSignal("")
@@ -377,6 +385,10 @@ export const SettingsProviders: Component<{
     const page = combinedPage()
 
     return page.type === "provider" ? connected().find((item) => item.id === page.id) : undefined
+  })
+
+  createEffect(() => {
+    if (selectedProvider()) setPendingProvider(undefined)
   })
 
   const consoleGroup = createMemo(() => consoleProviderGroup(available()))
@@ -769,6 +781,18 @@ export const SettingsProviders: Component<{
       return page.type === "add" ? page.tab : undefined
     }
 
+    const presetID = () => {
+      const page = combinedPage()
+
+      return page.type === "add" && page.tab === "preset" ? page.preset : undefined
+    }
+
+    const pendingDetailID = () => {
+      const page = combinedPage()
+
+      return page.type === "provider" && pendingProvider() === page.id ? page.id : undefined
+    }
+
     // Every preset the server knows, read from its integration list rather than a list kept here, so a new one
     // appears without a change to this page. An integration that only reads environment variables has nothing to add.
     const connection = (item: ProviderItem) => activeProviderAccount(integration(item))
@@ -988,21 +1012,43 @@ export const SettingsProviders: Component<{
                     directory={props.directory}
                     mode="add"
                     onCancel={() => setCombinedPage({ type: "list" })}
-                    onSaved={() => setCombinedPage({ type: "list" })}
+                    onSaved={(id) => {
+                      setPendingProvider(id)
+                      setCombinedPage({ type: "provider", id })
+                    }}
                   />
                 }
               >
-                <SettingsList variant="catalog">
-                  <PresetList
-                    integrations={integrations.list()}
-                    query={presetFilter()}
-                    onQuery={setPresetFilter}
-                    onConnect={connect}
-                  />
-                </SettingsList>
-                <button type="button" class="settings-providers-view-all" onClick={() => connect()}>
-                  {language.t("dialog.provider.viewAll")}
-                </button>
+                <Show
+                  when={presetID()}
+                  keyed
+                  fallback={
+                    <SettingsList variant="catalog">
+                      <PresetList
+                        integrations={integrations.list()}
+                        query={presetFilter()}
+                        onQuery={setPresetFilter}
+                        onConnect={(providerID) =>
+                          setCombinedPage({ type: "add", tab: "preset", preset: providerID })
+                        }
+                      />
+                    </SettingsList>
+                  }
+                >
+                  {(providerID) => (
+                    <ServerProvider conn={serverSdk.server}>
+                      <PresetProviderForm
+                        directory={props.directory}
+                        providerID={providerID}
+                        onConnected={(id) => {
+                          dispatch({ type: "provider.reconnected", providerID: id })
+                          setPendingProvider(id)
+                          setCombinedPage({ type: "provider", id })
+                        }}
+                      />
+                    </ServerProvider>
+                  )}
+                </Show>
               </Show>
             </div>
           </Show>
@@ -1010,9 +1056,17 @@ export const SettingsProviders: Component<{
             <Show
               when={selectedProvider()}
               fallback={
-                <Button size="normal" variant="neutral" onClick={() => setCombinedPage({ type: "list" })}>
-                  {language.t("settings.providerModels.back")}
-                </Button>
+                <div class="flex flex-col items-start gap-4">
+                  <Button size="normal" variant="neutral" onClick={() => setCombinedPage({ type: "list" })}>
+                    {language.t("settings.providerModels.back")}
+                  </Button>
+                  <Show when={pendingDetailID()}>
+                    <div class="flex items-center gap-2 text-13-regular text-v2-text-text-muted" role="status">
+                      <Loader class="size-4 shrink-0" />
+                      {language.t("common.loading")}
+                    </div>
+                  </Show>
+                </div>
               }
             >
               {(item) => (
@@ -1042,8 +1096,24 @@ export const SettingsProviders: Component<{
                       />
                     )}
                   </Show>
-                  <Show when={providerProtocol(item()) || providerURL(item())}>
+                  <Show when={connection(item()) || providerProtocol(item()) || providerURL(item())}>
                     <div class="settings-provider-fields">
+                      <Show when={connection(item())}>
+                        {(account) => (
+                          <div class="settings-provider-field">
+                            <span class="settings-provider-field-label">
+                              {language.t("settings.providers.connection.auth")}
+                            </span>
+                            <span class="settings-provider-field-value">
+                              {language.t(
+                                account().method === "key"
+                                  ? "settings.providers.connection.auth.key"
+                                  : "settings.providers.connection.auth.account",
+                              )}
+                            </span>
+                          </div>
+                        )}
+                      </Show>
                       <Show when={providerProtocol(item())}>
                         {(value) => (
                           <div class="settings-provider-field">
