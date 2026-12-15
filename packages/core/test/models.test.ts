@@ -494,6 +494,38 @@ describe("ModelsDev Service", () => {
     }),
   )
 
+  it.effect("uses the versioned AIHubMix Messages endpoint only for Claude on the bare catalog origin", () =>
+    Effect.gen(function* () {
+      const origin = "https://aihubmix.com"
+      const models = Object.fromEntries(
+        Object.entries({
+          "claude-sonnet-5-5": origin,
+          "claude-opus-4-6": `${origin}/`,
+          "claude-versioned": `${origin}/v1`,
+          "claude-proxy": "https://proxy.example.test/custom",
+          "gpt-5.1": origin,
+        }).map(([id, url]) => [
+          id,
+          sourceModel(id, {
+            api: { "chat-completions": { base_url: url, sdk: { aisdk: "@aihubmix/ai-sdk-provider" } } },
+          }),
+        ]),
+      )
+      const [hub] = yield* ModelsDev.decodeSnapshot(
+        JSON.stringify({ aihubmix: { id: "aihubmix", name: "AIHubMix", env: ["AIHUBMIX_API_KEY"], models } }),
+      )
+      expect(
+        Object.fromEntries(hub.models.map((model) => [model.id, model.settings?.baseURL ?? hub.info.settings?.baseURL])),
+      ).toEqual({
+        "claude-sonnet-5-5": `${origin}/v1`,
+        "claude-opus-4-6": `${origin}/v1`,
+        "claude-versioned": `${origin}/v1`,
+        "claude-proxy": "https://proxy.example.test/custom",
+        "gpt-5.1": origin,
+      })
+    }),
+  )
+
   it.effect("skips APIs whose opencode entrypoint this build doesn't have", () =>
     Effect.gen(function* () {
       const unknown = (path: string) => ({

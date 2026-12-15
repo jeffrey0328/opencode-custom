@@ -417,6 +417,14 @@ function route(
       }) ??
         Provider.aisdk(aisdk)))
   if (!packageName) return undefined
+  // The live catalog can give AIHubMix's SDK origin. The native Messages route appends only /messages.
+  const baseURL =
+    providerID === "aihubmix" &&
+    model.id.startsWith("claude-") &&
+    packageName === "@opencode/ai/providers/anthropic-compatible" &&
+    (api.base_url === "https://aihubmix.com" || api.base_url === "https://aihubmix.com/")
+      ? "https://aihubmix.com/v1"
+      : api.base_url
   const maxTokensField = Option.getOrUndefined(decodeMaxTokensField(api.compatibility?.max_tokens_field))
   const mediaInput = Option.getOrUndefined(decodeMediaInput(api.compatibility?.media_input))
   const compatibility = {
@@ -433,7 +441,7 @@ function route(
     package: packageName,
     freeform: api.capabilities?.tools?.freeform?.filter(knownFreeformFormat),
     // An empty base_url is how models.dev says it has no URL for the API.
-    ...(BUILDS_OWN_URL.has(packageName) || !api.base_url ? {} : { baseURL: api.base_url }),
+    ...(BUILDS_OWN_URL.has(packageName) || !baseURL ? {} : { baseURL }),
     ...(Object.keys(compatibility).length > 0 ? { compatibility } : {}),
   }
 }
