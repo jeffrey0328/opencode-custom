@@ -61,3 +61,58 @@ test("global search finds models across providers and omits the flyout for a mod
   await expect(picker.getByRole("menuitemradio")).toHaveCount(0)
   await expect(picker.getByRole("menuitemcheckbox")).toHaveCount(0)
 })
+
+test("the draft's 168px thinking-strength panel and its close button", async ({ mount, page }) => {
+  await mount("app-dialog-model-selector--dialog")
+  const picker = page.getByRole("dialog")
+  const search = picker.getByRole("combobox", { name: "Search models", exact: true })
+  await search.fill("Claude Opus")
+  await picker.getByRole("option", { name: /^Claude Opus 5\.5/ }).hover()
+
+  const flyout = picker.locator('[data-slot="model-dialog-flyout"]')
+  const high = flyout.getByRole("menuitemradio", { name: "High", exact: true })
+  await expect(high).toBeVisible()
+  await expect(flyout).toHaveCSS("width", "168px")
+  await expect(high).toHaveCSS("height", "36px")
+
+  // Shift+Tab walks back from the search field to the close control, and Enter there closes the dialog.
+  await search.press("Shift+Tab")
+  const close = picker.getByRole("button", { name: "Close", exact: true })
+  await expect(close).toBeFocused()
+  await page.keyboard.press("Enter")
+  await expect(picker).toBeHidden()
+})
+
+test("a level keeps its contrast on the panel's dark-scheme surface", async ({ mount, page }) => {
+  await mount("app-dialog-model-selector--dialog", { globals: { theme: "dark" } })
+  const picker = page.getByRole("dialog")
+  await picker.getByRole("combobox", { name: "Search models", exact: true }).fill("Claude Opus")
+  await picker.getByRole("option", { name: /^Claude Opus 5\.5/ }).hover()
+
+  const flyout = picker.locator('[data-slot="model-dialog-flyout"]')
+  const high = flyout.getByRole("menuitemradio", { name: "High", exact: true })
+  await expect(high).toBeVisible()
+
+  // The panel draws its own surface, so its levels cannot rely on the dialog's light prototype colours.
+  const text = await high.evaluate((element) => getComputedStyle(element).color)
+  const surface = await flyout.evaluate((element) => getComputedStyle(element).backgroundColor)
+  expect(contrast(text, surface)).toBeGreaterThan(4.5)
+})
+
+const relative = (value: number) => {
+  const channel = value / 255
+
+  return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
+}
+
+const luminance = (color: string) => {
+  const [red, green, blue] = (color.match(/\d+(?:\.\d+)?/g) ?? []).map(Number)
+
+  return 0.2126 * relative(red) + 0.7152 * relative(green) + 0.0722 * relative(blue)
+}
+
+const contrast = (foreground: string, background: string) => {
+  const [lighter, darker] = [luminance(foreground), luminance(background)].sort((left, right) => right - left)
+
+  return (lighter + 0.05) / (darker + 0.05)
+}

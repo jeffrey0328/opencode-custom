@@ -21,7 +21,7 @@ import {
 import { createStore } from "solid-js/store"
 import { useLocal, type ModelSelection } from "@/providers/models/selection"
 import { isFreeModel } from "@/providers/models/models"
-import { useDialog } from "@opencode/ui/context/dialog"
+import { useDialog, useDialogLayer } from "@opencode/ui/context/dialog"
 import { popularProviders } from "@/providers/catalog/providers"
 import { Button } from "@opencode/ui/button"
 import { Badge } from "@opencode/ui/badge"
@@ -1195,7 +1195,11 @@ function ModelPickerDialog(props: {
     })
   })
 
-  // The search field keeps focus for the dialog's life: a click anywhere else in the dialog, the rows, the scroll area
+  // A pushed provider form owns focus until it closes, even while the picker stays mounted underneath.
+  const layer = useDialogLayer()
+  const active = () => !layer || dialog.active?.attempt === layer.attempt
+
+  // While the picker is on top, a click anywhere else in the dialog, the rows, the scroll area
   // or the flyout, leaves it there, so the arrow keys always move the highlight instead of scrolling a container.
   // Tab still reaches the search row's buttons and the Back button.
   const field = () => scroller?.querySelector<HTMLInputElement>('[data-slot="text-input-v2-input"]') ?? undefined
@@ -1206,7 +1210,7 @@ function ModelPickerDialog(props: {
   const headerTrigger = (target: EventTarget | null): target is HTMLElement =>
     target instanceof HTMLElement &&
     target.matches(
-      '[data-slot="model-dialog-account"], [data-slot="go-meter-trigger"], button[data-slot="model-dialog-header-line"], [data-slot="model-dialog-section-toggle"], [data-slot="model-dialog-back"], [data-slot="model-dialog-connect"]',
+      '[data-slot="model-dialog-account"], [data-slot="go-meter-trigger"], button[data-slot="model-dialog-header-line"], [data-slot="model-dialog-section-toggle"], [data-slot="model-dialog-back"], [data-slot="model-dialog-connect"], [data-slot="dialog-close-button"]',
     )
 
   const inDialog = (target: EventTarget | null) =>
@@ -1217,7 +1221,7 @@ function ModelPickerDialog(props: {
     document,
     "mousedown",
     (event: MouseEvent) => {
-      if (inDialog(event.target) && event.target !== field()) event.preventDefault()
+      if (active() && inDialog(event.target) && event.target !== field()) event.preventDefault()
     },
     { capture: true },
   )
@@ -1225,19 +1229,21 @@ function ModelPickerDialog(props: {
   createEventListener(document, "focusin", (event: FocusEvent) => {
     const target = event.target
 
+    if (!active() || !inDialog(target)) return
+
     // The header's controls keep focus they got from the keyboard. Closing a menu after a
     // click returns focus to the trigger without the ring, and Kobalte focuses it once more right after, so the field
     // takes focus back once both have run.
     if (headerTrigger(target)) {
       if (!target.matches(":focus-visible"))
         queueMicrotask(() => {
-          if (document.activeElement === target) field()?.focus({ preventScroll: true })
+          if (active() && document.activeElement === target) field()?.focus({ preventScroll: true })
         })
 
       return
     }
 
-    if (inDialog(target) && target !== field() && !searchButton(target)) field()?.focus({ preventScroll: true })
+    if (target !== field() && !searchButton(target)) field()?.focus({ preventScroll: true })
   })
 
   // The flyout is placed once when it opens, so moving the rows under it closes it instead.
@@ -1456,6 +1462,14 @@ function ModelPickerDialog(props: {
     <Dialog class="command-palette model-dialog" size="picker" fit>
       <div data-slot="model-dialog-head">
         <DialogTitle>{language.t("dialog.model.select.title")}</DialogTitle>
+        <button
+          type="button"
+          data-slot="dialog-close-button"
+          aria-label={language.t("common.close")}
+          onClick={() => dialog.close()}
+        >
+          <Icon name="close" />
+        </button>
       </div>
       <DialogBody class="command-palette-body">
         {/* Scrolling moves the flyout's row away without a pointer event, which would leave it detached. */}

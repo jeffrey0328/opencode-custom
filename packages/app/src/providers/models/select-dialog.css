@@ -103,11 +103,6 @@
 }
 
 .model-dialog {
-  /* The inset lives on the field and the rows, so the scroll area and its scrollbar reach the dialog's edges. */
-  [data-component="search-list"] {
-    padding-top: 6px;
-  }
-
   [data-component="search-list"] [data-slot="search-list-search"] {
     display: flex;
     flex-direction: column;
@@ -283,7 +278,7 @@
     padding: 0;
     border: 0;
     background: transparent;
-    color: #606269;
+    color: light-dark(#606269, var(--v2-text-text-muted));
     font: inherit;
     font-size: 12px;
     line-height: 18px;
@@ -350,14 +345,20 @@
 
 [data-component="menu-v2-content"][data-slot="model-dialog-flyout"] {
   position: fixed;
-  /* One width for every model, matching the 160px its placement assumes. */
-  width: 160px;
+  /* One width for every model, matching the 168px its placement assumes. */
+  width: 168px;
   max-height: 400px;
-  padding: 0;
+  padding: 7px;
+  border-radius: 16px;
+  /* The draft's white panel, and in a dark scheme the raised surface its inherited light text needs. */
+  background: light-dark(#ffffff, var(--v2-background-bg-layer-01));
+  box-shadow:
+    0 0 0 1px light-dark(#15161710, transparent),
+    0 12px 36px light-dark(#17181922, rgb(0 0 0 / 40%));
   animation: none;
 
   > [data-component="menu-scroll"] > [data-scrollable] {
-    padding: 2px;
+    padding: 0;
   }
 
   /* The model stats that close the flyout. */
@@ -369,13 +370,29 @@
   }
 
   [data-slot="model-dialog-flyout-title"] {
-    padding: 7px 8px 4px;
-    color: #686a70;
+    margin: 9px 10px 6px;
+    color: light-dark(#686a70, var(--v2-text-text-muted));
     font-size: 12px;
     font-weight: 500;
     line-height: 18px;
     cursor: default;
     user-select: none;
+  }
+
+  [data-component="menu-v2-item"] {
+    height: 36px;
+    padding-block: 0;
+    padding-inline: 10px;
+    border-radius: 11px;
+    justify-content: space-between;
+  }
+
+  [data-component="menu-v2-item"][data-checked] {
+    background: light-dark(#f2f3f5, var(--v2-overlay-simple-overlay-hover));
+  }
+
+  [data-component="menu-v2-item"][data-checked] [data-slot="menu-v2-item-indicator"] {
+    color: light-dark(#202123, var(--v2-text-text-base));
   }
 }
 
@@ -385,9 +402,9 @@
 [data-component="dialog-v2"]:has([data-slot="dialog-content"].model-dialog) [data-slot="dialog-container"] {
   padding: 20px;
   border-radius: 20px;
-  background: #ffffff;
+  background: light-dark(#ffffff, var(--v2-background-bg-base));
   box-shadow: 0 25px 80px rgb(0 0 0 / 13.3%);
-  color: #202123;
+  color: light-dark(#202123, var(--v2-text-text-base));
   font-size: 14px;
   font-weight: 400;
   line-height: 21px;
@@ -397,14 +414,36 @@
   flex: none;
   display: flex;
   align-items: center;
+  justify-content: space-between;
   width: 100%;
-  min-height: 28px;
+  min-height: 36px;
   user-select: none;
+}
+
+/* The close control the other dialogs have: the dialog is otherwise dismissable by Esc or a click outside. */
+.model-dialog [data-slot="model-dialog-head"] [data-slot="dialog-close-button"] {
+  display: flex;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: light-dark(#63656a, var(--v2-icon-icon-muted));
+  cursor: pointer;
+}
+
+.model-dialog [data-slot="model-dialog-head"] [data-slot="dialog-close-button"]:hover {
+  background: var(--v2-overlay-simple-overlay-hover);
 }
 
 .model-dialog [data-slot="model-dialog-head"] [data-slot="dialog-header-title"] {
   margin: 0;
-  color: #202123;
+  color: light-dark(#202123, var(--v2-text-text-base));
   font-size: 19px;
   font-weight: 630;
   line-height: 28.5px;
@@ -435,9 +474,9 @@
   padding-inline: 12px;
   gap: 8px;
   border-radius: 13px;
-  background: #f4f4f5;
+  background: light-dark(#f4f4f5, var(--v2-background-bg-layer-02));
   box-shadow: none;
-  color: #707279;
+  color: light-dark(#707279, var(--v2-text-text-muted));
 }
 
 .model-dialog
@@ -445,11 +484,11 @@
   [data-slot="search-list-search"]
   [data-component="text-input-v2"]
   input::placeholder {
-  color: #707279;
+  color: light-dark(#707279, var(--v2-text-text-muted));
 }
 
 .model-dialog [data-component="search-list"] [data-slot="search-list-search"] [data-slot="text-input-v2-leading-icon"] {
-  color: #707279;
+  color: light-dark(#707279, var(--v2-icon-icon-muted));
 }
 
 .model-dialog [data-model-picker-view]:not([data-model-picker-view="search"]) [data-slot="search-list-row"] {
@@ -458,7 +497,7 @@
   padding-inline: 12px;
   gap: 12px;
   border-radius: 11px;
-  color: #202123;
+  color: light-dark(#202123, var(--v2-text-text-base));
   font-size: 13px;
   font-weight: 400;
   line-height: 19.5px;
@@ -471,7 +510,7 @@
   padding-inline: 12px;
   gap: 12px;
   border-radius: 11px;
-  color: #202123;
+  color: light-dark(#202123, var(--v2-text-text-base));
   font-size: 13px;
   font-weight: 400;
   line-height: 19.5px;
@@ -484,15 +523,15 @@
     :focus-visible,
     :hover
   ) {
-  background: #f2f3f5;
+  background: light-dark(#f2f3f5, var(--v2-overlay-simple-overlay-hover));
 }
 
 .model-dialog [data-model-picker-view="providers"] [data-slot="search-list-row"]:is([data-active], :focus-visible, :hover) {
-  background: #f2f3f5;
+  background: light-dark(#f2f3f5, var(--v2-overlay-simple-overlay-hover));
 }
 
 .model-dialog [data-slot="model-dialog-provider-count"] {
-  color: #686a70;
+  color: light-dark(#686a70, var(--v2-text-text-muted));
   font-size: 12px;
   font-weight: 400;
   line-height: 18px;
@@ -515,18 +554,23 @@
   padding-inline: 17px;
   gap: 8px;
   border-radius: 10px;
-  background: #292a2d;
-  color: #ffffff;
+  background: light-dark(#292a2d, var(--v2-background-bg-contrast));
+  color: light-dark(#ffffff, var(--v2-text-text-contrast));
   font-size: 13px;
   font-weight: 550;
   line-height: 19.5px;
-  justify-content: flex-start;
+  justify-content: center;
   box-shadow: none;
+
+  /* The draft's dark button carries a white icon, not the muted ghost icon. */
+  &[data-variant="ghost-muted"] [data-slot="icon-svg"] {
+    color: inherit;
+  }
 }
 
 .model-dialog [data-slot="model-dialog-connect"]:hover {
-  background: #202124;
-  color: #ffffff;
+  background: light-dark(#202124, var(--v2-background-bg-layer-03));
+  color: light-dark(#ffffff, var(--v2-text-text-base));
 }
 
 .model-dialog [data-slot="model-dialog-keys"] {
@@ -535,8 +579,8 @@
   gap: 20px;
   margin-top: 10px;
   padding: 14px 6px 0;
-  border-top: 1px solid #e6e6e8;
-  color: #686a70;
+  border-top: 1px solid light-dark(#e6e6e8, var(--v2-border-border-muted));
+  color: light-dark(#686a70, var(--v2-text-text-muted));
   font-size: 11px;
   font-weight: 400;
   line-height: 16px;
@@ -547,12 +591,12 @@
 }
 
 .model-dialog [data-model-picker-view="providers"] [data-component="search-list"] [data-slot="search-list-row"]:is([data-active], :focus-visible, :hover) {
-  background: #f2f3f5;
+  background: light-dark(#f2f3f5, var(--v2-overlay-simple-overlay-hover));
 }
 
 .model-dialog [data-slot="dialog-body"] [data-slot="model-dialog-connect"] {
   margin-top: 16px;
-  background: #292a2d;
-  color: #ffffff;
+  background: light-dark(#292a2d, var(--v2-background-bg-contrast));
+  color: light-dark(#ffffff, var(--v2-text-text-contrast));
   letter-spacing: normal;
 }
