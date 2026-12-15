@@ -4,6 +4,7 @@ import { Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitleGroup } from
 import { Field } from "@opencode/ui/field"
 import { Icon } from "@opencode/ui/icon"
 import { IconButton } from "@opencode/ui/icon-button"
+import { Loader } from "@opencode/ui/loader"
 import { Select } from "@opencode/ui/select"
 import { TextInput } from "@opencode/ui/text-input"
 import { createEffect, createMemo, createSignal, Index, onCleanup, Show, untrack } from "solid-js"
@@ -12,12 +13,14 @@ import { useServerSDK } from "@/runtime/server/client"
 import { useProviderNames } from "@/providers/names"
 import { formatServerError } from "@/runtime/server/errors"
 import { showToast } from "@/shell/notifications/toast"
+import { parameterLibrary } from "./model-parameters"
 import { useProviderAccountActions } from "./account-actions"
 import type { CustomProviderInfo } from "./custom"
 import {
   createCustomProviderFormState,
   customProviderFetchReady,
   customProviderFormView,
+  customProviderPreparedEntry,
   transitionCustomProviderForm,
   CUSTOM_PROVIDER_THINKING_LEVELS,
   type CustomProviderFormEffect,
@@ -82,13 +85,13 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel: 
   const [connection, setConnection] = createSignal("")
   const accountActions = useProviderAccountActions(() => props.directory)
 
-  const [machine, setMachine] = createSignal(
-    createCustomProviderFormState({
-      mode: props.mode,
-      providerID: props.providerID,
-      definition: props.definition,
-    }),
-  )
+  const initial = createCustomProviderFormState({
+    mode: props.mode,
+    providerID: props.providerID,
+    definition: props.definition,
+  })
+
+  const [machine, setMachine] = createSignal(initial)
 
   const view = createMemo(() => customProviderFormView(machine()))
 
@@ -101,6 +104,44 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel: 
   }
 
   const run = (effect: CustomProviderFormEffect) => {
+    if (effect.type === "discover") {
+      void serverSdk.api.experimental.model
+        .discover(
+          {
+            providerID: effect.draft.id.trim(),
+            location: props.directory ? { directory: props.directory } : undefined,
+            baseURL: effect.draft.baseURL.trim(),
+            apiKey: effect.draft.apiKey.trim() || undefined,
+            protocol: effect.draft.protocol,
+          },
+          { signal: AbortSignal.timeout(15_000) },
+        )
+        .then(
+          (result) => dispatch({ type: "models.fetch.succeeded", attempt: effect.attempt, models: result.data }),
+          (error) => dispatch({ type: "models.fetch.failed", attempt: effect.attempt, error }),
+        )
+
+      return
+    }
+
+    if (effect.type === "suggest") {
+      void serverSdk.api.experimental.model
+        .suggest(
+          {
+            providerID: effect.providerID,
+            id: effect.id,
+            location: props.directory ? { directory: props.directory } : undefined,
+          },
+          { signal: AbortSignal.timeout(15_000) },
+        )
+        .then(
+          (result) => dispatch({ type: "model.suggested", id: effect.id, parameters: result.data }),
+          () => undefined,
+        )
+
+      return
+    }
+
     if (effect.type === "catalog.refresh") {
       void accountActions.refresh().catch(() => undefined)
 
@@ -125,19 +166,51 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel: 
 
     const location = props.directory ? { directory: props.directory } : undefined
 
-    void serverSdk.api.experimental.config.update({ providers: { [effect.id]: effect.entry } }).then(
-      () =>
-        effect.apiKey === undefined
-          ? dispatch({ type: "save.succeeded", attempt: effect.attempt })
-          : serverSdk.api.integration.connect
-              .key({ integrationID: effect.id, location, key: effect.apiKey, label: connection().trim() || undefined })
-              .then(
-                () => dispatch({ type: "save.succeeded", attempt: effect.attempt }),
-                (error) => dispatch({ type: "save.failed", attempt: effect.attempt, stage: "key", error }),
-              ),
-      (error) => dispatch({ type: "save.failed", attempt: effect.attempt, stage: "config", error }),
-    )
+    void Promise.all([
+      serverSdk.api.config
+        .get(location ? { location } : undefined, { signal: AbortSignal.timeout(15_000) })
+        .then(parameterLibrary, () => effect.library),
+      Promise.all(
+        effect.draft.models.map(async (row) => {
+          const id = row.id.trim()
+
+          const result = await serverSdk.api.experimental.model
+            .suggest({ providerID: effect.id, id, location }, { signal: AbortSignal.timeout(15_000) })
+            .catch(() => undefined)
+
+          return [id, result?.data ?? effect.suggestions[id]] as const
+        }),
+      ),
+    ])
+      .then(([library, suggestions]) =>
+        serverSdk.api.experimental.config.update({
+          providers: { [effect.id]: customProviderPreparedEntry(effect, library, Object.fromEntries(suggestions)) },
+          experimental: { model_list: { [effect.id]: effect.visibility } },
+        }),
+      )
+      .then(
+        () =>
+          effect.apiKey === undefined
+            ? dispatch({ type: "save.succeeded", attempt: effect.attempt })
+            : serverSdk.api.integration.connect
+                .key({
+                  integrationID: effect.id,
+                  location,
+                  key: effect.apiKey,
+                  label: connection().trim() || undefined,
+                })
+                .then(
+                  () => dispatch({ type: "save.succeeded", attempt: effect.attempt }),
+                  (error) => dispatch({ type: "save.failed", attempt: effect.attempt, stage: "key", error }),
+                ),
+        (error) => dispatch({ type: "save.failed", attempt: effect.attempt, stage: "config", error }),
+      )
   }
+
+  void serverSdk.api.config.get(props.directory ? { location: { directory: props.directory } } : undefined).then(
+    (entries) => dispatch({ type: "library.loaded", library: parameterLibrary(entries) }),
+    () => undefined,
+  )
 
   createEffect(() => {
     if (dialog.closing) dispatch({ type: "disposed" })
@@ -151,8 +224,6 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel: 
     { id: "anthropic", label: language.t("settings.providers.custom.protocol.anthropicMessages") },
     { id: "google", label: language.t("settings.providers.custom.protocol.googleGemini") },
   ])
-
-  const protocolLabel = () => protocols().find((protocol) => protocol.id === view().draft.protocol)?.label
 
   const error = (key: keyof CustomProviderFormErrors) => (
     <Show when={view().errors[key]}>
@@ -172,7 +243,9 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel: 
 
   const modelPresent = (id: string) => view().draft.models.some((row) => row.id.trim() === id)
 
-  const fetchReady = () => !view().disabled && customProviderFetchReady(view().draft)
+  const fetchReady = () =>
+    !view().disabled &&
+    customProviderFetchReady(view().draft, initial.mode === "edit" ? initial.draft.baseURL : undefined)
 
   return (
     <form
@@ -184,76 +257,80 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel: 
     >
       <DialogBody>
         <div class="settings-custom-provider-body" data-scrollable>
-          <Field invalid={view().errors.name !== undefined}>
-            <Field.Label>{language.t("settings.providers.custom.form.name.label")}</Field.Label>
-            <TextInput
-              class="!w-full"
-              appearance="large"
-              value={view().draft.name}
-              placeholder={language.t("settings.providers.custom.name.placeholder")}
-              disabled={view().disabled}
-              invalid={view().errors.name !== undefined}
-              autocomplete="off"
-              spellcheck={false}
-              onInput={(event) => dispatch({ type: "field.changed", field: "name", value: event.currentTarget.value })}
-            />
-            {error("name")}
-          </Field>
+          <div class="settings-custom-provider-grid">
+            <Field invalid={view().errors.name !== undefined}>
+              <Field.Label>{language.t("settings.providers.custom.form.name.label")}</Field.Label>
+              <TextInput
+                class="!w-full"
+                appearance="large"
+                value={view().draft.name}
+                placeholder={language.t("settings.providers.custom.name.placeholder")}
+                disabled={view().disabled}
+                invalid={view().errors.name !== undefined}
+                autocomplete="off"
+                spellcheck={false}
+                onInput={(event) =>
+                  dispatch({ type: "field.changed", field: "name", value: event.currentTarget.value })
+                }
+              />
+              {error("name")}
+            </Field>
 
-          <div class="settings-custom-provider-field">
-            <span class="settings-custom-provider-label">
-              {language.t("settings.providers.custom.form.protocol.label")}
-            </span>
-            <Select
-              class="!w-full"
-              appearance="large"
-              options={protocols()}
-              current={protocols().find((option) => option.id === view().draft.protocol)}
-              value={(option) => option.id}
-              label={(option) => option.label}
-              aria-label={language.t("settings.providers.custom.form.protocol.label")}
-              disabled={view().disabled}
-              onSelect={(option) => option && dispatch({ type: "protocol.changed", protocol: option.id })}
-            />
+            <div class="settings-custom-provider-field">
+              <span class="settings-custom-provider-label">
+                {language.t("settings.providers.custom.form.protocol.label")}
+              </span>
+              <Select
+                class="!w-full"
+                appearance="large"
+                options={protocols()}
+                current={protocols().find((option) => option.id === view().draft.protocol)}
+                value={(option) => option.id}
+                label={(option) => option.label}
+                aria-label={language.t("settings.providers.custom.form.protocol.label")}
+                disabled={view().disabled}
+                onSelect={(option) => option && dispatch({ type: "protocol.changed", protocol: option.id })}
+              />
+            </div>
+
+            <Field invalid={view().errors.baseURL !== undefined}>
+              <Field.Label>{language.t("settings.providers.custom.url.label")}</Field.Label>
+              <TextInput
+                class="!w-full"
+                appearance="large"
+                value={view().draft.baseURL}
+                placeholder={language.t("settings.providers.custom.url.placeholder")}
+                disabled={view().disabled}
+                invalid={view().errors.baseURL !== undefined}
+                autocomplete="off"
+                spellcheck={false}
+                onInput={(event) =>
+                  dispatch({ type: "field.changed", field: "baseURL", value: event.currentTarget.value })
+                }
+              />
+              {error("baseURL")}
+            </Field>
+
+            <Field invalid={view().errors.apiKey !== undefined}>
+              <Field.Label>{language.t("settings.providers.custom.key.label")}</Field.Label>
+              <TextInput
+                class="!w-full"
+                appearance="large"
+                type="password"
+                value={view().draft.apiKey}
+                placeholder={language.t("settings.providers.custom.key.placeholder")}
+                disabled={view().disabled}
+                invalid={view().errors.apiKey !== undefined}
+                autocomplete="off"
+                spellcheck={false}
+                onInput={(event) =>
+                  dispatch({ type: "field.changed", field: "apiKey", value: event.currentTarget.value })
+                }
+              />
+              <Field.Suffix>{language.t("settings.providers.custom.key.description")}</Field.Suffix>
+              {error("apiKey")}
+            </Field>
           </div>
-
-          <Field invalid={view().errors.baseURL !== undefined}>
-            <Field.Label>{language.t("settings.providers.custom.url.label")}</Field.Label>
-            <TextInput
-              class="!w-full"
-              appearance="large"
-              value={view().draft.baseURL}
-              placeholder={language.t("settings.providers.custom.url.placeholder")}
-              disabled={view().disabled}
-              invalid={view().errors.baseURL !== undefined}
-              autocomplete="off"
-              spellcheck={false}
-              onInput={(event) =>
-                dispatch({ type: "field.changed", field: "baseURL", value: event.currentTarget.value })
-              }
-            />
-            {error("baseURL")}
-          </Field>
-
-          <Field invalid={view().errors.apiKey !== undefined}>
-            <Field.Label>{language.t("settings.providers.custom.key.label")}</Field.Label>
-            <Field.Prefix>{language.t("settings.providers.custom.key.description")}</Field.Prefix>
-            <TextInput
-              class="!w-full"
-              appearance="large"
-              type="password"
-              value={view().draft.apiKey}
-              placeholder={language.t("settings.providers.custom.key.placeholder")}
-              disabled={view().disabled}
-              invalid={view().errors.apiKey !== undefined}
-              autocomplete="off"
-              spellcheck={false}
-              onInput={(event) =>
-                dispatch({ type: "field.changed", field: "apiKey", value: event.currentTarget.value })
-              }
-            />
-            {error("apiKey")}
-          </Field>
 
           <Show when={view().draft.apiKey.trim()}>
             <Field>
@@ -277,12 +354,17 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel: 
                 variant="neutral"
                 size="small"
                 icon="refresh"
+                class="settings-provider-fetch"
                 disabled={!fetchReady()}
-                title={
+                title={language.t(
                   fetchReady()
-                    ? language.t("settings.providers.custom.models.fetch")
-                    : language.t("settings.providers.custom.models.fetch.hint")
-                }
+                    ? "settings.providers.custom.models.fetch"
+                    : !view().draft.baseURL.trim()
+                      ? "settings.providerModels.urlRequired"
+                      : !view().draft.apiKey.trim()
+                        ? "settings.providers.custom.error.keyRequired"
+                        : "settings.providers.custom.error.urlInvalid",
+                )}
                 onClick={() => dispatch({ type: view().fetch ? "models.fetch.cancelled" : "models.fetch.opened" })}
               >
                 {language.t("settings.providers.custom.models.fetch")}
@@ -295,28 +377,42 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel: 
                   class="flex w-full flex-col gap-2 rounded-lg border border-v2-border-border-base bg-v2-background-bg-layer-01 p-3"
                   aria-label={language.t("settings.providers.custom.models.fetch.title")}
                 >
-                  <small class="text-12-regular text-v2-text-text-muted">
-                    {language.t("settings.providers.custom.models.fetch.example", {
-                      protocol: protocolLabel() ?? "",
-                    })}
-                  </small>
-                  <div class="flex flex-col">
-                    <Index each={fetch().models}>
+                  <Show when={fetch().status === "loading"}>
+                    <div role="status" class="flex items-center gap-2">
+                      <Loader class="size-4 shrink-0" /> {language.t("common.loading")}
+                    </div>
+                  </Show>
+                  <Show when={fetch().status === "failed"}>
+                    <div role="alert">{language.t("settings.providers.custom.models.fetch.failed")}</div>
+                  </Show>
+                  <div class="model-library-results flex flex-col" data-scrollable>
+                    <Index
+                      each={(() => {
+                        const value = fetch()
+
+                        return value.status === "ready" ? value.models : []
+                      })()}
+                    >
                       {(model) => (
                         <label class="settings-custom-provider-model cursor-pointer rounded px-1 py-1.5">
                           <input
                             type="checkbox"
                             class="size-3.5 shrink-0"
                             disabled={view().disabled || modelPresent(model().id)}
-                            checked={fetch().selected.includes(model().id)}
+                            checked={(() => {
+                              const value = fetch()
+
+                              return value.status === "ready" && value.selected.includes(model().id)
+                            })()}
                             onChange={() => dispatch({ type: "models.fetch.toggled", id: model().id })}
                           />
                           <span class="flex min-w-0 flex-1 flex-col">
-                            <span class="truncate text-13-regular text-v2-text-text-base">{model().name}</span>
-                            <small class="truncate text-11-regular text-v2-text-text-muted">
-                              {model().id} · {language.t("settings.providers.custom.models.context.label")}{" "}
-                              {model().context}
-                            </small>
+                            <span class="truncate text-13-regular text-v2-text-text-base">
+                              {model().name ?? model().id}
+                            </span>
+                            <Show when={model().name && model().name !== model().id}>
+                              <small class="truncate text-11-regular text-v2-text-text-muted">{model().id}</small>
+                            </Show>
                           </span>
                           <Show when={modelPresent(model().id)}>
                             <small class="shrink-0 text-11-regular text-v2-text-text-muted">
@@ -334,7 +430,14 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel: 
                     <Button
                       variant="contrast"
                       size="small"
-                      disabled={view().disabled || view().fetch?.selected.length === 0}
+                      disabled={
+                        view().disabled ||
+                        (() => {
+                          const value = fetch()
+
+                          return value.status !== "ready" || value.selected.length === 0
+                        })()
+                      }
                       onClick={() => dispatch({ type: "models.fetch.applied" })}
                     >
                       {language.t("settings.providers.custom.models.fetch.apply")}
@@ -346,61 +449,72 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel: 
 
             <Index each={view().draft.models}>
               {(row, index) => (
-                <div class="flex w-full flex-col gap-2 rounded-lg border border-v2-border-border-base p-3">
-                  <div class="flex w-full items-center gap-2">
-                    <TextInput
-                      class="min-w-0 flex-1"
-                      appearance="large"
-                      value={row().id}
-                      placeholder={language.t("settings.providers.custom.models.id.placeholder")}
-                      aria-label={language.t("settings.providers.custom.models.id.placeholder")}
-                      disabled={view().disabled}
-                      invalid={view().rowErrors[index] !== undefined}
-                      autocomplete="off"
-                      spellcheck={false}
-                      onInput={(event) =>
-                        dispatch({
-                          type: "model.changed",
-                          index,
-                          field: "id",
-                          value: event.currentTarget.value,
-                        })
-                      }
-                    />
-                    <TextInput
-                      class="min-w-0 flex-1"
-                      appearance="large"
-                      value={row().name}
-                      placeholder={language.t("settings.providers.custom.models.name.placeholder")}
-                      aria-label={language.t("settings.providers.custom.models.name.placeholder")}
-                      disabled={view().disabled}
-                      autocomplete="off"
-                      spellcheck={false}
-                      onInput={(event) =>
-                        dispatch({
-                          type: "model.changed",
-                          index,
-                          field: "name",
-                          value: event.currentTarget.value,
-                        })
-                      }
-                    />
-                    <IconButton
-                      variant="ghost-muted"
-                      size="large"
-                      icon={<Icon name="trash" />}
-                      aria-label={language.t("settings.providers.custom.models.remove", { model: modelName(index) })}
-                      disabled={view().disabled}
-                      onClick={() => dispatch({ type: "model.removed", index })}
-                    />
-                  </div>
-                  <div class="flex w-full items-start gap-2">
-                    <div class="flex shrink-0 flex-col gap-1">
-                      <span class="text-12-regular text-v2-text-text-muted">
-                        {language.t("settings.providers.custom.models.context.label")}
-                      </span>
+                <div class="settings-custom-provider-model-row">
+                  <div class="settings-custom-provider-model-fields">
+                    <div class="settings-custom-provider-config-field">
+                      <span>{language.t("settings.providers.custom.models.id.placeholder")}</span>
                       <TextInput
-                        class="w-40"
+                        class="!w-full"
+                        appearance="large"
+                        value={row().id}
+                        placeholder={language.t("settings.providers.custom.models.id.placeholder")}
+                        aria-label={language.t("settings.providers.custom.models.id.placeholder")}
+                        disabled={view().disabled}
+                        invalid={view().rowErrors[index] !== undefined}
+                        autocomplete="off"
+                        spellcheck={false}
+                        onInput={(event) =>
+                          dispatch({
+                            type: "model.changed",
+                            index,
+                            field: "id",
+                            value: event.currentTarget.value,
+                          })
+                        }
+                      />
+                    </div>
+                    <div class="settings-custom-provider-config-field settings-custom-provider-config-field--narrow">
+                      <span>{language.t("model.details.output")}</span>
+                      <TextInput
+                        class="!w-full"
+                        appearance="large"
+                        type="number"
+                        min="1"
+                        step="1"
+                        numeric
+                        value={row().output}
+                        aria-label={language.t("model.details.output")}
+                        disabled={view().disabled}
+                        onInput={(event) =>
+                          dispatch({ type: "model.changed", index, field: "output", value: event.currentTarget.value })
+                        }
+                      />
+                    </div>
+                    <div class="settings-custom-provider-config-field">
+                      <span>{language.t("settings.providers.custom.name.label")}</span>
+                      <TextInput
+                        class="!w-full"
+                        appearance="large"
+                        value={row().name}
+                        placeholder={language.t("settings.providers.custom.models.name.placeholder")}
+                        aria-label={language.t("settings.providers.custom.models.name.placeholder")}
+                        disabled={view().disabled}
+                        autocomplete="off"
+                        spellcheck={false}
+                        onInput={(event) =>
+                          dispatch({
+                            type: "model.changed",
+                            index,
+                            field: "name",
+                            value: event.currentTarget.value,
+                          })
+                        }
+                      />
+                    </div>
+                    <div class="settings-custom-provider-config-field settings-custom-provider-config-field--narrow">
+                      <span>{language.t("settings.providers.custom.models.context.label")}</span>
+                      <TextInput
+                        class="!w-full"
                         appearance="large"
                         type="number"
                         min="1"
@@ -423,32 +537,60 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel: 
                         }
                       />
                     </div>
-                    <div
-                      class="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1"
-                      role="group"
-                      aria-label={language.t("settings.providers.custom.models.thinking.aria", {
-                        model: modelName(index),
-                      })}
-                    >
-                      <span class="text-12-regular text-v2-text-text-muted">
-                        {language.t("settings.providers.custom.models.thinking.label")}
-                      </span>
-                      <Index each={CUSTOM_PROVIDER_THINKING_LEVELS}>
-                        {(level) => (
-                          <label class="flex cursor-pointer items-center gap-1 text-12-regular text-v2-text-text-base">
-                            <input
-                              type="checkbox"
-                              class="size-3.5"
-                              value={level()}
-                              checked={row().levels.includes(level())}
-                              disabled={view().disabled}
-                              onChange={() => dispatch({ type: "model.level.toggled", index, level: level() })}
-                            />
-                            {language.t(THINKING_LABEL[level()])}
-                          </label>
-                        )}
-                      </Index>
-                    </div>
+                    <IconButton
+                      variant="ghost-muted"
+                      size="large"
+                      class="shrink-0"
+                      icon={<Icon name="trash" />}
+                      aria-label={language.t("settings.providers.custom.models.remove", { model: modelName(index) })}
+                      disabled={view().disabled}
+                      onClick={() => dispatch({ type: "model.removed", index })}
+                    />
+                  </div>
+                  <div
+                    class="settings-custom-provider-levels"
+                    role="group"
+                    aria-label={language.t("model.details.input")}
+                  >
+                    <span>{language.t("model.details.input")}</span>
+                    <Index each={["text", "image", "audio", "video", "pdf"] as const}>
+                      {(input) => (
+                        <label>
+                          <input
+                            type="checkbox"
+                            class="size-3.5"
+                            checked={row().input.includes(input())}
+                            disabled={view().disabled}
+                            onChange={() => dispatch({ type: "model.input.toggled", index, input: input() })}
+                          />
+                          {language.t(`model.details.input.${input()}`)}
+                        </label>
+                      )}
+                    </Index>
+                  </div>
+                  <div
+                    class="settings-custom-provider-levels"
+                    role="group"
+                    aria-label={language.t("settings.providers.custom.models.thinking.aria", {
+                      model: modelName(index),
+                    })}
+                  >
+                    <span>{language.t("settings.providers.custom.models.thinking.label")}</span>
+                    <Index each={CUSTOM_PROVIDER_THINKING_LEVELS}>
+                      {(level) => (
+                        <label>
+                          <input
+                            type="checkbox"
+                            class="size-3.5"
+                            value={level()}
+                            checked={row().levels.includes(level())}
+                            disabled={view().disabled}
+                            onChange={() => dispatch({ type: "model.level.toggled", index, level: level() })}
+                          />
+                          {language.t(THINKING_LABEL[level()])}
+                        </label>
+                      )}
+                    </Index>
                   </div>
                   <Show when={view().rowErrors[index]}>
                     {(message) => (
@@ -465,7 +607,7 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel: 
               variant="ghost-muted"
               size="normal"
               icon="plus"
-              class="self-start"
+              class="settings-provider-add-model"
               disabled={view().disabled}
               onClick={() => dispatch({ type: "model.added" })}
             >

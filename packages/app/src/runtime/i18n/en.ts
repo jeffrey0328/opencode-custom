@@ -1040,6 +1040,7 @@ export const dict = {
   "settings.bean.timelineWidth.standard": "Standard",
   "settings.bean.timelineWidth.full": "Full width",
   "settings.providerModels.title": "Providers and models",
+  "settings.modelLibrary.title": "Model parameter library",
   "settings.providerModels.submit": "Add",
   "settings.desktop.appName": "Application name",
   "settings.desktop.appearance.fonts": "Fonts",
@@ -1793,6 +1794,7 @@ export const dict = {
   "settings.providers.connection.auth": "Authorization",
   "settings.providers.connection.auth.key": "Key",
   "settings.providers.connection.auth.account": "Account",
+  "settings.providers.status.signedIn": "Signed in",
   "settings.providers.account.remove.title": "Remove {{account}}?",
   "settings.providers.account.remove.description": "{{provider}} will no longer use this account.",
   "settings.providers.account.remove.finalDescription":
@@ -1851,6 +1853,7 @@ export const dict = {
   "settings.providers.custom.models.add": "Add model",
   "settings.providers.custom.models.remove": "Remove model {{model}}",
   "settings.providers.custom.models.context.label": "Max context",
+  "settings.providers.custom.models.fetch.failed": "Could not fetch models. You can still add them manually.",
   "settings.providers.custom.models.context.placeholder": "128000",
   "settings.providers.custom.models.context.aria": "Max context for model {{model}}",
   "settings.providers.custom.models.thinking.label": "Thinking strength",

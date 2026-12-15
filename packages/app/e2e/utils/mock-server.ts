@@ -3,6 +3,7 @@ import type { OpenCodeEvent, AutomationInfo, SessionMessageInfo } from "@opencod
 import { Permission } from "@opencode/schema/permission"
 import { artifactKind, artifactMime } from "@opencode/util/artifact"
 import { Model } from "@opencode/schema/model"
+import { ConfigProvider } from "@opencode/schema/config/provider"
 import { Worktree } from "@opencode/schema/worktree"
 import { Effect, Layer, Option, Predicate, Schema } from "effect"
 import { HttpRouter, HttpServer, HttpServerResponse } from "effect/http"
@@ -70,8 +71,10 @@ export interface MockServerConfig {
   // Without it, writes answer 501 MockUnsupported.
   onFileWrite?: (input: { path: string; directory: string; body: string }) => void
   configEntries?: unknown[]
+  modelSuggestions?: readonly ConfigProvider.ModelSuggestion[]
+  modelDiscovery?: Resolvable<readonly ConfigProvider.ModelSuggestion[] | undefined>
   // Runs after a config `providers` patch is applied, so a fixture can publish the new providers/models in its catalog.
-  onConfigUpdate?: (providers: Readonly<Record<string, unknown>>) => void
+  onConfigUpdate?: (providers: Readonly<Record<string, Schema.Json>>) => void
   // Feature flags `/api/experimental/flag` reports; none by default, as on a server that resolves none.
   flags?: Resolvable<Record<string, boolean>>
   directory: string
@@ -639,7 +642,20 @@ function mockHandlers(
   },
 ) {
   const noContent = Effect.succeed(HttpApiSchema.NoContent.make())
-  const configEntries = config.configEntries ?? []
+  const configEntries = [...(config.configEntries ?? [])]
+  const first = configEntries[0]
+
+  const globalInfo =
+    Predicate.isObject(first) && first.type === "document" && Predicate.isObject(first.info) ? first.info : undefined
+
+  const existing = globalInfo && Predicate.isObject(globalInfo.experimental) ? globalInfo.experimental : {}
+
+  const selections = new Map(
+    Object.entries(Option.getOrUndefined(Schema.decodeUnknownOption(ConfigProvider.ModelList)(existing.model_list)) ?? {}),
+  )
+
+  const library = new Map(Object.entries(Predicate.isObject(existing.model_parameters) ? existing.model_parameters : {}))
+
   // The providers a config patch wrote, by id; `null` removes the entry the fixture declares.
   const patched = new Map<string, unknown>()
   const documents = () => withPatchedProviders(configEntries, patched)
@@ -949,6 +965,18 @@ function mockHandlers(
               })),
             ],
           })),
+        modelSuggest: (ctx) =>
+          Effect.succeed({
+            location: location(config),
+            data: config.modelSuggestions?.find((item) => item.id === ctx.payload.id) ?? { id: ctx.payload.id },
+          }),
+        modelDiscover: () => {
+          const data = resolve(config.modelDiscovery)
+
+          if (!data) return Effect.fail(new MockBadRequest({ message: "Model discovery failed" }))
+
+          return Effect.succeed({ location: location(config), data })
+        },
         model: () =>
           Effect.sync(() => ({
             location: location(config),
@@ -971,10 +999,13 @@ function mockHandlers(
                   limit: { context: 200_000, output: 32_000 },
                 }))
               }),
-            ],
+            ].filter((model) => selections.get(model.providerID)?.[model.id]?.visible !== false),
           })),
         modelDefault: () =>
-          Effect.succeed({ location: location(config), data: currentDefaultModel(resolve(config.provider)) }),
+          Effect.sync(() => ({
+            location: location(config),
+            data: currentDefaultModel(resolve(config.provider), selections),
+          })),
         integrationList: () => Effect.sync(() => ({ location: location(config), data: integrations() })),
         integrationGet: (ctx) =>
           Effect.sync(() => ({
@@ -1100,6 +1131,36 @@ function mockHandlers(
         configUpdate: (ctx) =>
           Effect.sync(() => {
             const providers = ctx.payload.providers ?? {}
+
+            const changes = ctx.payload.experimental
+
+            if (changes) {
+              for (const [id, models] of Object.entries(changes.model_list ?? {})) {
+                const next = new Map(Object.entries(selections.get(id) ?? {}))
+
+                for (const [key, value] of Object.entries(models)) {
+                  next.set(key, { ...next.get(key), ...value })
+                }
+
+                selections.set(id, Object.fromEntries(next))
+              }
+
+              for (const [id, params] of Object.entries(changes.model_parameters ?? {})) {
+                if (params === null) library.delete(id)
+                else library.set(id, params)
+              }
+
+              const experimental = {
+                ...existing,
+                model_list: Object.fromEntries(selections),
+                model_parameters: Object.fromEntries(library),
+              }
+
+              if (globalInfo) Object.assign(globalInfo, { experimental })
+              else if (configEntries[0] === first) configEntries.unshift({ type: "document", info: { experimental } })
+              else configEntries[0] = { type: "document", info: { experimental } }
+            }
+
             for (const [id, info] of Object.entries(providers)) patched.set(id, info)
             config.onConfigUpdate?.(providers)
             state.emit([
@@ -1826,6 +1887,7 @@ function currentModels(catalog: MockProviderCatalog) {
           modelID: model.api?.id ?? model.id,
           providerID: provider.id,
           name: model.name,
+          experimental: model.experimental,
           capabilities: model.capabilities ?? { tools: true, input: ["text"], output: ["text"] },
           variants: Object.entries(model.variants ?? {}).map(([id, settings]) =>
             Predicate.isObject(settings) ? { id, settings } : { id },
@@ -1839,15 +1901,20 @@ function currentModels(catalog: MockProviderCatalog) {
     )
 }
 
-function currentDefaultModel(catalog: MockProviderCatalog) {
+function currentDefaultModel(
+  catalog: MockProviderCatalog,
+  selections: ReadonlyMap<string, ConfigProvider.ModelList[string]>,
+) {
   const selected = catalog.default
 
-  if (!selected) return null
+  if (!selected?.providerID || !selected.modelID) return null
 
-  return (
-    currentModels(catalog).find((model) => model.providerID === selected.providerID && model.id === selected.modelID) ??
-    null
-  )
+  const models = currentModels(catalog)
+
+  if (selections.get(selected.providerID)?.[selected.modelID]?.visible === false)
+    return models.find((model) => selections.get(model.providerID)?.[model.id]?.visible !== false) ?? null
+
+  return models.find((model) => model.providerID === selected.providerID && model.id === selected.modelID) ?? null
 }
 
 // Legacy requests (`permission`, `patterns`, `always`, `tool`) become current ones; current ones (`action`) pass as is.
@@ -1964,6 +2031,7 @@ const decodeModel = Schema.decodeUnknownOption(
     limit: lenient(Schema.Struct({ context: lenient(Schema.Number), output: lenient(Schema.Number) })),
     cost: lenient(Schema.Struct({ input: lenient(Schema.Number), output: lenient(Schema.Number) })),
     capabilities: lenient(Model.Capabilities),
+    experimental: lenient(Schema.Struct({ listed: Schema.Boolean })),
     variants: lenient(Schema.Record(Schema.String, Schema.Unknown)),
     time: lenient(Schema.Struct({ released: Schema.Number })),
   }),

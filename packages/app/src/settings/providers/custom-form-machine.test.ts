@@ -2,7 +2,9 @@ import { expect, test } from "bun:test"
 import {
   createCustomProviderFormState,
   customProviderEntry,
+  customProviderFetchReady,
   customProviderFormView,
+  customProviderPreparedEntry,
   customProviderModelRowErrors,
   transitionCustomProviderForm,
   type CustomProviderFormEvent,
@@ -55,6 +57,19 @@ test("an edit keeps the id it started from", () => {
     state: edit,
     effects: [],
   })
+})
+
+test("a saved key makes discovery available only at the unchanged address", () => {
+  const url = "https://acme.test/v1"
+
+  const edit = createCustomProviderFormState({
+    mode: "edit",
+    providerID: "acme",
+    definition: { settings: { baseURL: url } },
+  })
+
+  expect(customProviderFetchReady(edit.draft, url)).toBeTrue()
+  expect(customProviderFetchReady({ ...edit.draft, baseURL: `${url}/other` }, url)).toBeFalse()
 })
 
 test("a submit with problems stays editable and starts nothing", () => {
@@ -138,9 +153,7 @@ test("choosing off writes the reasoning toggle; choosing none writes no reasonin
     models: { "acme-large": { capabilities: { reasoning: { supported: true, toggle: true } } } },
   })
 
-  expect(customProviderEntry(ready.draft)).toMatchObject({
-    models: { "acme-large": { capabilities: { reasoning: { supported: false } } } },
-  })
+  expect(customProviderEntry(ready.draft).models?.["acme-large"].capabilities?.reasoning).toBeUndefined()
 })
 
 test("fetching models adds the selected ones, never overwrites a hand-written row, and skips an ID already present", () => {
@@ -148,13 +161,19 @@ test("fetching models adds the selected ones, never overwrites a hand-written ro
 
   expect(customProviderFormView(typed).fetch).toBeUndefined()
 
-  const opened = replay([{ type: "models.fetch.opened" }], typed)
+  const opened = replay(
+    [
+      { type: "models.fetch.opened" },
+      {
+        type: "models.fetch.succeeded",
+        attempt: 1,
+        models: [{ id: "studio:lite" }, { id: "studio-pro", name: "Studio Pro", context: 200000 }],
+      },
+    ],
+    typed,
+  )
 
-  expect(customProviderFormView(opened).fetch?.models.map((model) => model.id)).toEqual([
-    "studio:lite",
-    "studio-pro",
-    "studio-max",
-  ])
+  expect(customProviderFormView(opened).fetch?.status).toBe("ready")
 
   const selected = replay(
     [
@@ -164,7 +183,7 @@ test("fetching models adds the selected ones, never overwrites a hand-written ro
     opened,
   )
 
-  expect(customProviderFormView(selected).fetch?.selected).toEqual(["studio:lite", "studio-pro"])
+  expect(customProviderFormView(selected).fetch).toMatchObject({ selected: ["studio:lite", "studio-pro"] })
 
   const applied = replay([{ type: "models.fetch.applied" }], selected)
 
@@ -181,18 +200,106 @@ test("an untouched blank row makes way for fetched models", () => {
     { type: "field.changed", field: "apiKey", value: "sk-secret" },
   ])
 
-  const opened = replay([{ type: "models.fetch.opened" }], blank)
+  const opened = replay(
+    [{ type: "models.fetch.opened" }, { type: "models.fetch.succeeded", attempt: 1, models: [{ id: "studio-max" }] }],
+    blank,
+  )
 
   const applied = replay([{ type: "models.fetch.toggled", id: "studio-max" }, { type: "models.fetch.applied" }], opened)
 
   expect(applied.draft.models.map((row) => row.id)).toEqual(["studio-max"])
 })
 
+test("discovery failure, cancellation and late responses leave manual entries intact", () => {
+  const started = transitionCustomProviderForm(ready, { type: "models.fetch.opened" })
+  expect(started.effects).toMatchObject([{ type: "discover", attempt: 1 }])
+  const failed = transitionCustomProviderForm(started.state, { type: "models.fetch.failed", attempt: 1, error }).state
+  expect(customProviderFormView(failed).fetch).toMatchObject({ status: "failed", error })
+  expect(failed.draft.models[0].id).toBe("acme-large")
+  const cancelled = transitionCustomProviderForm(failed, { type: "models.fetch.cancelled" }).state
+  const restarted = transitionCustomProviderForm(cancelled, { type: "models.fetch.opened" }).state
+  expect(
+    transitionCustomProviderForm(restarted, { type: "models.fetch.succeeded", attempt: 1, models: [] }).state,
+  ).toBe(restarted)
+  const disposed = transitionCustomProviderForm(restarted, { type: "disposed" }).state
+  expect(transitionCustomProviderForm(disposed, { type: "models.fetch.failed", attempt: 2, error }).state).toBe(
+    disposed,
+  )
+})
+
+test("an immediate save fills missing parameters without replacing manual values", () => {
+  const typed = replay([{ type: "model.changed", index: 0, field: "output", value: "600" }], ready)
+  const effect = transitionCustomProviderForm(typed, { type: "submitted" }).effects[0]
+
+  if (effect.type !== "save") throw new Error("expected save")
+
+  const entry = customProviderPreparedEntry(
+    effect,
+    { "acme-large": { context: 8000 } },
+    {
+      "acme-large": { context: 4000, output: 200, input: ["text"] },
+    },
+  )
+
+  expect(entry.models?.["acme-large"]).toMatchObject({
+    limit: { context: 8000, output: 600 },
+    capabilities: { input: ["text"] },
+  })
+
+  const cleared = replay(
+    [
+      { type: "model.suggested", id: "acme-large", parameters: { context: 64000 } },
+      { type: "model.changed", index: 0, field: "context", value: "" },
+    ],
+    typed,
+  )
+
+  expect(cleared.draft.models[0].context).toBe("")
+})
+
+test("manual edits outrank personal, discovered and built-in parameters and saving preserves advanced settings", () => {
+  const original = {
+    name: "Acme",
+    models: { old: { limit: { context: 1000, output: 100 }, settings: { temperature: 0.5 } } },
+  }
+
+  const edit = createCustomProviderFormState({ mode: "edit", providerID: "acme", definition: original })
+
+  const enriched = replay(
+    [
+      { type: "library.loaded", library: { new: { context: 4000, output: 300 } } },
+      { type: "model.added" },
+      { type: "model.changed", index: 1, field: "id", value: "new" },
+      { type: "model.suggested", id: "new", parameters: { context: 2000, output: 200, input: ["text"] } },
+      { type: "model.changed", index: 1, field: "output", value: "500" },
+    ],
+    edit,
+  )
+
+  expect(enriched.draft.models[1]).toMatchObject({ context: "4000", output: "500", input: ["text"] })
+  expect(customProviderEntry(enriched.draft, original).models).toMatchObject({
+    old: { limit: { context: 1000, output: 100 }, settings: { temperature: 0.5 } },
+    new: { limit: { context: 4000, output: 500 }, capabilities: { input: ["text"] } },
+  })
+
+  const removed = replay(
+    [
+      { type: "model.removed", index: 0 },
+      { type: "field.changed", field: "baseURL", value: "https://acme.test" },
+    ],
+    enriched,
+  )
+
+  expect(transitionCustomProviderForm(removed, { type: "submitted" }).effects).toMatchObject([
+    { visibility: { old: { visible: false }, new: { visible: true } } },
+  ])
+})
+
 test("removing the last model row leaves a blank one to type in", () => {
   const removed = replay([{ type: "model.removed", index: 0 }], ready)
 
   expect(removed.draft.models).toHaveLength(1)
-  expect(removed.draft.models[0]).toMatchObject({ id: "", name: "", context: "128000", levels: [] })
+  expect(removed.draft.models[0]).toMatchObject({ id: "", name: "", context: "", levels: [] })
 })
 
 test("each protocol saves the npm package its requests speak", () => {
@@ -225,7 +332,7 @@ test("adding or editing starts with one blank row to type in", () => {
     createCustomProviderFormState({ mode: "edit", providerID: "acme", definition: { name: "Acme" } }),
   ]) {
     expect(state.draft.models).toHaveLength(1)
-    expect(state.draft.models[0]).toMatchObject({ id: "", name: "", context: "128000", levels: [] })
+    expect(state.draft.models[0]).toMatchObject({ id: "", name: "", context: "", levels: [] })
   }
 })
 
@@ -243,10 +350,7 @@ test("a submit claims the save at once, and a second submit while it runs starts
         package: "@ai-sdk/openai-compatible",
         settings: { baseURL: "https://acme.test/v1" },
         models: {
-          "acme-large": {
-            limit: { context: 128000 },
-            capabilities: { reasoning: { supported: false } },
-          },
+          "acme-large": { capabilities: {} },
         },
       },
       apiKey: "sk-secret",
@@ -343,7 +447,7 @@ test("a save keeps what the form does not ask about and drops a cleared request 
       "acme-large": {
         name: "Acme XL",
         limit: { context: 1000 },
-        capabilities: { reasoning: { supported: false } },
+        capabilities: {},
       },
     },
   })

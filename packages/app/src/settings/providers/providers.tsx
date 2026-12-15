@@ -7,7 +7,6 @@ import { Icon } from "@opencode/ui/icon"
 import { IconButton } from "@opencode/ui/icon-button"
 import { Loader } from "@opencode/ui/loader"
 import { Menu } from "@opencode/ui/menu"
-import { Switch } from "@opencode/ui/switch"
 import { useProviderNames } from "@/providers/names"
 import { OpenCodeLogo } from "@/providers/opencode-logo"
 import { showToast } from "@/shell/notifications/toast"
@@ -50,7 +49,8 @@ import { useProviderAccountActions } from "./account-actions"
 import { customProviderDefinition, customProviderIDs, projectProviderIDs } from "./custom"
 import { CustomProviderForm, DialogCustomProvider } from "./custom-form"
 import { CUSTOM_PROVIDER_PACKAGES, type CustomProviderProtocol } from "./custom-form-machine"
-import { thinkingLevelLabelKey } from "@/providers/models/thinking-menu"
+import { ModelLibrary } from "./model-library"
+import { modelList } from "./model-parameters"
 import {
   availableProviders,
   connectedProviders,
@@ -83,15 +83,13 @@ function ConnectionName(props: {
 
   return (
     <div class="settings-provider-connection">
-      <span class="settings-provider-connection-label">
-        {language.t("settings.providers.connection.displayName")}
-      </span>
+      <span class="settings-provider-connection-label">{language.t("settings.providers.connection.displayName")}</span>
       <Show
         when={props.renaming}
         fallback={
           <>
             <span class="settings-provider-connection-value">{props.label}</span>
-            <Button variant="ghost-muted" size="normal" onClick={props.onRename}>
+            <Button variant="ghost-muted" size="normal" class="settings-provider-rename" onClick={props.onRename}>
               {language.t("common.rename")}
             </Button>
           </>
@@ -344,6 +342,15 @@ export const SettingsProviders: Component<{
     return integrations.list().find((entry) => entry.id === id)
   }
 
+  // The muted line the list shows under a service: how its active connection is authorized, when it has one.
+  const authStatus = (item: ProviderItem): string | undefined => {
+    const account = activeProviderAccount(integration(item))
+
+    if (!account) return
+
+    return account.method === "key" ? "settings.providers.connection.auth.key" : "settings.providers.status.signedIn"
+  }
+
   // The list stays as it was while the dialog connects, so a new sign-in that briefly drops the
   // Console workspace providers from the catalog can't flash rows behind the dialog.
   const connect = (provider?: string) => dispatch({ type: "dialog.opened", provider, catalog: untrack(available) })
@@ -363,6 +370,9 @@ export const SettingsProviders: Component<{
           provider.id !== "opencode" ||
           managedConsole !== undefined ||
           consoleConnected ||
+          (props.combined &&
+            (models.listed().some((model) => model.provider.id === provider.id) ||
+              Object.keys(modelList(entries()).opencode ?? {}).length > 0)) ||
           Object.values(provider.models).some((model) => model.cost.input > 0),
       )
       .toSorted((a, b) => Number(b.id === "opencode-go") - Number(a.id === "opencode-go"))
@@ -921,6 +931,7 @@ export const SettingsProviders: Component<{
               variant="ghost-muted"
               size="normal"
               icon="chevron-left"
+              class="settings-provider-back"
               onClick={() => setCombinedPage({ type: "list" })}
             >
               {language.t("settings.providerModels.back")}
@@ -965,12 +976,19 @@ export const SettingsProviders: Component<{
                         >
                           <div class="settings-provider-lead">
                             <Icon name="link" />
-                            <span class="settings-provider-name">
-                              <bdi dir="auto">{item.name}</bdi>
-                              <Show when={providerConnectionName(integration(item), item.name)}>
-                                {(label) => <span class="ms-2 text-12-regular text-v2-text-text-muted">{label()}</span>}
+                            <div class="settings-provider-copy">
+                              <div class="settings-provider-main">
+                                <span class="settings-provider-name">
+                                  <bdi dir="auto">{item.name}</bdi>
+                                </span>
+                                <Show when={providerConnectionName(integration(item), item.name)}>
+                                  {(label) => <span class="text-12-regular text-v2-text-text-muted">{label()}</span>}
+                                </Show>
+                              </div>
+                              <Show when={authStatus(item)}>
+                                {(status) => <p class="settings-provider-description">{language.t(status())}</p>}
                               </Show>
-                            </span>
+                            </div>
                           </div>
                           <span class="text-12-regular text-v2-text-text-muted">
                             {language.plural("settings.providerModels.visible", count(), { count: count() })}
@@ -982,6 +1000,11 @@ export const SettingsProviders: Component<{
                   </For>
                 </Show>
               </SettingsList>
+              <ModelLibrary
+                directory={props.directory}
+                entries={entries()}
+                refresh={() => configEntries.invalidate()}
+              />
             </div>
           </Show>
           <Show when={combinedPage().type === "add"}>
@@ -1028,9 +1051,7 @@ export const SettingsProviders: Component<{
                         integrations={integrations.list()}
                         query={presetFilter()}
                         onQuery={setPresetFilter}
-                        onConnect={(providerID) =>
-                          setCombinedPage({ type: "add", tab: "preset", preset: providerID })
-                        }
+                        onConnect={(providerID) => setCombinedPage({ type: "add", tab: "preset", preset: providerID })}
                       />
                     </SettingsList>
                   }
@@ -1136,63 +1157,24 @@ export const SettingsProviders: Component<{
                       </Show>
                     </div>
                   </Show>
-                  <p class="text-12-regular text-v2-text-text-muted">
-                    {language.t("settings.providerModels.description")}
-                  </p>
-                  <SettingsList variant="catalog">
-                    <For each={models.listed().filter((model) => model.provider.id === item().id)}>
-                      {(model) => {
-                        const key = { providerID: model.provider.id, modelID: model.id }
-
-                        const meta = () => {
-                          const strengths = Object.keys(model.variants ?? {}).filter(
-                            (value) => value !== "none" && value !== "thinking",
-                          )
-
-                          const thinking = strengths.length
-                            ? strengths
-                                .map((value) => {
-                                  const label = thinkingLevelLabelKey(value)
-
-                                  return label ? language.t(label) : value
-                                })
-                                .join(", ")
-                            : Object.keys(model.variants ?? {}).includes("thinking")
-                              ? language.t("model.thinking.on")
-                              : undefined
-
-                          return [
-                            model.id,
-                            model.limit?.context
-                              ? `${language.t("settings.providers.custom.models.context.label")} ${model.limit.context}`
-                              : "",
-                            thinking ? `${language.t("model.thinking.label")}: ${thinking}` : "",
-                          ]
-                            .filter(Boolean)
-                            .join(" · ")
-                        }
-
-                        return (
-                          <div class="settings-provider-row">
-                            <span class="settings-provider-name">
-                              <bdi dir="auto">{model.name}</bdi>
-                              <small class="settings-provider-model-meta">{meta()}</small>
-                            </span>
-                            <Switch
-                              checked={models.visible(key)}
-                              onChange={(checked) => models.setVisibility(key, checked)}
-                              hideLabel
-                            >
-                              {model.name}
-                            </Switch>
-                          </div>
-                        )
-                      }}
-                    </For>
-                  </SettingsList>
+                  <ModelLibrary
+                    directory={props.directory}
+                    providerID={item().id}
+                    entries={entries()}
+                    catalog={models.listed().filter((model) => model.provider.id === item().id)}
+                    refresh={() => {
+                      configEntries.invalidate()
+                      void accountActions.refresh().catch(() => undefined)
+                    }}
+                  />
                   <Show when={canRemove(item())}>
                     <div class="settings-provider-remove">
-                      <Button variant="danger" size="normal" onClick={() => removeProvider(item())}>
+                      <Button
+                        variant="ghost-muted"
+                        size="normal"
+                        class="settings-provider-remove-button"
+                        onClick={() => removeProvider(item())}
+                      >
                         {language.t(isCustom(item()) ? "settings.providers.custom.delete" : "common.disconnect")}
                       </Button>
                     </div>
