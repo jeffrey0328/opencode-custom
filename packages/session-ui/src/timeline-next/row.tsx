@@ -1418,6 +1418,7 @@ export function createNextTimelineRowRenderer(input: {
             messageIDs={current().messageIDs}
             messageByID={input.projection.messageByID}
             revealPart={input.revealPart}
+            class={padding()}
           />
         </Frame>
       )
