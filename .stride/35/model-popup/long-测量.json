@@ -1,0 +1,34 @@
+{
+  "before": {
+    "x": 967.15625,
+    "y": 599,
+    "width": 105.84375,
+    "height": 36
+  },
+  "after": {
+    "x": 967.15625,
+    "y": 599,
+    "width": 105.84375,
+    "height": 36
+  },
+  "box": {
+    "x": 363,
+    "y": 18.68973159790039,
+    "width": 560,
+    "height": 820.0000267028809
+  },
+  "viewport": {
+    "width": 1286,
+    "height": 852
+  },
+  "width": 560,
+  "height": 820,
+  "scrollable": [
+    {
+      "tag": "DIV",
+      "slot": "menu-scroll-viewport",
+      "clientHeight": 732,
+      "scrollHeight": 2236
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "before": {
+    "x": 967.15625,
+    "y": 521,
+    "width": 105.84375,
+    "height": 36
+  },
+  "after": {
+    "x": 967.15625,
+    "y": 521,
+    "width": 105.84375,
+    "height": 36
+  },
+  "box": {
+    "x": 363,
+    "y": 169,
+    "width": 560,
+    "height": 524
+  },
+  "viewport": {
+    "width": 1286,
+    "height": 852
+  },
+  "width": 560,
+  "height": 524,
+  "scrollable": []
+}

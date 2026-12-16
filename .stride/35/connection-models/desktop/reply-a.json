@@ -1,0 +1,5 @@
+{
+  "model": "bean-chat",
+  "address": "http://127.0.0.1:48635/v1",
+  "reply": "这是模拟回复，当前使用测试连接 A，模型为黑豆对话（bean-chat）。"
+}

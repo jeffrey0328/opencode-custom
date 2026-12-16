@@ -1,0 +1,337 @@
+{
+  "frames": [
+    {
+      "t": 0.40000009536743164,
+      "mounted": true,
+      "expanded": true,
+      "closed": false,
+      "opacity": "1",
+      "transform": "none",
+      "animation": "menu-v2-enter",
+      "triggerExpanded": "true",
+      "focus": "LI[menu-v2-item] 系统",
+      "inDesk": true
+    },
+    {
+      "t": 30.5,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "focus": "BODY[] []null[]本机Ctrl K新对话Ctrl N拓展项目演示项目更多",
+      "inDesk": false
+    },
+    {
+      "t": 33.700000047683716,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "focus": "BODY[] []null[]本机Ctrl K新对话Ctrl N拓展项目演示项目更多",
+      "inDesk": false
+    },
+    {
+      "t": 40.10000002384186,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "focus": "BODY[] []null[]本机Ctrl K新对话Ctrl N拓展项目演示项目更多",
+      "inDesk": false
+    },
+    {
+      "t": 56.5,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "focus": "BODY[] []null[]本机Ctrl K新对话Ctrl N拓展项目演示项目更多",
+      "inDesk": false
+    },
+    {
+      "t": 72.90000009536743,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "focus": "BODY[] []null[]本机Ctrl K新对话Ctrl N拓展项目演示项目更多",
+      "inDesk": false
+    },
+    {
+      "t": 90.60000002384186,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "focus": "BODY[] []null[]本机Ctrl K新对话Ctrl N拓展项目演示项目更多",
+      "inDesk": false
+    },
+    {
+      "t": 107.10000002384186,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "focus": "BODY[] []null[]本机Ctrl K新对话Ctrl N拓展项目演示项目更多",
+      "inDesk": false
+    },
+    {
+      "t": 123.20000004768372,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "focus": "BODY[] []null[]本机Ctrl K新对话Ctrl N拓展项目演示项目更多",
+      "inDesk": false
+    },
+    {
+      "t": 140.10000002384186,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "focus": "BODY[] []null[]本机Ctrl K新对话Ctrl N拓展项目演示项目更多",
+      "inDesk": false
+    },
+    {
+      "t": 156.5,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "focus": "BODY[] []null[]本机Ctrl K新对话Ctrl N拓展项目演示项目更多",
+      "inDesk": false
+    },
+    {
+      "t": 173.30000007152557,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "focus": "BODY[] []null[]本机Ctrl K新对话Ctrl N拓展项目演示项目更多",
+      "inDesk": false
+    },
+    {
+      "t": 190.90000009536743,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "focus": "BODY[] []null[]本机Ctrl K新对话Ctrl N拓展项目演示项目更多",
+      "inDesk": false
+    },
+    {
+      "t": 208,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "focus": "BODY[] []null[]本机Ctrl K新对话Ctrl N拓展项目演示项目更多",
+      "inDesk": false
+    },
+    {
+      "t": 223.5,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "focus": "BODY[] []null[]本机Ctrl K新对话Ctrl N拓展项目演示项目更多",
+      "inDesk": false
+    },
+    {
+      "t": 240,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "focus": "BODY[] []null[]本机Ctrl K新对话Ctrl N拓展项目演示项目更多",
+      "inDesk": false
+    },
+    {
+      "t": 256.3000000715256,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "focus": "BODY[] []null[]本机Ctrl K新对话Ctrl N拓展项目演示项目更多",
+      "inDesk": false
+    },
+    {
+      "t": 274.3000000715256,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "focus": "BODY[] []null[]本机Ctrl K新对话Ctrl N拓展项目演示项目更多",
+      "inDesk": false
+    },
+    {
+      "t": 292.10000002384186,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "focus": "BODY[] []null[]本机Ctrl K新对话Ctrl N拓展项目演示项目更多",
+      "inDesk": false
+    },
+    {
+      "t": 306.7000000476837,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "focus": "BODY[] []null[]本机Ctrl K新对话Ctrl N拓展项目演示项目更多",
+      "inDesk": false
+    },
+    {
+      "t": 323.5,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "focus": "BODY[] []null[]本机Ctrl K新对话Ctrl N拓展项目演示项目更多",
+      "inDesk": false
+    },
+    {
+      "t": 340.5,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "focus": "BODY[] []null[]本机Ctrl K新对话Ctrl N拓展项目演示项目更多",
+      "inDesk": false
+    },
+    {
+      "t": 356.90000009536743,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "focus": "BODY[] []null[]本机Ctrl K新对话Ctrl N拓展项目演示项目更多",
+      "inDesk": false
+    },
+    {
+      "t": 373,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "focus": "BODY[] []null[]本机Ctrl K新对话Ctrl N拓展项目演示项目更多",
+      "inDesk": false
+    },
+    {
+      "t": 390.2000000476837,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "focus": "BODY[] []null[]本机Ctrl K新对话Ctrl N拓展项目演示项目更多",
+      "inDesk": false
+    },
+    {
+      "t": 407.10000002384186,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "focus": "BODY[] []null[]本机Ctrl K新对话Ctrl N拓展项目演示项目更多",
+      "inDesk": false
+    },
+    {
+      "t": 423.10000002384186,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "focus": "BODY[] []null[]本机Ctrl K新对话Ctrl N拓展项目演示项目更多",
+      "inDesk": false
+    },
+    {
+      "t": 440.7000000476837,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "focus": "BODY[] []null[]本机Ctrl K新对话Ctrl N拓展项目演示项目更多",
+      "inDesk": false
+    },
+    {
+      "t": 456.2000000476837,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "focus": "BODY[] []null[]本机Ctrl K新对话Ctrl N拓展项目演示项目更多",
+      "inDesk": false
+    },
+    {
+      "t": 473.3000000715256,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "focus": "BODY[] []null[]本机Ctrl K新对话Ctrl N拓展项目演示项目更多",
+      "inDesk": false
+    },
+    {
+      "t": 490.3000000715256,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "focus": "BODY[] []null[]本机Ctrl K新对话Ctrl N拓展项目演示项目更多",
+      "inDesk": false
+    },
+    {
+      "t": 506.7000000476837,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "focus": "BODY[] []null[]本机Ctrl K新对话Ctrl N拓展项目演示项目更多",
+      "inDesk": false
+    },
+    {
+      "t": 523.9000000953674,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "focus": "BODY[] []null[]本机Ctrl K新对话Ctrl N拓展项目演示项目更多",
+      "inDesk": false
+    },
+    {
+      "t": 540.4000000953674,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "focus": "BODY[] []null[]本机Ctrl K新对话Ctrl N拓展项目演示项目更多",
+      "inDesk": false
+    },
+    {
+      "t": 557.3000000715256,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "focus": "BODY[] []null[]本机Ctrl K新对话Ctrl N拓展项目演示项目更多",
+      "inDesk": false
+    },
+    {
+      "t": 573.4000000953674,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "focus": "BODY[] []null[]本机Ctrl K新对话Ctrl N拓展项目演示项目更多",
+      "inDesk": false
+    },
+    {
+      "t": 589.5,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "focus": "BODY[] []null[]本机Ctrl K新对话Ctrl N拓展项目演示项目更多",
+      "inDesk": false
+    },
+    {
+      "t": 606.9000000953674,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "focus": "BODY[] []null[]本机Ctrl K新对话Ctrl N拓展项目演示项目更多",
+      "inDesk": false
+    },
+    {
+      "t": 624.3000000715256,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "focus": "BODY[] []null[]本机Ctrl K新对话Ctrl N拓展项目演示项目更多",
+      "inDesk": false
+    },
+    {
+      "t": 640.9000000953674,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "focus": "BODY[] []null[]本机Ctrl K新对话Ctrl N拓展项目演示项目更多",
+      "inDesk": false
+    },
+    {
+      "t": 656.3000000715256,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "focus": "BODY[] []null[]本机Ctrl K新对话Ctrl N拓展项目演示项目更多",
+      "inDesk": false
+    }
+  ],
+  "events": []
+}

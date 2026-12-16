@@ -1,0 +1,49 @@
+{
+  "card": {
+    "x": 404,
+    "y": 262.66375732421875,
+    "width": 478,
+    "height": 335,
+    "right": 882,
+    "bottom": 597.6637573242188
+  },
+  "footer": {
+    "x": 404,
+    "y": 557.6637573242188,
+    "width": 478,
+    "height": 40,
+    "right": 882,
+    "bottom": 597.6637573242188
+  },
+  "text": {
+    "x": 440,
+    "y": 567.6637573242188,
+    "width": 352,
+    "height": 20,
+    "right": 792,
+    "bottom": 587.6637573242188
+  },
+  "link": {
+    "x": 800,
+    "y": 567.6637573242188,
+    "width": 70,
+    "height": 20,
+    "right": 870,
+    "bottom": 587.6637573242188
+  },
+  "manage": {
+    "x": 576.671875,
+    "y": 483.66375732421875,
+    "width": 132.640625,
+    "height": 32,
+    "right": 709.3125,
+    "bottom": 515.6637573242188
+  },
+  "footerStyle": {
+    "paddingLeft": "12px",
+    "paddingRight": "12px",
+    "gap": "8px",
+    "overflow": false
+  },
+  "textClipped": false
+}

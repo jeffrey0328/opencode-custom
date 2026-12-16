@@ -1,0 +1,98 @@
+[
+  {
+    "viewport": 1286,
+    "inputs": [
+      {
+        "label": "搜索",
+        "type": "search",
+        "rect": {
+          "x": 224,
+          "y": 128.5,
+          "width": 129,
+          "height": 28,
+          "top": 128.5,
+          "right": 353,
+          "bottom": 156.5,
+          "left": 224
+        }
+      },
+      {
+        "label": null,
+        "type": "text",
+        "rect": {
+          "x": 449,
+          "y": 288,
+          "width": 611,
+          "height": 38,
+          "top": 288,
+          "right": 1060,
+          "bottom": 326,
+          "left": 449
+        }
+      },
+      {
+        "label": null,
+        "type": "password",
+        "rect": {
+          "x": 449,
+          "y": 357,
+          "width": 611,
+          "height": 38,
+          "top": 357,
+          "right": 1060,
+          "bottom": 395,
+          "left": 449
+        }
+      }
+    ],
+    "scrollWidth": 1286
+  },
+  {
+    "viewport": 500,
+    "inputs": [
+      {
+        "label": "搜索",
+        "type": "search",
+        "rect": {
+          "x": 65,
+          "y": 128.5,
+          "width": 42,
+          "height": 28,
+          "top": 128.5,
+          "right": 107,
+          "bottom": 156.5,
+          "left": 65
+        }
+      },
+      {
+        "label": null,
+        "type": "text",
+        "rect": {
+          "x": 203,
+          "y": 288,
+          "width": 230,
+          "height": 38,
+          "top": 288,
+          "right": 433,
+          "bottom": 326,
+          "left": 203
+        }
+      },
+      {
+        "label": null,
+        "type": "password",
+        "rect": {
+          "x": 203,
+          "y": 357,
+          "width": 230,
+          "height": 38,
+          "top": 357,
+          "right": 433,
+          "bottom": 395,
+          "left": 203
+        }
+      }
+    ],
+    "scrollWidth": 500
+  }
+]
