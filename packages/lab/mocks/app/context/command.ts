@@ -10,6 +10,7 @@ export {
   COMMAND_SEARCH_ID,
   DEFAULT_PALETTE_KEYBIND,
   commandPaletteOptions,
+  defaultPaletteKeybind,
   formatKeybind,
   formatKeybindParts,
   keyFromKeyboardEvent,
