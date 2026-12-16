@@ -1,0 +1,19 @@
+[
+  {
+    "experimental": {
+      "model_credential": "cred_b",
+      "model_reset": true,
+      "model_base_url": "https://second.example.test/v1",
+      "model_list": {
+        "bean": {
+          "bean-new": {
+            "visible": true,
+            "parameters": {
+              "name": "bean-new"
+            }
+          }
+        }
+      }
+    }
+  }
+]

@@ -1,0 +1,1 @@
+[{"action":"wait_for","selector":"[data-component=select-v2]"},{"action":"click","selector":"[data-component=select-v2]"},{"action":"wait","ms":600},{"action":"press","selector":"[data-slot=select-v2-listbox]","key":"Escape"},{"action":"click","selector":"button:has-text('更多操作')"},{"action":"wait","ms":600},{"action":"press","selector":"[role=menu]","key":"Escape"}]

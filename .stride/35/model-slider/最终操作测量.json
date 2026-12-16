@@ -1,0 +1,57 @@
+{
+  "observed": [
+    {
+      "expected": 32000,
+      "actual": "32000"
+    },
+    {
+      "expected": 64000,
+      "actual": "64000"
+    },
+    {
+      "expected": 128000,
+      "actual": "128000"
+    },
+    {
+      "expected": 200000,
+      "actual": "200000"
+    },
+    {
+      "expected": 256000,
+      "actual": "256000"
+    },
+    {
+      "expected": 400000,
+      "actual": "400000"
+    },
+    {
+      "expected": 512000,
+      "actual": "512000"
+    },
+    {
+      "expected": 1000000,
+      "actual": "1000000"
+    },
+    {
+      "expected": 1048576,
+      "actual": "1048576"
+    },
+    {
+      "expected": 2000000,
+      "actual": "2000000"
+    }
+  ],
+  "intermediate": "228000",
+  "focus": {
+    "focusVisible": true,
+    "outline": "rgb(118, 152, 253) solid 2px",
+    "value": "320"
+  },
+  "levels": [
+    "低",
+    "中",
+    "高",
+    "超高",
+    "最大"
+  ]
+}

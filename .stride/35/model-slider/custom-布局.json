@@ -1,0 +1,84 @@
+[
+  {
+    "viewport": 1286,
+    "slider": {
+      "x": 449,
+      "y": 665,
+      "width": 611,
+      "height": 28,
+      "top": 665,
+      "right": 1060,
+      "bottom": 693,
+      "left": 449
+    },
+    "group": {
+      "x": 449,
+      "y": 645,
+      "width": 611,
+      "height": 67,
+      "top": 645,
+      "right": 1060,
+      "bottom": 712,
+      "left": 449
+    },
+    "bodyScrollWidth": 1286,
+    "text": "最大上下文默认32K64K128K200K256K400K512K1M2M",
+    "sliderHTML": "<input type=\"range\" min=\"0\" step=\"1\" max=\"1000\" aria-label=\"1 的最大上下文\" aria-valuetext=\"默认\" style=\"\">",
+    "children": [
+      {
+        "text": "",
+        "rect": {
+          "x": 449,
+          "y": 665,
+          "width": 611,
+          "height": 28,
+          "top": 665,
+          "right": 1060,
+          "bottom": 693,
+          "left": 449
+        }
+      }
+    ]
+  },
+  {
+    "viewport": 500,
+    "slider": {
+      "x": 203,
+      "y": 710,
+      "width": 230,
+      "height": 28,
+      "top": 710,
+      "right": 433,
+      "bottom": 738,
+      "left": 203
+    },
+    "group": {
+      "x": 203,
+      "y": 690,
+      "width": 230,
+      "height": 67,
+      "top": 690,
+      "right": 433,
+      "bottom": 757,
+      "left": 203
+    },
+    "bodyScrollWidth": 500,
+    "text": "最大上下文默认32K64K128K200K256K400K512K1M2M",
+    "sliderHTML": "<input type=\"range\" min=\"0\" step=\"1\" max=\"1000\" aria-label=\"1 的最大上下文\" aria-valuetext=\"默认\" style=\"\">",
+    "children": [
+      {
+        "text": "",
+        "rect": {
+          "x": 203,
+          "y": 710,
+          "width": 230,
+          "height": 28,
+          "top": 710,
+          "right": 433,
+          "bottom": 738,
+          "left": 203
+        }
+      }
+    ]
+  }
+]

@@ -1,0 +1,203 @@
+{
+  "send-disabled-normal": {
+    "background": "rgb(85, 87, 91) none repeat scroll 0% 0% / auto padding-box border-box",
+    "backgroundColor": "rgb(85, 87, 91)",
+    "backgroundImage": "none",
+    "boxShadow": "none",
+    "textShadow": "none",
+    "color": "rgb(181, 182, 184)",
+    "outline": "rgb(181, 182, 184) none 3px",
+    "outlineOffset": "0px",
+    "focusVisible": false,
+    "disabled": true,
+    "rect": {
+      "x": 1047,
+      "y": 435.109375,
+      "width": 28,
+      "height": 28
+    },
+    "before": {
+      "content": "none",
+      "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+      "boxShadow": "none"
+    },
+    "after": {
+      "content": "none",
+      "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+      "boxShadow": "none"
+    }
+  },
+  "send-enabled-normal": {
+    "background": "rgb(219, 219, 219) none repeat scroll 0% 0% / auto padding-box border-box",
+    "backgroundColor": "rgb(219, 219, 219)",
+    "backgroundImage": "none",
+    "boxShadow": "none",
+    "textShadow": "none",
+    "color": "rgb(22, 22, 22)",
+    "outline": "rgb(22, 22, 22) none 3px",
+    "outlineOffset": "0px",
+    "focusVisible": false,
+    "disabled": false,
+    "rect": {
+      "x": 1047,
+      "y": 435.109375,
+      "width": 28,
+      "height": 28
+    },
+    "before": {
+      "content": "none",
+      "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+      "boxShadow": "none"
+    },
+    "after": {
+      "content": "none",
+      "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+      "boxShadow": "none"
+    }
+  },
+  "send-enabled-hover": {
+    "background": "color(srgb 0.766118 0.766118 0.766118) none repeat scroll 0% 0% / auto padding-box border-box",
+    "backgroundColor": "color(srgb 0.766118 0.766118 0.766118)",
+    "backgroundImage": "none",
+    "boxShadow": "none",
+    "textShadow": "none",
+    "color": "rgb(22, 22, 22)",
+    "outline": "rgb(22, 22, 22) none 3px",
+    "outlineOffset": "0px",
+    "focusVisible": false,
+    "disabled": false,
+    "rect": {
+      "x": 1047,
+      "y": 435.109375,
+      "width": 28,
+      "height": 28
+    },
+    "before": {
+      "content": "none",
+      "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+      "boxShadow": "none"
+    },
+    "after": {
+      "content": "none",
+      "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+      "boxShadow": "none"
+    }
+  },
+  "send-enabled-pressed": {
+    "background": "color(srgb 0.704314 0.704314 0.704314) none repeat scroll 0% 0% / auto padding-box border-box",
+    "backgroundColor": "color(srgb 0.704314 0.704314 0.704314)",
+    "backgroundImage": "none",
+    "boxShadow": "none",
+    "textShadow": "none",
+    "color": "rgb(22, 22, 22)",
+    "outline": "rgb(22, 22, 22) none 3px",
+    "outlineOffset": "0px",
+    "focusVisible": false,
+    "disabled": false,
+    "rect": {
+      "x": 1047,
+      "y": 435.109375,
+      "width": 28,
+      "height": 28
+    },
+    "before": {
+      "content": "none",
+      "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+      "boxShadow": "none"
+    },
+    "after": {
+      "content": "none",
+      "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+      "boxShadow": "none"
+    }
+  },
+  "legacy-settings-button-normal": {
+    "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+    "backgroundColor": "rgba(0, 0, 0, 0)",
+    "backgroundImage": "none",
+    "boxShadow": "none",
+    "textShadow": "none",
+    "color": "rgb(174, 174, 174)",
+    "outline": "rgb(174, 174, 174) none 3px",
+    "outlineOffset": "0px",
+    "focusVisible": false,
+    "disabled": false,
+    "rect": {
+      "x": 243,
+      "y": 435.109375,
+      "width": 168.125,
+      "height": 28
+    },
+    "before": {
+      "content": "none",
+      "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+      "boxShadow": "none"
+    },
+    "after": {
+      "content": "none",
+      "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+      "boxShadow": "none"
+    }
+  },
+  "legacy-settings-button-hover": {
+    "background": "rgba(255, 255, 255, 0.06) none repeat scroll 0% 0% / auto padding-box border-box",
+    "backgroundColor": "rgba(255, 255, 255, 0.06)",
+    "backgroundImage": "none",
+    "boxShadow": "none",
+    "textShadow": "none",
+    "color": "rgb(174, 174, 174)",
+    "outline": "rgb(174, 174, 174) none 3px",
+    "outlineOffset": "0px",
+    "focusVisible": false,
+    "disabled": false,
+    "rect": {
+      "x": 243,
+      "y": 435.109375,
+      "width": 168.125,
+      "height": 28
+    },
+    "before": {
+      "content": "none",
+      "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+      "boxShadow": "none"
+    },
+    "after": {
+      "content": "none",
+      "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+      "boxShadow": "none"
+    }
+  },
+  "legacy-settings-button-pressed": {
+    "background": "rgba(255, 255, 255, 0.06) none repeat scroll 0% 0% / auto padding-box border-box",
+    "backgroundColor": "rgba(255, 255, 255, 0.06)",
+    "backgroundImage": "none",
+    "boxShadow": "none",
+    "textShadow": "none",
+    "color": "rgb(174, 174, 174)",
+    "outline": "rgb(174, 174, 174) none 3px",
+    "outlineOffset": "0px",
+    "focusVisible": false,
+    "disabled": false,
+    "rect": {
+      "x": 243,
+      "y": 435.109375,
+      "width": 168.125,
+      "height": 28
+    },
+    "before": {
+      "content": "none",
+      "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+      "boxShadow": "none"
+    },
+    "after": {
+      "content": "none",
+      "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+      "boxShadow": "none"
+    }
+  },
+  "environment": {
+    "desktop": true,
+    "desk": false,
+    "scheme": "dark"
+  }
+}

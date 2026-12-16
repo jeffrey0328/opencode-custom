@@ -1,0 +1,30 @@
+[
+  {
+    "label": "基线",
+    "before": {
+      "top": 4065,
+      "height": 6263,
+      "view": 837
+    },
+    "after": {
+      "top": 5426,
+      "height": 6263,
+      "view": 837,
+      "connected": true
+    }
+  },
+  {
+    "label": "当前",
+    "before": {
+      "top": 4200,
+      "height": 6308,
+      "view": 837
+    },
+    "after": {
+      "top": 5471,
+      "height": 6308,
+      "view": 837,
+      "connected": true
+    }
+  }
+]

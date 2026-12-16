@@ -1,0 +1,423 @@
+--- a/src/card.tsx
++++ b/src/card.tsx
+@@ -1,8 +1,10 @@
+ import type { JSX } from "solid-js"
++import { usePlugin } from "@opencode/plugin/gui"
+ 
+ export function Card(props: { label: string; value: JSX.Element; sub: JSX.Element; tone?: "accent" | "success" }) {
++  const ctx = usePlugin()
+   return (
+-    <div class="oc-stats-card">
++    <ctx.ui.Card class="oc-stats-card">
+       <div class="oc-stats-card-label">{props.label}</div>
+       <div
+         classList={{
+@@ -14,6 +16,6 @@
+         {props.value}
+       </div>
+       <div class="oc-stats-card-sub">{props.sub}</div>
+-    </div>
++    </ctx.ui.Card>
+   )
+ }
+--- a/src/tab.tsx
++++ b/src/tab.tsx
+@@ -153,7 +153,7 @@
+   }
+ 
+   const RoundCard = (cardProps: { row: TurnRow | ReturnType<typeof modelRows>[number] }) => (
+-    <div classList={{ "oc-stats-round": true, "oc-stats-round-live": !!cardProps.row.running }}>
++    <ctx.ui.Card class={cardProps.row.running ? "oc-stats-round oc-stats-round-live" : "oc-stats-round"}>
+       <div class="oc-stats-round-head">
+         <div class="oc-stats-round-id">
+           <Show when={"createdAt" in cardProps.row ? cardProps.row : undefined} fallback={
+@@ -206,26 +206,25 @@
+           </span>
+         </div>
+       </div>
+-    </div>
++    </ctx.ui.Card>
+   )
+ 
+   return (
+-    <div class="oc-stats-root" data-scrollable>
+-      <div data-slot="stats-content" class="oc-stats-content">
+-        <div class="oc-stats-titlebar">
+-          <span class="oc-stats-title">{ctx.t("tab.title")}</span>
++    <ctx.ui.Page variant="panel" title={
++        <span class="oc-stats-titlebar">
++          {ctx.t("tab.title")}
+           <span classList={{ "oc-stats-dot": true, "oc-stats-dot-live": running() }} />
+           <Show when={compacting()}>
+             <span class="oc-stats-phase">{ctx.t("phase.compacting")}</span>
+           </Show>
+-          <select class="oc-stats-view" aria-label={ctx.t("page.view.label")}
++        </span>
++      } actions={
++          <ctx.ui.Select label={ctx.t("page.view.label")}
++            options={[{ value: "default", label: ctx.t("tab.default") }, { value: "models", label: ctx.t("tab.models") }]}
+             value={byModel() ? "models" : "default"}
+-            onChange={(event) => setByModel(event.currentTarget.value === "models")}>
+-            <option value="default">{ctx.t("tab.default")}</option>
+-            <option value="models">{ctx.t("tab.models")}</option>
+-          </select>
+-        </div>
+-
++            onChange={(value) => setByModel(value === "models")} />
++      }>
++      <div data-slot="stats-content">
+         <div class="oc-stats-cards">
+           <Card
+             label={ctx.t("cards.rate.label")}
+@@ -258,19 +257,18 @@
+           />
+         </div>
+ 
+-        <div class="oc-stats-section">
+-          <div class="oc-stats-section-head">
+-            <span class="oc-stats-muted">{ctx.t(byModel() ? "models.title" : "rounds.title")}</span>
+-            <span class="oc-stats-mono oc-stats-muted">{formatter().clock(clockAt())}</span>
+-          </div>
++        <ctx.ui.Section title={ctx.t(byModel() ? "models.title" : "rounds.title")}
++          actions={<span class="oc-stats-mono oc-stats-muted">{formatter().clock(clockAt())}</span>}>
+           <Show when={steps().length > 0} fallback={<div class="oc-stats-muted">{ctx.t("rounds.empty")}</div>}>
++            <ctx.ui.List variant="cards">
+             <Show when={byModel()} fallback={<Index each={ordered()}>{(row) => <RoundCard row={row()} />}</Index>}>
+               <Index each={models()}>{(row) => <RoundCard row={row()} />}</Index>
+             </Show>
++            </ctx.ui.List>
+           </Show>
+-        </div>
++        </ctx.ui.Section>
+       </div>
+-    </div>
++    </ctx.ui.Page>
+   )
+ }
+ 
+--- a/src/page.tsx
++++ b/src/page.tsx
+@@ -194,49 +194,24 @@
+   }
+ 
+   return (
+-    <div class="oc-stats-root" data-scrollable>
+-      <div class="oc-stats-content">
+-        <div class="oc-stats-page-head">
+-          <div class="oc-stats-titlebar">
+-            <span class="oc-stats-title">{ctx.t("page.title")}</span>
++    <ctx.ui.Page variant="page" title={
++          <span class="oc-stats-titlebar">
++            {ctx.t("page.title")}
+             <span classList={{ "oc-stats-dot": true, "oc-stats-dot-live": running() }} />
+-          </div>
++          </span>
++        } actions={
+           <div class="oc-stats-toolbar">
+-            <div class="oc-stats-segment" role="group" aria-label={ctx.t("page.view.label")}>
+-              <button
+-                type="button"
+-                classList={{
+-                  "oc-stats-segment-option": true,
+-                  "oc-stats-segment-on": view() === "conversations",
+-                }}
+-                aria-pressed={view() === "conversations"}
+-                onClick={() => setView("conversations")}
+-              >
+-                {ctx.t("page.view.conversations")}
+-              </button>
+-              <button
+-                type="button"
+-                classList={{ "oc-stats-segment-option": true, "oc-stats-segment-on": view() === "models" }}
+-                aria-pressed={view() === "models"}
+-                onClick={() => {
+-                  setView("models")
+-                  ensureAll()
+-                }}
+-              >
+-                {ctx.t("page.view.models")}
+-              </button>
+-              <button
+-                type="button"
+-                classList={{
+-                  "oc-stats-segment-option": true,
+-                  "oc-stats-segment-on": view() === "rounds",
+-                }}
+-                aria-pressed={view() === "rounds"}
+-                onClick={() => setView("rounds")}
+-              >
+-                {ctx.t("page.view.rounds")}
+-              </button>
+-            </div>
++            <ctx.ui.Select label={ctx.t("page.view.label")}
++              options={[
++                { value: "conversations", label: ctx.t("page.view.conversations") },
++                { value: "models", label: ctx.t("page.view.models") },
++                { value: "rounds", label: ctx.t("page.view.rounds") },
++              ]}
++              value={view()}
++              onChange={(value: View) => {
++                setView(value)
++                if (value === "models") ensureAll()
++              }} />
+             <ctx.ui.IconButton
+               icon="refresh"
+               label={ctx.t("page.refresh")}
+@@ -244,19 +219,13 @@
+               onClick={refresh}
+             />
+           </div>
+-        </div>
++        }>
+ 
+         <div class="oc-stats-toolbar oc-stats-range">
+-          <div class="oc-stats-segment" role="group" aria-label={ctx.t("range.label")}>
+-            <For each={periods}>{(period) => (
+-              <button type="button"
+-                classList={{ "oc-stats-segment-option": true, "oc-stats-segment-on": range().days === period.days }}
+-                aria-pressed={range().days === period.days}
+-                onClick={() => selectPeriod(period.days)}>
+-                {ctx.t(period.label)}
+-              </button>
+-            )}</For>
+-          </div>
++          <ctx.ui.Select label={ctx.t("range.label")}
++            options={periods.map((period) => ({ value: String(period.days), label: ctx.t(period.label) }))}
++            value={String(range().days)}
++            onChange={(value) => selectPeriod(Number(value))} />
+           <Show when={range().days > 0}>
+             <label>{ctx.t("range.start")}
+               <input type="datetime-local" step="60" value={localTime(range().start)}
+@@ -305,8 +274,7 @@
+           />
+         </div>
+ 
+-        <div class="oc-stats-section">
+-          <div class="oc-stats-section-head">
++        <ctx.ui.Section title={
+             <div class="oc-stats-status">
+               <Show when={status() === "loading"}>
+                 <span class="oc-stats-muted">
+@@ -320,12 +288,13 @@
+                 <span class="oc-stats-muted">{ctx.t("page.listFailed")}</span>
+               </Show>
+             </div>
++          } actions={
+             <Show when={next() !== undefined}>
+               <ctx.ui.Button variant="ghost-muted" size="small" onClick={showAll}>
+                 {ctx.t("page.showAll")}
+               </ctx.ui.Button>
+             </Show>
+-          </div>
++          }>
+ 
+           <Show
+             when={conversations().length > 0}
+@@ -501,8 +470,7 @@
+               </Show>
+             </Show>
+           </Show>
+-        </div>
+-      </div>
+-    </div>
++        </ctx.ui.Section>
++    </ctx.ui.Page>
+   )
+ }
+--- a/src/stats.css
++++ b/src/stats.css
+@@ -1,16 +1,7 @@
+-.oc-stats-root {
+-  height: 100%;
+-  overflow-y: auto;
+-  container-type: inline-size;
+-  color: var(--text-base);
+-}
+-
+-.oc-stats-content {
++[data-slot="stats-content"] {
+   display: flex;
+   flex-direction: column;
+   gap: 14px;
+-  box-sizing: border-box;
+-  padding: 16px;
+ }
+ 
+ .oc-stats-titlebar {
+@@ -18,30 +9,6 @@
+   align-items: center;
+   gap: 8px;
+   min-width: 0;
+-}
+-
+-.oc-stats-view {
+-  margin-left: auto;
+-  padding: 4px 8px;
+-  border: 1px solid var(--border-weak-base);
+-  border-radius: 6px;
+-  background: transparent;
+-  color: var(--text-base);
+-  font-family: inherit;
+-  font-size: 12px;
+-  cursor: pointer;
+-}
+-
+-.oc-stats-view option {
+-  color: CanvasText;
+-  background: Canvas;
+-}
+-
+-.oc-stats-title {
+-  font-size: 14px;
+-  line-height: 20px;
+-  font-weight: 600;
+-  color: var(--text-strong);
+ }
+ 
+ .oc-stats-dot {
+@@ -73,11 +40,6 @@
+   flex-direction: column;
+   gap: 4px;
+   min-width: 0;
+-  box-sizing: border-box;
+-  border: 1px solid var(--border-weak-base);
+-  padding: 12px 14px;
+-  border-radius: 12px;
+-  background: transparent;
+ }
+ 
+ .oc-stats-card-label,
+@@ -110,52 +72,32 @@
+   color: var(--text-diff-add-base);
+ }
+ 
+-.oc-stats-section {
++.oc-stats-muted {
++  overflow: hidden;
++  text-overflow: ellipsis;
++  white-space: nowrap;
++  min-width: 0;
++  font-size: 12px;
++  line-height: 16px;
++  color: var(--text-weak);
++}
++
++.oc-stats-mono {
++  font-family: var(--font-family-mono);
++}
++
++.oc-stats-truncate {
++  overflow: hidden;
++  text-overflow: ellipsis;
++  white-space: nowrap;
++  min-width: 0;
++}
++
++.oc-stats-round {
+   display: flex;
+   flex-direction: column;
+   gap: 10px;
+   min-width: 0;
+-}
+-
+-.oc-stats-section-head {
+-  display: flex;
+-  align-items: center;
+-  justify-content: space-between;
+-  gap: 8px;
+-  min-width: 0;
+-}
+-
+-.oc-stats-muted {
+-  overflow: hidden;
+-  text-overflow: ellipsis;
+-  white-space: nowrap;
+-  min-width: 0;
+-  font-size: 12px;
+-  line-height: 16px;
+-  color: var(--text-weak);
+-}
+-
+-.oc-stats-mono {
+-  font-family: var(--font-family-mono);
+-}
+-
+-.oc-stats-truncate {
+-  overflow: hidden;
+-  text-overflow: ellipsis;
+-  white-space: nowrap;
+-  min-width: 0;
+-}
+-
+-.oc-stats-round {
+-  display: flex;
+-  flex-direction: column;
+-  gap: 10px;
+-  min-width: 0;
+-  box-sizing: border-box;
+-  padding: 12px 14px;
+-  border-radius: 12px;
+-  border: 1px solid var(--border-weak-base);
+-  background: transparent;
+ }
+ 
+ .oc-stats-round-live {
+@@ -292,15 +234,6 @@
+   min-width: 0;
+   font-weight: 600;
+   color: var(--text-strong);
+-}
+-
+-.oc-stats-page-head {
+-  display: flex;
+-  flex-wrap: wrap;
+-  align-items: center;
+-  justify-content: space-between;
+-  gap: 8px 12px;
+-  min-width: 0;
+ }
+ 
+ .oc-stats-toolbar {
+@@ -330,42 +263,6 @@
+   font: inherit;
+ }
+ 
+-.oc-stats-segment {
+-  display: inline-flex;
+-  flex-wrap: wrap;
+-  max-width: 100%;
+-  padding: 2px;
+-  border: 1px solid var(--border-weak-base);
+-  border-radius: 8px;
+-}
+-
+-.oc-stats-segment-option {
+-  padding: 4px 10px;
+-  border: 0;
+-  border-radius: 6px;
+-  background: transparent;
+-  font-family: inherit;
+-  font-size: 12px;
+-  line-height: 16px;
+-  color: var(--text-weak);
+-  white-space: nowrap;
+-  cursor: pointer;
+-}
+-
+-.oc-stats-segment-option:hover {
+-  color: var(--text-base);
+-}
+-
+-.oc-stats-segment-option:focus-visible {
+-  outline: 2px solid var(--border-interactive-base);
+-  outline-offset: 1px;
+-}
+-
+-.oc-stats-segment-on {
+-  background: color-mix(in srgb, var(--text-interactive-base) 10%, transparent);
+-  color: var(--text-strong);
+-}
+-
+ .oc-stats-status {
+   display: flex;
+   flex-wrap: wrap;

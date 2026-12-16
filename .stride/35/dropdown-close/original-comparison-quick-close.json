@@ -1,0 +1,427 @@
+{
+  "frames": [
+    {
+      "t": 0.8000000715255737,
+      "mounted": true,
+      "expanded": true,
+      "closed": false,
+      "opacity": "0.167066",
+      "transform": "matrix(0.983341, 0, 0, 0.983341, 0, 0)",
+      "animation": "menu-v2-enter",
+      "triggerExpanded": "true",
+      "focus": "LI[menu-v2-item] 系统",
+      "inDesk": true
+    },
+    {
+      "t": 15.700000047683716,
+      "mounted": true,
+      "expanded": false,
+      "closed": true,
+      "opacity": "0.25",
+      "transform": "matrix(1, 0, 0, 1, 0, 5)",
+      "animation": "desk-appear",
+      "triggerExpanded": "false",
+      "focus": "LI[menu-v2-item] 系统",
+      "inDesk": true
+    },
+    {
+      "t": 31.5,
+      "mounted": true,
+      "expanded": false,
+      "closed": true,
+      "opacity": "0.25",
+      "transform": "matrix(1, 0, 0, 1, 0, 5)",
+      "animation": "desk-appear",
+      "triggerExpanded": "false",
+      "focus": "LI[menu-v2-item] 系统",
+      "inDesk": true
+    },
+    {
+      "t": 50.300000071525574,
+      "mounted": true,
+      "expanded": false,
+      "closed": true,
+      "opacity": "0.375085",
+      "transform": "matrix(1, 0, 0, 1, 0, 4.1661)",
+      "animation": "desk-appear",
+      "triggerExpanded": "false",
+      "focus": "LI[menu-v2-item] 系统",
+      "inDesk": true
+    },
+    {
+      "t": 67.5,
+      "mounted": true,
+      "expanded": false,
+      "closed": true,
+      "opacity": "0.490235",
+      "transform": "matrix(1, 0, 0, 1, 0, 3.39844)",
+      "animation": "desk-appear",
+      "triggerExpanded": "false",
+      "focus": "LI[menu-v2-item] 系统",
+      "inDesk": true
+    },
+    {
+      "t": 85.89999997615814,
+      "mounted": true,
+      "expanded": false,
+      "closed": true,
+      "opacity": "0.692921",
+      "transform": "matrix(1, 0, 0, 1, 0, 2.04719)",
+      "animation": "desk-appear",
+      "triggerExpanded": "false",
+      "focus": "LI[menu-v2-item] 系统",
+      "inDesk": true
+    },
+    {
+      "t": 102.39999997615814,
+      "mounted": true,
+      "expanded": false,
+      "closed": true,
+      "opacity": "0.779628",
+      "transform": "matrix(1, 0, 0, 1, 0, 1.46915)",
+      "animation": "desk-appear",
+      "triggerExpanded": "false",
+      "focus": "LI[menu-v2-item] 系统",
+      "inDesk": true
+    },
+    {
+      "t": 119.10000002384186,
+      "mounted": true,
+      "expanded": false,
+      "closed": true,
+      "opacity": "0.855766",
+      "transform": "matrix(1, 0, 0, 1, 0, 0.961563)",
+      "animation": "desk-appear",
+      "triggerExpanded": "false",
+      "focus": "LI[menu-v2-item] 系统",
+      "inDesk": true
+    },
+    {
+      "t": 135.10000002384186,
+      "mounted": true,
+      "expanded": false,
+      "closed": true,
+      "opacity": "0.918982",
+      "transform": "matrix(1, 0, 0, 1, 0, 0.540118)",
+      "animation": "desk-appear",
+      "triggerExpanded": "false",
+      "focus": "LI[menu-v2-item] 系统",
+      "inDesk": true
+    },
+    {
+      "t": 152.60000002384186,
+      "mounted": true,
+      "expanded": false,
+      "closed": true,
+      "opacity": "0.96666",
+      "transform": "matrix(1, 0, 0, 1, 0, 0.222264)",
+      "animation": "desk-appear",
+      "triggerExpanded": "false",
+      "focus": "LI[menu-v2-item] 系统",
+      "inDesk": true
+    },
+    {
+      "t": 168.39999997615814,
+      "mounted": true,
+      "expanded": false,
+      "closed": true,
+      "opacity": "0.994771",
+      "transform": "matrix(1, 0, 0, 1, 0, 0.0348595)",
+      "animation": "desk-appear",
+      "triggerExpanded": "false",
+      "focus": "LI[menu-v2-item] 系统",
+      "inDesk": true
+    },
+    {
+      "t": 188.30000007152557,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "BODY[] []null[]本机Ctrl K新对话Ctrl N拓展项目演示项目更多",
+      "inDesk": false
+    },
+    {
+      "t": 204.39999997615814,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 系统",
+      "inDesk": false
+    },
+    {
+      "t": 221.20000004768372,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 系统",
+      "inDesk": false
+    },
+    {
+      "t": 237.89999997615814,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 系统",
+      "inDesk": false
+    },
+    {
+      "t": 253.60000002384186,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 系统",
+      "inDesk": false
+    },
+    {
+      "t": 268.60000002384186,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 系统",
+      "inDesk": false
+    },
+    {
+      "t": 286.7000000476837,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 系统",
+      "inDesk": false
+    },
+    {
+      "t": 302.39999997615814,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 系统",
+      "inDesk": false
+    },
+    {
+      "t": 319.89999997615814,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 系统",
+      "inDesk": false
+    },
+    {
+      "t": 335.2000000476837,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 系统",
+      "inDesk": false
+    },
+    {
+      "t": 352.89999997615814,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 系统",
+      "inDesk": false
+    },
+    {
+      "t": 370,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 系统",
+      "inDesk": false
+    },
+    {
+      "t": 386.10000002384186,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 系统",
+      "inDesk": false
+    },
+    {
+      "t": 403,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 系统",
+      "inDesk": false
+    },
+    {
+      "t": 419.2000000476837,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 系统",
+      "inDesk": false
+    },
+    {
+      "t": 435.5,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 系统",
+      "inDesk": false
+    },
+    {
+      "t": 453,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 系统",
+      "inDesk": false
+    },
+    {
+      "t": 469.10000002384186,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 系统",
+      "inDesk": false
+    },
+    {
+      "t": 485.7000000476837,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 系统",
+      "inDesk": false
+    },
+    {
+      "t": 502.8000000715256,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 系统",
+      "inDesk": false
+    },
+    {
+      "t": 518.8999999761581,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 系统",
+      "inDesk": false
+    },
+    {
+      "t": 535.5,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 系统",
+      "inDesk": false
+    },
+    {
+      "t": 552,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 系统",
+      "inDesk": false
+    },
+    {
+      "t": 568.8000000715256,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 系统",
+      "inDesk": false
+    },
+    {
+      "t": 586.3000000715256,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 系统",
+      "inDesk": false
+    },
+    {
+      "t": 602.3000000715256,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 系统",
+      "inDesk": false
+    },
+    {
+      "t": 618.5,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 系统",
+      "inDesk": false
+    },
+    {
+      "t": 635.7000000476837,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 系统",
+      "inDesk": false
+    },
+    {
+      "t": 651.8999999761581,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 系统",
+      "inDesk": false
+    }
+  ],
+  "events": [
+    {
+      "t": 0.5,
+      "type": "animationstart",
+      "animation": "menu-v2-enter",
+      "expanded": true,
+      "closed": false
+    },
+    {
+      "t": 15.600000023841858,
+      "type": "animationcancel",
+      "animation": "menu-v2-enter",
+      "expanded": false,
+      "closed": true
+    },
+    {
+      "t": 50,
+      "type": "animationstart",
+      "animation": "desk-appear",
+      "expanded": false,
+      "closed": true
+    },
+    {
+      "t": 187,
+      "type": "animationend",
+      "animation": "desk-appear",
+      "expanded": false,
+      "closed": true
+    }
+  ]
+}

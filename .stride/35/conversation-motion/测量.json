@@ -1,0 +1,74 @@
+{
+  "initial": 0,
+  "warm": {
+    "count": 3,
+    "call": {
+      "target": "relative isolate flex-1 min-h-0 overflow-hidden",
+      "frames": [
+        {
+          "opacity": 0,
+          "transform": "translateY(4px)"
+        },
+        {
+          "opacity": 1,
+          "transform": "translateY(0)"
+        }
+      ],
+      "options": {
+        "duration": 160,
+        "easing": "ease-out"
+      }
+    },
+    "containsEditor": false,
+    "editorRect": {
+      "x": 527,
+      "y": 771,
+      "width": 664,
+      "height": 42,
+      "top": 771,
+      "right": 1191,
+      "bottom": 813,
+      "left": 527
+    },
+    "targetRect": {
+      "x": 278,
+      "y": 67,
+      "width": 1162,
+      "height": 837,
+      "top": 67,
+      "right": 1440,
+      "bottom": 904,
+      "left": 278
+    }
+  },
+  "middle": {
+    "opacity": "0.684643",
+    "transform": "matrix(1, 0, 0, 1, 0, 1.26143)",
+    "scrollables": [
+      {
+        "slot": null,
+        "scrollTop": 4998,
+        "scrollHeight": 5835,
+        "clientHeight": 837
+      }
+    ]
+  },
+  "scroll": {
+    "top": 4065,
+    "height": 6263
+  },
+  "returned": {
+    "top": 5426,
+    "height": 6263,
+    "sameNode": true,
+    "savedTop": 5426,
+    "savedConnected": true,
+    "slot": null
+  },
+  "reduced": {
+    "before": 5,
+    "after": 5,
+    "scroll": 4626,
+    "returned": 5426
+  }
+}

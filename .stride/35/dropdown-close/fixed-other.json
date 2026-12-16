@@ -1,0 +1,377 @@
+{
+  "frames": [
+    {
+      "t": 0.20000004768371582,
+      "mounted": true,
+      "expanded": true,
+      "closed": false,
+      "opacity": "1",
+      "transform": "none",
+      "animation": "menu-v2-enter",
+      "triggerExpanded": "true",
+      "focus": "LI[menu-v2-item] 系统",
+      "inDesk": true
+    },
+    {
+      "t": 14,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "BODY[] []null[]本机Ctrl K新对话Ctrl N拓展项目演示项目更多",
+      "inDesk": false
+    },
+    {
+      "t": 31.5,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 浅色",
+      "inDesk": false
+    },
+    {
+      "t": 47.10000002384186,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 浅色",
+      "inDesk": false
+    },
+    {
+      "t": 62.800000071525574,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 浅色",
+      "inDesk": false
+    },
+    {
+      "t": 78.89999997615814,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 浅色",
+      "inDesk": false
+    },
+    {
+      "t": 93.70000004768372,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 浅色",
+      "inDesk": false
+    },
+    {
+      "t": 109.70000004768372,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 浅色",
+      "inDesk": false
+    },
+    {
+      "t": 125.30000007152557,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 浅色",
+      "inDesk": false
+    },
+    {
+      "t": 142.30000007152557,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 浅色",
+      "inDesk": false
+    },
+    {
+      "t": 158.5,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 浅色",
+      "inDesk": false
+    },
+    {
+      "t": 175.20000004768372,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 浅色",
+      "inDesk": false
+    },
+    {
+      "t": 191.60000002384186,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 浅色",
+      "inDesk": false
+    },
+    {
+      "t": 209.20000004768372,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 浅色",
+      "inDesk": false
+    },
+    {
+      "t": 225.70000004768372,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 浅色",
+      "inDesk": false
+    },
+    {
+      "t": 242.20000004768372,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 浅色",
+      "inDesk": false
+    },
+    {
+      "t": 258.3000000715256,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 浅色",
+      "inDesk": false
+    },
+    {
+      "t": 275.60000002384186,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 浅色",
+      "inDesk": false
+    },
+    {
+      "t": 292.10000002384186,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 浅色",
+      "inDesk": false
+    },
+    {
+      "t": 308.10000002384186,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 浅色",
+      "inDesk": false
+    },
+    {
+      "t": 325.2000000476837,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 浅色",
+      "inDesk": false
+    },
+    {
+      "t": 341.60000002384186,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 浅色",
+      "inDesk": false
+    },
+    {
+      "t": 358,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 浅色",
+      "inDesk": false
+    },
+    {
+      "t": 375,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 浅色",
+      "inDesk": false
+    },
+    {
+      "t": 393,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 浅色",
+      "inDesk": false
+    },
+    {
+      "t": 408.10000002384186,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 浅色",
+      "inDesk": false
+    },
+    {
+      "t": 425.5,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 浅色",
+      "inDesk": false
+    },
+    {
+      "t": 442.10000002384186,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 浅色",
+      "inDesk": false
+    },
+    {
+      "t": 459.5,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 浅色",
+      "inDesk": false
+    },
+    {
+      "t": 475.3000000715256,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 浅色",
+      "inDesk": false
+    },
+    {
+      "t": 491.8000000715256,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 浅色",
+      "inDesk": false
+    },
+    {
+      "t": 508.3000000715256,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 浅色",
+      "inDesk": false
+    },
+    {
+      "t": 525.3000000715256,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 浅色",
+      "inDesk": false
+    },
+    {
+      "t": 541.3999999761581,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 浅色",
+      "inDesk": false
+    },
+    {
+      "t": 559.5,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 浅色",
+      "inDesk": false
+    },
+    {
+      "t": 575.5,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 浅色",
+      "inDesk": false
+    },
+    {
+      "t": 591.5,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 浅色",
+      "inDesk": false
+    },
+    {
+      "t": 609.2000000476837,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 浅色",
+      "inDesk": false
+    },
+    {
+      "t": 626.2000000476837,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 浅色",
+      "inDesk": false
+    },
+    {
+      "t": 642.1000000238419,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 浅色",
+      "inDesk": false
+    },
+    {
+      "t": 658.7000000476837,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[select-v2] 浅色",
+      "inDesk": false
+    }
+  ],
+  "events": []
+}

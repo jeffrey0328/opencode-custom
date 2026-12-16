@@ -1,0 +1,410 @@
+{
+  "frames": [
+    {
+      "t": 0.19999992847442627,
+      "mounted": true,
+      "expanded": true,
+      "closed": false,
+      "opacity": "1",
+      "transform": "none",
+      "animation": "menu-v2-enter",
+      "triggerExpanded": "true",
+      "focus": "LI[menu-v2-item] 浅色",
+      "inDesk": true
+    },
+    {
+      "t": 25.399999976158142,
+      "mounted": true,
+      "expanded": false,
+      "closed": true,
+      "opacity": "0.25",
+      "transform": "matrix(1, 0, 0, 1, 0, 5)",
+      "animation": "desk-appear",
+      "triggerExpanded": "false",
+      "focus": "DIV[] 返回应用外观设置未找到 “…” 的结果“”偏好设置外观通知快捷键已归档",
+      "inDesk": true
+    },
+    {
+      "t": 73.39999997615814,
+      "mounted": true,
+      "expanded": false,
+      "closed": true,
+      "opacity": "0.490221",
+      "transform": "matrix(1, 0, 0, 1, 0, 3.39852)",
+      "animation": "desk-appear",
+      "triggerExpanded": "false",
+      "focus": "DIV[] 返回应用外观设置未找到 “…” 的结果“”偏好设置外观通知快捷键已归档",
+      "inDesk": true
+    },
+    {
+      "t": 74.5,
+      "mounted": true,
+      "expanded": false,
+      "closed": true,
+      "opacity": "0.595809",
+      "transform": "matrix(1, 0, 0, 1, 0, 2.69461)",
+      "animation": "desk-appear",
+      "triggerExpanded": "false",
+      "focus": "DIV[] 返回应用外观设置未找到 “…” 的结果“”偏好设置外观通知快捷键已归档",
+      "inDesk": true
+    },
+    {
+      "t": 81.89999997615814,
+      "mounted": true,
+      "expanded": false,
+      "closed": true,
+      "opacity": "0.693462",
+      "transform": "matrix(1, 0, 0, 1, 0, 2.04358)",
+      "animation": "desk-appear",
+      "triggerExpanded": "false",
+      "focus": "DIV[] 返回应用外观设置未找到 “…” 的结果“”偏好设置外观通知快捷键已归档",
+      "inDesk": true
+    },
+    {
+      "t": 99.89999997615814,
+      "mounted": true,
+      "expanded": false,
+      "closed": true,
+      "opacity": "0.779618",
+      "transform": "matrix(1, 0, 0, 1, 0, 1.46921)",
+      "animation": "desk-appear",
+      "triggerExpanded": "false",
+      "focus": "DIV[] 返回应用外观设置未找到 “…” 的结果“”偏好设置外观通知快捷键已归档",
+      "inDesk": true
+    },
+    {
+      "t": 116.69999992847443,
+      "mounted": true,
+      "expanded": false,
+      "closed": true,
+      "opacity": "0.855757",
+      "transform": "matrix(1, 0, 0, 1, 0, 0.961619)",
+      "animation": "desk-appear",
+      "triggerExpanded": "false",
+      "focus": "DIV[] 返回应用外观设置未找到 “…” 的结果“”偏好设置外观通知快捷键已归档",
+      "inDesk": true
+    },
+    {
+      "t": 136.19999992847443,
+      "mounted": true,
+      "expanded": false,
+      "closed": true,
+      "opacity": "0.919311",
+      "transform": "matrix(1, 0, 0, 1, 0, 0.53793)",
+      "animation": "desk-appear",
+      "triggerExpanded": "false",
+      "focus": "DIV[] 返回应用外观设置未找到 “…” 的结果“”偏好设置外观通知快捷键已归档",
+      "inDesk": true
+    },
+    {
+      "t": 153.60000002384186,
+      "mounted": true,
+      "expanded": false,
+      "closed": true,
+      "opacity": "0.966656",
+      "transform": "matrix(1, 0, 0, 1, 0, 0.222295)",
+      "animation": "desk-appear",
+      "triggerExpanded": "false",
+      "focus": "DIV[] 返回应用外观设置未找到 “…” 的结果“”偏好设置外观通知快捷键已归档",
+      "inDesk": true
+    },
+    {
+      "t": 169.39999997615814,
+      "mounted": true,
+      "expanded": false,
+      "closed": true,
+      "opacity": "0.994869",
+      "transform": "matrix(1, 0, 0, 1, 0, 0.0342045)",
+      "animation": "desk-appear",
+      "triggerExpanded": "false",
+      "focus": "DIV[] 返回应用外观设置未找到 “…” 的结果“”偏好设置外观通知快捷键已归档",
+      "inDesk": true
+    },
+    {
+      "t": 190.29999995231628,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[] 返回应用外观设置未找到 “…” 的结果“”偏好设置外观通知快捷键已归档",
+      "inDesk": false
+    },
+    {
+      "t": 208.10000002384186,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[] 返回应用外观设置未找到 “…” 的结果“”偏好设置外观通知快捷键已归档",
+      "inDesk": false
+    },
+    {
+      "t": 224.19999992847443,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[] 返回应用外观设置未找到 “…” 的结果“”偏好设置外观通知快捷键已归档",
+      "inDesk": false
+    },
+    {
+      "t": 229.89999997615814,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[] 返回应用外观设置未找到 “…” 的结果“”偏好设置外观通知快捷键已归档",
+      "inDesk": false
+    },
+    {
+      "t": 246.89999997615814,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[] 返回应用外观设置未找到 “…” 的结果“”偏好设置外观通知快捷键已归档",
+      "inDesk": false
+    },
+    {
+      "t": 262.89999997615814,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[] 返回应用外观设置未找到 “…” 的结果“”偏好设置外观通知快捷键已归档",
+      "inDesk": false
+    },
+    {
+      "t": 279.6999999284744,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[] 返回应用外观设置未找到 “…” 的结果“”偏好设置外观通知快捷键已归档",
+      "inDesk": false
+    },
+    {
+      "t": 296.7999999523163,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[] 返回应用外观设置未找到 “…” 的结果“”偏好设置外观通知快捷键已归档",
+      "inDesk": false
+    },
+    {
+      "t": 313.39999997615814,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[] 返回应用外观设置未找到 “…” 的结果“”偏好设置外观通知快捷键已归档",
+      "inDesk": false
+    },
+    {
+      "t": 330,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[] 返回应用外观设置未找到 “…” 的结果“”偏好设置外观通知快捷键已归档",
+      "inDesk": false
+    },
+    {
+      "t": 347,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[] 返回应用外观设置未找到 “…” 的结果“”偏好设置外观通知快捷键已归档",
+      "inDesk": false
+    },
+    {
+      "t": 363.10000002384186,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[] 返回应用外观设置未找到 “…” 的结果“”偏好设置外观通知快捷键已归档",
+      "inDesk": false
+    },
+    {
+      "t": 381.1999999284744,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[] 返回应用外观设置未找到 “…” 的结果“”偏好设置外观通知快捷键已归档",
+      "inDesk": false
+    },
+    {
+      "t": 396.2999999523163,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[] 返回应用外观设置未找到 “…” 的结果“”偏好设置外观通知快捷键已归档",
+      "inDesk": false
+    },
+    {
+      "t": 413.2999999523163,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[] 返回应用外观设置未找到 “…” 的结果“”偏好设置外观通知快捷键已归档",
+      "inDesk": false
+    },
+    {
+      "t": 430.2999999523163,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[] 返回应用外观设置未找到 “…” 的结果“”偏好设置外观通知快捷键已归档",
+      "inDesk": false
+    },
+    {
+      "t": 446.2999999523163,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[] 返回应用外观设置未找到 “…” 的结果“”偏好设置外观通知快捷键已归档",
+      "inDesk": false
+    },
+    {
+      "t": 462.89999997615814,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[] 返回应用外观设置未找到 “…” 的结果“”偏好设置外观通知快捷键已归档",
+      "inDesk": false
+    },
+    {
+      "t": 479.89999997615814,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[] 返回应用外观设置未找到 “…” 的结果“”偏好设置外观通知快捷键已归档",
+      "inDesk": false
+    },
+    {
+      "t": 496.89999997615814,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[] 返回应用外观设置未找到 “…” 的结果“”偏好设置外观通知快捷键已归档",
+      "inDesk": false
+    },
+    {
+      "t": 513.3999999761581,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[] 返回应用外观设置未找到 “…” 的结果“”偏好设置外观通知快捷键已归档",
+      "inDesk": false
+    },
+    {
+      "t": 529.8999999761581,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[] 返回应用外观设置未找到 “…” 的结果“”偏好设置外观通知快捷键已归档",
+      "inDesk": false
+    },
+    {
+      "t": 546.5,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[] 返回应用外观设置未找到 “…” 的结果“”偏好设置外观通知快捷键已归档",
+      "inDesk": false
+    },
+    {
+      "t": 563.5,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[] 返回应用外观设置未找到 “…” 的结果“”偏好设置外观通知快捷键已归档",
+      "inDesk": false
+    },
+    {
+      "t": 580.2999999523163,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[] 返回应用外观设置未找到 “…” 的结果“”偏好设置外观通知快捷键已归档",
+      "inDesk": false
+    },
+    {
+      "t": 596.6999999284744,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[] 返回应用外观设置未找到 “…” 的结果“”偏好设置外观通知快捷键已归档",
+      "inDesk": false
+    },
+    {
+      "t": 613.1999999284744,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[] 返回应用外观设置未找到 “…” 的结果“”偏好设置外观通知快捷键已归档",
+      "inDesk": false
+    },
+    {
+      "t": 629.7999999523163,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[] 返回应用外观设置未找到 “…” 的结果“”偏好设置外观通知快捷键已归档",
+      "inDesk": false
+    },
+    {
+      "t": 646.7999999523163,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[] 返回应用外观设置未找到 “…” 的结果“”偏好设置外观通知快捷键已归档",
+      "inDesk": false
+    },
+    {
+      "t": 662.8999999761581,
+      "mounted": false,
+      "expanded": false,
+      "closed": false,
+      "triggerExpanded": "false",
+      "focus": "DIV[] 返回应用外观设置未找到 “…” 的结果“”偏好设置外观通知快捷键已归档",
+      "inDesk": false
+    }
+  ],
+  "events": [
+    {
+      "t": 73.29999995231628,
+      "type": "animationstart",
+      "animation": "desk-appear",
+      "expanded": false,
+      "closed": true
+    },
+    {
+      "t": 189.39999997615814,
+      "type": "animationend",
+      "animation": "desk-appear",
+      "expanded": false,
+      "closed": true
+    }
+  ]
+}

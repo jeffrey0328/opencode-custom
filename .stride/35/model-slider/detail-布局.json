@@ -1,0 +1,448 @@
+[
+  {
+    "viewport": 1286,
+    "slider": {
+      "x": 453,
+      "y": 422.5,
+      "width": 603,
+      "height": 28,
+      "top": 422.5,
+      "right": 1056,
+      "bottom": 450.5,
+      "left": 453
+    },
+    "group": {
+      "x": 436,
+      "y": 318.5,
+      "width": 637,
+      "height": 270,
+      "top": 318.5,
+      "right": 1073,
+      "bottom": 588.5,
+      "left": 436
+    },
+    "bodyScrollWidth": 1286,
+    "text": "模型 ID显示名称（可选）最大上下文默认32K64K128K200K256K400K512K1M2M思考强度 低 中 高 超高 最大取消保存",
+    "sliderHTML": "<input type=\"range\" min=\"0\" step=\"1\" max=\"1000\" aria-label=\"existing 的最大上下文\" aria-valuetext=\"默认\" style=\"\">",
+    "children": [
+      {
+        "text": "模型 ID",
+        "rect": {
+          "x": 453,
+          "y": 335.5,
+          "width": 295.5,
+          "height": 55,
+          "top": 335.5,
+          "right": 748.5,
+          "bottom": 390.5,
+          "left": 453
+        }
+      },
+      {
+        "text": "",
+        "rect": {
+          "x": 453,
+          "y": 362.5,
+          "width": 287.5,
+          "height": 28,
+          "top": 362.5,
+          "right": 740.5,
+          "bottom": 390.5,
+          "left": 453
+        }
+      },
+      {
+        "text": "显示名称（可选）",
+        "rect": {
+          "x": 760.5,
+          "y": 335.5,
+          "width": 295.5,
+          "height": 55,
+          "top": 335.5,
+          "right": 1056,
+          "bottom": 390.5,
+          "left": 760.5
+        }
+      },
+      {
+        "text": "",
+        "rect": {
+          "x": 760.5,
+          "y": 362.5,
+          "width": 287.5,
+          "height": 28,
+          "top": 362.5,
+          "right": 1048,
+          "bottom": 390.5,
+          "left": 760.5
+        }
+      },
+      {
+        "text": "",
+        "rect": {
+          "x": 453,
+          "y": 422.5,
+          "width": 603,
+          "height": 28,
+          "top": 422.5,
+          "right": 1056,
+          "bottom": 450.5,
+          "left": 453
+        }
+      },
+      {
+        "text": " 低",
+        "rect": {
+          "x": 453,
+          "y": 502.5,
+          "width": 30.9375,
+          "height": 21,
+          "top": 502.5,
+          "right": 483.9375,
+          "bottom": 523.5,
+          "left": 453
+        }
+      },
+      {
+        "text": "",
+        "rect": {
+          "x": 453,
+          "y": 505.5,
+          "width": 13,
+          "height": 13,
+          "top": 505.5,
+          "right": 466,
+          "bottom": 518.5,
+          "left": 453
+        }
+      },
+      {
+        "text": " 中",
+        "rect": {
+          "x": 495.9375,
+          "y": 502.5,
+          "width": 30.9375,
+          "height": 21,
+          "top": 502.5,
+          "right": 526.875,
+          "bottom": 523.5,
+          "left": 495.9375
+        }
+      },
+      {
+        "text": "",
+        "rect": {
+          "x": 495.9375,
+          "y": 505.5,
+          "width": 13,
+          "height": 13,
+          "top": 505.5,
+          "right": 508.9375,
+          "bottom": 518.5,
+          "left": 495.9375
+        }
+      },
+      {
+        "text": " 高",
+        "rect": {
+          "x": 538.875,
+          "y": 502.5,
+          "width": 30.9375,
+          "height": 21,
+          "top": 502.5,
+          "right": 569.8125,
+          "bottom": 523.5,
+          "left": 538.875
+        }
+      },
+      {
+        "text": "",
+        "rect": {
+          "x": 538.875,
+          "y": 505.5,
+          "width": 13,
+          "height": 13,
+          "top": 505.5,
+          "right": 551.875,
+          "bottom": 518.5,
+          "left": 538.875
+        }
+      },
+      {
+        "text": " 超高",
+        "rect": {
+          "x": 581.8125,
+          "y": 502.5,
+          "width": 44.9375,
+          "height": 21,
+          "top": 502.5,
+          "right": 626.75,
+          "bottom": 523.5,
+          "left": 581.8125
+        }
+      },
+      {
+        "text": "",
+        "rect": {
+          "x": 581.8125,
+          "y": 505.5,
+          "width": 13,
+          "height": 13,
+          "top": 505.5,
+          "right": 594.8125,
+          "bottom": 518.5,
+          "left": 581.8125
+        }
+      },
+      {
+        "text": " 最大",
+        "rect": {
+          "x": 638.75,
+          "y": 502.5,
+          "width": 44.9375,
+          "height": 21,
+          "top": 502.5,
+          "right": 683.6875,
+          "bottom": 523.5,
+          "left": 638.75
+        }
+      },
+      {
+        "text": "",
+        "rect": {
+          "x": 638.75,
+          "y": 505.5,
+          "width": 13,
+          "height": 13,
+          "top": 505.5,
+          "right": 651.75,
+          "bottom": 518.5,
+          "left": 638.75
+        }
+      }
+    ]
+  },
+  {
+    "viewport": 500,
+    "slider": {
+      "x": 207,
+      "y": 489.5,
+      "width": 222,
+      "height": 28,
+      "top": 489.5,
+      "right": 429,
+      "bottom": 517.5,
+      "left": 207
+    },
+    "group": {
+      "x": 190,
+      "y": 318.5,
+      "width": 256,
+      "height": 370,
+      "top": 318.5,
+      "right": 446,
+      "bottom": 688.5,
+      "left": 190
+    },
+    "bodyScrollWidth": 500,
+    "text": "模型 ID显示名称（可选）最大上下文默认32K64K128K200K256K400K512K1M2M思考强度 低 中 高 超高 最大取消保存",
+    "sliderHTML": "<input type=\"range\" min=\"0\" step=\"1\" max=\"1000\" aria-label=\"existing 的最大上下文\" aria-valuetext=\"默认\" style=\"\">",
+    "children": [
+      {
+        "text": "模型 ID",
+        "rect": {
+          "x": 207,
+          "y": 335.5,
+          "width": 222,
+          "height": 55,
+          "top": 335.5,
+          "right": 429,
+          "bottom": 390.5,
+          "left": 207
+        }
+      },
+      {
+        "text": "",
+        "rect": {
+          "x": 207,
+          "y": 362.5,
+          "width": 214,
+          "height": 28,
+          "top": 362.5,
+          "right": 421,
+          "bottom": 390.5,
+          "left": 207
+        }
+      },
+      {
+        "text": "显示名称（可选）",
+        "rect": {
+          "x": 207,
+          "y": 402.5,
+          "width": 222,
+          "height": 55,
+          "top": 402.5,
+          "right": 429,
+          "bottom": 457.5,
+          "left": 207
+        }
+      },
+      {
+        "text": "",
+        "rect": {
+          "x": 207,
+          "y": 429.5,
+          "width": 214,
+          "height": 28,
+          "top": 429.5,
+          "right": 421,
+          "bottom": 457.5,
+          "left": 207
+        }
+      },
+      {
+        "text": "",
+        "rect": {
+          "x": 207,
+          "y": 489.5,
+          "width": 222,
+          "height": 28,
+          "top": 489.5,
+          "right": 429,
+          "bottom": 517.5,
+          "left": 207
+        }
+      },
+      {
+        "text": " 低",
+        "rect": {
+          "x": 207,
+          "y": 569.5,
+          "width": 30.9375,
+          "height": 21,
+          "top": 569.5,
+          "right": 237.9375,
+          "bottom": 590.5,
+          "left": 207
+        }
+      },
+      {
+        "text": "",
+        "rect": {
+          "x": 207,
+          "y": 572.5,
+          "width": 13,
+          "height": 13,
+          "top": 572.5,
+          "right": 220,
+          "bottom": 585.5,
+          "left": 207
+        }
+      },
+      {
+        "text": " 中",
+        "rect": {
+          "x": 249.9375,
+          "y": 569.5,
+          "width": 30.9375,
+          "height": 21,
+          "top": 569.5,
+          "right": 280.875,
+          "bottom": 590.5,
+          "left": 249.9375
+        }
+      },
+      {
+        "text": "",
+        "rect": {
+          "x": 249.9375,
+          "y": 572.5,
+          "width": 13,
+          "height": 13,
+          "top": 572.5,
+          "right": 262.9375,
+          "bottom": 585.5,
+          "left": 249.9375
+        }
+      },
+      {
+        "text": " 高",
+        "rect": {
+          "x": 292.875,
+          "y": 569.5,
+          "width": 30.9375,
+          "height": 21,
+          "top": 569.5,
+          "right": 323.8125,
+          "bottom": 590.5,
+          "left": 292.875
+        }
+      },
+      {
+        "text": "",
+        "rect": {
+          "x": 292.875,
+          "y": 572.5,
+          "width": 13,
+          "height": 13,
+          "top": 572.5,
+          "right": 305.875,
+          "bottom": 585.5,
+          "left": 292.875
+        }
+      },
+      {
+        "text": " 超高",
+        "rect": {
+          "x": 335.8125,
+          "y": 569.5,
+          "width": 44.9375,
+          "height": 21,
+          "top": 569.5,
+          "right": 380.75,
+          "bottom": 590.5,
+          "left": 335.8125
+        }
+      },
+      {
+        "text": "",
+        "rect": {
+          "x": 335.8125,
+          "y": 572.5,
+          "width": 13,
+          "height": 13,
+          "top": 572.5,
+          "right": 348.8125,
+          "bottom": 585.5,
+          "left": 335.8125
+        }
+      },
+      {
+        "text": " 最大",
+        "rect": {
+          "x": 207,
+          "y": 602.5,
+          "width": 44.9375,
+          "height": 21,
+          "top": 602.5,
+          "right": 251.9375,
+          "bottom": 623.5,
+          "left": 207
+        }
+      },
+      {
+        "text": "",
+        "rect": {
+          "x": 207,
+          "y": 605.5,
+          "width": 13,
+          "height": 13,
+          "top": 605.5,
+          "right": 220,
+          "bottom": 618.5,
+          "left": 207
+        }
+      }
+    ]
+  }
+]
