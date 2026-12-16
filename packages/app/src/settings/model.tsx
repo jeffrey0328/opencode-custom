@@ -547,6 +547,8 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
       ] as const
 
       fontSizeTokens.forEach(([token, value]) => root.style.setProperty(token, `${value * scale}px`))
+      // Exposed so scoped surfaces (the conversation) can step the same scale up without losing the user's font size.
+      root.style.setProperty("--font-scale", `${scale}`)
       const palette = store.appearance?.phoneColors ?? defaultPhoneColors()
 
       for (const [mode, colors] of Object.entries(palette)) {
