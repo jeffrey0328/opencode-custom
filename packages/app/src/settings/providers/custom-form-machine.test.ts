@@ -730,6 +730,67 @@ test("an untouched blank row makes way for fetched models", () => {
   expect(applied.draft.models.map((row) => row.id)).toEqual(["studio-max"])
 })
 
+test("an edit that removed a model lets the fetch re-add it instead of marking it already-added", () => {
+  const initial = createCustomProviderFormState({
+    mode: "edit",
+    providerID: "acme",
+    definition: {
+      name: "Acme",
+      settings: { baseURL: "https://acme.test/v1" },
+      models: {
+        "DeepSeek-Flash": { name: "DeepSeek Flash" },
+        "MiniMax-M4": { name: "MiniMax M4" },
+        "MiniMax-M3.1-Flash": { name: "MiniMax M3.1 Flash" },
+      },
+    },
+  })
+
+  const loading = transitionCustomProviderForm(initial, { type: "edit.loading" }).state
+
+  const loaded = transitionCustomProviderForm(loading, {
+    type: "edit.loaded",
+    attempt: loading.attempt,
+    credentialID: "current",
+    list: {
+      "DeepSeek-Flash": { visible: true },
+      "MiniMax-M4": { visible: true },
+      "MiniMax-M3.1-Flash": { visible: true },
+    },
+  }).state
+
+  // Removing one model from the form leaves the server's saved list untouched until the save.
+  const removed = transitionCustomProviderForm(loaded, { type: "model.removed", index: 1 }).state
+
+  const opened = transitionCustomProviderForm(removed, { type: "models.fetch.opened" }).state
+
+  const fetched = transitionCustomProviderForm(opened, {
+    type: "models.fetch.succeeded",
+    attempt: opened.attempt,
+    models: [{ id: "DeepSeek-Flash" }, { id: "MiniMax-M4" }, { id: "MiniMax-M3.1-Flash" }],
+    added: ["DeepSeek-Flash", "MiniMax-M4", "MiniMax-M3.1-Flash"],
+  }).state
+
+  // The removed model is no longer "already added"; the two still in the form stay "already added".
+  expect(customProviderFormView(fetched).fetch).toMatchObject({
+    added: ["DeepSeek-Flash", "MiniMax-M3.1-Flash"],
+  })
+
+  const selected = replay([{ type: "models.fetch.toggled", id: "MiniMax-M4" }], fetched)
+
+  expect(customProviderFormView(selected).fetch).toMatchObject({
+    selected: ["MiniMax-M4"],
+  })
+
+  const applied = transitionCustomProviderForm(selected, { type: "models.fetch.applied" }).state
+
+  // The removed model is back, and nothing was dropped or duplicated.
+  expect(applied.draft.models.map((row) => row.id)).toEqual([
+    "DeepSeek-Flash",
+    "MiniMax-M3.1-Flash",
+    "MiniMax-M4",
+  ])
+})
+
 test("discovery failure, cancellation and late responses leave manual entries intact", () => {
   const started = transitionCustomProviderForm(ready, { type: "models.fetch.opened" })
   expect(started.effects).toMatchObject([{ type: "discover", attempt: 1 }])

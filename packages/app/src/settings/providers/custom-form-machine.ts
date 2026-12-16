@@ -655,7 +655,15 @@ export function transitionCustomProviderForm(
           status: "ready",
           models: event.models,
           selected: [],
-          added: [...new Set([...(event.added ?? []), ...state.draft.models.map((row) => row.id.trim())])],
+          // An edit already loaded its models into the form, so the saved ids the server still reports can be stale: a
+          // model removed from the form must be fetchable again. Only an add, whose blank form cannot show them, keeps
+          // the server's saved ids alongside the rows already in the form.
+          added: [
+            ...new Set([
+              ...(state.mode === "edit" ? [] : (event.added ?? [])),
+              ...state.draft.models.map((row) => row.id.trim()),
+            ]),
+          ],
         },
       },
       effects: [{ type: "models.fetch.dialog" }],
