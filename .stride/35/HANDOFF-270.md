@@ -14,7 +14,7 @@
 
 ## 2. 中继部署（需用户批准重启）
 - 构建 services/relay 二进制→scp 到 `/opt/oc-relay/hub`→`systemctl restart oc-relay`。重启会断在线配对数秒，先向用户申请批准。
-- 保留旧机已做的权限修复：`/var/lib/private` 0711、`/var/lib/private/oc-relay` 与 relay.sqlite 属主 oc-relay；否则服务用户打不开库。
+- 权限以**现 service 配置**为准：`deploy/oc-relay.service` 用 `DynamicUser=yes`＋`StateDirectory=oc-relay`，systemd 要求 `/var/lib/private` 为 **0700**；若为 0711 会报 "too permissive … refusing" 起不来（2026-12-16 实测）。旧交接「保留 0711＋oc-relay 属主」只适用于旧版非 DynamicUser 配置，现已不适用；部署后确认 `systemctl is-active oc-relay` 与 4088/4091 在听。
 - 新端点 POST /hub/enroll 默认开；`RELAY_OPEN_ENROLL=0` 可回退手动签发；限流/上限/配额 env 见 DEVLOG。治理：`hub devices` / `hub revoke <id>`（以 oc-relay 用户、RELAY_DB=/var/lib/private/oc-relay/relay.sqlite 运行）。
 
 ## 3. 重打免安装试用包
