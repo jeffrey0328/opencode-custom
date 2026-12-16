@@ -8,6 +8,8 @@
   gap: 0;
   min-block-size: 0;
   max-block-size: var(--question-prompt-max-height, 100dvh);
+  font-size: 14px;
+  line-height: var(--line-height-base);
   font-family: var(--v2-font-family-sans);
   isolation: isolate;
 
@@ -16,11 +18,11 @@
     z-index: 1;
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 12px;
     flex: 1;
     min-block-size: 0;
     overflow: clip;
-    padding: 8px 12px 12px;
+    padding: 6px 10px 10px;
     background-color: var(--v2-background-bg-base);
     border-radius: 10px;
     box-shadow: var(--v2-elevation-raised);
@@ -46,9 +48,9 @@
 
   [data-slot="question-header-title"] {
     min-inline-size: 0;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 440;
-    line-height: var(--line-height-compact);
+    line-height: var(--line-height-base);
     color: var(--v2-text-text-muted);
     overflow-wrap: anywhere;
   }
@@ -85,9 +87,9 @@
   }
 
   [data-slot="question-text"] {
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 530;
-    line-height: var(--line-height-compact);
+    line-height: var(--line-height-base);
     color: var(--v2-text-text-base);
     overflow-wrap: anywhere;
     -webkit-user-select: text;
@@ -95,11 +97,32 @@
   }
 
   [data-slot="question-hint"] {
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 440;
     line-height: var(--line-height-base);
     color: var(--v2-text-text-faint);
     overflow-wrap: anywhere;
+  }
+
+  [data-slot="question-problem"] {
+    font-size: 14px;
+    line-height: var(--line-height-base);
+    color: var(--v2-state-fg-danger);
+  }
+
+  /* An ignored question keeps its marker where its answers were, so the skip stays visible. */
+  [data-slot="question-ignored"] {
+    padding: 10px 4px;
+    border-radius: 6px;
+    color: var(--v2-text-text-muted);
+    font-size: 14px;
+    line-height: var(--line-height-base);
+    outline: none;
+
+    &:focus-visible {
+      outline: 2px solid var(--v2-border-border-focus);
+      outline-offset: -2px;
+    }
   }
 
   [data-slot="question-progress"] {
@@ -125,6 +148,11 @@
 
     &[data-answered="true"]:not([data-active="true"]) [data-slot="question-progress-bar"]::before {
       opacity: 1;
+    }
+
+    &[data-ignored="true"]:not([data-active="true"]) [data-slot="question-progress-bar"]::before {
+      opacity: 1;
+      background-color: var(--v2-icon-icon-muted);
     }
 
     &[data-active="true"] [data-slot="question-progress-bar"]::after {
@@ -179,7 +207,7 @@
     position: relative;
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 4px;
     flex: 1 1 auto;
     min-block-size: 0;
     min-inline-size: 0;
@@ -208,7 +236,7 @@
     flex-shrink: 0;
     box-sizing: border-box;
     inline-size: 100%;
-    padding: 10px;
+    padding: 6px 8px;
     border: 0;
     border-radius: 6px;
     background-color: var(--v2-background-bg-base);
@@ -320,7 +348,7 @@
     user-select: text;
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 2px;
     min-inline-size: 0;
     flex: 1;
   }
@@ -338,7 +366,7 @@
 
   [data-slot="option-label"] {
     font-family: var(--v2-font-family-sans);
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 440;
     line-height: var(--line-height-base);
     letter-spacing: -0.04px;
@@ -349,9 +377,9 @@
   [data-slot="option-description"] {
     min-inline-size: 0;
     font-family: var(--v2-font-family-sans);
-    font-size: 12px;
+    font-size: 14px;
     font-weight: 440;
-    line-height: var(--line-height-compact);
+    line-height: var(--line-height-base);
     letter-spacing: 0.05px;
     color: var(--v2-text-text-muted);
     overflow-wrap: anywhere;
@@ -360,9 +388,9 @@
 
   [data-slot="question-option"][data-custom="true"] {
     align-items: flex-start;
-    min-block-size: 40px;
+    min-block-size: 36px;
     padding-block: 6px;
-    padding-inline: 10px;
+    padding-inline: 8px;
 
     &[data-editing="true"] [data-slot="question-custom-input"]::placeholder {
       color: var(--v2-text-text-faint);
@@ -394,7 +422,7 @@
     }
   }
 
-  /* The custom answer grows a line at a time as it wraps or takes Shift+Enter, up to six lines, then scrolls. */
+  /* The custom answer grows a line at a time as it wraps or takes Shift+Enter, up to eight lines, then scrolls. */
   [data-slot="question-custom-input"] {
     box-sizing: border-box;
     display: block;
@@ -402,7 +430,7 @@
     inline-size: 100%;
     min-inline-size: 0;
     min-block-size: 28px;
-    max-block-size: 118px;
+    max-block-size: 160px;
     margin: 0;
     padding-block: 5px;
     padding-inline: 0;
@@ -414,9 +442,9 @@
     resize: none;
     overflow-y: auto;
     font-family: var(--v2-font-family-sans);
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 440;
-    line-height: 18px;
+    line-height: var(--line-height-base);
     color: var(--v2-text-text-base);
     text-align: start;
     white-space: pre-wrap;
@@ -441,7 +469,7 @@
     align-items: center;
     justify-content: space-between;
     flex-shrink: 0;
-    padding-block: 16px 8px;
+    padding-block: 10px 8px;
     padding-inline: 8px;
     margin-block-start: -9px;
     border: 0.5px solid var(--v2-border-border-base);
@@ -454,9 +482,21 @@
     > [data-component="button-v2"][data-variant="ghost"] {
       color: var(--v2-text-text-muted);
     }
+
+    /* Card copy reads at the conversation's size, as its answers do. */
+    [data-component="button-v2"] {
+      font-size: 14px;
+    }
   }
 
   [data-slot="question-footer-actions"] {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  /* The per-question ignore sits at the start edge, away from the answers' tab order. */
+  [data-slot="question-footer-start"] {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -506,4 +546,11 @@
       transition: none;
     }
   }
+}
+
+/* The classic card stays narrower than the composer column it answers from; the Windows dock sizes itself. */
+[data-component="session-question-dock"]:not([data-variant="windows"]) > [data-component="dock-prompt"] {
+  max-inline-size: 640px;
+  margin-inline: auto;
+  inline-size: 100%;
 }

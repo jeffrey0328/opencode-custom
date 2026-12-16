@@ -101,13 +101,22 @@ export type CustomProviderFormIssue =
 /** The open "fetch models" list, with the IDs the user ticked. */
 type CustomProviderFetch =
   | { readonly status: "loading"; readonly attempt: number }
-  | { readonly status: "failed"; readonly error: unknown }
+  | { readonly status: "failed"; readonly attempt: number; readonly error: unknown }
   | {
       readonly status: "ready"
       readonly models: readonly ConfigProvider.ModelSuggestion[]
       readonly selected: readonly string[]
       readonly added: readonly string[]
     }
+
+/**
+ * The replacement of a subscription connection's credential after a fresh sign-in: the sign-in runs, the saved models
+ * hand over to the new credential, and a failed handover keeps the old connection and can retry.
+ */
+export type CustomProviderRelogin =
+  | { readonly status: "signing"; readonly attempt: number }
+  | { readonly status: "taking-over"; readonly attempt: number }
+  | { readonly status: "failed"; readonly attempt: number; readonly credentialID?: string; readonly error: unknown }
 
 type Base = {
   readonly mode: "add" | "edit"
@@ -117,6 +126,9 @@ type Base = {
   readonly accountEdit: boolean
   readonly subscription: boolean
   readonly credentialID?: string
+  readonly relogin?: CustomProviderRelogin
+  /** The credential a completed re-login now owns the connection; requests and saves target it instead of the old one. */
+  readonly replacedCredentialID?: string
   readonly modelReset?: boolean
   readonly modelsLoaded: boolean
   readonly modelsLoading: boolean
@@ -193,6 +205,16 @@ export type CustomProviderFormEvent =
   | { readonly type: "models.fetch.toggled"; readonly id: string }
   | { readonly type: "models.fetch.applied" }
   | { readonly type: "models.fetch.cancelled" }
+  | { readonly type: "relogin.requested" }
+  | { readonly type: "relogin.signed-in"; readonly attempt: number }
+  | { readonly type: "relogin.takeover.succeeded"; readonly attempt: number; readonly credentialID: string }
+  | {
+      readonly type: "relogin.takeover.failed"
+      readonly attempt: number
+      readonly credentialID?: string
+      readonly error: unknown
+    }
+  | { readonly type: "relogin.cancelled"; readonly attempt: number }
   | { readonly type: "submitted" }
   | {
       readonly type: "verification"
@@ -219,7 +241,16 @@ export type CustomProviderFormEvent =
 export type CustomProviderFormEffect =
   | { readonly type: "edit.load"; readonly attempt: number }
   | { readonly type: "discover"; readonly attempt: number; readonly draft: CustomProviderDraft }
+  /** The fetch succeeded: the driver opens the fetched-model list. */
+  | { readonly type: "models.fetch.dialog" }
+  /** The fetch failed: the driver reports it outside the form, with the retry and re-login entries. */
+  | { readonly type: "models.fetch.notify"; readonly attempt: number; readonly error: unknown }
   | { readonly type: "suggest"; readonly id: string; readonly providerID: string }
+  /** The driver opens the provider's sign-in UI for a fresh credential. */
+  | { readonly type: "relogin.open"; readonly attempt: number }
+  /** The driver hands the old connection's saved models to the new credential. */
+  | { readonly type: "relogin.takeover"; readonly attempt: number; readonly credentialID?: string }
+  | { readonly type: "relogin.notify.failed"; readonly attempt: number; readonly error: unknown }
   | {
       readonly type: "save"
       readonly verify: readonly string[]
@@ -588,7 +619,8 @@ export function transitionCustomProviderForm(
   }
 
   if (event.type === "models.fetch.opened") {
-    if (state.fetch) return same
+    // A failed fetch keeps its report on screen; clicking fetch again starts a new attempt over it.
+    if (state.fetch && state.fetch.status !== "failed") return same
     const attempt = state.attempt + 1
 
     return {
@@ -608,24 +640,25 @@ export function transitionCustomProviderForm(
   if (event.type === "models.fetch.succeeded" || event.type === "models.fetch.failed") {
     if (state.fetch?.status !== "loading" || state.fetch.attempt !== event.attempt) return same
 
+    if (event.type === "models.fetch.failed")
+      return {
+        state: { ...state, fetch: { status: "failed", attempt: event.attempt, error: event.error } },
+        effects: [{ type: "models.fetch.notify", attempt: event.attempt, error: event.error }],
+      }
+
     return {
       state: {
         ...state,
         discoveredExisting:
-          event.type === "models.fetch.succeeded" &&
-          !!state.draft.apiKey.trim() &&
-          event.models.some((model) => event.added?.includes(model.id)),
-        fetch:
-          event.type === "models.fetch.succeeded"
-            ? {
-                status: "ready",
-                models: event.models,
-                selected: [],
-                added: [...new Set([...(event.added ?? []), ...state.draft.models.map((row) => row.id.trim())])],
-              }
-            : { status: "failed", error: event.error },
+          !!state.draft.apiKey.trim() && event.models.some((model) => event.added?.includes(model.id)),
+        fetch: {
+          status: "ready",
+          models: event.models,
+          selected: [],
+          added: [...new Set([...(event.added ?? []), ...state.draft.models.map((row) => row.id.trim())])],
+        },
       },
-      effects: [],
+      effects: [{ type: "models.fetch.dialog" }],
     }
   }
 
@@ -688,6 +721,134 @@ export function transitionCustomProviderForm(
     }
   }
 
+  if (event.type === "relogin.requested") {
+    if (!state.subscription) return same
+
+    const relogin = state.relogin
+
+    if (relogin && relogin.status !== "failed") return same
+
+    const attempt = state.attempt + 1
+
+    // A handover that failed still has its new credential: retry the handover instead of signing in again.
+    if (relogin?.status === "failed" && relogin.credentialID)
+      return {
+        state: {
+          ...base(state),
+          status: "editing",
+          attempt,
+          draft: state.draft,
+          issue: state.issue,
+          fetch: state.fetch,
+          relogin: { status: "taking-over", attempt },
+        },
+        effects: [{ type: "relogin.takeover", attempt, credentialID: relogin.credentialID }],
+      }
+
+    return {
+      state: {
+        ...base(state),
+        status: "editing",
+        attempt,
+        draft: state.draft,
+        issue: state.issue,
+        fetch: state.fetch,
+        relogin: { status: "signing", attempt },
+      },
+      effects: [{ type: "relogin.open", attempt }],
+    }
+  }
+
+  if (event.type === "relogin.signed-in") {
+    const relogin = state.relogin
+
+    if (relogin?.status !== "signing" || relogin.attempt !== event.attempt) return same
+
+    return {
+      state: {
+        ...base(state),
+        status: "editing",
+        draft: state.draft,
+        issue: state.issue,
+        fetch: state.fetch,
+        relogin: { status: "taking-over", attempt: relogin.attempt },
+      },
+      effects: [{ type: "relogin.takeover", attempt: relogin.attempt }],
+    }
+  }
+
+  if (event.type === "relogin.takeover.succeeded") {
+    const relogin = state.relogin
+
+    if (relogin?.status !== "taking-over" || relogin.attempt !== event.attempt) return same
+
+    // The new credential owns the connection now: fetch its models again, and clear the old credential's verdicts.
+    const attempt = state.attempt + 1
+
+    return {
+      state: {
+        ...base(state),
+        status: "editing",
+        attempt,
+        replacedCredentialID: event.credentialID,
+        verification: {},
+        discoveredExisting: false,
+        draft: state.draft,
+        issue: state.issue,
+        fetch: { status: "loading", attempt },
+        relogin: undefined,
+      },
+      effects: [{ type: "discover", attempt, draft: state.draft }],
+    }
+  }
+
+  if (event.type === "relogin.takeover.failed") {
+    const relogin = state.relogin
+
+    if (relogin?.status !== "taking-over" || relogin.attempt !== event.attempt) return same
+
+    return {
+      state: {
+        ...base(state),
+        status: "editing",
+        draft: state.draft,
+        issue: state.issue,
+        fetch: state.fetch,
+        relogin: {
+          status: "failed",
+          attempt: relogin.attempt,
+          credentialID: event.credentialID,
+          error: event.error,
+        },
+      },
+      effects: [{ type: "relogin.notify.failed", attempt: relogin.attempt, error: event.error }],
+    }
+  }
+
+  if (event.type === "relogin.cancelled") {
+    const relogin = state.relogin
+
+    if (relogin?.status !== "signing" || relogin.attempt !== event.attempt) return same
+
+    // The sign-in was abandoned: the connection is untouched, and the fetch failure is reported again.
+    const fetch = state.fetch
+
+    return {
+      state: {
+        ...base(state),
+        status: "editing",
+        draft: state.draft,
+        issue: state.issue,
+        fetch,
+        relogin: undefined,
+      },
+      effects:
+        fetch?.status === "failed"
+          ? [{ type: "models.fetch.notify", attempt: fetch.attempt, error: fetch.error }]
+          : [],
+    }
+  }
+
   if (event.field === "id") {
     // An edit keeps the id it started from: a patch replaces the entry of one id and cannot rename it.
     if (state.mode === "edit") return same
@@ -723,13 +884,23 @@ export function customProviderFormView(state: CustomProviderFormState) {
     draft: state.draft,
     verification: state.verification,
     stored: !!state.storedKey && state.storedKey === state.draft.apiKey.trim(),
-    busy: state.status === "saving",
+    busy: customProviderFormBusy(state),
     disabled: state.status !== "editing" || !state.modelsLoaded,
     errors: issue?.kind === "validation" ? issue.errors : {},
     requestError: issue?.kind === "request" ? issue.error : undefined,
     fetch,
+    relogin: state.relogin,
+    // A subscription connection whose per-model verification failed on credentials offers a fresh sign-in.
+    reloginOffer: state.subscription && Object.values(state.verification).includes("authentication"),
     rowErrors: issue?.kind === "validation" ? customProviderModelRowErrors(state.draft.models) : [],
   }
+}
+
+/** The form is occupied while it saves, or while a re-login signs in or hands its models over. */
+export function customProviderFormBusy(state: CustomProviderFormState) {
+  return (
+    state.status === "saving" || state.relogin?.status === "signing" || state.relogin?.status === "taking-over"
+  )
 }
 
 export function customProviderAccountConfigChanged(state: CustomProviderFormState) {
@@ -949,6 +1120,9 @@ export function customProviderEditedEntry(
 function submit(state: Extract<CustomProviderFormState, { status: "editing" }>): CustomProviderFormTransition {
   if (!state.modelsLoaded) return { state, effects: [] }
 
+  // A sign-in or a handover in flight owns the connection; a save now would write over it.
+  if (customProviderFormBusy(state)) return { state, effects: [] }
+
   if (state.draft.models.some((row) => !isValidContext(row.context))) return { state, effects: [] }
 
   const connectionOnly =
@@ -1072,6 +1246,8 @@ function base(state: Base): Base {
     accountEdit: state.accountEdit,
     subscription: state.subscription,
     credentialID: state.credentialID,
+    relogin: state.relogin,
+    replacedCredentialID: state.replacedCredentialID,
     credentialBefore: state.credentialBefore,
     modelReset: state.modelReset,
     modelsLoaded: state.modelsLoaded,

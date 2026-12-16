@@ -111,6 +111,9 @@ export const ScreenAwake = state({ keepScreenActive: true })
 
 export const RemoteSettingFails = state({ remoteAccess: false, response: "Remote read fails" })
 
+/** Turning remote access on hits a rate-limited registration; the page's error names the reason. */
+export const EnrollmentRateLimited = state({ remoteAccess: false, response: "Remote change rate-limited" })
+
 export const ScreenChangeFails = state({ keepScreenActive: true, response: "Screen change fails" })
 
 export const TunnelConnecting = state({ response: "Tunnel connects slowly" })

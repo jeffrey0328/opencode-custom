@@ -416,7 +416,9 @@ test("fetching custom models only lists them and failed verification preserves t
   expect(verified.some((item) => item.id === "unselected")).toBe(false)
 })
 
-test("a failed model list fetch still permits a manually entered model", async ({ page }) => {
+test("a failed model list fetch reports outside the form and still permits a manually entered model", async ({
+  page,
+}) => {
   const verified: { id: string }[] = []
   const discovery: Discovery = { models: undefined }
   const discoveries: unknown[] = []
@@ -446,10 +448,17 @@ test("a failed model list fetch still permits a manually entered model", async (
   await settings.getByLabel("Request URL", { exact: true }).fill("https://acme.test/v1")
   await settings.getByLabel("API key", { exact: true }).fill("sk-acme")
   await settings.getByRole("button", { name: "Fetch models", exact: true }).click()
-  const fetched = page.getByRole("dialog", { name: "Fetched models", exact: true })
-  await expect(fetched.getByText("Could not fetch models. You can still add them manually.")).toBeVisible()
+  // The failure reports in a toast; the fetched-model list stays closed until models arrive.
+  await expect(page.getByRole("dialog", { name: "Fetched models" })).toHaveCount(0)
+
+  const failed = page
+    .locator('[data-testid^="toast-v2-"]')
+    .filter({ hasText: "Could not fetch models. You can still add them manually." })
+
+  await expect(failed).toBeVisible()
   discovery.models = []
-  await fetched.getByRole("button", { name: "Fetch models", exact: true }).click()
+  await failed.getByRole("button", { name: "Try again" }).click()
+  const fetched = page.getByRole("dialog", { name: "Fetched models", exact: true })
   await expect(fetched.getByText("No model results", { exact: true })).toBeVisible()
   discovery.models = [{ id: "found-model" }]
   await fetched.getByRole("button", { name: "Fetch models", exact: true }).click()
@@ -1884,4 +1893,252 @@ test("edits an inactive connection in place and confirms removal through the las
     .getByRole("button", { name: "Delete", exact: true })
     .click()
   await expect.poll(() => state.removed).toEqual(["cred_home", "cred_work"])
+})
+
+test("subscription connection re-login replaces the credential and keeps its models", async ({ page }) => {
+  const state = { signedIn: false, completed: false, removed: false }
+  const patches: unknown[] = []
+  const removals: string[] = []
+  const signIns: unknown[] = []
+
+  page.on("request", (request) => {
+    const url = new URL(request.url())
+
+    if (request.method() === "PATCH" && url.pathname === "/api/experimental/config")
+      patches.push(request.postDataJSON())
+
+    if (request.method() === "DELETE" && url.pathname.startsWith("/api/credential/")) removals.push(url.pathname)
+  })
+
+  await mockWorkspace(page, {
+    name: "SubscriptionRelogin",
+    provider: {
+      all: [{ id: "acme", name: "Acme", models: { example: { id: "example", name: "Example Model" } } }],
+      connected: ["acme"],
+      default: {},
+    },
+    integrations: () => [
+      {
+        id: "acme",
+        name: "Acme",
+        methods: [{ id: "device", type: "oauth", label: "Sign in" }],
+        connections: [
+          // The sign-in's credential exists only once the server completed the attempt, like the real server.
+          ...(state.completed ? [{ type: "credential", id: "cred_new", label: "Work", method: "oauth" }] : []),
+          ...(state.removed ? [] : [{ type: "credential", id: "cred_old", label: "Work", method: "oauth" }]),
+        ],
+      },
+    ],
+    configEntries: [
+      {
+        type: "document",
+        path: "/home/test/.blackbean/opencode.jsonc",
+        info: {
+          providers: {
+            acme: {
+              name: "Acme",
+              package: "@ai-sdk/openai-compatible",
+              settings: { baseURL: "https://acme.test/v1" },
+              models: { example: { name: "Example", limit: { context: 64000 } } },
+            },
+          },
+          experimental: {
+            connection_models: {
+              cred_old: {
+                acme: {
+                  base_url: "https://acme.test/v1",
+                  list: { "work-model": { visible: true, parameters: { context: 32768 } } },
+                  models: { "work-model": { name: "Work Model", limit: { context: 32768 } } },
+                },
+              },
+            },
+          },
+        },
+      },
+      { type: "directory", path: "/home/test/.blackbean", experimental: { global: true } },
+    ],
+    // The old credential's refresh fails, so discovery names authentication; the replacement discovers normally.
+    modelDiscoverFailure: (input) => (input.credentialID === "cred_old" ? { field: "authentication" } : undefined),
+    modelDiscovery: [{ id: "example" }],
+    onIntegrationOAuth: (input) => {
+      signIns.push(input)
+
+      return { url: "https://auth.example.test/device?user_code=ACME-1234" }
+    },
+    onIntegrationOAuthStatus: () => {
+      if (!state.signedIn) return "pending"
+
+      // The attempt completed on the server: the replacement credential exists.
+      state.completed = true
+
+      return "complete"
+    },
+    onCredentialRemove: () => {
+      state.removed = true
+    },
+    seed: { tabs: [], settings: { appearance: { conversationSidebar: true } } },
+  })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+  await expect(page.locator('[data-component="composer-editor"]')).toBeEditable({ timeout: APP_READY_TIMEOUT })
+  await page.keyboard.press("Control+,")
+  const settings = page.getByTestId("settings-screen")
+  await settings.getByRole("tab", { name: "Providers and models", exact: true }).click()
+  await settings.getByRole("button", { name: /Acme/ }).click()
+
+  const group = settings.getByRole("radiogroup", { name: "Acme", exact: true })
+
+  const row = () =>
+    group
+      .locator(".settings-provider-account-row")
+      .filter({ has: page.getByRole("radio", { name: "Work", exact: true }) })
+
+  await expect(group.getByRole("radio", { name: "Work", exact: true })).toBeChecked()
+  await row().getByRole("button", { name: "Edit", exact: true }).click()
+  await expect(settings.getByLabel("Model ID", { exact: true })).toHaveValue("work-model")
+
+  // Fetching fails on the expired credential: the model list stays closed and the failure names the reason,
+  // offering a fresh sign-in because the connection is a subscription rather than a key.
+  await settings.getByRole("button", { name: "Fetch models", exact: true }).click()
+  await expect(page.getByRole("dialog", { name: "Fetched models" })).toHaveCount(0)
+
+  const failed = page
+    .locator('[data-testid^="toast-v2-"]')
+    .filter({ hasText: "Authentication failed. Check the connection credentials." })
+
+  await expect(failed).toBeVisible()
+  const relogin = failed.getByRole("button", { name: "Re-login", exact: true })
+  await expect(relogin).toBeVisible()
+
+  // Re-login signs in through the provider's own sign-in UI, then hands the saved branch to the new credential.
+  state.signedIn = true
+
+  const takeover = page.waitForRequest(
+    (request) => request.method() === "PATCH" && new URL(request.url()).pathname === "/api/experimental/config",
+  )
+
+  await relogin.click()
+
+  const signedIn = page.getByRole("dialog", { name: "Re-login", exact: true })
+  await expect(signedIn).toBeVisible()
+  expect((await takeover).postDataJSON()).toMatchObject({
+    providers: {
+      acme: expect.objectContaining({
+        models: { "work-model": expect.objectContaining({ name: "Work Model" }) },
+      }),
+    },
+    experimental: {
+      model_credential: "cred_new",
+      model_base_url: "https://acme.test/v1",
+      model_list: { acme: { "work-model": { visible: true, parameters: { context: 32768 } } } },
+    },
+  })
+  await expect(signedIn).toBeHidden()
+  await expect
+    .poll(() => signIns)
+    .toEqual([
+      expect.objectContaining({
+        integrationID: "acme",
+        body: expect.objectContaining({ methodID: "device" }),
+      }),
+    ])
+
+  // The replacement credential takes the old connection's name, and the old credential is removed.
+  await expect.poll(() => removals).toEqual(["/api/credential/cred_old"])
+
+  // The model fetch retries itself and its list opens with the models the fresh credential returns.
+  const fetched = page.getByRole("dialog", { name: "Fetched models", exact: true })
+  await expect(fetched.getByRole("checkbox", { name: "example", exact: true })).toBeVisible()
+  await fetched.getByRole("button", { name: "Cancel", exact: true }).click()
+  await expect(fetched).toBeHidden()
+
+  // The connection list still holds one connection under the same name, and editing it reads the handed-over branch.
+  await settings.getByRole("button", { name: "Cancel", exact: true }).click()
+  await expect(group.getByRole("radio", { name: "Work", exact: true })).toBeChecked()
+  await expect(group.locator(".settings-provider-account-row")).toHaveCount(1)
+  await row().getByRole("button", { name: "Edit", exact: true }).click()
+  await expect(settings.getByLabel("Model ID", { exact: true })).toHaveValue("work-model")
+  await expect(
+    settings.getByRole("slider", { name: "Max context for model work-model", exact: true }),
+  ).toHaveAttribute("aria-valuetext", "32768")
+  await settings.getByRole("button", { name: "Cancel", exact: true }).click()
+})
+
+test("a subscription connection with a working credential fetches its models without a fresh sign-in", async ({
+  page,
+}) => {
+  const discoveries: unknown[] = []
+  const signIns: unknown[] = []
+  await mockWorkspace(page, {
+    name: "SubscriptionDirectFetch",
+    provider: {
+      all: [{ id: "acme", name: "Acme", models: { example: { id: "example", name: "Example Model" } } }],
+      connected: ["acme"],
+      default: {},
+    },
+    integrations: [
+      {
+        id: "acme",
+        name: "Acme",
+        methods: [{ id: "device", type: "oauth", label: "Sign in" }],
+        connections: [{ type: "credential", id: "cred_ok", label: "Work", method: "oauth" }],
+      },
+    ],
+    configEntries: [
+      {
+        type: "document",
+        path: "/home/test/.blackbean/opencode.jsonc",
+        info: {
+          providers: {
+            acme: {
+              name: "Acme",
+              package: "@ai-sdk/openai-compatible",
+              settings: { baseURL: "https://acme.test/v1" },
+              models: { "work-model": { name: "Work Model", limit: { context: 64000 } } },
+            },
+          },
+          experimental: {
+            connection_models: {
+              cred_ok: {
+                acme: {
+                  base_url: "https://acme.test/v1",
+                  list: { "work-model": { visible: true } },
+                  models: { "work-model": { name: "Work Model", limit: { context: 64000 } } },
+                },
+              },
+            },
+          },
+        },
+      },
+      { type: "directory", path: "/home/test/.blackbean", experimental: { global: true } },
+    ],
+    modelDiscovery: [{ id: "example" }],
+    onModelDiscover: (input) => discoveries.push(input),
+    onIntegrationOAuth: (input) => {
+      signIns.push(input)
+
+      return { url: "https://auth.example.test/device?user_code=ACME-1234" }
+    },
+    seed: { tabs: [], settings: { appearance: { conversationSidebar: true } } },
+  })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+  await expect(page.locator('[data-component="composer-editor"]')).toBeEditable({ timeout: APP_READY_TIMEOUT })
+  await page.keyboard.press("Control+,")
+  const settings = page.getByTestId("settings-screen")
+  await settings.getByRole("tab", { name: "Providers and models", exact: true }).click()
+  await settings.getByRole("button", { name: /Acme/ }).click()
+  await settings
+    .getByRole("radiogroup", { name: "Acme", exact: true })
+    .locator(".settings-provider-account-row")
+    .filter({ has: page.getByRole("radio", { name: "Work", exact: true }) })
+    .getByRole("button", { name: "Edit", exact: true })
+    .click()
+  await expect(settings.getByLabel("Model ID", { exact: true })).toHaveValue("work-model")
+
+  // A working subscription credential resolves its token, so the list opens directly with no failure and no sign-in.
+  await settings.getByRole("button", { name: "Fetch models", exact: true }).click()
+  const fetched = page.getByRole("dialog", { name: "Fetched models", exact: true })
+  await expect(fetched.getByRole("checkbox", { name: "example", exact: true })).toBeVisible()
+  await expect(page.locator('[data-testid^="toast-v2-"]')).toHaveCount(0)
+  expect(signIns).toEqual([])
+  expect(discoveries).toEqual([expect.objectContaining({ providerID: "acme", credentialID: "cred_ok" })])
 })

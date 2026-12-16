@@ -254,6 +254,8 @@ function MessageTimelineView(
       )
         return true
 
+      if (Predicate.isTagged(row, "Callback")) return true
+
       if (Predicate.isTagged(row, "Notice")) {
         const message = messageByID().get(row.messageID)
 

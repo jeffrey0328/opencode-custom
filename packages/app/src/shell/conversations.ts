@@ -129,10 +129,15 @@ export function createConversations() {
     workspace.setLeftOpen(value)
   }
 
+  // A project the user closed in the sidebar stays hidden there and in every project picker, per server. The
+  // pickers read this so the sidebar remains the single source of what "closed" means.
+  const closed = (directory: string, key: ServerConnection.Key) =>
+    prefs.closedProjects[groupKey(key, directory)] !== undefined
+
   const visible = (directory: string) => {
     const key = server()
 
-    return !!key && ready() && prefs.closedProjects[groupKey(key, directory)] === undefined
+    return !!key && ready() && !closed(directory, key)
   }
 
   const projects = createMemo(
@@ -202,6 +207,7 @@ export function createConversations() {
     connection,
     server,
     ctx,
+    closed,
     projects,
     usedProjects,
     entries,

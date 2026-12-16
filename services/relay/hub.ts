@@ -20,22 +20,69 @@ function failure(status: number) {
   )
 }
 
+/** A refusal the caller can tell apart from the others, by `error` code. */
+function refusal(status: number, error: string, headers?: Record<string, string>) {
+  return Response.json({ error }, { status, headers })
+}
+
+const HOUR = 3_600_000
+
 function filter(headers: Headers, keys: string[]) {
   return Object.fromEntries([...headers].filter(([key]) => keys.includes(key)))
 }
 
-export function hub(options: { base: URL; db: ReturnType<typeof directory>; port: number }) {
+export function hub(options: {
+  base: URL
+  db: ReturnType<typeof directory>
+  port: number
+  /** Open self-registration is on unless RELAY_OPEN_ENROLL turns it off; manual CLI enrollment always stays. */
+  openEnroll?: boolean
+  /** Enrollment attempts one source IP may make per hour. */
+  enrollPerHour?: number
+  /** Devices one source IP may hold. */
+  maxDevicesPerIp?: number
+  /** Requests one device may hold forwarded at once; its single socket already caps concurrent connections. */
+  maxForwardsPerDevice?: number
+  /** How often the hub re-reads the device table so a governance revoke drops the live connection. */
+  reconcileMs?: number
+}) {
   const sockets = new Map<string, Device>()
   const pending = new Map<string, Pending>()
   const db = options.db
   const base = options.base
+  const openEnroll = options.openEnroll ?? true
+  const enrollPerHour = options.enrollPerHour ?? 5
+  const maxDevicesPerIp = options.maxDevicesPerIp ?? 5
+  const maxForwardsPerDevice = options.maxForwardsPerDevice ?? 16
+  const reconcileMs = options.reconcileMs ?? 5_000
   const secure = base.protocol === "https:"
   const cookie = secure ? "__Secure-oc_phone" : "oc_phone"
   if (!base.pathname.endsWith("/") || (!secure && !["127.0.0.1", "localhost"].includes(base.hostname))) {
     throw new Error("Use an HTTPS base URL with a trailing slash")
   }
 
+  // Enrollment limiting lives in this process: a restart clears the windows, which still blunts one-IP abuse.
+  const enrolls = new Map<string, number[]>()
+  const forwards = new Map<string, number>()
+
+  /** Drop a revoked device: its forwarded requests fail and its live socket closes with a code the device treats as final. */
+  function drop(device: string) {
+    for (const job of pending.values()) if (job.socket.data.device === device) job.stop(403)
+    sockets.get(device)?.close(4001, "Device revoked")
+  }
+
+  const reconcile = setInterval(() => {
+    if (!db.isOpen() || sockets.size === 0) return
+    const live = db.deviceIDs()
+    for (const device of [...sockets.keys()]) if (!live.has(device)) drop(device)
+  }, reconcileMs)
+  reconcile.unref()
+
   function forward(socket: Device, phone: string, req: Request, path: string, body: string) {
+    const device = socket.data.device
+    const active = forwards.get(device) ?? 0
+    if (active >= maxForwardsPerDevice) return Promise.resolve(refusal(429, "forward-limit"))
+    forwards.set(device, active + 1)
     const id = crypto.randomUUID()
     const response = Promise.withResolvers<Response>()
     const stream = new ReadableStream<Uint8Array>({
@@ -44,6 +91,7 @@ export function hub(options: { base: URL; db: ReturnType<typeof directory>; port
         const abort = () => stop(499)
         function stop(status: number) {
           if (!pending.delete(id)) return
+          forwards.set(device, Math.max(0, (forwards.get(device) ?? 1) - 1))
           clearTimeout(timeout)
           req.signal.removeEventListener("abort", abort)
           if (status === 200) return controller.close()
@@ -113,6 +161,25 @@ export function hub(options: { base: URL; db: ReturnType<typeof directory>; port
         if (!device || origin) return failure(403)
         if (server.upgrade(req, { data: { device } })) return
         return failure(400)
+      }
+      // Open self-registration, called by a desktop with no credential yet: no auth, no Origin requirement, but
+      // limited per source IP and switchable off with RELAY_OPEN_ENROLL. The code is returned once, in plaintext.
+      if (url.pathname === "/hub/enroll" && req.method === "POST") {
+        if (!openEnroll) return refusal(403, "enroll-disabled")
+        const ip = server.requestIP(req)?.address ?? "unknown"
+        const now = Date.now()
+        const recent = (enrolls.get(ip) ?? []).filter((at) => now - at < HOUR)
+        if (recent.length >= enrollPerHour) {
+          const retryAfter = Math.max(1, Math.ceil((HOUR - (now - recent[0])) / 1000))
+          return refusal(429, "rate-limited", { "retry-after": String(retryAfter) })
+        }
+        recent.push(now)
+        enrolls.set(ip, recent)
+        if (db.deviceCount(ip) >= maxDevicesPerIp) return refusal(403, "device-limit")
+        const input = await req.json().catch(() => null)
+        if (!input || typeof input !== "object" || !("name" in input) || typeof input.name !== "string")
+          return refusal(403, "invalid-name")
+        return Response.json({ code: db.enroll(input.name.slice(0, 120) || "device", ip) })
       }
       if (!["GET", "HEAD"].includes(req.method) && origin !== base.origin) return failure(403)
       const phone = new Bun.CookieMap(req.headers.get("cookie") ?? "").get(cookie) ?? ""
@@ -209,14 +276,29 @@ export function hub(options: { base: URL; db: ReturnType<typeof directory>; port
 
 if (import.meta.main) {
   const db = directory(process.env.RELAY_DB ?? "relay.sqlite")
-  if (process.argv[2] === "enroll" && process.argv[3]) {
-    console.log(db.enroll(process.argv[3]))
+  const [command, argument] = process.argv.slice(2)
+  const limit = (value: string | undefined, fallback: number) => {
+    const parsed = Number(value)
+    return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback
+  }
+  if (command === "enroll" && argument) {
+    console.log(db.enroll(argument))
+    db.close()
+  } else if (command === "devices") {
+    for (const device of db.listDevices()) console.log(`${device.id}\t${device.name}`)
+    db.close()
+  } else if (command === "revoke" && argument) {
+    console.log(db.revokeDevice(argument) ? `已吊销设备 ${argument}` : `未找到设备 ${argument}`)
     db.close()
   } else {
     hub({
       db,
       base: new URL(process.env.RELAY_BASE ?? "http://localhost:4088/"),
       port: Number(process.env.PORT ?? 4088),
+      openEnroll: process.env.RELAY_OPEN_ENROLL !== "false",
+      enrollPerHour: limit(process.env.RELAY_ENROLL_PER_HOUR, 5),
+      maxDevicesPerIp: limit(process.env.RELAY_MAX_DEVICES_PER_IP, 5),
+      maxForwardsPerDevice: limit(process.env.RELAY_MAX_FORWARDS_PER_DEVICE, 16),
     })
   }
 }

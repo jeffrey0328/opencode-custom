@@ -1,0 +1,272 @@
+/* Inline callback card styles: the card rides inside the timeline like any other row, at conversation text size. */
+
+[data-component="callback-card"] {
+  width: 100%;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid light-dark(#dedfe3, var(--v2-border-border-base));
+  border-radius: 12px;
+  background: var(--v2-background-bg-base);
+  box-shadow: 0 2px 12px #191b2208;
+  color: var(--v2-text-text-base);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+}
+
+[data-component="callback-card"][data-collapsed] {
+  padding: 2px 8px;
+}
+
+[data-slot="callback-card-head"] {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+[data-slot="callback-card-open"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--v2-background-bg-layer-01);
+  }
+}
+
+[data-slot="callback-card-icon"] {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  background: var(--v2-background-bg-layer-02);
+  color: var(--v2-icon-icon-muted);
+}
+
+[data-slot="callback-card-title"] {
+  flex: none;
+  font-weight: 550;
+}
+
+[data-slot="callback-card-count"] {
+  flex: none;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: var(--v2-background-bg-layer-02);
+  color: var(--v2-text-text-muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+[data-slot="callback-card-summary"] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--v2-text-text-muted);
+  font-size: 13px;
+  line-height: var(--line-height-compact);
+}
+
+/* The pile stays inside the card: a bounded list that scrolls instead of growing the timeline. */
+[data-slot="callback-card-list"] {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 240px;
+  overflow-y: auto;
+  margin-top: 4px;
+}
+
+[data-component="callback-entry"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--v2-text-text-base);
+  font-size: 14px;
+  line-height: 20px;
+  text-align: start;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--v2-background-bg-layer-01);
+  }
+}
+
+[data-slot="callback-entry-icon"] {
+  display: flex;
+  flex: none;
+  color: var(--v2-icon-icon-muted);
+}
+
+[data-slot="callback-entry-kind"] {
+  flex: none;
+  color: var(--v2-text-text-muted);
+  font-size: 12px;
+  line-height: var(--line-height-compact);
+  white-space: nowrap;
+}
+
+[data-slot="callback-entry-title"] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-code] {
+  font-family: var(--font-family-mono);
+  font-size: 13px;
+  font-weight: 440;
+  letter-spacing: -0.04px;
+}
+
+[data-slot="callback-entry-exit"] {
+  flex: none;
+  color: var(--v2-text-text-muted);
+}
+
+[data-slot="callback-entry-state"] {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 550;
+  line-height: 16px;
+}
+
+[data-slot="callback-entry-state"][data-state="completed"] {
+  background: var(--v2-state-bg-success);
+  color: var(--v2-state-fg-success);
+}
+
+[data-slot="callback-entry-state"][data-state="error"] {
+  background: var(--v2-state-bg-danger);
+  color: var(--v2-state-fg-danger);
+}
+
+[data-slot="callback-entry-state"][data-state="cancelled"] {
+  background: var(--v2-state-bg-warning);
+  color: var(--v2-state-fg-warning);
+}
+
+[data-slot="callback-entry-state"][data-state="running"] {
+  background: var(--v2-background-bg-layer-02);
+  color: var(--v2-text-text-muted);
+}
+
+[data-slot="callback-entry-time"] {
+  flex: none;
+  color: var(--v2-text-text-faint);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+[data-component="callback-entry"] > [data-slot="icon-svg"] {
+  flex: none;
+  color: var(--v2-icon-icon-faint);
+}
+
+/* The dialog holds the full report, so long output scrolls inside it instead of the timeline. */
+.callback-dialog-body {
+  min-height: 0;
+}
+
+[data-slot="callback-dialog-title"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+[data-slot="callback-dialog-meta"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+[data-slot="callback-dialog-meta"] > [dir="auto"] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-slot="callback-dialog-state"] {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 550;
+  line-height: 16px;
+}
+
+[data-slot="callback-dialog-state"][data-state="completed"] {
+  background: var(--v2-state-bg-success);
+  color: var(--v2-state-fg-success);
+}
+
+[data-slot="callback-dialog-state"][data-state="error"] {
+  background: var(--v2-state-bg-danger);
+  color: var(--v2-state-fg-danger);
+}
+
+[data-slot="callback-dialog-state"][data-state="cancelled"] {
+  background: var(--v2-state-bg-warning);
+  color: var(--v2-state-fg-warning);
+}
+
+[data-slot="callback-dialog-state"][data-state="running"] {
+  background: var(--v2-background-bg-layer-02);
+  color: var(--v2-text-text-muted);
+}
+
+[data-slot="callback-dialog-time"] {
+  flex: none;
+  color: var(--v2-text-text-faint);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+[data-slot="callback-dialog-content"] {
+  max-height: 400px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+[data-slot="callback-dialog-content"][data-code] {
+  font-family: var(--font-family-mono);
+  font-size: 13px;
+  font-weight: 440;
+  letter-spacing: -0.04px;
+  line-height: var(--line-height-compact);
+}

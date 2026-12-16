@@ -767,6 +767,76 @@ html[data-desk][data-color-scheme="light"] [data-conversations] {
   }
 }
 
+/* Status groups between Pinned and the projects: a collapsible header over the conversation rows. */
+.conversation-status > button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 36px;
+  min-height: 36px;
+  padding-inline: 9px;
+  border-radius: 10px;
+  color: var(--bean-text);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: var(--line-height-compact);
+  text-align: start;
+
+  &:hover {
+    background: var(--bean-hover);
+  }
+
+  > svg {
+    width: 14px;
+    height: 14px;
+    color: var(--bean-row-time);
+  }
+}
+
+/* The end row of a limited project list: it reveals the rest of the conversations, or folds them away. */
+.conversation-project-more {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 32px;
+  min-height: 32px;
+  padding-inline: 37px;
+  border-radius: 10px;
+  color: var(--bean-row-text);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: var(--line-height-compact);
+  text-align: start;
+
+  &:hover {
+    background: var(--bean-hover);
+  }
+
+  > svg {
+    width: 14px;
+    height: 14px;
+    color: var(--bean-row-time);
+  }
+}
+
+/* The Pinned heading doubles as its section's collapse toggle. */
+.conversation-heading-toggle {
+  width: 100%;
+  border-radius: 10px;
+
+  &:hover {
+    background: var(--bean-hover);
+  }
+
+  > svg {
+    width: 14px;
+    height: 14px;
+    color: var(--bean-group);
+  }
+}
+
 .conversation-project-row {
   display: grid;
   grid-template-rows: 1fr;

@@ -560,7 +560,7 @@ A built-in always runs, whatever setting is saved under its id, so Extensions â€
 
 Pairing connects a phone to this computer through a self-hosted relay. The main entry owns the outgoing connection and the display sleep blocker. The window adds a settings page and a command. It asks main for a single-use invitation, which it shows as a QR code or copies as a link. Each block below is its shipping source.
 
-1. **Define the contract.** `contract.ts` holds the tokens other code may import, here the Ipc between pairing's main and window entries. It exposes phone access, invitations and the display sleep blocker. The schemas type both sides and encode every value.
+1. **Define the contract.** `contract.ts` holds the tokens other code may import, here the Ipc between pairing's main and window entries. It exposes phone access, invitations and the display sleep blocker. Turning remote access on can register the computer with the relay's open enrollment, so its result and invitations also carry the reason a failure happened, and main reports a credential the relay revoked as an event. The schemas type both sides and encode every value.
 
 <!-- source: src/pairing/contract.ts -->
 
@@ -568,18 +568,50 @@ Pairing connects a phone to this computer through a self-hosted relay. The main 
 import { Schema } from "effect"
 import { Ipc } from "@opencode/plugin/gui"
 
+/**
+ * Why turning phone access on could not complete. Each reason has its own retry or guidance copy in the page:
+ * - `network`: the relay could not be reached at all.
+ * - `rate-limited`: the relay's open enrollment is throttled for this computer; trying again later works.
+ * - `enroll-disabled`: the relay's open enrollment is turned off; an administrator must issue a device code.
+ * - `revoked`: the relay no longer accepts this computer's device credential; the next attempt registers a new one.
+ * - `relay-unavailable`: the relay is reachable but did not serve the computer.
+ */
+export const RemoteFailure = Schema.Union([
+  Schema.Literal("network"),
+  Schema.Literal("rate-limited"),
+  Schema.Literal("enroll-disabled"),
+  Schema.Literal("revoked"),
+  Schema.Literal("relay-unavailable"),
+])
+
+/** The registration or credential failure itself; see `RemoteFailure`. */
+export type RemoteFailure = typeof RemoteFailure.Type
+
+/** The result of turning remote access on: the connection started, or the reason it could not. */
+export const RemoteResult = Schema.Union([Schema.Literal("ok"), Schema.Struct({ failed: RemoteFailure })])
+
+/** One short-lived invitation, or why main could not register this computer to ask for one. */
+export const Invitation = Schema.Union([
+  Schema.Struct({ code: Schema.String, expires_in: Schema.Number }),
+  Schema.Struct({ failed: RemoteFailure }),
+])
+
 /** The window receives one-time phone invitations. Only main holds the device key and calls the local server. */
 export const Pairing = Ipc.define({
   id: "pairing",
   methods: {
     /** Whether this computer is configured to connect to the phone relay. */
     remote: { output: Schema.Boolean },
-    /** Starts or stops this desktop's outbound relay connection. */
-    setRemote: { input: Schema.Boolean },
+    /**
+     * Starts or stops this desktop's outbound relay connection. Turning it on registers the computer with the
+     * relay's open enrollment when it has no working credential yet, then waits for the connection; the result
+     * names the failure when it could not turn on.
+     */
+    setRemote: { input: Schema.Boolean, output: RemoteResult },
     /** The phone site's base URL while this computer is online, otherwise an empty string. */
     address: { output: Schema.String },
-    /** One short-lived invitation for this computer. */
-    invite: { output: Schema.Struct({ code: Schema.String, expires_in: Schema.Number }) },
+    /** One short-lived invitation for this computer, registering it first when its credential is gone. */
+    invite: { output: Invitation },
     /** The individual relay grants that can access this computer. */
     visitors: {
       output: Schema.Array(
@@ -596,6 +628,13 @@ export const Pairing = Ipc.define({
     screenActive: { output: Schema.Boolean },
     /** Holds or releases the display sleep blocker, and remembers the choice. */
     setScreenActive: { input: Schema.Boolean },
+  },
+  events: {
+    /**
+     * The relay rejected this computer's device credential and dropped the connection. Main registers a new one
+     * on the next setRemote or invite; windows show the revoked guidance meanwhile.
+     */
+    revoked: Schema.Null,
   },
 })
 
@@ -629,21 +668,30 @@ import pair from "./icons/pair.svg?raw"
 export default Plugin.define({ icons: { pair }, i18n: builtinCatalog({ en, zh: () => import("./i18n/zh") }) })
 ```
 
-3. **Provide it from main.** Main reads the display preference synchronously and imports its previous value once through `builtinMainContext`. The relay connector resolves the current local endpoint through `ctx.serverEndpoints` for each request. The enrollment key stays on this computer. `ctx.onCleanup` disconnects the relay and releases the display blocker.
+3. **Provide it from main.** Main reads the display preference synchronously and imports its previous value once through `builtinMainContext`. The relay connector resolves the current local endpoint through `ctx.serverEndpoints` for each request. The enrollment key stays on this computer: when the key file is missing, malformed or revoked, main registers the computer through the relay's open enrollment endpoint before connecting, and answering the failure reason is what `setRemote` returns. A credential the relay revoked is reported to the windows as an event. `ctx.onCleanup` disconnects the relay and releases the display blocker.
 
 <!-- source: src/pairing/main.ts -->
 
 ```ts
-import { readFileSync } from "node:fs"
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { homedir, hostname } from "node:os"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 import { powerSaveBlocker, safeStorage } from "electron"
 import { Schema } from "effect"
 import { builtinMainContext } from "@opencode/plugin/gui/builtin"
 import type { Plugin } from "@opencode/plugin/gui/main"
+import type { RemoteFailure } from "./contract"
 import { Computer, Computers, Pairing } from "./contract"
 import { computerConnections } from "./computers"
+import { enrollDevice } from "./enroll"
 import { phoneRelay } from "./phone-relay"
+
+const KEY_FILE = join(homedir(), ".local", "share", "opencode-phone", "device.key")
+
+const KEY = /^[a-zA-Z0-9_-]{43}$/
+
+/** The connection gets its window before the page's own change timeout ends the attempt. */
+const CONNECT_TIMEOUT_MS = 8_000
 
 const setup: Plugin.MainSetup = (ctx) => {
   const stored = builtinMainContext(ctx).storage.store("keepScreenActive", {
@@ -656,10 +704,17 @@ const setup: Plugin.MainSetup = (ctx) => {
 
   const entry = "https://agent.jeffrey-hub-private.com/opencode/"
 
+  // The hub turned this credential away; register a new one before the next connection attempt.
+  let revoked = false
+
   const relay = phoneRelay({
     entry,
-    key: () => readFileSync(join(homedir(), ".local", "share", "opencode-phone", "device.key"), "utf8").trim(),
+    key: () => readFileSync(KEY_FILE, "utf8").trim(),
     endpoint: () => ctx.serverEndpoints.get("sidecar"),
+    onRevoked: () => {
+      revoked = true
+      pairingProvider.emit("revoked", null)
+    },
   })
 
   const grant = ctx.storage.store("visitor", { schema: Schema.String, initial: "" })
@@ -685,6 +740,54 @@ const setup: Plugin.MainSetup = (ctx) => {
 
   if (grant.value) void connections.refresh(ctx.signal).catch(() => undefined)
 
+  function storedKey() {
+    if (!existsSync(KEY_FILE)) return undefined
+
+    const key = readFileSync(KEY_FILE, "utf8").trim()
+
+    return KEY.test(key) ? key : undefined
+  }
+
+  /**
+   * The relay needs a credential this installation can use. Registers one through the open endpoint when the key
+   * file is missing, malformed or revoked, then starts the connection and waits for it, so turning remote access
+   * on answers with the reason it failed instead of leaving the page to poll a socket that will never connect.
+   */
+  async function connect(signal: AbortSignal): Promise<RemoteFailure | undefined> {
+    signal.throwIfAborted()
+
+    if (revoked || storedKey() === undefined) {
+      const enrolled = await enrollDevice(entry, hostname(), signal)
+
+      if (!enrolled.ok) return enrolled.reason
+      mkdirSync(dirname(KEY_FILE), { recursive: true })
+      writeFileSync(KEY_FILE, enrolled.code)
+      // The key belongs to this installation; keep it owner-only.
+      chmodSync(KEY_FILE, 0o600)
+      revoked = false
+    }
+
+    if (!relay.start()) return "relay-unavailable"
+
+    try {
+      await relay.waitConnected(AbortSignal.any([signal, AbortSignal.timeout(CONNECT_TIMEOUT_MS)]))
+
+      return undefined
+    } catch {
+      return revoked ? "revoked" : "relay-unavailable"
+    }
+  }
+
+  // One registration and connection at a time, so two windows turning remote access on share one attempt.
+  let ensuring: Promise<RemoteFailure | undefined> | undefined
+
+  function ensureRelay(signal: AbortSignal) {
+    const request = (ensuring ?? Promise.resolve()).then(() => connect(signal))
+    ensuring = request.catch(() => undefined)
+
+    return request
+  }
+
   let blocker: number | undefined
   const screenActive = () => blocker !== undefined && powerSaveBlocker.isStarted(blocker)
 
@@ -706,16 +809,32 @@ const setup: Plugin.MainSetup = (ctx) => {
   // The device key belongs to this installation, not to the app preferences restored from another computer.
   if (enabled.value && !relay.start()) enabled.set(false)
 
-  ctx.provide(Pairing, {
+  const pairingProvider = ctx.provide(Pairing, {
     remote: () => enabled.value,
-    setRemote: (active) => {
-      if (active && !relay.start()) throw new Error("This computer needs a phone relay device key")
+    setRemote: async (active, caller) => {
+      if (!active) {
+        relay.disconnect()
+        enabled.set(false)
 
-      if (!active) relay.disconnect()
-      enabled.set(active)
+        return "ok"
+      }
+
+      const failed = await ensureRelay(caller.signal)
+
+      if (failed) return { failed }
+
+      enabled.set(true)
+
+      return "ok"
     },
     address: relay.address,
-    invite: (_, caller) => relay.invite(caller.signal),
+    invite: async (_, caller) => {
+      const failed = await ensureRelay(caller.signal)
+
+      if (failed) return { failed }
+
+      return relay.invite(caller.signal)
+    },
     visitors: relay.visitors,
     revokeVisitor: relay.revokeVisitor,
     screenActive,

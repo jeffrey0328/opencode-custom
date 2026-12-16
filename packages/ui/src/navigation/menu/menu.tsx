@@ -335,9 +335,14 @@ function MenuSub(props: MenuSubProps) {
       document,
       "focusin",
       (event) => {
-        if (!(event.target instanceof Node) || !trigger) return
+        if (!(event.target instanceof Element) || !trigger) return
 
-        const left = !trigger.contains(event.target) && !!trigger.closest('[role="menu"]')?.contains(event.target)
+        const parentMenu = trigger.closest('[role="menu"]')
+        const targetMenu = event.target.closest('[role="menu"]')
+        // Kobalte renders the submenu's content inside the parent menu, so focus entering it also lands inside the
+        // parent menu's subtree. Entering this submenu is a return, not a leave to another of the parent's items.
+        const entered = targetMenu != null && targetMenu !== parentMenu && !!parentMenu?.contains(targetMenu)
+        const left = !trigger.contains(event.target) && !entered && !!parentMenu?.contains(event.target)
         group.dispatch(left ? SUBMENU_FOCUS_LEFT : SUBMENU_FOCUS_RETURNED)
       },
       { capture: true },

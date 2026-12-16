@@ -1888,6 +1888,11 @@
     [data-slot="answer-text"] {
       color: var(--v2-text-text-base);
     }
+
+    /* A question the user skipped keeps its place with a quiet marker, apart from an unanswered one. */
+    [data-slot="answer-text"][data-ignored] {
+      color: var(--v2-text-text-faint);
+    }
   }
 }
 

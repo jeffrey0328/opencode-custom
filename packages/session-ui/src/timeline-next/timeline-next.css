@@ -543,6 +543,11 @@
     [data-slot="answer-text"] {
       text-box: trim-both text;
     }
+
+    /* A question the user skipped keeps its place with a quiet marker, apart from an unanswered one. */
+    [data-slot="answer-text"][data-ignored] {
+      color: var(--v2-text-text-faint);
+    }
   }
 
   /* A row's action is as tall as its line, so its button never makes the row taller. It sits at the top, on the line

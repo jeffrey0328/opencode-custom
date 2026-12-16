@@ -247,11 +247,11 @@ describe("New timeline projection", () => {
 
     const alone = messages.filter((message) => message !== steer)
 
-    expect(rows(alone, new Set(["report"]))).toEqual(["UserMessage", "working", "report"])
+    expect(rows(alone, new Set(["report"]))).toEqual(["UserMessage", "working", "Callback"])
     expect(rows(messages, new Set(["steer", "report"]))).toEqual([
       "UserMessage",
       "working",
-      "report",
+      "Callback",
       "Activity",
       "TurnGap",
       "UserMessage",
@@ -304,6 +304,8 @@ describe("New timeline projection", () => {
         })
 
         const result = projection.rows().flatMap((row) => {
+          if (Predicate.isTagged(row, "Callback")) return ["Callback"]
+
           if (Predicate.isTagged(row, "Notice")) return [`notice:${row.messageID}`]
 
           if (!Predicate.isTagged(row, "AssistantPart")) return []
@@ -321,15 +323,15 @@ describe("New timeline projection", () => {
     const grouped = { ...detailed, subagents: { placement: "grouped" as const } }
 
     for (const detail of [grouped, detailed]) {
-      expect(groups([...launched, report], detail)).toEqual(["subagent:launch", "subagent:report"])
-      expect(groups([...launched, said, report], detail)).toEqual(["subagent:launch", "part:said", "subagent:report"])
-      expect(groups([launched[0]!, report], detail)).toEqual(["subagent:report"])
+      expect(groups([...launched, report], detail)).toEqual(["subagent:launch", "Callback"])
+      expect(groups([...launched, said, report], detail)).toEqual(["subagent:launch", "part:said", "Callback"])
+      expect(groups([launched[0]!, report], detail)).toEqual(["Callback"])
 
       if (report.type !== "synthetic") throw new Error("Expected a subagent report")
+      // Two reports back to back stack into one callback card.
       expect(groups([...launched, report, { ...report, id: "untitled", description: undefined }], detail)).toEqual([
         "subagent:launch",
-        "subagent:report",
-        "subagent:untitled",
+        "Callback",
       ])
     }
 
@@ -366,19 +368,17 @@ describe("New timeline projection", () => {
     const complete = [
       "part:reply:text:0",
       ...[1, 2, 3].flatMap((index) => [
-        placement === "grouped"
-          ? `context:notice-${index}+work-${index}:text:0+tool-${index}`
-          : `context:notice-${index}+tool-${index}`,
+        placement === "grouped" ? `context:work-${index}:text:0+tool-${index}` : `context:tool-${index}`,
         `part:reply-${index}:text:0`,
       ]),
     ]
 
     expect(groups(rows(runs.complete, "idle"))).toEqual(complete)
-    expect(groups(rows(runs.toolOnly, "busy"))).toEqual([...complete, "context:tool-only-notice+tool-only-call"])
+    expect(groups(rows(runs.toolOnly, "busy"))).toEqual([...complete, "context:tool-only-call"])
 
     const live = [
       "part:prior:text:0",
-      placement === "grouped" ? "context:wake+working:text:0+running" : "context:wake+running",
+      placement === "grouped" ? "context:working:text:0+running" : "context:running",
     ]
 
     expect(groups(rows(runs.busy, "busy"))).toEqual(live)
@@ -389,13 +389,14 @@ describe("New timeline projection", () => {
       beforeStep: groups(rows(runs.busy.slice(0, -1), "busy")),
     }).toEqual({
       justClosed: ["part:prior:text:0"],
-      beforeStep: ["part:prior:text:0", "context:wake"],
+      beforeStep: ["part:prior:text:0"],
     })
 
     const withoutIdle = runs.complete.filter((message) => message.type !== "idle").slice(0, 5)
 
     expect(groups(rows(withoutIdle, "idle"))).toEqual([
-      placement === "grouped" ? "context:reply:text:0+notice-1+work-1:text:0+tool-1" : "context:notice-1+tool-1",
+      ...(placement === "grouped" ? ["context:reply:text:0"] : []),
+      placement === "grouped" ? "context:work-1:text:0+tool-1" : "context:tool-1",
       "part:reply-1:text:0",
     ])
   })

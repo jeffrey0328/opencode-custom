@@ -21,6 +21,21 @@ const plan = [
 
 type Scenario = "plan" | "cancelled" | "parallel" | "pending"
 
+// Chinese fixtures for the 黑豆 demo states below: the list written, a new user request that leaves the list in
+// place, and a newer list that replaces the whole thing.
+const demoPlan: Todo[] = [
+  { content: "分析黑豆 2.7.0 需求", status: "completed" },
+  { content: "实现任务列表跨轮保留", status: "in_progress" },
+  { content: "补充回归测试", status: "pending" },
+  { content: "录制演示视频", status: "pending" },
+]
+
+const replannedTodos: Todo[] = [
+  { content: "整理已完成项", status: "completed" },
+  { content: "补充回归测试", status: "in_progress" },
+  { content: "发布黑豆 2.7.0", status: "pending" },
+]
+
 // `progress` todos are done, the next one is in progress and the rest are pending. `cancelled` drops the last todo,
 // and `parallel` runs the two after `progress` at once.
 const todosAt = (progress: number, scenario: Scenario): Todo[] =>
@@ -156,3 +171,117 @@ export const SeveralInProgress = { args: { scenario: "parallel", open: true } }
 export const PendingPlan = { args: { scenario: "pending", progress: 0 } }
 
 export const FinishedPlan = { args: { progress: plan.length } }
+
+// The 黑豆 demo states play the cross-turn contract in a Chinese conversation of their own, so the plan and scenario
+// knobs stay with the English states above: the list written, a new user request that leaves the list in place, and
+// a newer list that replaces the whole thing.
+type DemoStage = "written" | "afterRequest" | "replanned"
+
+function demoDocument(stage: DemoStage): SessionDocument {
+  const written: SessionMessageInfo[] = [
+    {
+      id: "msg_demo_user",
+      type: "user",
+      text: "帮我把黑豆 2.7.0 的任务列表做出来。",
+      time: { created: LAB_TIME + 300_000 },
+      metadata: { agent: "build", model: LAB_MODEL },
+    },
+    {
+      id: "msg_demo_assistant",
+      type: "assistant",
+      agent: "build",
+      model: LAB_MODEL,
+      content: [
+        { type: "text", text: "好的，我先列出计划，再逐项完成。" },
+        {
+          type: "tool",
+          id: "tool_demo_todowrite",
+          name: "todowrite",
+          state: {
+            status: "completed",
+            input: { todos: demoPlan },
+            content: [{ type: "text", text: "Todos updated" }],
+            metadata: { todos: demoPlan },
+          },
+          time: { created: LAB_TIME + 300_500, ran: LAB_TIME + 300_600 },
+        },
+      ],
+      time: { created: LAB_TIME + 300_400 },
+    },
+  ]
+
+  if (stage === "written") return { sessionID: CURRENT_SESSION_ID, messages: written, status: { type: "idle" }, diffs: [] }
+
+  const followed: SessionMessageInfo[] = [
+    ...written,
+    {
+      id: "msg_demo_follow_up",
+      type: "user",
+      text: "顺便把回归测试也加上。",
+      time: { created: LAB_TIME + 301_000 },
+      metadata: { agent: "build", model: LAB_MODEL },
+    },
+  ]
+
+  if (stage === "afterRequest") {
+    return { sessionID: CURRENT_SESSION_ID, messages: followed, status: { type: "idle" }, diffs: [] }
+  }
+
+  return {
+    sessionID: CURRENT_SESSION_ID,
+    messages: [
+      ...followed,
+      {
+        id: "msg_demo_replanned",
+        type: "assistant",
+        agent: "build",
+        model: LAB_MODEL,
+        content: [
+          {
+            type: "tool",
+            id: "tool_demo_todowrite_two",
+            name: "todowrite",
+            state: {
+              status: "completed",
+              input: { todos: replannedTodos },
+              content: [{ type: "text", text: "Todos updated" }],
+              metadata: { todos: replannedTodos },
+            },
+            time: { created: LAB_TIME + 301_500, ran: LAB_TIME + 301_600 },
+          },
+        ],
+        time: { created: LAB_TIME + 301_400 },
+      },
+    ],
+    status: { type: "idle" },
+    diffs: [],
+  }
+}
+
+function DemoPreview(props: { stage: DemoStage }) {
+  const value = createMemo(() => demoDocument(props.stage))
+  const todos = sessionTodos(() => value().messages)
+
+  onMount(() =>
+    setTimeout(() => {
+      const timeline = window.document.querySelector('[data-slot="lab-timeline"]')
+      timeline?.scrollTo({ top: timeline.scrollHeight })
+    }, 150),
+  )
+
+  return (
+    <SessionPreview
+      title="任务列表跨轮保留"
+      description="opencode · 任务列表"
+      document={value()}
+      timelineDetail={timelineDetail}
+      todos={{ items: todos(), open: true }}
+    />
+  )
+}
+
+export const DemoWritten = { name: "演示 · 写完列表", render: () => <DemoPreview stage="written" /> }
+
+export const DemoAfterRequest = { name: "演示 · 新消息后列表仍在", render: () => <DemoPreview stage="afterRequest" /> }
+
+export const DemoReplanned = { name: "演示 · 新列表整份替换", render: () => <DemoPreview stage="replanned" /> }

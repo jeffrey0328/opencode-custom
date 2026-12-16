@@ -177,12 +177,16 @@ test("the desktop titlebar toggles the workspace and carries no review toggle", 
   await expect(panel).toBeVisible()
   await expect(panel.getByText("Choose a tool", { exact: true })).toBeVisible()
 
-  // The chooser tab goes full size, docks beside the conversation again, and closes from the strip's cross.
-  const toolbar = page.getByRole("navigation", { name: "Workspace tools" })
-  await toolbar.getByRole("button", { name: "Open in independent tab", exact: true }).click()
+  // The side region shows no tool head: a tool tab's right-click menu opens it full size, docks it back beside
+  // the conversation, and the region closes from the strip's cross.
+  await panel.locator(".workspace-chooser").getByRole("button", { name: "Files", exact: true }).click()
+  const fileTab = panel.getByRole("tab", { name: "Open file", exact: true })
+  await fileTab.click({ button: "right" })
+  await page.getByRole("menuitem", { name: "Open in independent tab", exact: true }).click()
   await expect(page.getByRole("button", { name: "Back to conversation", exact: true })).toBeVisible()
   await page.getByRole("button", { name: "Show in the side panel", exact: true }).click()
-  await expect(panel.getByText("Choose a tool", { exact: true })).toBeVisible()
+  await expect(fileTab).toHaveAttribute("aria-selected", "true")
+  await expect(panel.getByRole("navigation", { name: "Workspace tools" })).toHaveCount(0)
   await panel.getByRole("button", { name: "Close workspace", exact: true }).click()
   await expect(panel).toBeHidden()
   await expect(toggle).toHaveAttribute("aria-pressed", "false")

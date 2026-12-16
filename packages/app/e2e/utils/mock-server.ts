@@ -13,6 +13,7 @@ import {
   MockApi,
   MockBadRequest,
   MockInternal,
+  MockModelDiscoveryFailure,
   MockNotFound,
   MockPtyFeatureUnsupported,
   MockPtyNotFound,
@@ -78,6 +79,15 @@ export interface MockServerConfig {
   configEntries?: unknown[]
   modelSuggestions?: readonly ConfigProvider.ModelSuggestion[]
   modelDiscovery?: Resolvable<readonly ConfigProvider.ModelSuggestion[] | undefined>
+  // The reason one discovery attempt fails, mirroring the server's resolved-token check: a subscription
+  // credential whose refresh fails answers authentication; any other credential discovers normally.
+  modelDiscoverFailure?: (input: {
+    providerID: string
+    protocol?: string
+    baseURL?: string
+    apiKey?: string
+    credentialID?: string
+  }) => { field: string } | undefined
   onModelDiscover?: (input: {
     providerID: string
     protocol?: string
@@ -1181,6 +1191,17 @@ function mockHandlers(
           }),
         modelDiscover: (ctx) => {
           config.onModelDiscover?.(ctx.payload)
+          const failure = config.modelDiscoverFailure?.(ctx.payload)
+
+          if (failure)
+            return Effect.fail(
+              new MockModelDiscoveryFailure({
+                message: "Model discovery failed",
+                kind: "model_discovery",
+                field: failure.field,
+              }),
+            )
+
           const data = resolve(config.modelDiscovery)
 
           if (!data) return Effect.fail(new MockBadRequest({ message: "Model discovery failed" }))
@@ -1383,11 +1404,20 @@ function mockHandlers(
                   Object.entries(changes.model_reset && credential ? {} : (previous?.list ?? selections.get(id) ?? {})),
                 )
 
-                const definitions = changes.model_reset && credential ? {} : { ...(previous?.models ?? oldModels) }
                 const providerPatch = providers[id]
 
-                if (Predicate.isObject(providerPatch) && Predicate.isObject(providerPatch.models))
-                  Object.assign(definitions, providerPatch.models)
+                const patchModels =
+                  Predicate.isObject(providerPatch) && Predicate.isObject(providerPatch.models)
+                    ? providerPatch.models
+                    : undefined
+
+                // A providers patch carries the branch's model definitions whole, the way the server folds one into
+                // the credential's branch; without it the branch keeps what it had, or the legacy definitions.
+                const definitions = patchModels
+                  ? { ...patchModels }
+                  : changes.model_reset && credential
+                    ? {}
+                    : { ...(previous?.models ?? oldModels) }
 
                 for (const [key, value] of Object.entries(models)) {
                   if (value === null) {

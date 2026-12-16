@@ -9,13 +9,20 @@ type Connection = {
 }
 
 /** This desktop owns a single outgoing connection across all of its windows. */
-export function phoneRelay(options: { entry: string; key: () => string; endpoint: () => ServerEndpoint | undefined }) {
+export function phoneRelay(options: {
+  entry: string
+  key: () => string
+  endpoint: () => ServerEndpoint | undefined
+  /** The hub rejected this device's credential; no reconnect can fix it until a new key is enrolled. */
+  onRevoked?: () => void
+}) {
   // Only the public link moved. The desktop still connects to the original relay and validates its invitations.
   const page = new URL(options.entry)
 
   if (page.pathname === "/opencode/") page.pathname = "/blackbean/"
 
   let current: Connection | undefined
+  let waiting: ReturnType<typeof Promise.withResolvers<void>>[] = []
 
   function endpoint() {
     const server = options.endpoint()
@@ -28,6 +35,7 @@ export function phoneRelay(options: { entry: string; key: () => string; endpoint
     current = undefined
     connection?.device.disconnect()
     connection?.pending.forEach((request) => request.reject(new Error("Disconnected")))
+    waiting.splice(0).forEach((request) => request.reject(new Error("Disconnected")))
   }
 
   function start() {
@@ -47,18 +55,21 @@ export function phoneRelay(options: { entry: string; key: () => string; endpoint
         server: "http://127.0.0.1",
         endpoint,
         onStatus(online) {
-          if (!online) pending.splice(0).forEach((request) => request.reject(new Error("Offline")))
+          if (online) {
+            waiting.splice(0).forEach((request) => request.resolve())
+
+            return
+          }
+
+          pending.splice(0).forEach((request) => request.reject(new Error("Offline")))
+          waiting.splice(0).forEach((request) => request.reject(new Error("Offline")))
         },
-        onPair(url) {
-          const request = pending.shift()
-          const link = URL.parse(url)
-
-          if (!request) return
-          const code = link && new URLSearchParams(link.hash.slice(1)).get("pair")
-
-          if (!code || url !== `${options.entry}#pair=${code}` || !/^[a-zA-Z0-9_-]{43}$/.test(code))
-            return request.reject(new Error("Invalid invitation"))
-          request.resolve({ code, expires_in: 120 })
+        onAuthFailed() {
+          // The credential is gone: end the wait with it and let main register a new one before reconnecting.
+          pending.splice(0).forEach((request) => request.reject(new Error("Offline")))
+          waiting.splice(0).forEach((request) => request.reject(new Error("Revoked")))
+          disconnect()
+          options.onRevoked?.()
         },
       })
 
@@ -70,9 +81,33 @@ export function phoneRelay(options: { entry: string; key: () => string; endpoint
     }
   }
 
+  /** Resolves when the current connection is online; rejects when it drops or the hub rejects the credential. */
+  function waitConnected(signal: AbortSignal) {
+    signal.throwIfAborted()
+
+    if (current?.device.online()) return Promise.resolve()
+
+    const request = Promise.withResolvers<void>()
+    waiting.push(request)
+
+    const abort = () => {
+      const at = waiting.indexOf(request)
+
+      if (at < 0) return
+
+      waiting.splice(at, 1)
+      request.reject(signal.reason)
+    }
+
+    signal.addEventListener("abort", abort, { once: true })
+
+    return request.promise.finally(() => signal.removeEventListener("abort", abort))
+  }
+
   return {
     start,
     disconnect,
+    waitConnected,
     address: () => (current?.device.online() && endpoint() ? page.href : ""),
     visitors() {
       if (!current?.device.online()) throw new Error("Offline")

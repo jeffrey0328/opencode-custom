@@ -13,12 +13,27 @@ export function directory(file: string) {
     CREATE TABLE IF NOT EXISTS grants(phone TEXT, device TEXT, PRIMARY KEY(phone,device));
     CREATE TABLE IF NOT EXISTS visitor_metadata(phone TEXT, device TEXT, name TEXT, kind TEXT, PRIMARY KEY(phone,device));
   `)
+  // Devices enrolled through the open endpoint remember the source IP, which caps how many devices one IP holds.
+  // Manual CLI enrollments keep no origin and never count against an IP.
+  const hasOrigin = db.query("SELECT 1 FROM pragma_table_info('devices') WHERE name='origin'").get()
+  if (!hasOrigin) db.run("ALTER TABLE devices ADD COLUMN origin TEXT")
   const known = db.query("SELECT 1 FROM grants WHERE phone=? LIMIT 1")
+  let open = true
   return {
-    close: () => db.close(),
-    enroll(name: string) {
+    close: () => {
+      open = false
+      db.close()
+    },
+    /** Whether the database is still open; the hub's revoke poll stops once it closes. */
+    isOpen: () => open,
+    enroll(name: string, origin?: string) {
       const code = token()
-      db.run("INSERT INTO devices VALUES(?,?,?)", [crypto.randomUUID(), name, digest(code)])
+      db.run("INSERT INTO devices(id, name, secret, origin) VALUES(?,?,?,?)", [
+        crypto.randomUUID(),
+        name,
+        digest(code),
+        origin ?? null,
+      ])
       return code
     },
     identify(code: string) {
@@ -64,6 +79,31 @@ export function directory(file: string) {
     revoke(phone: string, device: string) {
       db.run("DELETE FROM grants WHERE phone=? AND device=?", [digest(phone), device])
       db.run("DELETE FROM visitor_metadata WHERE phone=? AND device=?", [digest(phone), device])
+    },
+    /** How many devices one source IP has enrolled through the open endpoint. */
+    deviceCount(origin: string) {
+      return db.query<{ count: number }, [string]>("SELECT count(*) AS count FROM devices WHERE origin=?").get(origin)!.count
+    },
+    /** Every device id still held in the store, for the hub's revoke poll. */
+    deviceIDs() {
+      return new Set(
+        db
+          .query<{ id: string }, []>("SELECT id FROM devices")
+          .all()
+          .map((row) => row.id),
+      )
+    },
+    /** Every device with its name, for the governance CLI. */
+    listDevices() {
+      return db.query<{ id: string; name: string }, []>("SELECT id, name FROM devices ORDER BY rowid").all()
+    },
+    /** Remove a device outright, the way the governance CLI revokes it: its credential stops identifying and its grants go. */
+    revokeDevice(id: string) {
+      const removed = db.query("DELETE FROM devices WHERE id=? RETURNING id").get(id) !== null
+      db.run("DELETE FROM grants WHERE device=?", [id])
+      db.run("DELETE FROM visitor_metadata WHERE device=?", [id])
+      db.run("DELETE FROM invitations WHERE device=?", [id])
+      return removed
     },
     visitors(device: string) {
       return db

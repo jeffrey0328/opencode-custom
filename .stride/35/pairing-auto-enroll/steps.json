@@ -1,0 +1,19 @@
+[
+  { "action": "wait_for", "selector": "[role=\"img\"][aria-label=\"手机配对二维码\"]" },
+  { "action": "wait", "ms": 1500 },
+  { "action": "goto", "url": "http://127.0.0.1:6218/?id=app-dialog-pair-device--enrollment-rate-limited&globals=locale:zh" },
+  { "action": "wait_for", "selector": "[data-slot=\"dialog-content\"] [role=\"alert\"]" },
+  { "action": "wait", "ms": 1500 },
+  { "action": "click", "selector": "button:has-text(\"重试\")" },
+  { "action": "wait_for", "selector": "[role=\"img\"][aria-label=\"手机配对二维码\"]" },
+  { "action": "wait", "ms": 1500 },
+  { "action": "goto", "url": "http://127.0.0.1:6218/?id=app-dialog-pair-device--self-registration-disabled&globals=locale:zh" },
+  { "action": "wait_for", "selector": "[data-slot=\"dialog-content\"] [role=\"alert\"]" },
+  { "action": "wait", "ms": 2000 },
+  { "action": "goto", "url": "http://127.0.0.1:6218/?id=app-dialog-pair-device--credential-revoked&globals=locale:zh" },
+  { "action": "wait_for", "selector": "[data-slot=\"dialog-content\"] [role=\"alert\"]" },
+  { "action": "wait", "ms": 1500 },
+  { "action": "click", "selector": "button:has-text(\"重试\")" },
+  { "action": "wait_for", "selector": "[role=\"img\"][aria-label=\"手机配对二维码\"]" },
+  { "action": "wait", "ms": 1500 }
+]

@@ -74,6 +74,8 @@ export type CreateInput = Omit<Form.Info, "id"> & { readonly id?: ID }
 export interface ReplyInput {
   readonly id: ID
   readonly answer: Answer
+  /** Keys of fields the user skipped; they carry no answer. */
+  readonly ignored?: ReadonlyArray<string>
 }
 
 export interface CancelOptions {
@@ -186,7 +188,13 @@ export const layer = Layer.effect(
           if (entry.state.status !== "pending") return yield* new AlreadySettledError({ id: input.id })
           const invalid = validateAnswer(entry.form.fields, input.answer)
           if (invalid) return yield* new InvalidAnswerError({ id: input.id, message: invalid })
-          const next: TerminalState = { status: "answered", answer: input.answer }
+          const unknown = validateIgnored(entry.form.fields, input.ignored)
+          if (unknown) return yield* new InvalidAnswerError({ id: input.id, message: unknown })
+          const next: TerminalState = {
+            status: "answered",
+            answer: input.answer,
+            ...(input.ignored?.length ? { ignored: input.ignored } : {}),
+          }
           yield* bus.publish(Form.Event.Replied, {
             id: input.id,
             sessionID: entry.form.sessionID,
@@ -261,6 +269,13 @@ export function validateAnswer(form: ReadonlyArray<Form.Field>, answer: Answer) 
     const invalid = validateField(field, value)
     if (invalid) return invalid
   }
+}
+
+// An ignored field must be a field of the form, like an answered one. Ignored fields carry no answer.
+export function validateIgnored(fields: ReadonlyArray<Form.Field>, ignored: ReadonlyArray<string> | undefined) {
+  if (!ignored) return
+  const keys = new Set(fields.map((field) => field.key))
+  for (const key of ignored) if (!keys.has(key)) return `Unknown form field: ${key}`
 }
 
 type InputField = Exclude<Form.Field, Form.ExternalField>

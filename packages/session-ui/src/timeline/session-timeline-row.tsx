@@ -60,6 +60,7 @@ import {
 import { GenericTool } from "../components/basic-tool"
 import { SessionRetry } from "../components/session-retry"
 import { SessionError } from "../components/session-error"
+import { CallbackCard } from "./callback-card"
 import type { TimelineDetail } from "./detail"
 import { scriptFileFact, type FileFact } from "./facts"
 import { scriptOutputLayout } from "./script-output"
@@ -1321,6 +1322,22 @@ export function createSessionTimelineRowRenderer(input: {
       return (
         <Frame row={current()}>
           <Notice messageID={current().messageID} />
+        </Frame>
+      )
+    }
+
+    if (Predicate.isTagged(row(), "Callback")) {
+      const current = () => {
+        const value = row()
+
+        if (!Predicate.isTagged(value, "Callback")) throw new Error("Expected a callback timeline row")
+
+        return value
+      }
+
+      return (
+        <Frame row={current()}>
+          <CallbackCard messageIDs={current().messageIDs} messageByID={input.projection.messageByID} revealPart={input.revealPart} />
         </Frame>
       )
     }

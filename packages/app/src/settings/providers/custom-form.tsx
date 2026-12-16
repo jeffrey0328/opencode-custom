@@ -4,6 +4,7 @@ import { Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitleGroup } from
 import { Field } from "@opencode/ui/field"
 import { Icon } from "@opencode/ui/icon"
 import { IconButton } from "@opencode/ui/icon-button"
+import { Loader } from "@opencode/ui/loader"
 import { Select } from "@opencode/ui/select"
 import { TextInput } from "@opencode/ui/text-input"
 import { Switch } from "@opencode/ui/switch"
@@ -12,11 +13,13 @@ import { Predicate } from "effect"
 import { batch, createEffect, createMemo, createSignal, Index, onCleanup, Show, untrack } from "solid-js"
 import { useLanguage } from "@/runtime/i18n/language"
 import { useServerSDK } from "@/runtime/server/client"
+import { ServerProvider } from "@/runtime/server/current"
 import { useProviderNames } from "@/providers/names"
 import { useIntegrations } from "@/providers/catalog/integrations"
 import { activeProviderAccount, providerAccounts, type ProviderAccount } from "./accounts"
 import { formatServerError } from "@/runtime/server/errors"
 import { errorStatus } from "@/shell/errors/description"
+import { showToast } from "@/shell/notifications/toast"
 import { connectionModels, modelList, modelParameters, parameterLibrary } from "./model-parameters"
 import { ConfirmModelDelete } from "./model-library"
 import { ModelVerification, modelDiscoveryReason } from "./model-verification"
@@ -24,12 +27,15 @@ import { ModelFetchDialog } from "./model-fetch-dialog"
 import { ModelContextSlider } from "./model-context-slider"
 import { isValidContext } from "./model-context-scale"
 import { useProviderAccountActions } from "./account-actions"
+import { connectionTakeoverBranch, connectionTakeoverPatch } from "./connection-takeover"
+import { ProviderReloginDialog } from "./relogin-dialog"
 import { customProviderDefinition, type CustomProviderInfo } from "./custom"
 import {
   createCustomProviderFormState,
   customProviderAccountConfigChanged,
   customProviderCredentialRejected,
   customProviderFetchReady,
+  customProviderFormBusy,
   customProviderFormView,
   customProviderEditedEntry,
   customProviderModelListPatch,
@@ -120,12 +126,17 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
 
   const view = createMemo(() => customProviderFormView(machine()))
   const location = props.directory ? { directory: props.directory } : undefined
+  // One fetched-model list is open at a time; the dialog effect opens it again only after the previous one left.
+  let fetchDialogOpen = false
+  // The connections before a re-login's sign-in, so the handover can find the credential the sign-in added.
+  let reloginBefore: Promise<readonly string[] | undefined> | undefined
 
   const target = (draft: CustomProviderDraft) => ({
     providerID: draft.id.trim(),
     location,
     apiKey: draft.apiKey.trim() || undefined,
-    credentialID: draft.apiKey.trim() ? undefined : props.account?.id,
+    // A completed re-login replaces the connection's credential; requests and saves follow the new one.
+    credentialID: draft.apiKey.trim() ? undefined : (untrack(machine).replacedCredentialID ?? props.account?.id),
     baseURL: initial.preset ? undefined : draft.baseURL.trim(),
     protocol: initial.preset ? undefined : draft.protocol,
   })
@@ -138,9 +149,9 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
 
     if (
       (next.state.connectionOnly || !!props.account) &&
-      (!previous.connectionOnly || (previous.status === "saving") !== (next.state.status === "saving"))
+      (!previous.connectionOnly || customProviderFormBusy(previous) !== customProviderFormBusy(next.state))
     )
-      props.onBusyChange?.(next.state.status === "saving")
+      props.onBusyChange?.(customProviderFormBusy(next.state))
     next.effects.forEach(run)
   }
 
@@ -230,6 +241,115 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
       return
     }
 
+    if (effect.type === "models.fetch.dialog") {
+      if (fetchDialogOpen) return
+
+      fetchDialogOpen = true
+      void dialog.push(
+        () => (
+          <ModelFetchDialog
+            open={view().fetch?.status === "ready"}
+            models={fetched()?.models ?? []}
+            selected={fetched()?.selected ?? []}
+            added={modelPresent}
+            disabled={(() => {
+              const fetch = view().fetch
+
+              return view().disabled || fetch?.status !== "ready" || !fetch.selected.length
+            })()}
+            toggle={(id) => dispatch({ type: "models.fetch.toggled", id })}
+            apply={() => dispatch({ type: "models.fetch.applied" })}
+            retry={(() => {
+              const fetch = view().fetch
+
+              // Only an empty list can retry from inside the dialog; a failure reports outside it.
+              if (!(fetch?.status === "ready" && !fetch.models.length)) return
+
+              return () =>
+                batch(() => {
+                  dispatch({ type: "models.fetch.cancelled" })
+                  dispatch({ type: "models.fetch.opened" })
+                })
+            })()}
+          />
+        ),
+        () => {
+          fetchDialogOpen = false
+
+          // Closing the list leaves the fetch; a fetch a re-login already replaced is not cancelled here.
+          if (view().fetch?.status === "ready") dispatch({ type: "models.fetch.cancelled" })
+        },
+      )
+
+      return
+    }
+
+    if (effect.type === "models.fetch.notify") {
+      const reason = modelDiscoveryReason(effect.error)
+
+      showToast({
+        variant: "error",
+        title:
+          reason && reason !== "failed"
+            ? language.t(`settings.modelVerification.${reason}`)
+            : language.t("settings.providers.custom.models.fetch.failed"),
+        actions: [
+          { label: language.t("common.retry"), onClick: () => dispatch({ type: "models.fetch.opened" }) },
+          // A subscription connection with expired credentials offers a fresh sign-in; a key connection asks for its key.
+          ...(props.account && props.account.method !== "key" && reason === "authentication"
+            ? [{ label: language.t("settings.modelVerification.relogin"), onClick: () => dispatch({ type: "relogin.requested" }) }]
+            : []),
+        ],
+      })
+
+      return
+    }
+
+    if (effect.type === "relogin.open") {
+      const integrationID = props.integrationID ?? props.providerID ?? ""
+
+      reloginBefore = serverSdk.api.integration
+        .get({ integrationID, location }, { signal: AbortSignal.timeout(15_000) })
+        .then((response) => providerAccounts(response.data).map((item) => item.id))
+        .catch(() => undefined)
+
+      // The dialog mounts outside the settings tree, so it re-supplies the server context.
+      void dialog.push(
+        () => (
+          <ServerProvider conn={serverSdk.server}>
+            <ProviderReloginDialog
+              directory={props.directory}
+              integrationID={integrationID}
+              method={props.account?.method === "external" ? "external" : "oauth"}
+              onSignedIn={() => dispatch({ type: "relogin.signed-in", attempt: effect.attempt })}
+            />
+          </ServerProvider>
+        ),
+        () => dispatch({ type: "relogin.cancelled", attempt: effect.attempt }),
+      )
+
+      return
+    }
+
+    if (effect.type === "relogin.takeover") {
+      void takeover(effect).catch((error) =>
+        dispatch({ type: "relogin.takeover.failed", attempt: effect.attempt, error }),
+      )
+
+      return
+    }
+
+    if (effect.type === "relogin.notify.failed") {
+      showToast({
+        variant: "error",
+        title: language.t("settings.modelVerification.reloginFailed"),
+        description: formatServerError(effect.error, language.t),
+        actions: [{ label: language.t("common.retry"), onClick: () => dispatch({ type: "relogin.requested" }) }],
+      })
+
+      return
+    }
+
     if (effect.type === "suggest") {
       void serverSdk.api.experimental.model
         .suggest(
@@ -263,6 +383,67 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
     void save(effect).catch((error) =>
       dispatch({ type: "save.failed", attempt: effect.attempt, stage: "config", error }),
     )
+  }
+
+  // Hands the old connection's saved branch to the credential the fresh sign-in added: the config branch first, the
+  // old credential's name and removal last, so a failure at any step leaves the old connection and its settings intact.
+  const takeover = async (effect: Extract<CustomProviderFormEffect, { type: "relogin.takeover" }>) => {
+    const account = props.account
+
+    if (!account) throw new Error(language.t("common.requestFailed"))
+
+    const providerID = props.providerID ?? ""
+    const integrationID = props.integrationID ?? providerID
+    let credentialID = effect.credentialID
+
+    if (!credentialID) {
+      const before = await reloginBefore
+
+      if (!before) throw new Error(language.t("common.requestFailed"))
+
+      const response = await serverSdk.api.integration.get(
+        { integrationID, location },
+        { signal: AbortSignal.timeout(15_000) },
+      )
+
+      const added = providerAccounts(response.data).filter((item) => !before.includes(item.id))
+
+      if (added.length !== 1) throw new Error(language.t("common.requestFailed"))
+      credentialID = added[0].id
+    }
+
+    const entries = await serverSdk.api.config.get(
+      location ? { location } : undefined,
+      { signal: AbortSignal.timeout(15_000) },
+    )
+
+    const branch = connectionTakeoverBranch(entries, account.id, providerID)
+
+    // A legacy connection never kept a branch of its own; the provider definition already serves the new credential.
+    if (branch)
+      await serverSdk.api.experimental.config.update(
+        connectionTakeoverPatch({
+          providerID,
+          credentialID,
+          branch,
+          definition: customProviderDefinition(entries, providerID),
+        }),
+        { signal: AbortSignal.timeout(15_000) },
+      )
+
+    await serverSdk.api.credential.update({ credentialID, label: account.label }, { signal: AbortSignal.timeout(15_000) })
+
+    // A retry after a failed handover may find the old credential already gone; removing it again would only fail.
+    const current = await serverSdk.api.integration.get(
+      { integrationID, location },
+      { signal: AbortSignal.timeout(15_000) },
+    )
+
+    if (providerAccounts(current.data).some((item) => item.id === account.id))
+      await serverSdk.api.credential.remove({ credentialID: account.id })
+
+    await accountActions.refresh().catch(() => undefined)
+    dispatch({ type: "relogin.takeover.succeeded", attempt: effect.attempt, credentialID })
   }
 
   const save = async (effect: Extract<CustomProviderFormEffect, { type: "save" }>) => {
@@ -303,7 +484,11 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
         : undefined
 
       await serverSdk.api.credential.update(
-        { credentialID: props.account.id, label: effect.draft.name.trim(), experimental },
+        {
+          credentialID: untrack(machine).replacedCredentialID ?? props.account.id,
+          label: effect.draft.name.trim(),
+          experimental,
+        },
         { signal: AbortSignal.timeout(15_000) },
       )
 
@@ -544,9 +729,11 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
         ? { key: effect.apiKey, baseURL: definition ? effect.draft.baseURL.trim() : undefined }
         : undefined
 
+      const credentialID = untrack(machine).replacedCredentialID ?? props.account.id
+
       await serverSdk.api.credential.update(
         {
-          credentialID: props.account.id,
+          credentialID,
           label: effect.draft.name.trim(),
           experimental,
         },
@@ -560,7 +747,7 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
             ? { [effect.id]: { ...entry, name: definition?.name, models: { ...kept, ...entry.models } } }
             : undefined,
           experimental: {
-            model_credential: props.account.id,
+            model_credential: credentialID,
             model_base_url: definition ? effect.draft.baseURL.trim() : undefined,
             model_list: { [effect.id]: { ...list, ...deleted } },
           },
@@ -721,51 +908,10 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
       ? !!view().draft.apiKey.trim() || !!props.account
       : customProviderFetchReady(view().draft, initial.mode === "edit" ? initial.draft.baseURL : undefined))
 
+  // Fetching starts from the form: the button loads while the request runs, and the fetched-model list opens only
+  // once the models arrive. A failure reports outside the form, with its retry and re-login entries.
   const openModels = () => {
-    if (view().fetch) return
     dispatch({ type: "models.fetch.opened" })
-    void dialog.push(
-      () => (
-        <ModelFetchDialog
-          open={!!view().fetch}
-          loading={view().fetch?.status === "loading"}
-          error={(() => {
-            const fetch = view().fetch
-
-            if (fetch?.status !== "failed") return
-            const reason = modelDiscoveryReason(fetch.error)
-
-            return reason && reason !== "failed"
-              ? language.t(`settings.modelVerification.${reason}`)
-              : language.t("settings.providers.custom.models.fetch.failed")
-          })()}
-          models={fetched()?.models ?? []}
-          selected={fetched()?.selected ?? []}
-          added={modelPresent}
-          disabled={(() => {
-            const fetch = view().fetch
-
-            return view().disabled || fetch?.status !== "ready" || !fetch.selected.length
-          })()}
-          toggle={(id) => dispatch({ type: "models.fetch.toggled", id })}
-          apply={() => dispatch({ type: "models.fetch.applied" })}
-          retry={(() => {
-            const fetch = view().fetch
-
-            if (fetch?.status !== "failed" && !(fetch?.status === "ready" && !fetch.models.length)) return
-
-            return () =>
-              batch(() => {
-                dispatch({ type: "models.fetch.cancelled" })
-                dispatch({ type: "models.fetch.opened" })
-              })
-          })()}
-        />
-      ),
-      () => {
-        if (view().fetch) dispatch({ type: "models.fetch.cancelled" })
-      },
-    )
   }
 
   return (
@@ -883,9 +1029,9 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
                   {language.t("settings.providers.custom.models.label")}
                 </span>
                 <Button
-                  variant="neutral"
+                  variant={view().fetch?.status === "loading" ? "loading" : "neutral"}
                   size="small"
-                  icon="refresh"
+                  icon={view().fetch?.status === "loading" ? undefined : "refresh"}
                   class="settings-provider-fetch"
                   disabled={!fetchReady()}
                   title={language.t(
@@ -899,6 +1045,9 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
                   )}
                   onClick={openModels}
                 >
+                  <Show when={view().fetch?.status === "loading"}>
+                    <Loader class="size-4 shrink-0" />
+                  </Show>
                   {language.t("settings.providers.custom.models.fetch")}
                 </Button>
               </div>
@@ -1061,6 +1210,20 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
                   {formatServerError(cause(), language.t)}
                 </div>
               )}
+            </Show>
+            <Show when={view().reloginOffer}>
+              <div role="alert" class="settings-custom-provider-error">
+                {language.t("settings.modelVerification.authentication")}
+                <Button
+                  type="button"
+                  variant="neutral"
+                  size="small"
+                  disabled={view().busy}
+                  onClick={() => dispatch({ type: "relogin.requested" })}
+                >
+                  {language.t("settings.modelVerification.relogin")}
+                </Button>
+              </div>
             </Show>
             <Show
               when={props.mode === "edit" && !machine().modelsLoaded && !machine().modelsLoading && view().requestError}

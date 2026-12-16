@@ -23,15 +23,19 @@ export function createComposerProjectControls(props: { draftId: string; worktree
   const projectServerCtx = useServer().ctx
 
   // Every server project, one per directory, marked as used by this client or not; the selector orders them.
+  // A project the user closed in the sidebar stays out here too, matching the sidebar's own list.
   const listed = (ctx: ServerCtx, server?: PromptServer) => {
-    const used = ctx.projects.used()
+    // `PromptServer.key` stores a server connection key as a plain string; re-brand it for the closed-project lookup.
+    const key = server ? ServerConnection.Key.make(server.key) : ServerConnection.key(projectServer())
+    const open = (project: { worktree: string }) => !conversations || !conversations.closed(project.worktree, key)
+    const used = ctx.projects.used().filter(open)
     const ids = new Set(used.map((project) => project.id))
 
     return [
       ...used.map((project) => ({ ...project, used: true, server })),
       ...ctx.projects
         .unique()
-        .filter((project) => !ids.has(project.id))
+        .filter((project) => !ids.has(project.id) && open(project))
         .map((project) => ({ ...project, used: false, server })),
     ]
   }

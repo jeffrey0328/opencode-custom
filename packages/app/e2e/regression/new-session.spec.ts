@@ -60,6 +60,95 @@ test("new-session project picker and provider tip show keyboard focus", async ({
   await expect(dismiss).toHaveCSS("outline-style", "solid")
 })
 
+// The shell's project menu lists every project; with more than fit on screen it must scroll instead of clipping, and the
+// add entry below the list stays reachable. Keeper for the overflow bug that hid the add/new-project entry.
+test("the project menu scrolls a long list and keeps its add entry reachable", async ({ page }) => {
+  const projects = [
+    project({ id: "proj_menuscroll", directory: "C:/OpenCode/MenuScroll", name: "MenuScroll" }),
+    ...Array.from({ length: 31 }, (_, index) =>
+      project({
+        id: `proj_menu_${index}`,
+        directory: `C:/OpenCode/MenuList/project-${index}`,
+        name: `Menu Project ${index}`,
+      }),
+    ),
+  ]
+
+  await openDraft(page, { name: "MenuScroll", projects: () => projects })
+
+  await newSessionLocation(page).click()
+  const menu = page.getByRole("menu")
+  const add = menu.getByRole("menuitem", { name: "Add project", exact: true })
+  await expect(add).toBeVisible()
+
+  // The project list scrolls inside the menu; the add entry sits below the scroll area and is never clipped by it.
+  const scroll = menu.locator('[data-component="menu-scroll"]')
+  const viewport = scroll.locator('[data-slot="menu-scroll-viewport"]')
+  await expect(viewport).toHaveAttribute("data-scrollable", "")
+  await expect
+    .poll(() => viewport.evaluate((element) => element.scrollHeight > element.clientHeight))
+    .toBe(true)
+  await expect(scroll.getByRole("menuitem", { name: "Add project" })).toHaveCount(0)
+
+  // Scrolling to the end reveals the last project while the add entry stays on screen.
+  await viewport.evaluate((element) => element.scrollTo({ top: element.scrollHeight }))
+  await expect(menu.getByRole("menuitem", { name: "Menu Project 30", exact: true })).toBeInViewport()
+  await expect(add).toBeVisible()
+
+  // Keyboard navigation reveals the focused row as it moves below the fold.
+  await viewport.evaluate((element) => element.scrollTo({ top: 0 }))
+
+  for (let step = 0; step < 14; step += 1) await page.keyboard.press("ArrowDown")
+  await expect(page.locator('[role="menuitem"]:focus')).toBeInViewport()
+  await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(0)
+
+  // The add entry opens the folder picker, the existing add/new-project flow.
+  await add.click()
+  await expect(page.getByRole("dialog", { name: "Open project", exact: true })).toBeVisible()
+})
+
+// A project closed in the sidebar must leave the new-session project menu too. The conversation sidebar only mounts on
+// the Windows desktop platform, so this runs on the windows-menu fixture, which also renders the draft's project menu.
+test("closing a project hides it from the project menu and the sidebar", async ({ page }) => {
+  const alpha = project({ id: "proj_closedmain", directory: "C:/OpenCode/ClosedMain", name: "ClosedMain" })
+  const beta = project({ id: "proj_closedother", directory: "C:/OpenCode/ClosedOther", name: "ClosedOther" })
+
+  await mockWorkspace(page, {
+    name: "ClosedMain",
+    project: alpha,
+    projects: () => [alpha, beta],
+    sessions: [
+      { id: "ses_closedother", title: "ClosedOther conversation", directory: beta.worktree, projectID: beta.id },
+    ],
+    seed: {
+      usedProjects: { local: [alpha.id, beta.id] },
+      tabs: [{ draft: "draft_closedmain", directory: alpha.worktree }, "ses_closedother"],
+      settings: { appearance: { conversationSidebar: true, sidebarOpen: true } },
+    },
+  })
+  await page.goto(
+    `/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER, path: draftHref("draft_closedmain") })}`,
+  )
+
+  const sidebar = page.locator("#vertical-tabs-sidebar")
+
+  // ClosedOther shows in the sidebar and in the draft's project menu before it is closed.
+  await expect(sidebar.getByRole("button", { name: "ClosedOther", exact: true })).toBeVisible()
+  await newSessionLocation(page).click()
+  await expect(page.getByRole("menuitem", { name: "ClosedOther", exact: true })).toBeVisible()
+  await page.keyboard.press("Escape")
+
+  // Close it from the sidebar's project context menu.
+  await sidebar.getByRole("button", { name: "ClosedOther", exact: true }).click({ button: "right" })
+  await page.getByRole("menuitem", { name: "Close project", exact: true }).click()
+
+  // It leaves the sidebar and the project menu together; ClosedMain stays.
+  await expect(sidebar.getByRole("button", { name: "ClosedOther", exact: true })).toHaveCount(0)
+  await newSessionLocation(page).click()
+  await expect(page.getByRole("menuitem", { name: "ClosedOther", exact: true })).toHaveCount(0)
+  await expect(page.getByRole("menuitem", { name: "ClosedMain", exact: true })).toBeVisible()
+})
+
 const tabLink = (page: Page, sessionID: string) =>
   page.locator(`[data-titlebar-tab-link][href="${sessionHref(sessionID)}"]`)
 
@@ -162,11 +251,11 @@ test("desktop Home selects a project and sends, while New session omits recent c
 
   // The home draft's composer carries the same agent and model row as a conversation's.
   const homeControls = page.locator('[data-component="new-session"] [data-slot="composer-controls"]')
-  await expect(homeControls.getByRole("button", { name: "Choose agent", exact: true })).toContainText("build")
+  await expect(homeControls.getByRole("button", { name: "Choose agent", exact: true })).toContainText("Build")
   await expect(homeControls.locator('[data-action="composer-model"]')).toBeVisible()
 
   await newSessionLocation(page).click()
-  await page.getByRole("option").filter({ hasText: "Home Beta" }).click()
+  await page.getByRole("menuitem").filter({ hasText: "Home Beta" }).click()
   await expect(newSessionLocation(page)).toContainText("Home Beta")
   await expect(editor(page)).toBeEditable()
   await editor(page).fill("Start from Home")
@@ -354,8 +443,9 @@ test("the worktree picker shortcut is disabled for non-Git projects", async ({ p
   await expect(page.getByRole("dialog")).toHaveCount(0)
   await view.editor.fill("Keep working locally")
   await expect(view.editor).toHaveText("Keep working locally")
+  // The draft's project trigger opens the project menu; the location dialog lives behind the worktree step.
   await newSessionLocation(page).click()
-  await expect(page.getByRole("combobox", { name: "Search projects", exact: true })).toBeFocused()
+  await expect(page.getByRole("menuitem", { name: "NoWorktrees", exact: true })).toBeVisible()
 })
 
 test("picker scrollbars overlay full-width rows and support dragging", async ({ page }) => {
@@ -490,8 +580,9 @@ test("a new worktree uses the base branch chosen in the draft", async ({ page })
   await expect(newSessionLocation(page)).toBeInViewport({ ratio: 1 })
   await expect(base).toBeInViewport({ ratio: 1 })
 
-  // Confirming the current destination keeps the chosen base.
-  await newSessionLocation(page).click()
+  // Confirming the current destination keeps the chosen base. The project trigger opens the menu, so the
+  // location dialog opens through the project search command the draft shadows while mounted.
+  await page.keyboard.press("ControlOrMeta+Shift+o")
   const projects = page.getByRole("combobox", { name: "Search projects", exact: true })
   await expect(projects).toBeFocused()
   await expect(page.getByRole("option", { selected: true })).toContainText("BranchContext")
@@ -789,6 +880,8 @@ test("the dark new session panel exposes no lighter background at its rounded co
   const box = await page.locator('[data-component="new-session"]').boundingBox()
 
   if (!box) throw new Error("New-session panel bounds are unavailable")
+  // The startup splash covers the panel until its veil lifts; sampling before that reads the splash, not the panel.
+  await expect(page.locator('[data-component="web-splash"]')).toHaveCount(0)
   const screenshot = await page.screenshot()
 
   // Sample the four corner pixels, which lie outside the rounded panel.
@@ -920,7 +1013,7 @@ test("a variant picked on a worktree draft stays with the session it starts, eve
   await expect(pending.message.locator('[data-slot="user-message-text"]')).toHaveText(text)
   await expect(variant).toHaveText("High")
   await page.reload()
-  await expect(composer.locator('[data-action="composer-model"]')).toHaveText("Pending Model HighFree")
+  await expect(composer.locator('[data-action="composer-model"]')).toHaveText("Pending ModelHighFree")
   await expect(variant).toHaveText("High")
 })
 
@@ -1410,7 +1503,8 @@ test("the location dialog separates added projects from server projects and tags
     projects: () => [local, entry("proj_console", "C:/work/console", 9)],
   })
 
-  await newSessionLocation(page).click()
+  // The project trigger opens the menu, so the location dialog opens through the project search command.
+  await page.keyboard.press("ControlOrMeta+Shift+o")
   const dialog = page.getByRole("dialog")
   const search = dialog.getByRole("combobox")
   await expect(search).toBeFocused()
@@ -1561,7 +1655,8 @@ for (const binding of ["mod+alt+p", "none"]) {
       fileList: () => [],
       seed: { settings: { keybinds: { "project.open": binding } } },
     })
-    await newSessionLocation(page).click()
+    // The project trigger opens the menu, so the location dialog opens through the project search command.
+    await page.keyboard.press("ControlOrMeta+Shift+o")
     const search = page.getByRole("combobox", { name: "Search projects", exact: true })
     await expect(search).toBeFocused()
     const keys = page.getByRole("option", { name: /^Add project/ }).locator('[data-component="keybind-v2"]')

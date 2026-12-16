@@ -1,0 +1,164 @@
+{
+  "demo-classic-composer": {
+    "card": {
+      "width": "640px",
+      "height": 199,
+      "padding": "0px",
+      "max-block-size": "706px",
+      "max-height": "706px",
+      "font-size": "14px",
+      "line-height": "20px"
+    },
+    "cardBox": {
+      "width": 640,
+      "height": 199
+    },
+    "body": {
+      "width": 640,
+      "height": 147,
+      "padding": "8px 10px 6px 12px",
+      "gap": "4px"
+    },
+    "questionText": {
+      "width": 509,
+      "height": 20,
+      "font-size": "14px",
+      "line-height": "20px",
+      "font-weight": "530"
+    },
+    "options": {
+      "width": 632,
+      "height": 101,
+      "gap": "1px",
+      "padding": "0px",
+      "margin": "0px -6px 0px -8px"
+    },
+    "option": {
+      "width": 632,
+      "height": 50,
+      "padding": "4px 8px",
+      "min-height": "32px",
+      "min-block-size": "32px"
+    },
+    "optionLabel": {
+      "width": 565.453125,
+      "height": 20,
+      "font-size": "14px",
+      "line-height": "20px"
+    },
+    "optionDescription": {
+      "width": 565.453125,
+      "height": 20,
+      "font-size": "14px",
+      "line-height": "20px"
+    },
+    "hint": null,
+    "footer": {
+      "width": 640,
+      "height": 44,
+      "padding": "8px",
+      "gap": "4px"
+    },
+    "footerButton": {
+      "width": 63.890625,
+      "height": "28px",
+      "font-size": "14px",
+      "line-height": "20px",
+      "min-height": "auto"
+    },
+    "advanceButton": {
+      "width": 63.890625,
+      "height": "28px",
+      "font-size": "14px",
+      "line-height": "20px"
+    },
+    "ignoreButton": {
+      "width": 49.921875,
+      "height": "28px",
+      "font-size": "14px",
+      "line-height": "20px",
+      "min-height": "auto"
+    },
+    "conversation": {
+      "width": 792,
+      "height": 22.40625,
+      "font-size": "14px",
+      "line-height": "22.4px"
+    },
+    "cardScroll": {
+      "clientHeight": 101,
+      "scrollHeight": 101,
+      "scrolls": false
+    },
+    "dockRoot": {
+      "width": "720px",
+      "height": 199,
+      "max-width": "none"
+    }
+  },
+  "windows-dock": {
+    "card": {
+      "width": "560px",
+      "height": 267,
+      "padding": "10px 16px 12px",
+      "max-block-size": "440px",
+      "max-height": "440px",
+      "font-size": "14px",
+      "line-height": "20px"
+    },
+    "cardBox": {
+      "width": 560,
+      "height": 267
+    },
+    "body": {
+      "width": 526,
+      "height": 190,
+      "padding": "0px",
+      "gap": "0px"
+    },
+    "questionText": {
+      "width": 526,
+      "height": 20,
+      "font-size": "14px",
+      "line-height": "20px",
+      "font-weight": "610"
+    },
+    "options": null,
+    "option": null,
+    "optionLabel": null,
+    "optionDescription": null,
+    "hint": null,
+    "footer": {
+      "width": 526,
+      "height": 43,
+      "padding": "10px 0px 0px",
+      "gap": "normal"
+    },
+    "footerButton": {
+      "width": 50,
+      "height": "32px",
+      "font-size": "14px",
+      "line-height": "20px",
+      "min-height": "32px"
+    },
+    "advanceButton": null,
+    "ignoreButton": {
+      "width": 50,
+      "height": "32px",
+      "font-size": "14px",
+      "line-height": "20px",
+      "min-height": "32px"
+    },
+    "conversation": null,
+    "cardScroll": {
+      "clientHeight": 158,
+      "scrollHeight": 158,
+      "scrolls": false
+    },
+    "dockRoot": {
+      "width": "698px",
+      "height": 267,
+      "max-width": "none"
+    }
+  }
+}

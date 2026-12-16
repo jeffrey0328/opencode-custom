@@ -51,6 +51,43 @@ describe("Form", () => {
     }),
   )
 
+  it.effect("records ignored fields with the answer and rejects unknown ones", () =>
+    Effect.gen(function* () {
+      const service = yield* Form.Service
+      const created = yield* service.create({
+        sessionID: "ses_form_ignored",
+        title: "Questions",
+        fields: [
+          { key: "q0", type: "string" },
+          { key: "q1", type: "multiselect", options: [{ value: "a", label: "A" }] },
+        ],
+      })
+
+      yield* service.reply({ id: created.id, answer: { q0: "Build" }, ignored: ["q1"] })
+      expect(yield* service.state(created.id)).toEqual({
+        status: "answered",
+        answer: { q0: "Build" },
+        ignored: ["q1"],
+      })
+
+      const unknown = yield* service.create({
+        sessionID: "ses_form_ignored",
+        title: "Questions",
+        fields: [{ key: "q0", type: "string" }],
+      })
+      const invalid = yield* service.reply({ id: unknown.id, answer: {}, ignored: ["q9"] }).pipe(Effect.flip)
+      expect(invalid).toEqual(new Form.InvalidAnswerError({ id: unknown.id, message: "Unknown form field: q9" }))
+
+      const empty = yield* service.create({
+        sessionID: "ses_form_ignored",
+        title: "Questions",
+        fields: [{ key: "q0", type: "string" }],
+      })
+      yield* service.reply({ id: empty.id, answer: { q0: "Build" }, ignored: [] })
+      expect(yield* service.state(empty.id)).toEqual({ status: "answered", answer: { q0: "Build" } })
+    }),
+  )
+
   it.effect("supports the temporary global mcp elicitation owner", () =>
     Effect.gen(function* () {
       const service = yield* Form.Service

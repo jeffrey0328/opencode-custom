@@ -68,9 +68,9 @@ test("the right panel takes the room the chat leaves, and the chooser has no tit
 
   await expect.poll(sideMax).toBe(await rowCap())
 
-  // The chooser drops the old title row: its top right holds only the full-page action, and the strip's end closes it.
+  // The side region shows no workspace toolbar, the chooser included; only the strip's end button closes it.
   await expect(panel.getByText("Workspace", { exact: true })).toHaveCount(0)
-  await expect(panel.getByRole("button", { name: "Open in independent tab", exact: true })).toBeVisible()
+  await expect(panel.getByRole("navigation", { name: "Workspace tools" })).toHaveCount(0)
   await expect(panel.getByRole("button", { name: "Close workspace", exact: true })).toBeVisible()
 
   // A wider window adds its room to the cap: more than the prototype's 556px and its old 1800px-scaled 778px.
@@ -166,6 +166,15 @@ test("the draft's workspace strip keeps the 36px tab list, 8px tab inset and 24p
   await page.getByRole("button", { name: "Show in the side panel", exact: true }).click()
   await expect(file).toHaveAttribute("aria-selected", "true")
   await expect(panel.getByRole("navigation", { name: "Workspace tools" })).toHaveCount(0)
+
+  // The same menu switches the tab to another tool in place; its submenu opens from the keyboard.
+  await file.click({ button: "right" })
+  const switchItem = page.getByRole("menuitem", { name: "Switch workspace tool", exact: true })
+  await switchItem.focus()
+  await switchItem.press("Enter")
+  await page.getByRole("menuitemcheckbox", { name: "Review", exact: true }).click()
+  await expect(panel.getByRole("tab", { name: "Review", exact: true })).toHaveAttribute("aria-selected", "true")
+  await expect(file).toHaveCount(0)
 })
 
 test("the session workspace keeps the draft geometry and restores Home", async ({ page }) => {
@@ -206,21 +215,23 @@ test("the session workspace keeps the draft geometry and restores Home", async (
   await expect.poll(() => rect(side)).toEqual([868, 63, 404, 775])
   await expect.poll(() => rect(panel)).toEqual([868, 63, 404, 775])
 
-  // overlay: full main area; overlayHead: its 63px row; overlayBody: the padded chooser page.
-  await panel.getByRole("button", { name: "Open in independent tab", exact: true }).click()
+  // The side region shows no tool head: a tool tab's right-click menu opens it full size.
+  await panel.locator(".workspace-chooser").getByRole("button", { name: "Files", exact: true }).click()
+  const fileTab = panel.getByRole("tab", { name: "Open file", exact: true })
+  await fileTab.click({ button: "right" })
+  await page.getByRole("menuitem", { name: "Open in independent tab", exact: true }).click()
+
+  // overlay: full main area; overlayHead: its 63px row with back, the tool's title and the dock.
   const head = page.locator('[data-slot="session-side-panel-presence"] .workspace-toolbar[data-independent]')
-  const body = page.locator('[data-slot="session-side-panel-presence"] .workspace-chooser')
   await expect.poll(() => rect(panel)).toEqual([278, 0, 1008, 852])
   await expect.poll(() => rect(head)).toEqual([278, 0, 1008, 63])
-  await expect.poll(() => rect(body)).toEqual([278, 63, 1008, 789])
-  await expect(body).toHaveCSS("padding", "24px 28px")
+  await expect(head.getByRole("button", { name: "Back to conversation", exact: true })).toBeVisible()
   const dock = page.getByRole("button", { name: "Show in the side panel", exact: true })
   const dockBox = (await dock.boundingBox())!
   expect(Math.round(dockBox.x + dockBox.width)).toBeLessThanOrEqual(page.viewportSize()!.width - 138)
 
-  await page.getByRole("button", { name: "Show in the side panel", exact: true }).click()
-  await panel.getByRole("button", { name: "Files", exact: true }).click()
-  await expect(panel.getByRole("tab", { name: "Open file", exact: true })).toHaveAttribute("aria-selected", "true")
+  await dock.click()
+  await expect(fileTab).toHaveAttribute("aria-selected", "true")
   await expect(panel.getByRole("navigation", { name: "Workspace tools" })).toHaveCount(0)
   await page.getByRole("button", { name: "Close workspace", exact: true }).click()
   await expect(panel).toBeHidden()

@@ -2,7 +2,12 @@ import fs from "node:fs/promises"
 import net from "node:net"
 import path from "node:path"
 import { expect } from "bun:test"
-import { Effect } from "effect"
+import { Context, Effect, Option } from "effect"
+import { LocationServiceMap } from "@opencode/core/location-service-map"
+import { Credential } from "@opencode/core/credential"
+import { Integration } from "@opencode/core/integration"
+import { Location } from "@opencode/schema/location"
+import { AbsolutePath } from "@opencode/schema/schema"
 import { tmpdir } from "../../core/test/fixture/tmpdir"
 import { it } from "../../core/test/lib/effect"
 import { serveRoutes } from "./fixture/routes"
@@ -611,6 +616,150 @@ it.live("keeps explicitly selected connection keys at their own discovery and ve
       }),
     )
     expect((yield* Effect.promise(() => rejected.json())).data).toEqual({ status: "authentication" })
+    expect(seen).toHaveLength(2)
+  }),
+)
+
+it.live("discovers and verifies with an OAuth connection's resolved token, and fails a revoked refresh", () =>
+  Effect.gen(function* () {
+    const tmp = yield* Effect.acquireDisposable(Effect.promise(() => tmpdir("model-oauth-credential-")))
+    const seen: (string | null)[] = []
+    const remote = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      fetch(request) {
+        seen.push(request.headers.get("authorization"))
+        if (new URL(request.url).pathname.endsWith("/chat/completions"))
+          return Response.json({ choices: [{ message: { role: "assistant", content: "ok" }, finish_reason: "stop" }] })
+        return Response.json({ data: [{ id: "model" }] })
+      },
+    })
+    yield* Effect.addFinalizer(() => Effect.sync(() => remote.stop(true)))
+    const address = `http://127.0.0.1:${remote.port}/v1`
+    yield* Effect.promise(() =>
+      fs.writeFile(
+        path.join(tmp.path, "opencode.json"),
+        JSON.stringify({ providers: { custom: { package: "@ai-sdk/openai-compatible", settings: { baseURL: address } } } }),
+      ),
+    )
+    const server = yield* serveRoutes({
+      database: { path: ":memory:" },
+      config: { directory: tmp.path },
+      fs: { filewatcher: false },
+      models: { fetch: false },
+    })
+    yield* server.pluginsLoaded(tmp.path)
+    const locations = Context.get(server.context, LocationServiceMap.Service)
+    const cached = yield* locations.contextEffectOption(
+      Location.Ref.make({ directory: AbsolutePath.make(tmp.path) }),
+    )
+    if (Option.isNone(cached)) throw new Error("The Location's services are not cached")
+    // The cached context is the one requests run through, so its Integration service is the handler's.
+    const integrations = Context.get(cached.value, Integration.Service)
+    const methodID = Integration.MethodID.make("device")
+    const registration = (refresh: (value: Credential.OAuth) => Effect.Effect<Credential.OAuth, unknown>) => ({
+      integrationID: Integration.ID.make("custom"),
+      method: { id: methodID, type: "oauth" as const, label: "OAuth" },
+      authorize: () => Effect.die("unused sign-in"),
+      refresh,
+    })
+    yield* integrations.transform((editor) =>
+      editor.method.update(
+        registration((value) =>
+          Effect.succeed(
+            Credential.OAuth.make({
+              ...value,
+              access: "refreshed-access",
+              refresh: "new-refresh",
+              expires: Number.MAX_SAFE_INTEGER,
+            }),
+          ),
+        ),
+      ),
+    )
+    const post = (route: string, payload: object) =>
+      server.fetch(
+        new URL(`${route}?location%5Bdirectory%5D=${encodeURIComponent(tmp.path)}`, "http://opencode.local"),
+        { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) },
+      )
+    const created = yield* Effect.promise(() =>
+      post("/api/credential", {
+        id: "cred_oauth",
+        integrationID: "custom",
+        label: "Work",
+        value: { type: "oauth", methodID: "device", access: "old-access", refresh: "old-refresh", expires: 1 },
+        activate: true,
+      }),
+    )
+    expect(created.status).toBe(200)
+
+    // The expiring grant refreshes before the request, and the refreshed token becomes the bearer.
+    const discovered = yield* Effect.promise(() =>
+      post("/api/experimental/model/discover", { providerID: "custom", protocol: "openai", credentialID: "cred_oauth" }),
+    )
+    expect(discovered.status).toBe(200)
+    expect((yield* Effect.promise(() => discovered.json())).data).toEqual([{ id: "model" }])
+    const verified = yield* Effect.promise(() =>
+      post("/api/experimental/model/verify", {
+        providerID: "custom",
+        id: "model",
+        protocol: "openai",
+        credentialID: "cred_oauth",
+      }),
+    )
+    expect((yield* Effect.promise(() => verified.json())).data).toEqual({ status: "ok" })
+    expect(seen).toEqual(["Bearer refreshed-access", "Bearer refreshed-access"])
+
+    // A revoked refresh is an authentication failure that reaches neither endpoint; the app's re-login offers the fix.
+    yield* integrations.transform((editor) =>
+      editor.method.update(registration(() => Effect.fail(new Error("revoked")))),
+    )
+    const revokedCreated = yield* Effect.promise(() =>
+      post("/api/credential", {
+        id: "cred_revoked",
+        integrationID: "custom",
+        label: "Revoked",
+        value: { type: "oauth", methodID: "device", access: "dead-access", refresh: "dead-refresh", expires: 1 },
+        activate: false,
+      }),
+    )
+    expect(revokedCreated.status).toBe(200)
+    const failed = yield* Effect.promise(() =>
+      post("/api/experimental/model/discover", {
+        providerID: "custom",
+        protocol: "openai",
+        credentialID: "cred_revoked",
+      }),
+    )
+    expect(failed.status).toBe(400)
+    expect((yield* Effect.promise(() => failed.json()))).toMatchObject({ kind: "model_discovery", field: "authentication" })
+    const revokedVerify = yield* Effect.promise(() =>
+      post("/api/experimental/model/verify", {
+        providerID: "custom",
+        id: "model",
+        protocol: "openai",
+        credentialID: "cred_revoked",
+      }),
+    )
+    expect((yield* Effect.promise(() => revokedVerify.json())).data).toEqual({ status: "authentication" })
+    expect(seen).toHaveLength(2)
+
+    // A key credential keeps its own endpoint checks: a bound address that disagrees is a configuration failure.
+    const boundCreated = yield* Effect.promise(() =>
+      post("/api/credential", {
+        id: "cred_bound",
+        integrationID: "custom",
+        label: "Bound",
+        value: { type: "key", key: "bound-secret", metadata: { modelBaseURL: `${address}/evil` } },
+        activate: false,
+      }),
+    )
+    expect(boundCreated.status).toBe(200)
+    const mismatched = yield* Effect.promise(() =>
+      post("/api/experimental/model/discover", { providerID: "custom", protocol: "openai", credentialID: "cred_bound" }),
+    )
+    expect(mismatched.status).toBe(400)
+    expect((yield* Effect.promise(() => mismatched.json()))).toMatchObject({ kind: "model_discovery", field: "configuration" })
     expect(seen).toHaveLength(2)
   }),
 )

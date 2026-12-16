@@ -219,3 +219,69 @@ test("preserves the entry path prefix and reconnects after a dropped socket", as
     await server.stop(true)
   }
 })
+
+// A revoked device key is turned away for good: the connection ends instead of retrying the dead credential.
+test("ends the connection without retrying when the hub rejects the credential", async () => {
+  let attempts = 0
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch(request, instance) {
+      attempts++
+      if (request.headers.get("authorization") !== "Bearer good") return new Response(null, { status: 403 })
+      if (!instance.upgrade(request)) return new Response(null, { status: 400 })
+      return
+    },
+    websocket: { message() {}, open() {} },
+  })
+  const rejected = Promise.withResolvers<void>()
+  const connection = connect({
+    entry: `http://127.0.0.1:${server.port}/`,
+    accessCode: "revoked",
+    server: "http://127.0.0.1:1",
+    onAuthFailed: () => rejected.resolve(),
+  })
+  try {
+    await rejected.promise
+    expect(connection.online()).toBe(false)
+    await connection.done
+    // The first retry backoff is 500 ms; a retrying connection would have asked again by now.
+    await Bun.sleep(700)
+    expect(attempts).toBe(1)
+  } finally {
+    connection.disconnect()
+    await server.stop(true)
+  }
+})
+
+test("ends the connection when the hub drops an online device as revoked", async () => {
+  let attempts = 0
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch(request, instance) {
+      attempts++
+      if (request.headers.get("authorization") !== "Bearer good") return new Response(null, { status: 403 })
+      if (!instance.upgrade(request)) return new Response(null, { status: 400 })
+      return
+    },
+    websocket: { message() {}, open(socket) { socket.close(4001, "Device revoked") } },
+  })
+  const rejected = Promise.withResolvers<void>()
+  const connection = connect({
+    entry: `http://127.0.0.1:${server.port}/`,
+    accessCode: "good",
+    server: "http://127.0.0.1:1",
+    onAuthFailed: () => rejected.resolve(),
+  })
+  try {
+    await rejected.promise
+    expect(connection.online()).toBe(false)
+    await connection.done
+    await Bun.sleep(700)
+    expect(attempts).toBe(1)
+  } finally {
+    connection.disconnect()
+    await server.stop(true)
+  }
+})

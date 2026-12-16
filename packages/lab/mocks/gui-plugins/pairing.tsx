@@ -13,6 +13,9 @@ export const pairingResponses = [
   "Normal",
   "Remote read fails",
   "Remote change fails",
+  "Remote change rate-limited",
+  "Self-registration disabled",
+  "Credential revoked",
   "Screen read fails",
   "Screen change fails",
   "Tunnel connects slowly",
@@ -81,8 +84,20 @@ export function pairingRemote(input: {
     },
     setRemote: async (enabled, options) => {
       await slowResponse(options?.signal)
+      // A named registration failure answers with the reason; the retry can then succeed once the named
+      // condition clears. Only the relay's open enrollment staying off fails every time.
+      if (input.response === "Remote change rate-limited" && state.failures > 0) {
+        state.failures -= 1
+        return { failed: "rate-limited" }
+      }
+      if (input.response === "Self-registration disabled") return { failed: "enroll-disabled" }
+      if (input.response === "Credential revoked" && state.failures > 0) {
+        state.failures -= 1
+        return { failed: "revoked" }
+      }
       fail("Remote change fails")
       state.enabled = enabled
+      return "ok"
     },
     screenActive: async () => {
       fail("Screen read fails")

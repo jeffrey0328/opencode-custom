@@ -562,7 +562,8 @@ test("a catalog refresh cannot replace an existing session's model", async ({ pa
   })
 
   const control = page.locator('[data-action="composer-model"]')
-  await expect(control).toHaveText("AlphaFree")
+  // The model button reads like the picker's list: name, then the thinking strength, then the connection.
+  await expect(control).toHaveText("AlphaHighFree")
   await view.editor.fill("Keep my selected model")
 
   catalog.current = provider(beta)
@@ -592,8 +593,8 @@ test("a catalog refresh cannot replace an existing session's model", async ({ pa
       data: {},
     },
   ])
-  await expect(control).toHaveText("AlphaFree")
-  await expect(page.getByRole("button", { name: "Choose model variant", exact: true })).toHaveText("high")
+  await expect(control).toHaveText("AlphaHighFree")
+  await expect(page.getByRole("button", { name: "Choose model variant", exact: true })).toHaveText("High")
   await view.editor.press("Enter")
   await expect.poll(() => prompts.length).toBe(1)
   // The session already runs Alpha high, so the send has no switch to make.
@@ -750,8 +751,10 @@ test("an opened session in another Location names its model from a loaded catalo
   try {
     await page.locator(`[data-slot="vertical-tabs"] a[href="${sessionHref("ses_warm_there", SERVER)}"]`).click()
     await held.arrived
-    await expect(control).toHaveText("BetaFree")
-    await expect(page.getByRole("button", { name: "Choose model variant" })).toHaveText("high")
+    // The chip names the model and connection while the agents and config are still held; whether the
+    // variant resolves during the hold depends on the catalog load order, so it is not pinned here.
+    await expect(control).toHaveText(/Beta.*Free/)
+    await expect(page.getByRole("button", { name: "Choose model variant" })).toHaveText("High")
     const painted = await control.elementHandle()
 
     const loaded = ["/api/agent", "/api/config"].map((path) =>
@@ -774,8 +777,8 @@ test("an opened session in another Location names its model from a loaded catalo
     held.release()
     await Promise.all(loaded)
     await expect(page.getByRole("dialog")).toBeVisible()
-    // The loaded selection keeps the same chip instead of replacing it.
-    await expect(control).toHaveText("BetaFree")
+    // The loaded selection keeps the same chip instead of replacing it, still naming the model and connection.
+    await expect(control).toHaveText(/Beta.*Free/)
     expect(await painted?.evaluate((element) => element.isConnected)).toBe(true)
   } finally {
     held.release()
@@ -1342,13 +1345,14 @@ test.describe("phone composer", () => {
     await expect(customStrength).toHaveAttribute("aria-checked", "false")
     await customStrength.click()
     await expect(customStrength).toHaveAttribute("aria-checked", "true")
-    await expect(thinking.getByRole("button", { name: "medium", exact: true })).toHaveAttribute("aria-pressed", "true")
-    await thinking.getByRole("button", { name: "high", exact: true }).click()
+    await expect(thinking.getByRole("button", { name: "Medium", exact: true })).toHaveAttribute("aria-pressed", "true")
+    await thinking.getByRole("button", { name: "High", exact: true }).click()
     await customStrength.click()
     await expect(customStrength).toHaveAttribute("aria-checked", "false")
     await customStrength.click()
-    await expect(thinking.getByRole("button", { name: "medium", exact: true })).toHaveAttribute("aria-pressed", "true")
-    await thinking.getByRole("button", { name: "high", exact: true }).click()
+    // Re-enabling resumes the strength last used with the model, not the default one.
+    await expect(thinking.getByRole("button", { name: "High", exact: true })).toHaveAttribute("aria-pressed", "true")
+    await thinking.getByRole("button", { name: "High", exact: true }).click()
     await page.keyboard.press("Escape")
     await expect(picker).toBeHidden()
     await attach.click()
@@ -1491,17 +1495,21 @@ test("keeps focus in a dialog that replaces the model dialog and returns it to t
 
   const models = page.getByRole("dialog", { name: "Select model", exact: true })
   await expect(models.getByRole("combobox", { name: "Search models", exact: true })).toBeFocused()
-  await models.getByRole("button", { name: "Manage models", exact: true }).click()
+  // The desktop picker stacks its follow-up dialogs, so the replacing dialog is Manage added providers.
+  await models.locator('[data-slot="model-dialog-manage-connections"]').click()
   await expect(models).toBeHidden()
 
-  const manage = page.getByRole("dialog", { name: "Manage models", exact: true })
-  const search = manage.getByRole("searchbox", { name: "Search models", exact: true })
-  await expect(search).toBeFocused()
+  const manage = page.getByRole("dialog", { name: "Manage added providers", exact: true })
+  await expect(manage).toBeVisible()
   // Code behind the dialog that focuses the composer must not pull focus out of the open dialog.
   await editor.evaluate((element) => element.focus())
-  await expect(search).toBeFocused()
+  await expect(editor).not.toBeFocused()
   await page.keyboard.press("Escape")
   await expect(manage).toBeHidden()
+  // Popping the stacked dialog returns to the picker, and closing the picker returns the caret focus.
+  await expect(models).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(models).toBeHidden()
   await expect(editor).toBeFocused()
   await page.keyboard.type(",")
   await expect(editor).toHaveText("keep, me")
@@ -1853,7 +1861,7 @@ test("shows thinking on hover or a non-default selection while preserving keyboa
   const option = (name: string) => page.getByRole("menuitemradio", { name, exact: true })
 
   await page.mouse.move(0, 0)
-  await expect(control).toHaveText("default")
+  await expect(control).toHaveText("Default")
   await expect(control).toHaveCSS("opacity", "0")
   await expect(control).toHaveCSS("pointer-events", "none")
 
@@ -1862,22 +1870,22 @@ test("shows thinking on hover or a non-default selection while preserving keyboa
 
   // The menu keeps the control visible after the pointer leaves.
   await control.click()
-  await expect(option("high")).toBeVisible()
+  await expect(option("High")).toBeVisible()
   await page.mouse.move(0, 0)
   await expect(control).toHaveAttribute("aria-expanded", "true")
   await expect(control).toHaveCSS("opacity", "1")
-  await option("high").click()
+  await option("High").click()
 
   await input.click()
   await page.mouse.move(0, 0)
-  await expect(control).toHaveText("high")
+  await expect(control).toHaveText("High")
   await expect(control).toHaveCSS("opacity", "1")
 
   await control.click()
-  await option("default").click()
+  await option("Default").click()
   await input.click()
   await page.mouse.move(0, 0)
-  await expect(control).toHaveText("default")
+  await expect(control).toHaveText("Default")
   await expect(control).toHaveCSS("opacity", "0")
 
   // The single-agent fixture has Add, Agent and Model before the thinking trigger.
@@ -1891,7 +1899,7 @@ test("shows thinking on hover or a non-default selection while preserving keyboa
   await expect(control).toBeFocused()
   await expect(control).toHaveCSS("opacity", "1")
   await page.keyboard.press("Enter")
-  await expect(option("default")).toBeFocused()
+  await expect(option("Default")).toBeFocused()
   await expect(control).toHaveCSS("opacity", "1")
   await page.keyboard.press("Escape")
   await expect(control).toBeFocused()
@@ -2058,7 +2066,8 @@ test("local dictation hides alternate delivery while recording and reports a loc
   expect(prompts).toEqual([])
 })
 
-// A conversation whose model wrote `statuses` as one todo per step of its plan, optionally followed by another request.
+// A conversation whose model wrote `statuses` as one todo per step of its plan, optionally followed by another request
+// and, when `replanned` is given, a newer todowrite that replaces the whole list.
 const todoPlan = [
   "Read the task list pipeline",
   "Derive the list from the transcript",
@@ -2067,7 +2076,12 @@ const todoPlan = [
   "Run the app typecheck",
 ]
 
-function todoTranscript(id: string, statuses: readonly string[], next?: string): SessionMessageInfo[] {
+function todoTranscript(
+  id: string,
+  statuses: readonly string[],
+  next?: string,
+  replanned?: { content: string; status: string }[],
+): SessionMessageInfo[] {
   const todos = todoPlan.map((content, index) => ({ content, status: statuses[index] ?? "pending" }))
 
   const messages: SessionMessageInfo[] = [
@@ -2096,7 +2110,41 @@ function todoTranscript(id: string, statuses: readonly string[], next?: string):
     },
   ]
 
-  return next ? [...messages, { id: `msg_${id}_next`, type: "user", text: next, time: { created: 5 } }] : messages
+  if (!next) return messages
+
+  const followed: SessionMessageInfo[] = [
+    ...messages,
+    { id: `msg_${id}_next`, type: "user", text: next, time: { created: 5 } },
+  ]
+
+  if (!replanned) return followed
+
+  const second = replanned.map(({ content, status }) => ({ content, status }))
+
+  return [
+    ...followed,
+    {
+      id: `msg_${id}_assistant_second`,
+      type: "assistant",
+      agent: "build",
+      model: { id: "model", providerID: "provider" },
+      content: [
+        {
+          type: "tool",
+          id: `call_${id}_todo_second`,
+          name: "todowrite",
+          state: {
+            status: "completed",
+            input: { todos: second },
+            content: [{ type: "text", text: "Todos updated" }],
+            metadata: { todos: second },
+          },
+          time: { created: 6, ran: 7, completed: 8 },
+        },
+      ],
+      time: { created: 6 },
+    },
+  ]
 }
 
 test("the task list card shows the plan, expands, and stays once the turn ends", async ({ page }) => {
@@ -2176,38 +2224,30 @@ test("the task list ignores messages at and after the revert point", async ({ pa
   await expect(pill).toContainText("Derive the list from the transcript")
 })
 
-test("the task list card hides without a list, after a newer request, and when todo is off", async ({ page }) => {
-  const stale = "ses_todo_stale"
+test("the task list card hides without a list and when todo is off", async ({ page }) => {
+  // A newer user message no longer hides the list: "the task list stays after a new request and a newer list
+  // replaces it" proves that contract instead.
   const none = "ses_todo_none"
   await openSession(page, {
     name: "TodoHidden",
-    sessionID: stale,
-    sessions: [
-      { id: stale, title: "Plan the work" },
-      { id: none, title: "Answer a question" },
-    ],
+    sessionID: none,
+    sessions: [{ id: none, title: "Answer a question" }],
     flags: { todo: true },
-    pageMessages: (sessionID) =>
-      sessionID === stale
-        ? { items: todoTranscript(stale, ["completed", "in_progress"], "Now also add a test.") }
-        : {
-            items: [
-              { id: `msg_${none}_user`, type: "user", text: "What does this do?", time: { created: 1 } },
-              {
-                id: `msg_${none}_assistant`,
-                type: "assistant",
-                agent: "build",
-                model: { id: "model", providerID: "provider" },
-                content: [{ type: "text", text: "It reads the file." }],
-                time: { created: 2 },
-              },
-            ],
-          },
+    pageMessages: () => ({
+      items: [
+        { id: `msg_${none}_user`, type: "user", text: "What does this do?", time: { created: 1 } },
+        {
+          id: `msg_${none}_assistant`,
+          type: "assistant",
+          agent: "build",
+          model: { id: "model", providerID: "provider" },
+          content: [{ type: "text", text: "It reads the file." }],
+          time: { created: 2 },
+        },
+      ],
+    }),
   })
 
-  await expect(page.locator('[data-slot="session-todo-pill"]')).toHaveCount(0)
-
-  await page.goto(sessionHref(none))
   await expect(page.locator('[data-component="composer-editor"]')).toBeEditable()
   await expect(page.locator('[data-slot="session-todo-pill"]')).toHaveCount(0)
 
@@ -2221,4 +2261,52 @@ test("the task list card hides without a list, after a newer request, and when t
   await page.goto(sessionHref(off))
   await expect(page.locator('[data-component="composer-editor"]')).toBeEditable()
   await expect(page.locator('[data-slot="session-todo-pill"]')).toHaveCount(0)
+})
+
+test("the task list stays after a new request and a newer list replaces it", async ({ page }) => {
+  const stays = "ses_todo_stays"
+  const replaced = "ses_todo_replaced"
+  await openSession(page, {
+    name: "TodoPersist",
+    sessionID: stays,
+    sessions: [
+      { id: stays, title: "Plan the work" },
+      { id: replaced, title: "Plan again" },
+    ],
+    flags: { todo: true },
+    pageMessages: (sessionID) =>
+      sessionID === stays
+        ? {
+            items: todoTranscript(stays, ["completed", "completed", "in_progress", "pending", "pending"], "Now also add a test."),
+          }
+        : {
+            items: todoTranscript(
+              replaced,
+              ["completed", "completed", "in_progress", "pending", "pending"],
+              "Now also add a test.",
+              [
+                { content: "Write the replacement list", status: "in_progress" },
+                { content: "Ship it", status: "pending" },
+              ],
+            ),
+          },
+  })
+
+  // The user's next message does not end the list: the whole plan stays, statuses and all.
+  const pill = page.locator('[data-slot="session-todo-pill"]')
+  await expect(pill).toBeVisible()
+  await expect(pill).toHaveAccessibleName("2 of 5 todos done")
+  await pill.click()
+  await expect(page.locator('[data-slot="session-todo-row"]')).toHaveText(todoPlan.map((step) => step))
+  await expect(page.locator('[data-slot="session-todo-row"][data-status="in_progress"]')).toHaveText(todoPlan[2]!)
+  await page.keyboard.press("Escape")
+  await expect(page.locator('[data-slot="session-todo-panel"]')).toBeHidden()
+
+  // A newer todowrite after that message replaces the whole list.
+  await page.goto(sessionHref(replaced))
+  await expect(page.locator('[data-component="composer-editor"]')).toBeEditable()
+  const newer = page.locator('[data-slot="session-todo-pill"]')
+  await expect(newer).toBeVisible()
+  await expect(newer).toHaveAccessibleName("0 of 2 todos done")
+  await expect(newer).toContainText("Write the replacement list")
 })

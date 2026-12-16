@@ -45,7 +45,7 @@ import { closedTabsModifier, type ClosedSideTab } from "./closed-tabs"
 import { ClosedTabsSection, createDeferredMenu, NewTabButton } from "./closed-tabs-view"
 import { selectDeferredMenuOpen } from "./deferred-menu-machine"
 import type { PaneDrag } from "./pane-drag"
-import { WorkspaceChooser, WorkspacePages, WorkspaceToolbar, type createWorkspace } from "./workspace"
+import { WorkspaceChooser, WorkspaceChoices, WorkspacePages, WorkspaceToolbar, type createWorkspace } from "./workspace"
 
 const PANE_HEIGHT_MIN = 120
 
@@ -518,14 +518,33 @@ function PaneStrip(props: PaneTabsProps & { strip: StripActions; fixed?: boolean
         >
           <Menu.Portal>
             <Menu.Content>
-              <Show when={props.workspace?.tools().find((tool) => tool.plugin === props.region.entry(tabMenu.key)?.plugin && tool.value.hideSideToolbar)}>
-                {(tool) => (
-                  <Menu.Item onSelect={() => {
-                    props.region.select(tabMenu.key)
-                    props.workspace?.detach(tool().plugin)
-                  }}>
-                    {language.t("workspace.openIndependent")}
-                  </Menu.Item>
+              {/* The side region shows no tool head, so a tool tab's own actions live in this menu: open the page
+                  full size, or switch the tab to another tool in place. */}
+              <Show when={props.workspace}>
+                {(workspace) => (
+                  <Show when={workspace().tools().some((tool) => tool.plugin === props.region.entry(tabMenu.key)?.plugin)}>
+                    <Menu.Item
+                      onSelect={() => {
+                        props.region.select(tabMenu.key)
+                        workspace().detach(props.region.entry(tabMenu.key)?.plugin)
+                      }}
+                    >
+                      {language.t("workspace.openIndependent")}
+                    </Menu.Item>
+                    <Menu.Sub gutter={4} overflowPadding={16} overlap>
+                      <Menu.SubTrigger>{language.t("workspace.switchTool")}</Menu.SubTrigger>
+                      <Menu.SubContent class="bean-flyout bean-flyout-extensions workspace-switch-menu">
+                        <WorkspaceChoices
+                          model={workspace()}
+                          selected={() => props.region.entry(tabMenu.key)?.plugin}
+                          onChoose={(key) => {
+                            props.region.select(tabMenu.key)
+                            workspace().switchTool(key)
+                          }}
+                        />
+                      </Menu.SubContent>
+                    </Menu.Sub>
+                  </Show>
                 )}
               </Show>
               <Menu.Item disabled={!closable().includes(tabMenu.key)} onSelect={() => props.region.close(tabMenu.key)}>
@@ -574,7 +593,8 @@ function PaneStrip(props: PaneTabsProps & { strip: StripActions; fixed?: boolean
       </div>
       </Show>
 
-      <Show when={props.toolbar && (props.workspace?.sideToolbar() ?? true)}>
+      {/* The side region shows no tool head; WorkspaceToolbar renders only in the independent state. */}
+      <Show when={props.toolbar}>
         <div class="shrink-0">{props.toolbar}</div>
       </Show>
 

@@ -29,9 +29,11 @@ test("desktop device switching keeps projects, conversations and drafts separate
   const sidebar = page.locator("#vertical-tabs-sidebar")
   const devices = page.getByRole("button", { name: "Choose a device", exact: true })
   const editor = page.locator('[data-component="composer-editor"]')
+  // The status groups list the same conversations, so rows are scoped to the project's section.
+  const shared = sidebar.getByRole("group", { name: "shared", exact: true }).locator("xpath=ancestor::section[1]")
   await expect(sidebar.getByRole("group", { name: "shared", exact: true })).toBeVisible()
   await expect(sidebar.getByRole("button", { name: "Remote conversation", exact: true })).toHaveCount(0)
-  await sidebar.getByRole("button", { name: "Local conversation", exact: true }).click()
+  await shared.getByRole("button", { name: "Local conversation", exact: true }).click()
   await expect(page.getByRole("heading", { name: "Local conversation", exact: true })).toBeVisible({
     timeout: APP_READY_TIMEOUT,
   })
@@ -41,7 +43,7 @@ test("desktop device switching keeps projects, conversations and drafts separate
   await page.getByRole("menuitem", { name: "Remote device", exact: true }).click()
   await expect(sidebar.getByRole("group", { name: "shared", exact: true })).toBeVisible()
   await expect(sidebar.getByRole("button", { name: "Local conversation", exact: true })).toHaveCount(0)
-  await sidebar.getByRole("button", { name: "Remote conversation", exact: true }).click()
+  await shared.getByRole("button", { name: "Remote conversation", exact: true }).click()
   await expect(page.getByRole("heading", { name: "Remote conversation", exact: true })).toBeVisible({
     timeout: APP_READY_TIMEOUT,
   })
@@ -50,11 +52,11 @@ test("desktop device switching keeps projects, conversations and drafts separate
   await editor.fill("Remote draft")
   await devices.click()
   await page.getByRole("menuitem", { name: "This computer", exact: true }).click()
-  await sidebar.getByRole("button", { name: "Local conversation", exact: true }).click()
+  await shared.getByRole("button", { name: "Local conversation", exact: true }).click()
   await expect(editor).toHaveText("Local draft")
   await devices.click()
   await page.getByRole("menuitem", { name: "Remote device", exact: true }).click()
-  await sidebar.getByRole("button", { name: "Remote conversation", exact: true }).click()
+  await shared.getByRole("button", { name: "Remote conversation", exact: true }).click()
   await expect(editor).toHaveText("Remote draft")
 })
 
@@ -96,8 +98,10 @@ test("a same-named project on two computers keeps its own model and thinking lev
   const composer = page.locator('[data-component="composer"]')
   const control = page.locator('[data-action="composer-model"]')
   const variant = composer.getByRole("button", { name: "Choose model variant", exact: true })
+  // The status groups list the same conversation, so rows are scoped to the project's section.
+  const shared = sidebar.getByRole("group", { name: "shared", exact: true }).locator("xpath=ancestor::section[1]")
 
-  await sidebar.getByRole("button", { name: "Shared conversation", exact: true }).click()
+  await shared.getByRole("button", { name: "Shared conversation", exact: true }).click()
   await expect(page.getByRole("heading", { name: "Shared conversation", exact: true })).toBeVisible({
     timeout: APP_READY_TIMEOUT,
   })
@@ -109,7 +113,7 @@ test("a same-named project on two computers keeps its own model and thinking lev
 
   await devices.click()
   await page.getByRole("menuitem", { name: "Remote device", exact: true }).click()
-  await sidebar.getByRole("button", { name: "Shared conversation", exact: true }).click()
+  await shared.getByRole("button", { name: "Shared conversation", exact: true }).click()
   await expect(page.getByRole("heading", { name: "Shared conversation", exact: true })).toBeVisible({
     timeout: APP_READY_TIMEOUT,
   })
@@ -121,13 +125,13 @@ test("a same-named project on two computers keeps its own model and thinking lev
 
   await devices.click()
   await page.getByRole("menuitem", { name: "This computer", exact: true }).click()
-  await sidebar.getByRole("button", { name: "Shared conversation", exact: true }).click()
+  await shared.getByRole("button", { name: "Shared conversation", exact: true }).click()
   await expect(control).toContainText("Local Model")
   await expect(variant).toHaveText("high")
 
   await devices.click()
   await page.getByRole("menuitem", { name: "Remote device", exact: true }).click()
-  await sidebar.getByRole("button", { name: "Shared conversation", exact: true }).click()
+  await shared.getByRole("button", { name: "Shared conversation", exact: true }).click()
   await expect(control).toContainText("Remote Model")
   await expect(variant).toHaveText("low")
 })
@@ -238,7 +242,12 @@ test("a disconnected remote refuses question and permission answers until it rec
   const sidebar = page.locator("#vertical-tabs-sidebar")
   await page.getByRole("button", { name: "Choose a device", exact: true }).click()
   await page.getByRole("menuitem", { name: "Remote device", exact: true }).click()
-  await sidebar.getByRole("button", { name: "Waiting conversation", exact: true }).click()
+  // The status groups list the same conversation, so the row is scoped to the project's section.
+  await sidebar
+    .getByRole("group", { name: "remote-requests", exact: true })
+    .locator("xpath=ancestor::section[1]")
+    .getByRole("button", { name: "Waiting conversation", exact: true })
+    .click()
   await expect(page.getByRole("heading", { name: "Waiting conversation", exact: true })).toBeVisible({
     timeout: APP_READY_TIMEOUT,
   })
@@ -311,8 +320,11 @@ async function openRemoteDraft(page: Page) {
   await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
   await page.getByRole("button", { name: "Choose a device", exact: true }).click()
   await page.getByRole("menuitem", { name: "Remote device", exact: true }).click()
+  // The status groups list the same conversation, so the row is scoped to the project's section.
   await page
     .locator("#vertical-tabs-sidebar")
+    .getByRole("group", { name: "remote-draft", exact: true })
+    .locator("xpath=ancestor::section[1]")
     .getByRole("button", { name: "Draft conversation", exact: true })
     .click()
   await expect(page.getByRole("heading", { name: "Draft conversation", exact: true })).toBeVisible({

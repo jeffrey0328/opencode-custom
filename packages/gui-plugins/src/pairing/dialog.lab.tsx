@@ -54,6 +54,15 @@ export const FirstPairing = state({ enabled: false, response: "Tunnel connects s
 /** Try again turns remote access on after the first attempt fails. */
 export const Failed = state({ enabled: false, response: "Remote change fails" })
 
+/** The first turn-on hits a revoked credential; Try again registers a new one and the code arrives. */
+export const CredentialRevoked = state({ enabled: false, response: "Credential revoked" })
+
+/** The relay throttles registration; the failure shows its own retry guidance. */
+export const EnrollmentRateLimited = state({ enabled: false, response: "Remote change rate-limited" })
+
+/** The relay's open enrollment is off; the failure points at the administrator and stays there. */
+export const SelfRegistrationDisabled = state({ enabled: false, response: "Self-registration disabled" })
+
 export const Unavailable = state({ enabled: true }, { localServer: false })
 
 /** The first request shows the code loader. Refresh code keeps the previous QR visible until its replacement arrives. */

@@ -10,6 +10,7 @@ import type {
 import { Effect, Option, Predicate, Schema } from "effect"
 import { createComputed, createMemo, createSignal, mapArray, untrack, type Accessor } from "solid-js"
 import { currentContentDefaultOpen, currentToolHasLoadedFiles } from "../message/current-tool-state"
+import { stackCallbackRows } from "./callback"
 import { turnCommentary } from "./commentary"
 import { TimelineRow, type PartGroup, type PartRef, type TimelineRowMap } from "./timeline-row"
 import { timelineNoticeRequired, type TimelineDetail } from "./detail"
@@ -509,12 +510,15 @@ export namespace Timeline {
       ),
     )
 
+    // Background callbacks read as one inline card, so their notice rows become callback rows before grouping.
+    const callbacks = stackCallbackRows(rows, new Map(messages.map((message) => [message.id, message])))
+
     return {
       activeMessageID,
       turnPhaseByID,
       rows: detail
         ? groupMessages(
-            rows,
+            callbacks,
             detail,
             new Set(
               messages.flatMap((message) =>
@@ -527,7 +531,7 @@ export namespace Timeline {
               ),
             ),
           )
-        : rows,
+        : callbacks,
     }
   }
 
