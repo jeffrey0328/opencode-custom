@@ -1337,7 +1337,12 @@ export function createSessionTimelineRowRenderer(input: {
 
       return (
         <Frame row={current()}>
-          <CallbackCard messageIDs={current().messageIDs} messageByID={input.projection.messageByID} revealPart={input.revealPart} />
+          <CallbackCard
+            messageIDs={current().messageIDs}
+            messageByID={input.projection.messageByID}
+            revealPart={input.revealPart}
+            class={padding()}
+          />
         </Frame>
       )
     }

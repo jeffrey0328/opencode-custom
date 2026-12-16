@@ -1,6 +1,6 @@
-// The inline callback card: background callbacks (subagent reports, finished commands, generation jobs, watched
-// sessions, webhook events) stack inside the timeline as one card, summary level. Full callback content opens in a
-// dialog, so the timeline never grows tall from long reports.
+// The inline callback row: background callbacks (subagent reports, finished commands, generation jobs, watched
+// sessions, webhook events) read as compact text lines, one per callback, like the tool lines around them. Full
+// callback content opens in a dialog, so the timeline never grows tall from long reports.
 
 import type { SessionMessageInfo } from "@opencode/client/promise"
 import { useDialog } from "@opencode/ui/context/dialog"
@@ -20,6 +20,8 @@ export type CallbackCardProps = {
   messageByID: Accessor<ReadonlyMap<string, SessionMessageInfo>>
   /** Scrolls to and expands the tool call a background shell reports, as the activity pills do. */
   revealPart?: (target: string) => boolean
+  /** The timeline row's horizontal inset, so the inline line aligns with the notices around it. */
+  class?: string
 }
 
 const kindIcon: Record<CallbackKind, IconProps["name"]> = {
@@ -86,15 +88,10 @@ function entryIcon(entry: CallbackEntry): IconProps["name"] {
   return kindIcon[entry.kind]
 }
 
-function formatTime(time: number) {
-  return new Date(time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-}
-
 export function CallbackCard(props: CallbackCardProps) {
   const i18n = useI18n()
   const data = useData()
   const dialog = useDialog()
-  const [collapsed, setCollapsed] = createSignal(false)
 
   const entries = createMemo(() =>
     props.messageIDs
@@ -111,78 +108,29 @@ export function CallbackCard(props: CallbackCardProps) {
   }
 
   return (
-    <div data-component="callback-card" data-collapsed={collapsed() || undefined}>
-      <div data-slot="callback-card-head">
-        <button type="button" data-slot="callback-card-open" onClick={() => open(0)}>
-          <span data-slot="callback-card-icon">
-            <Icon name="notifications" size="normal" />
-          </span>
-          <span data-slot="callback-card-title">{i18n.t("ui.sessionTimeline.callback.title")}</span>
-          <Show when={entries().length > 1}>
-            <span data-slot="callback-card-count">
-              {i18n.plural("ui.sessionTimeline.callback.count", entries().length, { count: entries().length })}
+    <div data-component="callback-card" class={props.class}>
+      <For each={entries()}>
+        {(entry, index) => (
+          <button
+            type="button"
+            data-component="callback-entry"
+            data-kind={entry.kind}
+            data-state={entry.state}
+            onClick={() => open(index())}
+          >
+            <span data-slot="callback-entry-icon">
+              <Icon name={entryIcon(entry)} size="small" />
             </span>
-          </Show>
-          <Show when={collapsed() && entries()[0]}>
-            {(entry) => (
-              <span data-slot="callback-card-summary">
-                {entryTitle(i18n, data, entry())} · {stateLabel(i18n, entry())}
-              </span>
-            )}
-          </Show>
-        </button>
-        <IconButton
-          class="ms-auto"
-          variant="ghost"
-          size="small"
-          icon={<Icon name="chevron-down" size="normal" />}
-          style={{ transform: collapsed() ? "rotate(180deg)" : undefined }}
-          aria-expanded={!collapsed()}
-          aria-label={i18n.t(
-            collapsed() ? "ui.sessionTimeline.callback.expand" : "ui.sessionTimeline.callback.collapse",
-          )}
-          onClick={() => setCollapsed((value) => !value)}
-        />
-      </div>
-      <Show when={!collapsed()}>
-        <div data-slot="callback-card-list" data-scrollable>
-          <For each={entries()}>
-            {(entry, index) => {
-              const exitCode = entry.kind === "shell" ? entry.exitCode : undefined
-
-              return (
-                <button
-                  type="button"
-                  data-component="callback-entry"
-                  data-kind={entry.kind}
-                  data-state={entry.state}
-                  onClick={() => open(index())}
-                >
-                  <span data-slot="callback-entry-icon">
-                    <Icon name={entryIcon(entry)} size="small" />
-                  </span>
-                  <span data-slot="callback-entry-kind">{kindLabel(i18n, entry)}</span>
-                  <span data-slot="callback-entry-title" dir="auto" data-code={asCode(entry) || undefined}>
-                    {entryTitle(i18n, data, entry)}
-                  </span>
-                  {exitCode !== undefined && (
-                    <span data-slot="callback-entry-exit" data-code>
-                      {i18n.t("ui.sessionTimeline.callback.exitCode", { code: exitCode })}
-                    </span>
-                  )}
-                  <span data-slot="callback-entry-state" data-state={entry.state}>
-                    {stateLabel(i18n, entry)}
-                  </span>
-                  <span data-slot="callback-entry-time" class="ms-auto">
-                    {formatTime(entry.time)}
-                  </span>
-                  <Icon name="chevron-right" size="small" />
-                </button>
-              )
-            }}
-          </For>
-        </div>
-      </Show>
+            <span data-slot="callback-entry-kind">{kindLabel(i18n, entry)}</span>
+            <span data-slot="callback-entry-separator" aria-hidden="true">
+              ·
+            </span>
+            <span data-slot="callback-entry-title" dir="auto" data-code={asCode(entry) || undefined}>
+              {entryTitle(i18n, data, entry)}
+            </span>
+          </button>
+        )}
+      </For>
     </div>
   )
 }
