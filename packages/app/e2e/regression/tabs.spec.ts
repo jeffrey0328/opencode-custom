@@ -2817,7 +2817,7 @@ test("the conversation sidebar bell gives each notification room for its two lin
   expect(overflow.filter((value) => value > 0)).toEqual([])
 })
 
-test("a collapsed project keeps showing conversations that need you", async ({ page }) => {
+test("a collapsed project hides every conversation and keeps them in the status groups", async ({ page }) => {
   await mockWorkspace(page, {
     name: "CollapsedNeedsYou",
     sessions: [
@@ -2858,7 +2858,6 @@ test("a collapsed project keeps showing conversations that need you", async ({ p
   const failed = project.getByRole("button", { name: /Failed conversation/ })
   const done = project.getByRole("button", { name: /Done conversation/ })
   const read = project.getByRole("button", { name: /Read conversation/ })
-  const needsYou = waiting.or(failed).or(done).locator("bdi")
   const header = sidebar.getByRole("button", { name: /CollapsedNeedsYou/ })
 
   await expect(waiting).toBeVisible()
@@ -2868,13 +2867,109 @@ test("a collapsed project keeps showing conversations that need you", async ({ p
 
   await header.click()
   await expect(header).toHaveAttribute("aria-expanded", "false")
-  await expect(needsYou).toHaveText(["Waiting conversation", "Failed conversation", "Done conversation"])
+  await expect(waiting).toHaveCount(0)
+  await expect(failed).toHaveCount(0)
+  await expect(done).toHaveCount(0)
   await expect(read).toHaveCount(0)
+
+  // The conversations that need the user stay reachable in their own status groups.
+  const attention = sidebar.getByRole("group", { name: "Needs attention", exact: true })
+  await expect(attention.getByRole("button", { name: "Waiting conversation", exact: true })).toBeVisible()
+  await expect(attention.getByRole("button", { name: "Failed conversation", exact: true })).toBeVisible()
 
   await header.click()
   await expect(header).toHaveAttribute("aria-expanded", "true")
-  await expect(needsYou).toHaveText(["Waiting conversation", "Failed conversation", "Done conversation"])
+  await expect(waiting).toBeVisible()
+  await expect(failed).toBeVisible()
+  await expect(done).toBeVisible()
   await expect(read).toBeVisible()
+})
+
+test("the Projects heading collapses the whole section and reopens each project at its own state", async ({ page }) => {
+  const alpha = project({ id: "proj_all_alpha", name: "Collapse Alpha", directory: "C:/OpenCode/CollapseAlpha" })
+  const beta = project({ id: "proj_all_beta", name: "Collapse Beta", directory: "C:/OpenCode/CollapseBeta" })
+
+  await mockWorkspace(page, {
+    name: "CollapseAll",
+    project: alpha,
+    projects: () => [alpha, beta],
+    sessions: [
+      { id: "ses_all_alpha", title: "Alpha conversation", time: { created: T0, updated: T0 + 2 } },
+      {
+        id: "ses_all_beta",
+        title: "Beta conversation",
+        projectID: beta.id,
+        directory: beta.worktree,
+        time: { created: T0, updated: T0 + 1 },
+      },
+    ],
+    seed: {
+      usedProjects: { local: [alpha.id, beta.id] },
+      tabs: [],
+      settings: { appearance: { conversationSidebar: true, sidebarOpen: true } },
+    },
+  })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+
+  const sidebar = page.locator("#vertical-tabs-sidebar")
+  const projectsHeading = sidebar.getByRole("button", { name: "Projects", exact: true })
+  const alphaHeader = sidebar.getByRole("button", { name: "Collapse Alpha", exact: true })
+  const betaHeader = sidebar.getByRole("button", { name: "Collapse Beta", exact: true })
+
+  const alphaRow = sidebar
+    .getByRole("group", { name: "Collapse Alpha", exact: true })
+    .locator("xpath=ancestor::section[1]")
+    .getByRole("button", { name: "Alpha conversation", exact: true })
+
+  const betaRow = sidebar
+    .getByRole("group", { name: "Collapse Beta", exact: true })
+    .locator("xpath=ancestor::section[1]")
+    .getByRole("button", { name: "Beta conversation", exact: true })
+
+  await expect(alphaRow).toBeVisible()
+  await expect(betaRow).toBeVisible()
+
+  // Collapse one project on its own, then fold the whole Projects section away.
+  await alphaHeader.click()
+  await expect(alphaHeader).toHaveAttribute("aria-expanded", "false")
+  await expect(alphaRow).toHaveCount(0)
+  await expect(betaRow).toBeVisible()
+
+  await projectsHeading.click()
+  await expect(projectsHeading).toHaveAttribute("aria-expanded", "false")
+  await expect(alphaHeader).toHaveCount(0)
+  await expect(betaHeader).toHaveCount(0)
+  await expect(betaRow).toHaveCount(0)
+
+  // Reopening the section restores each project to its own state: Alpha stays collapsed, Beta expands.
+  await projectsHeading.click()
+  await expect(projectsHeading).toHaveAttribute("aria-expanded", "true")
+  await expect(alphaHeader).toHaveAttribute("aria-expanded", "false")
+  await expect(betaHeader).toHaveAttribute("aria-expanded", "true")
+  await expect(alphaRow).toHaveCount(0)
+  await expect(betaRow).toBeVisible()
+})
+
+test("a project row keeps its folder icon and drops the trailing chevron", async ({ page }) => {
+  await mockWorkspace(page, {
+    name: "ProjectFolderOnly",
+    sessions: [{ id: "ses_folder_only", title: "Folder conversation", time: { created: T0, updated: T0 } }],
+    seed: { tabs: [], settings: { appearance: { conversationSidebar: true, sidebarOpen: true } } },
+  })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+
+  const header = page
+    .locator("#vertical-tabs-sidebar")
+    .getByRole("button", { name: "ProjectFolderOnly", exact: true })
+
+  // The folder icon is the row's only mark: open when expanded, closed when collapsed, and no trailing chevron.
+  await expect(header.locator('use[href="#opencode-v2-icon-desk-folder-open"]')).toHaveCount(1)
+  await expect(header.locator("use")).toHaveCount(1)
+
+  await header.click()
+  await expect(header).toHaveAttribute("aria-expanded", "false")
+  await expect(header.locator('use[href="#opencode-v2-icon-desk-folder"]')).toHaveCount(1)
+  await expect(header.locator("use")).toHaveCount(1)
 })
 
 test("opening a failed conversation clears its red dot and keeps it cleared", async ({ page }) => {
@@ -3105,13 +3200,13 @@ test("collapsed sidebar groups stay collapsed across a reload", async ({ page })
   await expect(attentionHeader).toHaveAttribute("aria-expanded", "false")
   await expect(pinnedHeader).toHaveAttribute("aria-expanded", "false")
 
-  // The collapsed project still shows the failed conversation that needs the user and hides the running one;
-  // the collapsed pinned section hides the done conversation, which the expanded Completed group still shows.
+  // A collapsed project hides every conversation; the collapsed pinned section hides the done conversation, which
+  // the expanded Completed group still shows.
   const project = sidebar
     .getByRole("group", { name: "RememberCollapse", exact: true })
     .locator("xpath=ancestor::section[1]")
 
-  await expect(project.getByRole("button", { name: "Failed conversation", exact: true })).toBeVisible()
+  await expect(project.getByRole("button", { name: "Failed conversation", exact: true })).toHaveCount(0)
   await expect(project.getByRole("button", { name: "Running conversation", exact: true })).toHaveCount(0)
   await expect(
     sidebar.getByRole("group", { name: "In progress", exact: true }).getByRole("button", { name: "Running conversation", exact: true }),

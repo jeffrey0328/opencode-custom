@@ -64,10 +64,6 @@ const noticeLabels = {
   ready: "sidebar.inbox.status.done",
 } as const
 
-// A collapsed project still shows the conversations that need the user: waiting on a decision or an answer, or an
-// unread failure or completion.
-const collapsedVisible = new Set(["approval", "input", "failed", "done"])
-
 // A project lists its newest conversations first and keeps the rest behind "Show more".
 const PROJECT_LIMIT = 5
 
@@ -529,6 +525,16 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
     setPrefs("collapsed", `${state.archived}:pinned`, !pinnedClosed())
   }
 
+  // The whole Projects section folds away and returns without touching each project's own collapse state, which
+  // lives in its own prefs key.
+  const projectsClosed = () =>
+    term() ? !!state.searchCollapsed["projects"] : !!prefs.collapsed[`${state.archived}:projects`]
+
+  const toggleProjects = () => {
+    if (term()) return setState("searchCollapsed", "projects", !projectsClosed())
+    setPrefs("collapsed", `${state.archived}:projects`, !projectsClosed())
+  }
+
   function ConversationRow(props: { entryKey: string; pinned?: boolean }) {
     const entry = () => inbox.byKey().get(props.entryKey)!
     const dot = () => status(entry())
@@ -792,15 +798,23 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
                 }}
               </For>
             <div class="conversation-heading group">
-              <h3 class="me-auto truncate">
-                {language.t(
-                  term()
-                    ? "sidebar.conversations.search.results"
-                    : state.archived
-                      ? "sidebar.inbox.section.archived"
-                      : "home.projects",
-                )}
-              </h3>
+              <button
+                type="button"
+                class="conversation-heading-toggle me-auto min-w-0"
+                aria-expanded={!projectsClosed()}
+                onClick={toggleProjects}
+              >
+                <span class="truncate">
+                  {language.t(
+                    term()
+                      ? "sidebar.conversations.search.results"
+                      : state.archived
+                        ? "sidebar.inbox.section.archived"
+                        : "home.projects",
+                  )}
+                </span>
+                <Icon name={projectsClosed() ? "phone-chevron-down" : "phone-chevron-up"} class="shrink-0" />
+              </button>
               <IconButton type="button" variant="ghost-muted" icon={<Icon name="archive" />}
                 aria-label={language.t(state.archived ? "sidebar.conversations.active" : "sidebar.inbox.section.archived")}
                 title={language.t(state.archived ? "sidebar.conversations.active" : "sidebar.inbox.section.archived")}
@@ -859,6 +873,7 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
                 </Menu.Portal>
               </Menu>
             </div>
+            <Show when={!projectsClosed()}>
             <Show when={state.selectedProjects !== undefined}>
               <div class="flex items-center gap-1 px-1 pb-1">
                 <button
@@ -889,21 +904,12 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
                   const [animated, setAnimated] = createSignal(false)
                   const presence = createPresence({ show: () => !closed(), element })
 
-                  const collapsible = (entryKey: string) => {
-                    const entry = inbox.byKey().get(entryKey)
-
-                    return !entry || !collapsedVisible.has(status(entry))
-                  }
-
-                  const hidden = (entryKey: string) => !!closed() && collapsible(entryKey)
-
                   const shownKeys = createMemo(() => {
-                    const keys = presence.present()
-                      ? group().keys
-                      : group().keys.filter((entryKey) => !hidden(entryKey))
+                    // A collapsed project hides all of its rows; the exit animation keeps them mounted until it ends.
+                    const keys = closed() && !presence.present() ? [] : group().keys
 
                     // Searching lists every match and an expanded project lists all of its conversations; a
-                    // limited project shows its newest few, and a collapsed one only the rows that need the user.
+                    // limited project shows its newest few, and a collapsed one hides them all.
                     if (closed() || term() || expanded()) return keys
 
                     return keys.slice(0, PROJECT_LIMIT)
@@ -942,9 +948,8 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
 
                               if (!closed()) {
                                 setElement(
-                                  trigger.closest("section")?.querySelector<HTMLElement>(
-                                    ".conversation-project-row[data-collapsible]",
-                                  ) ?? null,
+                                  trigger.closest("section")?.querySelector<HTMLElement>(".conversation-project-row") ??
+                                    null,
                                 )
                               }
 
@@ -958,7 +963,6 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
                             <bdi class="truncate" title={group().name}>
                               {group().name}
                             </bdi>
-                            <Icon name={closed() ? "phone-chevron-down" : "phone-chevron-up"} class="shrink-0" />
                             <Show when={prefs.pinnedProjects.includes(groupKey)}>
                               <Icon name="pin" class="shrink-0" aria-label={language.t("sidebar.recent.pinned")} />
                             </Show>
@@ -1015,9 +1019,8 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
                               <div
                                 ref={row}
                                 class="conversation-project-row"
-                                data-collapsible={collapsible(entryKey) || undefined}
-                                data-collapsed={hidden(entryKey) || undefined}
-                                inert={hidden(entryKey)}
+                                data-collapsed={closed() || undefined}
+                                inert={closed()}
                               >
                                 <div>
                                   <ConversationRow entryKey={entryKey} />
@@ -1042,7 +1045,8 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
                   )
                 }}
               </For>
-              <Show when={state.searching}>
+            </Show>
+            <Show when={state.searching}>
                 <p role="status" class="p-2 text-13-regular text-v2-text-text-muted">
                   {language.t("common.loading")}
                 </p>
