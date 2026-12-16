@@ -64,6 +64,19 @@ export function phoneRelay(options: {
           pending.splice(0).forEach((request) => request.reject(new Error("Offline")))
           waiting.splice(0).forEach((request) => request.reject(new Error("Offline")))
         },
+        onPair(url) {
+          // The hub answers a `pair` frame with the invitation URL. Resolve the oldest pending request, keeping its
+          // slot until this response so a late code cannot replace a newer invitation in another window.
+          const request = pending.shift()
+          const link = URL.parse(url)
+
+          if (!request) return
+          const code = link && new URLSearchParams(link.hash.slice(1)).get("pair")
+
+          if (!code || url !== `${options.entry}#pair=${code}` || !/^[a-zA-Z0-9_-]{43}$/.test(code))
+            return request.reject(new Error("Invalid invitation"))
+          request.resolve({ code, expires_in: 120 })
+        },
         onAuthFailed() {
           // The credential is gone: end the wait with it and let main register a new one before reconnecting.
           pending.splice(0).forEach((request) => request.reject(new Error("Offline")))
