@@ -7,11 +7,12 @@ import { PlatformProvider, type Platform } from "../../src/runtime/platform/plat
 
 // The app on a Windows desktop platform, so the titlebar shows the app menu. Menu actions are listed in an output.
 // `path` opens a route other than Home. `holdOpen` records an opened path but never answers, like an editor that keeps
-// the launch running until it exits.
+// the launch running until it exits. `locale` boots the UI in another language than the default English.
 export function mount(input: {
   server: string
   path?: string
   os?: "macos" | "linux"
+  locale?: "zh"
   openApps?: boolean
   holdOpen?: boolean
   dictation?: "success" | "failure" | "pending"
@@ -99,7 +100,7 @@ export function mount(input: {
 
     return (
       <PlatformProvider value={platform}>
-        <AppBaseProviders locale="en">
+        <AppBaseProviders locale={input.locale}>
           <output aria-label="Desktop menu actions">{store.actions.join(",")}</output>
           <output aria-label="Opened paths" class="sr-only">
             {JSON.stringify(store.opened)}

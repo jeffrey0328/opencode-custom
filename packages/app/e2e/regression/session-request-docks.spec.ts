@@ -11,6 +11,15 @@ const sessionID = "ses_request_docks"
 
 const title = "Request dock regression"
 
+// The status groups list the same conversations as the project section, so rows are scoped to the project's section.
+function conversationRow(page: Page) {
+  return page
+    .locator("#vertical-tabs-sidebar")
+    .getByRole("group", { name: "RequestDocks", exact: true })
+    .locator("xpath=ancestor::section[1]")
+    .getByRole("button", { name: title, exact: true })
+}
+
 for (const decision of ["once", "reject"] as const) {
   test(`deck: answering the question reveals the permission, then it resolves: ${decision}`, async ({ page }) => {
     const replies: unknown[] = []
@@ -28,7 +37,7 @@ for (const decision of ["once", "reject"] as const) {
       onPermissionReply: (reply) => replies.push(reply.body),
     })
     await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
-    await page.getByRole("button", { name: title, exact: true }).click()
+    await conversationRow(page).click()
     await transport.waitForConnection()
     await expectSessionTitle(page, title)
 
@@ -98,7 +107,7 @@ test("deck: answering the multi-question card reveals the permission and keeps t
     onPermissionReply: (reply) => replies.push(reply.body),
   })
   await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
-  await page.getByRole("button", { name: title, exact: true }).click()
+  await conversationRow(page).click()
   await transport.waitForConnection()
   await expectSessionTitle(page, title)
   const question = page.locator('[data-component="dock-prompt"][data-kind="question"]')
@@ -161,6 +170,104 @@ test("deck: answering the multi-question card reveals the permission and keeps t
   await expect(editor).toHaveText("A draft to keep and continue")
 })
 
+test("ignores one question of a three-question card, answers the rest, and replies with the ignored marker", async ({
+  page,
+}) => {
+  await mockServer(page, {
+    forms: [
+      {
+        id: "frm_question_per_ignore",
+        sessionID,
+        title: "Questions",
+        metadata: { kind: "question" },
+        fields: [
+          {
+            key: "q0",
+            type: "string",
+            title: "Direction",
+            description: "Which direction?",
+            options: [{ value: "minimal", label: "Minimal" }],
+            custom: true,
+          },
+          {
+            key: "q1",
+            type: "multiselect",
+            title: "Include",
+            description: "Which surfaces?",
+            options: [
+              { value: "files", label: "Changed files" },
+              { value: "terminal", label: "Terminal" },
+            ],
+            custom: true,
+          },
+          {
+            key: "q2",
+            type: "string",
+            title: "Release",
+            description: "Which release?",
+            options: [{ value: "next", label: "This release" }],
+            custom: true,
+          },
+        ],
+      },
+    ],
+  })
+  await page.goto(sessionHref(sessionID))
+  await expectSessionTitle(page, title)
+
+  const question = page.locator('[data-component="dock-prompt"][data-kind="question"]')
+  const ignore = question.getByRole("button", { name: "Ignore", exact: true })
+  const next = question.getByRole("button", { name: "Next", exact: true })
+
+  await question.getByRole("option", { name: "Minimal", exact: true }).click()
+  await next.click()
+
+  // Ignoring the second question collapses it with its marker kept; the card moves on to the rest.
+  await ignore.click()
+  await expect(question.locator('[data-slot="question-progress-segment"][data-ignored="true"]')).toHaveCount(1)
+  await expect(next).toHaveCount(0)
+  await expect(question.getByRole("button", { name: "Send", exact: true })).toBeVisible()
+
+  // The ignored question keeps its marker and its undo, and its answers stay hidden while ignored.
+  await question.getByRole("button", { name: "Question 2", exact: true }).click()
+  await expect(question.locator('[data-slot="question-ignored"]')).toBeVisible()
+  await expect(question.getByRole("option", { name: "Changed files", exact: true })).toHaveCount(0)
+  await question.getByRole("button", { name: "Undo", exact: true }).click()
+  await expect(question.locator('[data-slot="question-ignored"]')).toHaveCount(0)
+  await expect(question.getByRole("option", { name: "Changed files", exact: true })).toBeVisible()
+
+  await ignore.click()
+  await question.getByRole("option", { name: "This release", exact: true }).click()
+
+  const reply = waitForReply(page, "frm_question_per_ignore")
+  await question.getByRole("button", { name: "Send", exact: true }).click()
+  expect((await reply).postDataJSON()).toEqual({ answer: { q0: "minimal", q2: "next" }, ignored: ["q1"] })
+})
+
+test("dismissing the whole card cancels the form without answering it", async ({ page }) => {
+  await mockServer(page, { forms: [includeForm("frm_question_whole_dismiss")] })
+  await page.goto(sessionHref(sessionID))
+  await expectSessionTitle(page, title)
+
+  const question = page.locator('[data-component="dock-prompt"][data-kind="question"]')
+  const cancellations: string[] = []
+  const replies: string[] = []
+  page.on("request", (request) => {
+    const url = new URL(request.url())
+
+    if (request.method() === "DELETE" && url.pathname === `/api/session/${sessionID}/form/frm_question_whole_dismiss`)
+      cancellations.push(request.url())
+
+    if (request.method() === "POST" && url.pathname.endsWith("/form/frm_question_whole_dismiss/reply"))
+      replies.push(request.url())
+  })
+
+  await question.getByRole("button", { name: "Dismiss", exact: true }).click()
+
+  await expect.poll(() => cancellations.length).toBe(1)
+  expect(replies).toEqual([])
+})
+
 test("centers a typed own answer in its row and shows the edit icon", async ({ page }) => {
   const transport = await installSseTransport(page, { server: SERVER, retry: 20 })
   await mockWorkspace(page, {
@@ -189,7 +296,7 @@ test("centers a typed own answer in its row and shows the edit icon", async ({ p
     ],
   })
   await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
-  await page.getByRole("button", { name: title, exact: true }).click()
+  await conversationRow(page).click()
   await transport.waitForConnection()
   await expectSessionTitle(page, title)
 
@@ -203,8 +310,8 @@ test("centers a typed own answer in its row and shows the edit icon", async ({ p
   await expect(row).toHaveAttribute("data-chosen", "true")
   await expect(toggle.locator('[data-slot="icon-svg"] use')).toHaveAttribute("href", /edit/)
   await expect(toggle.locator('[data-slot="windows-question-mark"]')).toHaveCount(0)
-  // The 22px field is centered in the 42px row, so a one-line answer sits on the row's middle.
-  await expect(row).toHaveCSS("height", "42px")
+  // The 24px field is centered in the 36px row, so a one-line answer sits on the row's middle.
+  await expect(row).toHaveCSS("height", "36px")
   await expect
     .poll(() =>
       row.evaluate((element) => {

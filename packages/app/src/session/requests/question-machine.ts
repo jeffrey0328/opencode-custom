@@ -25,11 +25,13 @@ export type QuestionProblem =
   | { readonly type: "max"; readonly count: number }
 
 // One question's answer. Picked options and the typed answer are kept apart, so typing an option's value into the
-// field, or clearing the field, never picks or unpicks that option.
+// field, or clearing the field, never picks or unpicks that option. The typed answer stays while the question is
+// ignored, so undoing the ignore brings it back.
 export type QuestionDraft = {
   readonly selected: readonly string[]
   readonly customText: string
   readonly customSelected: boolean
+  readonly ignored: boolean
 }
 
 export type QuestionCacheSnapshot = {
@@ -37,7 +39,12 @@ export type QuestionCacheSnapshot = {
   readonly drafts: readonly QuestionDraft[]
 }
 
-export type QuestionSendAction = { readonly type: "reply"; readonly answer: FormAnswer } | { readonly type: "dismiss" }
+export type QuestionSendAction = {
+  readonly type: "reply"
+  readonly answer: FormAnswer
+  /** Keys of the ignored questions; they carry no answer. */
+  readonly ignored?: ReadonlyArray<string>
+} | { readonly type: "dismiss" }
 
 export type QuestionDockState =
   | {
@@ -64,6 +71,7 @@ export type QuestionDockState =
 
 export type QuestionDockEvent =
   | { readonly type: "tab.select"; readonly tab: number }
+  | { readonly type: "question.ignore"; readonly tab: number; readonly ignored: boolean }
   | { readonly type: "option.pick"; readonly value: string; readonly multiple: boolean }
   | { readonly type: "custom.input"; readonly text: string; readonly multiple: boolean }
   | { readonly type: "custom.select"; readonly multiple: boolean }
@@ -88,7 +96,12 @@ export type QuestionDockTransition = {
   readonly effects: readonly QuestionDockEffect[]
 }
 
-const EMPTY_DRAFT: QuestionDraft = Object.freeze({ selected: Object.freeze([]), customText: "", customSelected: false })
+const EMPTY_DRAFT: QuestionDraft = Object.freeze({
+  selected: Object.freeze([]),
+  customText: "",
+  customSelected: false,
+  ignored: false,
+})
 
 export function questionSpecs(request: FormInfo): QuestionSpec[] {
   return request.fields
@@ -185,6 +198,20 @@ export function transitionQuestionDock(state: QuestionDockState, event: Question
     return changed({ ...state, tab: event.tab })
   }
 
+  // Ignoring a question is a local decision carried by the reply, never a request of its own. The typed answer
+  // stays in the draft, so undoing the ignore brings it back.
+  if (event.type === "question.ignore") {
+    if (event.tab < 0 || event.tab >= state.drafts.length) return unchanged(state)
+
+    const draft = state.drafts[event.tab]
+
+    if (draft.ignored === event.ignored) return unchanged(state)
+
+    const next: QuestionDraft = { ...draft, ignored: event.ignored }
+
+    return changed({ ...state, drafts: state.drafts.map((item, index) => (index === event.tab ? next : item)) })
+  }
+
   const draft = state.drafts[state.tab] ?? EMPTY_DRAFT
 
   return edit(state, draft, nextDraft(draft, event))
@@ -198,7 +225,7 @@ function nextDraft(
     if (!event.multiple) {
       if (draft.selected.length === 1 && draft.selected[0] === event.value && !draft.customSelected) return draft
 
-      return { selected: [event.value], customText: draft.customText, customSelected: false }
+      return { selected: [event.value], customText: draft.customText, customSelected: false, ignored: draft.ignored }
     }
 
     return {
@@ -207,13 +234,14 @@ function nextDraft(
         : [...draft.selected, event.value],
       customText: draft.customText,
       customSelected: draft.customSelected,
+      ignored: draft.ignored,
     }
   }
 
   if (event.type === "custom.deselect") {
     if (!draft.customSelected) return draft
 
-    return { selected: draft.selected, customText: draft.customText, customSelected: false }
+    return { selected: draft.selected, customText: draft.customText, customSelected: false, ignored: draft.ignored }
   }
 
   const text = event.type === "custom.input" ? event.text : draft.customText
@@ -221,7 +249,7 @@ function nextDraft(
 
   if (draft.customSelected && text === draft.customText && selected.length === draft.selected.length) return draft
 
-  return { selected, customText: text, customSelected: true }
+  return { selected, customText: text, customSelected: true, ignored: draft.ignored }
 }
 
 function edit(
@@ -273,7 +301,10 @@ export function questionDraft(state: QuestionDockState, tab: number) {
 }
 
 // The values one question answers with: picked options, then the typed answer when it is on and not one of them.
+// An ignored question answers with nothing, even while its typed answer is kept for undo.
 export function questionAnswer(spec: Pick<QuestionSpec, "multiple">, draft: QuestionDraft): string[] {
+  if (draft.ignored) return []
+
   const custom = draft.customSelected ? draft.customText.trim() : ""
 
   if (!spec.multiple) {
@@ -288,10 +319,13 @@ export function questionAnswer(spec: Pick<QuestionSpec, "multiple">, draft: Ques
 }
 
 // An unanswered question that is not required is left out of the reply, so only its presence is checked.
+// An ignored question is satisfied: it needs no answer.
 export function questionProblem(
   spec: Pick<QuestionSpec, "multiple" | "required" | "minItems" | "maxItems">,
   draft: QuestionDraft,
 ): QuestionProblem | undefined {
+  if (draft.ignored) return undefined
+
   const count = questionAnswer(spec, draft).length
 
   if (count === 0) {
@@ -317,6 +351,11 @@ export function buildFormAnswer(questions: readonly QuestionSpec[], drafts: read
       return [[question.field.key, question.multiple ? answer : answer[0]!]]
     }),
   )
+}
+
+// The keys of the ignored questions, carried by the reply so the asker reports them as ignored.
+export function buildFormIgnored(questions: readonly QuestionSpec[], drafts: readonly QuestionDraft[]): string[] {
+  return questions.flatMap((question, index) => ((drafts[index] ?? EMPTY_DRAFT).ignored ? [question.field.key] : []))
 }
 
 function changed(state: QuestionDockState, effects: readonly QuestionDockEffect[] = []): QuestionDockTransition {

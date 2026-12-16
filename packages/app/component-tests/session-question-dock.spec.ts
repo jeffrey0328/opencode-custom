@@ -63,6 +63,30 @@ test("answer cards allow text selection without changing answers", async ({ moun
   await expect(files).not.toBeChecked()
 })
 
+test("ignores one question of the card, keeps its marker, and undoes it", async ({ mount, page }) => {
+  await classicDock(page)
+  const component = await mount("app-current-session-surface--question-request")
+  const question = component.locator('[data-component="dock-prompt"][data-kind="question"]')
+  const ignore = question.getByRole("button", { name: "Ignore", exact: true })
+
+  await expect(question.getByRole("radio", { name: /Focused/ })).toBeFocused()
+  await ignore.click()
+
+  // The ignored question collapses into its marker and the card moves on to the next question's answers.
+  await expect(question.locator('[data-slot="question-ignored"]')).toHaveCount(0)
+  await expect(question.getByRole("checkbox", { name: "Changed files", exact: true })).toBeFocused()
+  await expect(question.locator('[data-slot="question-progress-segment"][data-ignored="true"]')).toHaveCount(1)
+
+  // Back on the ignored question its marker stays and focus rests on it; Undo brings its answers back.
+  await question.getByRole("button", { name: "Back", exact: true }).click()
+  await expect(question.locator('[data-slot="question-ignored"]')).toHaveText("Ignored")
+  await expect(question.locator('[data-slot="question-ignored"]')).toBeFocused()
+  await expect(question.getByRole("radio", { name: /Focused/ })).toHaveCount(0)
+  await question.getByRole("button", { name: "Undo", exact: true }).click()
+  await expect(question.locator('[data-slot="question-ignored"]')).toHaveCount(0)
+  await expect(question.getByRole("radio", { name: /Focused/ })).toBeFocused()
+})
+
 test("question text links URLs", async ({ mount }) => {
   const component = await mount("session-question-switch--link-prompt")
   const question = component.locator('[data-component="dock-prompt"][data-kind="question"]')

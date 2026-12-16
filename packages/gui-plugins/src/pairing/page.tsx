@@ -5,7 +5,7 @@ import { TextInput } from "@opencode/ui/text-input"
 import { createMemo, createSignal, Match, onCleanup, Show, Switch, untrack, type Accessor } from "solid-js"
 import { renderSVG } from "@opencode/util/qr"
 import { createKeyed, usePlugin, type DialogHandle, type Live, type IpcClient } from "@opencode/plugin/gui"
-import type { Pairing } from "./contract"
+import type { Pairing, RemoteFailure } from "./contract"
 import { copyEffectFailed, createCopyState, transitionCopy, viewCopy, type CopyEffect } from "./copy-machine"
 import { createDispatch } from "./dispatch"
 import type definition from "./index"
@@ -13,6 +13,7 @@ import { Visitors } from "./visitors"
 import {
   createPairingState,
   dialogUrl,
+  failureKey,
   pairingEffectFailed,
   remainingSeconds,
   transitionPairing,
@@ -144,11 +145,19 @@ export default function PairingPage(props: {
           .remote({ signal })
           .then((enabled) => dispatch({ type: "read.succeeded", attempt, enabled }), fail)
 
-      // Reconnect only on an explicit retry or a change of the saved setting.
+      // Reconnect only on an explicit retry or a change of the saved setting. Turning it on registers the
+      // computer with the relay when its credential is gone, and answers with the reason when it cannot.
       return void (async () => {
-        if (effect.restart || (await live.value.remote({ signal })) !== effect.enabled)
-          await live.value.setRemote(effect.enabled, { signal })
-      })().then(() => dispatch({ type: "change.succeeded", attempt }), fail)
+        if (!effect.restart && (await live.value.remote({ signal })) === effect.enabled) return undefined
+
+        return live.value.setRemote(effect.enabled, { signal })
+      })().then(
+        (result) => {
+          if (result && result !== "ok") dispatch({ type: "change.failed", attempt, reason: result.failed })
+          else dispatch({ type: "change.succeeded", attempt })
+        },
+        fail,
+      )
     }
 
     if (effect.type === "wait") {
@@ -177,14 +186,17 @@ export default function PairingPage(props: {
     if (!live) return failed()
 
     void live.value.invite({ signal: start(attempt, effect.timeoutMs, failed) }).then(
-      (pairing) =>
+      (pairing) => {
+        if ("failed" in pairing) return dispatch({ type: "code.failed", attempt, reason: pairing.failed })
+
         dispatch({
           type: "code.loaded",
           attempt,
           code: pairing.code,
           expiresIn: pairing.expires_in,
           now: Date.now(),
-        }),
+        })
+      },
       failed,
     )
   }
@@ -199,6 +211,16 @@ export default function PairingPage(props: {
     dispatch({ type: "dialog.opened" })
   }
 
+  // A named failure shows its own retry or guidance; only a failure main never named falls back to the generic.
+  const failureText = (reason: RemoteFailure | undefined) =>
+    reason ? ctx.t(failureKey(reason)) : ctx.t("remote.error")
+
+  const remoteErrorText = createMemo(() => {
+    const remote = pairingState().remote
+
+    return remote.status === "failed" ? failureText(remote.reason) : undefined
+  })
+
   // Follows pairing's main side through its generations, and its pending and inactive states, which a `Live`
   // source to `createKeyed` would not tell apart.
   createKeyed(
@@ -207,7 +229,15 @@ export default function PairingPage(props: {
 
       return live.status === "active" ? { status: "active", generation: live.generation } : { status: live.status }
     },
-    (status) => dispatch({ type: "main.changed", main: status }),
+    (status) => {
+      dispatch({ type: "main.changed", main: status })
+      // The relay can reject this computer's credential while the window is open; main reports it as an event,
+      // and the listener leaves with this generation's run.
+      const live = props.pairing()
+
+      if (status.status === "active" && live.status === "active")
+        live.value.on("revoked", () => dispatch({ type: "relay.revoked" }))
+    },
     {
       equals: (previous, next) =>
         previous.status === next.status &&
@@ -226,10 +256,12 @@ export default function PairingPage(props: {
       <ui.SettingsSection
         footer={
           <>
-            <Show when={pageView().remoteError}>
-              <p class="text-text-danger-base" role="alert">
-                {ctx.t("remote.error")}
-              </p>
+            <Show when={remoteErrorText()}>
+              {(text) => (
+                <p class="text-text-danger-base" role="alert">
+                  {text()}
+                </p>
+              )}
             </Show>
             <Show when={pageView().screenError}>
               <div class="flex flex-wrap items-center gap-2">
@@ -397,6 +429,30 @@ function DialogPairing(props: {
     return current.kind === "loading" ? current : undefined
   })
 
+  // A named registration or credential failure shows its own retry or guidance; only a failure main never
+  // named, and a tunnel that never connected, fall back to the generic sentences.
+  const failureMessage = createMemo(() => {
+    const current = view()
+
+    if (current.kind !== "failed") return undefined
+
+    if (current.detail) return ctx.t(failureKey(current.detail))
+
+    return current.reason === "tunnel" ? ctx.t("relay.unavailable") : ctx.t("setup.error")
+  })
+
+  const codeError = createMemo(() => {
+    const current = view()
+
+    return current.kind === "code-error" ? current : undefined
+  })
+
+  const codeErrorMessage = createMemo(() => {
+    const current = codeError()
+
+    return current?.reason ? ctx.t(failureKey(current.reason)) : ctx.t("error")
+  })
+
   // The phone scanner and the clipboard use the same one-time link.
   const payload = createMemo(() => ready()?.qr)
 
@@ -496,7 +552,7 @@ function DialogPairing(props: {
               class={`${frame} ${frameSize()} flex flex-col items-center justify-center gap-3 bg-v2-background-bg-layer-01 p-6 text-center`}
             >
               <p class="text-text-danger-base" role="alert">
-                {ctx.t("setup.error")}
+                {failureMessage()}
               </p>
               <Button variant="neutral" onClick={() => props.onEvent({ type: "retry" })}>
                 {ctx.t("retry")}
@@ -504,10 +560,10 @@ function DialogPairing(props: {
             </div>
           </Match>
           {/* A failed code fetch hides the link, so the way to try again stays next to the error. */}
-          <Match when={view().kind === "code-error"}>
+          <Match when={codeError()}>
             <div class="flex flex-col items-center gap-1">
               <p class="text-text-danger-base" role="alert">
-                {ctx.t("error")}
+                {codeErrorMessage()}
               </p>
               {refresh(() => false)}
             </div>

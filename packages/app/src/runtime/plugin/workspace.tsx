@@ -685,12 +685,6 @@ export function createWorkspace(input: {
     dock,
     close,
     tools,
-    sideToolbar: () => {
-      if (state().type === "independent" || choosing()) return true
-      const entry = input.region.entry(input.region.pane("side").active() ?? "")
-
-      return !tools().find((tool) => tool.plugin === entry?.plugin)?.value.hideSideToolbar
-    },
     choices,
     choosing,
     choose,
@@ -723,6 +717,10 @@ type Workspace = ReturnType<typeof createWorkspace>
 
 type WorkspaceModel = NonNullable<Workspace>
 
+/**
+ * The head of an independent page: back to the conversation, the page's title, and dock back into the side region.
+ * The side region itself shows no toolbar; its tabs carry the same actions in their right-click menu.
+ */
 export function WorkspaceToolbar(props: { model: Workspace }) {
   const language = useLanguage()
 
@@ -735,39 +733,13 @@ export function WorkspaceToolbar(props: { model: Workspace }) {
           return key ? model.choices().find((item) => item.key === key) : undefined
         }
 
-        // A tab with no tool head (a plugin's own tab) would leave a bar holding only the open-in-page button.
-        const shown = () => model.independent() || model.choosing() || !!current()
-
         return (
-          <Show when={shown()}>
-          <nav
-            class="workspace-toolbar"
-            aria-label={language.t("workspace.toolbar")}
-            data-focus-scope
-            data-independent={model.independent() || undefined}
-          >
-            <Show
-              when={model.independent()}
-              fallback={
-                <>
-                  {/* The chooser has no title of its own: only a tool head names what is open. Its top-right action
-                      opens the page full size; the strip's end button closes the panel. */}
-                  <Show when={!model.choosing() && current()}>
-                    {(choice) => <WorkspaceSwitchMenu model={model} choice={choice()} />}
-                  </Show>
-                  <span class="flex-1" />
-                  <IconButton
-                    icon={<Icon name="expand" />}
-                    variant="ghost-muted"
-                    size="large"
-                    aria-label={language.t("workspace.openIndependent")}
-                    title={language.t("workspace.openIndependent")}
-                    onClick={() =>
-                      model.selected() ? model.detach(model.selected()) : model.detachChooser()
-                    }
-                  />
-                </>
-              }
+          <Show when={model.independent()}>
+            <nav
+              class="workspace-toolbar"
+              aria-label={language.t("workspace.toolbar")}
+              data-focus-scope
+              data-independent
             >
               <button type="button" class="workspace-back" onClick={model.back}>
                 <Icon name={language.direction() === "rtl" ? "arrow-right" : "arrow-left"} />
@@ -785,8 +757,7 @@ export function WorkspaceToolbar(props: { model: Workspace }) {
                 title={language.t("workspace.dock")}
                 onClick={model.dock}
               />
-            </Show>
-          </nav>
+            </nav>
           </Show>
         )
       }}
@@ -794,35 +765,11 @@ export function WorkspaceToolbar(props: { model: Workspace }) {
   )
 }
 
-function WorkspaceSwitchMenu(props: { model: WorkspaceModel; choice: WorkspaceChoice }) {
-  const language = useLanguage()
-  const [open, setOpen] = createSignal(false)
-
-  return (
-    <Menu placement="bottom-start" gutter={7} open={open()} onOpenChange={setOpen}>
-      <Menu.Trigger
-        class="workspace-switch"
-        aria-label={language.t("workspace.switchToolNamed", { tool: props.choice.title })}
-      >
-        <Icon name={props.choice.icon} />
-        <bdi class="truncate">{props.choice.title}</bdi>
-        <Icon name="chevron-down" />
-      </Menu.Trigger>
-      <Menu.Portal>
-        <WorkspaceChoices
-          model={props.model}
-          selected={() => props.model.selected()}
-          onChoose={(key) => {
-            setOpen(false)
-            props.model.switchTool(key)
-          }}
-        />
-      </Menu.Portal>
-    </Menu>
-  )
-}
-
-function WorkspaceChoices(props: {
+/**
+ * The tool and extension list a workspace switch menu shows, as the rows of a menu surface: the caller owns the
+ * surface (the side tabs' right-click menu lists it in a submenu).
+ */
+export function WorkspaceChoices(props: {
   model: WorkspaceModel
   selected: () => string | undefined
   onChoose: (key: string) => void
@@ -830,11 +777,27 @@ function WorkspaceChoices(props: {
   const language = useLanguage()
 
   return (
-    <Menu.Content class="bean-flyout bean-flyout-extensions workspace-switch-menu">
-      <MenuScroll viewportClass="p-[7px] pt-0">
+    <MenuScroll viewportClass="p-[7px] pt-0">
+      <Menu.Group>
+        <Menu.GroupLabel>{language.t("workspace.tools")}</Menu.GroupLabel>
+        <For each={props.model.choices().filter((item) => item.kind === "tool")}>
+          {(choice) => (
+            <Menu.CheckboxItem
+              checked={props.selected() === choice.key}
+              disabled={!choice.enabled}
+              onSelect={() => props.onChoose(choice.key)}
+            >
+              <Icon name={choice.icon} />
+              <span class="truncate">{choice.title}</span>
+            </Menu.CheckboxItem>
+          )}
+        </For>
+      </Menu.Group>
+      <Show when={props.model.choices().some((item) => item.kind === "panel")}>
+        <Menu.Separator />
         <Menu.Group>
-          <Menu.GroupLabel>{language.t("workspace.tools")}</Menu.GroupLabel>
-          <For each={props.model.choices().filter((item) => item.kind === "tool")}>
+          <Menu.GroupLabel>{language.t("desktop.extensions")}</Menu.GroupLabel>
+          <For each={props.model.choices().filter((item) => item.kind === "panel")}>
             {(choice) => (
               <Menu.CheckboxItem
                 checked={props.selected() === choice.key}
@@ -847,26 +810,8 @@ function WorkspaceChoices(props: {
             )}
           </For>
         </Menu.Group>
-        <Show when={props.model.choices().some((item) => item.kind === "panel")}>
-          <Menu.Separator />
-          <Menu.Group>
-            <Menu.GroupLabel>{language.t("desktop.extensions")}</Menu.GroupLabel>
-            <For each={props.model.choices().filter((item) => item.kind === "panel")}>
-              {(choice) => (
-                <Menu.CheckboxItem
-                  checked={props.selected() === choice.key}
-                  disabled={!choice.enabled}
-                  onSelect={() => props.onChoose(choice.key)}
-                >
-                  <Icon name={choice.icon} />
-                  <span class="truncate">{choice.title}</span>
-                </Menu.CheckboxItem>
-              )}
-            </For>
-          </Menu.Group>
-        </Show>
-      </MenuScroll>
-    </Menu.Content>
+      </Show>
+    </MenuScroll>
   )
 }
 

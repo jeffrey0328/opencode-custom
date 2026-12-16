@@ -6,6 +6,7 @@ import {
   customProviderEntry,
   customProviderEditedEntry,
   customProviderFetchReady,
+  customProviderFormBusy,
   customProviderFormView,
   customProviderPreparedEntry,
   customProviderModelRowErrors,
@@ -744,6 +745,180 @@ test("discovery failure, cancellation and late responses leave manual entries in
   expect(transitionCustomProviderForm(disposed, { type: "models.fetch.failed", attempt: 2, error }).state).toBe(
     disposed,
   )
+})
+
+test("a failed fetch reports outside the form and the model list opens only when the models arrive", () => {
+  const started = transitionCustomProviderForm(ready, { type: "models.fetch.opened" })
+  // The button loads while the request runs; neither the list nor the report opens yet.
+  expect(started.effects).toMatchObject([{ type: "discover", attempt: 1 }])
+
+  const failed = transitionCustomProviderForm(started.state, { type: "models.fetch.failed", attempt: 1, error })
+  expect(failed.effects).toEqual([{ type: "models.fetch.notify", attempt: 1, error }])
+  expect(customProviderFormView(failed.state).fetch).toMatchObject({ status: "failed", error })
+
+  // The failed attempt restarts from the same button, and the stale failure of the old attempt changes nothing.
+  const retry = transitionCustomProviderForm(failed.state, { type: "models.fetch.opened" })
+  expect(retry.effects).toMatchObject([{ type: "discover", attempt: 2 }])
+  expect(customProviderFormView(retry.state).fetch).toMatchObject({ status: "loading", attempt: 2 })
+  expect(
+    transitionCustomProviderForm(retry.state, { type: "models.fetch.failed", attempt: 1, error }).state,
+  ).toBe(retry.state)
+
+  const succeeded = transitionCustomProviderForm(retry.state, {
+    type: "models.fetch.succeeded",
+    attempt: 2,
+    models: [{ id: "acme-large" }],
+  })
+
+  expect(succeeded.effects).toEqual([{ type: "models.fetch.dialog" }])
+})
+
+test("re-login signs in, hands the models over, and refetches with the replacement credential", () => {
+  // Only a subscription connection offers re-login.
+  expect(transitionCustomProviderForm(ready, { type: "relogin.requested" }).state).toBe(ready)
+
+  const subscription = replay(
+    [
+      { type: "field.changed", field: "name", value: "Acme" },
+      { type: "model.changed", index: 0, field: "id", value: "acme-large" },
+      { type: "field.changed", field: "baseURL", value: "https://acme.test/v1" },
+      { type: "field.changed", field: "apiKey", value: "sk-secret" },
+    ],
+    createCustomProviderFormState({ mode: "add", subscription: true }),
+  )
+
+  const requested = transitionCustomProviderForm(subscription, { type: "relogin.requested" })
+  expect(requested.effects).toEqual([{ type: "relogin.open", attempt: 1 }])
+  expect(requested.state.relogin).toMatchObject({ status: "signing", attempt: 1 })
+  // A second request while the sign-in runs changes nothing, and a save cannot overtake it.
+  expect(transitionCustomProviderForm(requested.state, { type: "relogin.requested" }).state).toBe(requested.state)
+  expect(customProviderFormBusy(requested.state)).toBe(true)
+  expect(transitionCustomProviderForm(requested.state, { type: "submitted" }).effects).toEqual([])
+
+  const signedIn = transitionCustomProviderForm(requested.state, { type: "relogin.signed-in", attempt: 1 })
+  expect(signedIn.effects).toEqual([{ type: "relogin.takeover", attempt: 1 }])
+  expect(signedIn.state.relogin).toMatchObject({ status: "taking-over" })
+
+  const taken = transitionCustomProviderForm(signedIn.state, {
+    type: "relogin.takeover.succeeded",
+    attempt: 1,
+    credentialID: "cred_new",
+  })
+
+  expect(taken.state.relogin).toBeUndefined()
+  expect(taken.state.replacedCredentialID).toBe("cred_new")
+  // The fetch retries itself with the replacement credential.
+  expect(taken.effects).toEqual([{ type: "discover", attempt: 2, draft: taken.state.draft }])
+  expect(customProviderFormView(taken.state).fetch).toMatchObject({ status: "loading", attempt: 2 })
+
+  const fetched = transitionCustomProviderForm(taken.state, {
+    type: "models.fetch.succeeded",
+    attempt: 2,
+    models: [{ id: "acme-large" }],
+  })
+
+  expect(fetched.effects).toEqual([{ type: "models.fetch.dialog" }])
+})
+
+test("a failed handover keeps the old connection, reports, and retries with the credential it made", () => {
+  const subscription = createCustomProviderFormState({
+    mode: "edit",
+    providerID: "acme",
+    accountEdit: true,
+    subscription: true,
+  })
+
+  const failedFetch = replay(
+    [{ type: "models.fetch.opened" }, { type: "models.fetch.failed", attempt: 1, error }],
+    subscription,
+  )
+
+  const requested = transitionCustomProviderForm(failedFetch, { type: "relogin.requested" })
+  // The failed fetch already took attempt 1, so this sign-in and its handover run on attempt 2.
+  const signedIn = transitionCustomProviderForm(requested.state, { type: "relogin.signed-in", attempt: 2 })
+
+  const failed = transitionCustomProviderForm(signedIn.state, {
+    type: "relogin.takeover.failed",
+    attempt: 2,
+    credentialID: "cred_new",
+    error,
+  })
+
+  expect(failed.effects).toEqual([{ type: "relogin.notify.failed", attempt: 2, error }])
+  expect(failed.state.relogin).toMatchObject({ status: "failed", credentialID: "cred_new" })
+
+  // The retry hands the already created credential over again; the fetch failure is still on the form.
+  const retry = transitionCustomProviderForm(failed.state, { type: "relogin.requested" })
+  expect(retry.effects).toEqual([{ type: "relogin.takeover", attempt: 3, credentialID: "cred_new" }])
+  expect(customProviderFormView(retry.state).fetch).toMatchObject({ status: "failed", error })
+  // The retried handover runs as work in flight, like the first one did.
+  expect(customProviderFormBusy(retry.state)).toBe(true)
+
+  // A late success from the failed attempt is ignored.
+  expect(
+    transitionCustomProviderForm(retry.state, {
+      type: "relogin.takeover.succeeded",
+      attempt: 2,
+      credentialID: "cred_new",
+    }).state,
+  ).toBe(retry.state)
+})
+
+test("cancelling the sign-in keeps the connection and reports the fetch failure again", () => {
+  const subscription = createCustomProviderFormState({
+    mode: "edit",
+    providerID: "acme",
+    accountEdit: true,
+    subscription: true,
+  })
+
+  const failedFetch = replay(
+    [{ type: "models.fetch.opened" }, { type: "models.fetch.failed", attempt: 1, error }],
+    subscription,
+  )
+
+  const requested = transitionCustomProviderForm(failedFetch, { type: "relogin.requested" })
+
+  const cancelled = transitionCustomProviderForm(requested.state, { type: "relogin.cancelled", attempt: 2 })
+  expect(cancelled.effects).toEqual([{ type: "models.fetch.notify", attempt: 1, error }])
+  expect(cancelled.state.relogin).toBeUndefined()
+  expect(customProviderFormView(cancelled.state).fetch).toMatchObject({ status: "failed", error })
+
+  // A cancel that arrives after the sign-in finished changes nothing.
+  const signedIn = transitionCustomProviderForm(requested.state, { type: "relogin.signed-in", attempt: 2 })
+  expect(transitionCustomProviderForm(signedIn.state, { type: "relogin.cancelled", attempt: 2 }).state).toBe(
+    signedIn.state,
+  )
+})
+
+test("a subscription connection with failed authentication verification offers re-login", () => {
+  const subscription = replay(
+    [
+      { type: "field.changed", field: "name", value: "Acme" },
+      { type: "model.changed", index: 0, field: "id", value: "acme-large" },
+      { type: "field.changed", field: "baseURL", value: "https://acme.test/v1" },
+      { type: "field.changed", field: "apiKey", value: "sk-secret" },
+    ],
+    createCustomProviderFormState({ mode: "add", subscription: true }),
+  )
+
+  expect(customProviderFormView(subscription).reloginOffer).toBe(false)
+
+  const saving = transitionCustomProviderForm(subscription, { type: "submitted" })
+
+  const checked = transitionCustomProviderForm(saving.state, {
+    type: "verification",
+    attempt: saving.state.attempt,
+    id: "acme-large",
+    status: "authentication",
+  })
+
+  const partial = transitionCustomProviderForm(checked.state, { type: "save.partial", attempt: saving.state.attempt })
+
+  expect(customProviderFormView(partial.state).reloginOffer).toBe(true)
+  // The offered re-login runs on the same subscription machine.
+  const requested = transitionCustomProviderForm(partial.state, { type: "relogin.requested" })
+  expect(requested.effects).toEqual([{ type: "relogin.open", attempt: 2 }])
 })
 
 test("an immediate save fills missing parameters without replacing manual values", () => {

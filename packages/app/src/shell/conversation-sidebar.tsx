@@ -68,6 +68,27 @@ const noticeLabels = {
 // unread failure or completion.
 const collapsedVisible = new Set(["approval", "input", "failed", "done"])
 
+// A project lists its newest conversations first and keeps the rest behind "Show more".
+const PROJECT_LIMIT = 5
+
+// The status groups sit between Pinned and the projects, in this order. Each conversation joins the group its dot
+// shows: running, waiting on the user or failed, or finished.
+const statusKinds = ["working", "attention", "completed"] as const
+
+type StatusKind = (typeof statusKinds)[number]
+
+const statusKindLabels = {
+  working: "sidebar.conversations.status.working",
+  attention: "sidebar.conversations.status.attention",
+  completed: "sidebar.conversations.status.completed",
+} as const
+
+const statusKindDots = {
+  working: "bg-[#526fe0] motion-safe:animate-pulse",
+  attention: "bg-v2-state-fg-warning",
+  completed: "bg-v2-state-fg-success",
+} as const
+
 async function searchTranscript(entry: InboxEntry, term: string, signal: AbortSignal) {
   let cursor: string | undefined
 
@@ -156,6 +177,7 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
     searchCollapsed: Record<string, boolean>
     selectedProjects: string[] | undefined
     selectionAnchor: string | undefined
+    expandedProjects: Record<string, boolean>
   }>({
     archived: false,
     query: "",
@@ -165,6 +187,7 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
     searchCollapsed: {},
     selectedProjects: undefined,
     selectionAnchor: undefined,
+    expandedProjects: {},
   })
 
   let searchField: HTMLInputElement | undefined
@@ -481,6 +504,37 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
     return entry.status
   }
 
+  // The same conversations the projects list, grouped by the dot each row shows and then by update time. A
+  // conversation keeps its project entry: the status group is a second entry point, pinned rows included.
+  const statusGroups = createMemo(() => {
+    if (term() || state.archived) return []
+
+    const members: Record<StatusKind, InboxEntry[]> = { working: [], attention: [], completed: [] }
+
+    for (const entry of visibleConversations()) {
+      const value = status(entry)
+
+      if (value === "working") members.working.push(entry)
+      else if (value === "approval" || value === "input" || value === "failed") members.attention.push(entry)
+      else members.completed.push(entry)
+    }
+
+    // An empty group renders nothing; its collapsed key stays in prefs when conversations join it again.
+    return statusKinds.flatMap((kind) => {
+      const entries = members[kind].toSorted((a, b) => compareConversations("updated", a, b))
+
+      return entries.length ? [{ kind, entries }] : []
+    })
+  })
+
+  const pinnedClosed = () =>
+    term() ? !!state.searchCollapsed["pinned"] : !!prefs.collapsed[`${state.archived}:pinned`]
+
+  const togglePinned = () => {
+    if (term()) return setState("searchCollapsed", "pinned", !pinnedClosed())
+    setPrefs("collapsed", `${state.archived}:pinned`, !pinnedClosed())
+  }
+
   function ConversationRow(props: { entryKey: string; pinned?: boolean }) {
     const entry = () => inbox.byKey().get(props.entryKey)!
     const dot = () => status(entry())
@@ -706,12 +760,44 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
             <div class="mt-0.5 min-h-0 flex-1 overflow-y-auto" data-scrollable data-focus-scope aria-busy={state.searching || inbox.loading()}>
               <Show when={pinnedConversationKeys().length}>
                 <section aria-label={language.t("sidebar.conversations.pinned")}>
-                  <h3 class="conversation-heading">{language.t("sidebar.recent.pin")}</h3>
-                  <For each={pinnedConversationKeys()}>
-                    {(entryKey) => <ConversationRow entryKey={entryKey} pinned />}
-                  </For>
+                  <button
+                    type="button"
+                    class="conversation-heading conversation-heading-toggle"
+                    aria-expanded={!pinnedClosed()}
+                    onClick={togglePinned}
+                  >
+                    <span class="truncate">{language.t("sidebar.recent.pin")}</span>
+                    <Icon
+                      name={pinnedClosed() ? "phone-chevron-down" : "phone-chevron-up"}
+                      class="ms-auto shrink-0"
+                    />
+                  </button>
+                  <Show when={!pinnedClosed()}>
+                    <For each={pinnedConversationKeys()}>
+                      {(entryKey) => <ConversationRow entryKey={entryKey} pinned />}
+                    </For>
+                  </Show>
                 </section>
               </Show>
+              <For each={statusGroups()}>
+                {(group) => {
+                  const key = () => `status:${group.kind}`
+                  const closed = () => !!prefs.collapsed[key()]
+
+                  return (
+                    <section class="conversation-status mb-2" role="group" aria-label={language.t(statusKindLabels[group.kind])}>
+                      <button type="button" aria-expanded={!closed()} onClick={() => setPrefs("collapsed", key(), !closed())}>
+                        <span class={`size-2.5 shrink-0 rounded-full ${statusKindDots[group.kind]}`} aria-hidden="true" />
+                        <bdi class="truncate">{language.t(statusKindLabels[group.kind])}</bdi>
+                        <Icon name={closed() ? "phone-chevron-down" : "phone-chevron-up"} class="ms-auto shrink-0" />
+                      </button>
+                      <Show when={!closed()}>
+                        <For each={group.entries}>{(entry) => <ConversationRow entryKey={entry.key} />}</For>
+                      </Show>
+                    </section>
+                  )
+                }}
+              </For>
             <div class="conversation-heading group">
               <h3 class="me-auto truncate">
                 {language.t(
@@ -804,6 +890,7 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
                   const group = () => groups().get(groupKey)!
                   const key = () => `${state.archived}:${groupKey}`
                   const closed = () => (term() ? state.searchCollapsed[groupKey] : prefs.collapsed[key()])
+                  const expanded = () => !!state.expandedProjects[groupKey]
 
                   const [element, setElement] = createSignal<HTMLElement | null>(null)
                   const [animated, setAnimated] = createSignal(false)
@@ -817,8 +904,20 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
 
                   const hidden = (entryKey: string) => !!closed() && collapsible(entryKey)
 
-                  const shownKeys = createMemo(() =>
-                    presence.present() ? group().keys : group().keys.filter((entryKey) => !hidden(entryKey)),
+                  const shownKeys = createMemo(() => {
+                    const keys = presence.present()
+                      ? group().keys
+                      : group().keys.filter((entryKey) => !hidden(entryKey))
+
+                    // Searching lists every match and an expanded project lists all of its conversations; a
+                    // limited project shows its newest few, and a collapsed one only the rows that need the user.
+                    if (closed() || term() || expanded()) return keys
+
+                    return keys.slice(0, PROJECT_LIMIT)
+                  })
+
+                  const overflowing = createMemo(
+                    () => !closed() && !term() && group().keys.length > PROJECT_LIMIT,
                   )
 
                   return (
@@ -933,6 +1032,17 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
                             )
                           }}
                         </For>
+                        <Show when={overflowing()}>
+                          <button
+                            type="button"
+                            class="conversation-project-more"
+                            aria-expanded={expanded()}
+                            onClick={() => setState("expandedProjects", groupKey, !expanded())}
+                          >
+                            <Icon name={expanded() ? "phone-chevron-up" : "phone-chevron-down"} />
+                            {language.t(expanded() ? "sidebar.conversations.showLess" : "sidebar.conversations.showMore")}
+                          </button>
+                        </Show>
                       </div>
                     </section>
                   )

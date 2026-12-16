@@ -57,6 +57,14 @@ export class MockBadRequest extends Schema.TaggedError<MockBadRequest>()("MockBa
   message: Schema.String,
 }) {}
 
+// The server's `InvalidRequestError` for model discovery: `kind` and `field` name why discovery could not run,
+// and the app shows the reason from them.
+export class MockModelDiscoveryFailure extends Schema.TaggedError<MockModelDiscoveryFailure>()("InvalidRequestError", {
+  message: Schema.String,
+  kind: Schema.Literal("model_discovery"),
+  field: Schema.String,
+}) {}
+
 export class MockInternal extends Schema.TaggedError<MockInternal>()("MockInternal", {
   message: Schema.String,
 }) {}
@@ -107,6 +115,8 @@ const PersistentPtyUnavailable = MockServiceUnavailable.pipe(HttpApiSchema.statu
 
 const PersistentPtyMissing = [MockPtyNotFound.pipe(HttpApiSchema.status(404)), PersistentPtyUnavailable]
 
+const ModelDiscoveryFailure = MockModelDiscoveryFailure.pipe(HttpApiSchema.status(400))
+
 // `PersistentPty.UpdateInput` once terminal renaming lands; the schema still requires `size`.
 const PersistentPtyUpdate = Schema.Struct({
   attachmentID: Schema.optional(Schema.String),
@@ -142,7 +152,7 @@ const Group = HttpApiGroup.make("mock")
         credentialID: Schema.optional(Schema.String),
       }),
       success: Json,
-      error: MockBadRequest,
+      error: [MockBadRequest, ModelDiscoveryFailure],
     }),
   )
   .add(

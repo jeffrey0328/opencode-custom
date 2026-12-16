@@ -2848,10 +2848,16 @@ test("a collapsed project keeps showing conversations that need you", async ({ p
   await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
 
   const sidebar = page.locator("#vertical-tabs-sidebar")
-  const waiting = sidebar.getByRole("button", { name: /Waiting conversation/ })
-  const failed = sidebar.getByRole("button", { name: /Failed conversation/ })
-  const done = sidebar.getByRole("button", { name: /Done conversation/ })
-  const read = sidebar.getByRole("button", { name: /Read conversation/ })
+
+  // The status groups list the same conversations, so the project's own rows are scoped to its section.
+  const project = sidebar
+    .getByRole("group", { name: "CollapsedNeedsYou", exact: true })
+    .locator("xpath=ancestor::section[1]")
+
+  const waiting = project.getByRole("button", { name: /Waiting conversation/ })
+  const failed = project.getByRole("button", { name: /Failed conversation/ })
+  const done = project.getByRole("button", { name: /Done conversation/ })
+  const read = project.getByRole("button", { name: /Read conversation/ })
   const needsYou = waiting.or(failed).or(done).locator("bdi")
   const header = sidebar.getByRole("button", { name: /CollapsedNeedsYou/ })
 
@@ -2887,8 +2893,14 @@ test("opening a failed conversation clears its red dot and keeps it cleared", as
   })
   await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
   const sidebar = page.locator("#vertical-tabs-sidebar")
-  const failed = sidebar.getByRole("button", { name: /Failed conversation/ })
-  const read = sidebar.getByRole("button", { name: "Read conversation", exact: true })
+
+  // The status groups list the same conversations, so the project's own rows are scoped to its section.
+  const project = sidebar
+    .getByRole("group", { name: "FailedDot", exact: true })
+    .locator("xpath=ancestor::section[1]")
+
+  const failed = project.getByRole("button", { name: /Failed conversation/ })
+  const read = project.getByRole("button", { name: "Read conversation", exact: true })
   const dot = failed.getByRole("img", { name: "Failed", exact: true })
 
   await expect(dot).toBeVisible()
@@ -2899,6 +2911,212 @@ test("opening a failed conversation clears its red dot and keeps it cleared", as
   await read.click()
   await expect(read).toHaveAttribute("aria-current", "page")
   await expect(dot).toHaveCount(0)
+})
+
+test("a project lists its newest five conversations until Show more reveals the rest", async ({ page }) => {
+  // Seven read conversations, newest first by updated time: the two oldest wait behind Show more.
+  const sessions = Array.from({ length: 7 }, (_, index) => {
+    const id = `ses_limit_${String(index).padStart(2, "0")}`
+
+    return {
+      id,
+      title: `Limited conversation ${String(index).padStart(2, "0")}`,
+      time: { created: T0, updated: T0 + index, idle: T0 + index, viewed: T0 + index },
+    }
+  })
+
+  await mockWorkspace(page, {
+    name: "LimitFive",
+    sessions,
+    seed: { tabs: [], settings: { appearance: { conversationSidebar: true, sidebarOpen: true } } },
+  })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+
+  const project = page
+    .getByRole("group", { name: "LimitFive", exact: true })
+    .locator("xpath=ancestor::section[1]")
+
+  const rows = project.locator(".conversation-row")
+  const row = (title: string) => project.getByRole("button", { name: title, exact: true })
+
+  // The newest five, newest first; the two oldest stay hidden.
+  await expect(rows).toHaveCount(5)
+  await expect(rows).toHaveText([
+    /conversation 06/,
+    /conversation 05/,
+    /conversation 04/,
+    /conversation 03/,
+    /conversation 02/,
+  ])
+  await expect(row("Limited conversation 01")).toHaveCount(0)
+  await expect(row("Limited conversation 00")).toHaveCount(0)
+
+  // Show more reveals the rest of the project; Show less folds them away again.
+  await project.getByRole("button", { name: "Show more", exact: true }).click()
+  await expect(rows).toHaveCount(7)
+  await expect(row("Limited conversation 00")).toBeVisible()
+  await expect(row("Limited conversation 01")).toBeVisible()
+  await project.getByRole("button", { name: "Show less", exact: true }).click()
+  await expect(rows).toHaveCount(5)
+
+  // Searching is not limited: a match outside the newest five shows without expanding the project.
+  const search = page.getByLabel("Search titles or messages")
+  await search.fill("Limited conversation 00")
+  await expect(row("Limited conversation 00")).toBeVisible()
+  await search.fill("")
+  await expect(rows).toHaveCount(5)
+})
+
+test("a conversation opens from both its status group and its project", async ({ page }) => {
+  await mockWorkspace(page, {
+    name: "DualEntry",
+    sessions: [
+      { id: "ses_dual_working", title: "Working conversation", time: { created: T0, updated: T0 + 3 } },
+      {
+        id: "ses_dual_failed",
+        title: "Failed conversation",
+        outcome: "failed",
+        time: { created: T0, updated: T0 + 2, idle: T0 + 2 },
+      },
+      {
+        id: "ses_dual_read",
+        title: "Read conversation",
+        time: { created: T0, updated: T0 + 1, idle: T0 + 1, viewed: T0 + 1 },
+      },
+    ],
+    sessionStatus: { ses_dual_working: { type: "running" } },
+    seed: { tabs: [], settings: { appearance: { conversationSidebar: true, sidebarOpen: true } } },
+  })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+
+  const sidebar = page.locator("#vertical-tabs-sidebar")
+  const working = sidebar.getByRole("group", { name: "In progress", exact: true })
+  const attention = sidebar.getByRole("group", { name: "Needs attention", exact: true })
+  const completed = sidebar.getByRole("group", { name: "Completed", exact: true })
+
+  const project = sidebar
+    .getByRole("group", { name: "DualEntry", exact: true })
+    .locator("xpath=ancestor::section[1]")
+
+  // Each conversation joins the group its dot shows: running, failed needing the user, or finished. A failed
+  // conversation counts as needs attention, and every row keeps its project entry.
+  await expect(working.getByRole("button", { name: "Working conversation", exact: true })).toBeVisible()
+  await expect(attention.getByRole("button", { name: "Failed conversation", exact: true })).toBeVisible()
+  await expect(completed.getByRole("button", { name: "Read conversation", exact: true })).toBeVisible()
+  await expect(project.locator(".conversation-row")).toHaveCount(3)
+
+  // The status group entry opens the conversation, and it stays listed in the project.
+  await attention.getByRole("button", { name: "Failed conversation", exact: true }).click()
+  await expectSessionTitle(page, "Failed conversation")
+  await expect(project.getByRole("button", { name: "Failed conversation", exact: true })).toHaveAttribute(
+    "aria-current",
+    "page",
+  )
+
+  // From another conversation, the project entry opens the same one again.
+  await completed.getByRole("button", { name: "Read conversation", exact: true }).click()
+  await expectSessionTitle(page, "Read conversation")
+  await project.getByRole("button", { name: "Failed conversation", exact: true }).click()
+  await expectSessionTitle(page, "Failed conversation")
+})
+
+test("status groups stay hidden while they hold no conversation", async ({ page }) => {
+  await mockWorkspace(page, {
+    name: "OneGroup",
+    sessions: [{ id: "ses_one_running", title: "Only conversation", time: { created: T0, updated: T0 } }],
+    sessionStatus: { ses_one_running: { type: "running" } },
+    seed: { tabs: [], settings: { appearance: { conversationSidebar: true, sidebarOpen: true } } },
+  })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+
+  const sidebar = page.locator("#vertical-tabs-sidebar")
+  await expect(sidebar.getByRole("group", { name: "In progress", exact: true })).toBeVisible()
+  await expect(sidebar.getByRole("group", { name: "Needs attention", exact: true })).toHaveCount(0)
+  await expect(sidebar.getByRole("group", { name: "Completed", exact: true })).toHaveCount(0)
+})
+
+test("collapsed sidebar groups stay collapsed across a reload", async ({ page }) => {
+  await mockWorkspace(page, {
+    name: "RememberCollapse",
+    sessions: [
+      { id: "ses_remember_running", title: "Running conversation", time: { created: T0, updated: T0 + 2 } },
+      {
+        id: "ses_remember_failed",
+        title: "Failed conversation",
+        outcome: "failed",
+        time: { created: T0, updated: T0 + 1, idle: T0 + 1 },
+      },
+      { id: "ses_remember_done", title: "Done conversation", time: { created: T0, updated: T0, idle: T0 } },
+    ],
+    sessionStatus: { ses_remember_running: { type: "running" } },
+    seed: { tabs: [], settings: { appearance: { conversationSidebar: true, sidebarOpen: true } } },
+  })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+
+  const sidebar = page.locator("#vertical-tabs-sidebar")
+  const projectHeader = sidebar.getByRole("button", { name: "RememberCollapse", exact: true })
+  const pinnedHeader = sidebar.getByRole("button", { name: "Pin", exact: true })
+  const workingHeader = sidebar.getByRole("button", { name: "In progress", exact: true })
+  const attentionHeader = sidebar.getByRole("button", { name: "Needs attention", exact: true })
+  const pinnedSection = page.getByRole("region", { name: "Pinned conversations", exact: true })
+
+  const doneRow = sidebar
+    .getByRole("group", { name: "Completed", exact: true })
+    .getByRole("button", { name: "Done conversation", exact: true })
+
+  // Pin the done conversation so the Pinned section shows, then collapse the project, two status groups and
+  // the pinned section.
+  await doneRow.click({ button: "right" })
+  await page.getByRole("menuitem", { name: "Pin conversation", exact: true }).click()
+  await expect(pinnedSection.getByRole("button", { name: "Done conversation", exact: true })).toBeVisible()
+
+  await projectHeader.click()
+  await workingHeader.click()
+  await attentionHeader.click()
+  await pinnedHeader.click()
+
+  await expect(projectHeader).toHaveAttribute("aria-expanded", "false")
+  await expect(workingHeader).toHaveAttribute("aria-expanded", "false")
+  await expect(attentionHeader).toHaveAttribute("aria-expanded", "false")
+  await expect(pinnedHeader).toHaveAttribute("aria-expanded", "false")
+
+  // The collapsed keys are stored per group, so a group that empties and refills keeps its memory.
+  await expect
+    .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("opencode.global.dat:conversation-sidebar") ?? "{}")))
+    .toMatchObject({
+      collapsed: {
+        "false:pinned": true,
+        "status:working": true,
+        "status:attention": true,
+        "false:sidecar\u0000C:/OpenCode/RememberCollapse": true,
+      },
+    })
+
+  await page.reload()
+
+  await expect(projectHeader).toHaveAttribute("aria-expanded", "false")
+  await expect(workingHeader).toHaveAttribute("aria-expanded", "false")
+  await expect(attentionHeader).toHaveAttribute("aria-expanded", "false")
+  await expect(pinnedHeader).toHaveAttribute("aria-expanded", "false")
+
+  // The collapsed project still shows the failed conversation that needs the user and hides the running one;
+  // the collapsed pinned section hides the done conversation, which the expanded Completed group still shows.
+  const project = sidebar
+    .getByRole("group", { name: "RememberCollapse", exact: true })
+    .locator("xpath=ancestor::section[1]")
+
+  await expect(project.getByRole("button", { name: "Failed conversation", exact: true })).toBeVisible()
+  await expect(project.getByRole("button", { name: "Running conversation", exact: true })).toHaveCount(0)
+  await expect(
+    sidebar.getByRole("group", { name: "In progress", exact: true }).getByRole("button", { name: "Running conversation", exact: true }),
+  ).toHaveCount(0)
+  await expect(
+    sidebar
+      .getByRole("group", { name: "Needs attention", exact: true })
+      .getByRole("button", { name: "Failed conversation", exact: true }),
+  ).toHaveCount(0)
+  await expect(pinnedSection.getByRole("button", { name: "Done conversation", exact: true })).toHaveCount(0)
+  await expect(doneRow).toBeVisible()
 })
 
 test("opening an archived session peeks it under collapsed Archived instead of lifting it to the top", async ({

@@ -8,7 +8,7 @@ import { ConfigIntegration } from "@opencode/core/config/integration"
 import { Credential } from "@opencode/core/credential"
 import { InvalidRequestError } from "@opencode/protocol/errors"
 import path from "node:path"
-import { Effect } from "effect"
+import { Effect, Option } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 import { Api } from "../api"
 import { response } from "../location"
@@ -51,7 +51,13 @@ export const ModelHandler = HttpApiBuilder.group(Api, "server.model", (handlers)
           : connection?.type === "credential"
             ? connection.id
             : undefined
-      const scoped = id === undefined ? undefined : Config.credentialBaseURL(entries, input.providerID, id)
+      const credential = input.apiKey === undefined && id !== undefined ? yield* credentials.get(id) : undefined
+      // Only a key credential binds an endpoint of its own; an OAuth connection uses the provider's preset address,
+      // the way runtime model resolution resolves one.
+      const scoped =
+        id !== undefined && credential?.value.type === "key"
+          ? Config.credentialBaseURL(entries, input.providerID, id)
+          : undefined
       const noRoot = directories.length === 0
       const trusted =
         (scoped?.type === "scoped"
@@ -92,9 +98,32 @@ export const ModelHandler = HttpApiBuilder.group(Api, "server.model", (handlers)
               : packageName?.includes("openai") || packageName === "@opencode/ai/providers/openrouter"
                 ? "openai"
                 : undefined)
-      const credential = input.apiKey === undefined && id !== undefined ? yield* credentials.get(id) : undefined
+      // An OAuth credential carries its bearer in the resolved token: resolving refreshes an expiring token the way
+      // runtime model resolution does, and a failed or revoked refresh is an authentication failure.
+      const oauthOption =
+        credential?.value.type === "oauth"
+          ? yield* integrations.connection
+              .resolve({ type: "credential", id: credential.id, label: credential.label, method: credential.value.type })
+              .pipe(Effect.option)
+          : undefined
+      const resolved =
+        credential?.value.type === "oauth"
+          ? oauthOption !== undefined && Option.isSome(oauthOption)
+            ? oauthOption.value
+            : undefined
+          : credential?.value
       const boundURL = credential?.value.type === "key" ? credential.value.metadata?.modelBaseURL : undefined
       const endpointMismatch = typeof boundURL === "string" && boundURL !== baseURL
+      const bearer =
+        credential?.value.type === "key"
+          ? credential.value.key
+          : resolved?.type === "oauth"
+            ? resolved.access
+            : undefined
+      const endpointAllowed =
+        (!input.baseURL || input.baseURL === baseURL) &&
+        credential?.integrationID === integrationID &&
+        (scoped?.type !== "unavailable" || noRoot)
       return {
         protocol,
         endpointMismatch,
@@ -104,23 +133,14 @@ export const ModelHandler = HttpApiBuilder.group(Api, "server.model", (handlers)
             (input.credentialID !== undefined &&
               (!credential ||
                 credential.integrationID !== integrationID ||
-                credential.value.type !== "key" ||
-                !credential.value.key ||
-                (scoped?.type === "unavailable" && !noRoot) ||
-                !baseURL ||
-                (!!input.baseURL && input.baseURL !== baseURL)))),
-        saved: baseURL
-          ? {
-              baseURL,
-              apiKey:
-                (!input.baseURL || input.baseURL === baseURL) &&
-                credential?.integrationID === integrationID &&
-                !(scoped?.type === "unavailable" && !noRoot) &&
-                credential.value.type === "key"
-                  ? credential.value.key
-                  : undefined,
-            }
-          : undefined,
+                (credential.value.type === "oauth" && oauthOption !== undefined && Option.isNone(oauthOption)) ||
+                (credential.value.type === "key" &&
+                  (!credential.value.key ||
+                    (scoped?.type === "unavailable" && !noRoot) ||
+                    !baseURL ||
+                    (!!input.baseURL && input.baseURL !== baseURL))) ||
+                (credential.value.type !== "key" && credential.value.type !== "oauth")))),
+        saved: baseURL ? { baseURL, apiKey: endpointAllowed ? bearer : undefined } : undefined,
       }
     })
     return handlers

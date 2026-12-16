@@ -102,6 +102,8 @@ function rowBlock(
 
   if (Predicate.isTagged(row, "TurnDivider") || Predicate.isTagged(row, "CompactionQueued")) return "event"
 
+  if (Predicate.isTagged(row, "Callback")) return "event"
+
   if (!Predicate.isTagged(row, "Notice")) return "agent"
 
   return goal(messageByID.get(row.messageID)) ? "user" : "event"

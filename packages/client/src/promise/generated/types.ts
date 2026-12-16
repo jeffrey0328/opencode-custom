@@ -1364,7 +1364,7 @@ export type FormField =
 
 export type FormState =
   | { status: "pending" }
-  | { status: "answered"; answer: FormAnswer }
+  | { status: "answered"; answer: FormAnswer; ignored?: Array<string> }
   | { status: "cancelled"; message?: string }
 
 export type SessionAgentSelected = {
@@ -4219,7 +4219,10 @@ export type SessionFormGetOutput = { data: FormDetail }["data"]
 export type SessionFormReplyInput = {
   readonly sessionID: string
   readonly formID: string
-  readonly answer: { readonly [x: string]: string | number | boolean | ReadonlyArray<string> }
+  readonly answer: {
+    readonly [x: string]: string | number | "Infinity" | "-Infinity" | "NaN" | boolean | ReadonlyArray<string>
+  }
+  readonly ignored?: ReadonlyArray<string> | undefined
 }
 
 export type SessionFormReplyOutput = void

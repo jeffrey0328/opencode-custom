@@ -10,10 +10,12 @@
       import { mount } from "./windows-menu.fixture.tsx"
       const params = new URLSearchParams(location.search)
       const os = params.get("os")
+      const locale = params.get("locale")
       mount({
         server: params.get("server"),
         path: params.get("path") ?? undefined,
         os: os === "macos" || os === "linux" ? os : undefined,
+        locale: locale === "zh" ? "zh" : undefined,
         openApps: params.get("openApps") === "1",
         holdOpen: params.get("holdOpen") === "1",
         dictation: ["success", "failure", "pending"].includes(params.get("dictation")) ? params.get("dictation") : undefined,

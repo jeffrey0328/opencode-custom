@@ -10,6 +10,7 @@ import {
   TUNNEL_TIMEOUT_MS,
   createPairingState,
   dialogUrl,
+  failureKey,
   pairingEffectFailed,
   remainingSeconds,
   transitionPairing,
@@ -175,7 +176,12 @@ describe("transitionPairing", () => {
       1_000, 2_000, 4_000,
     ])
     expect(exhausted.effects.filter((effect) => effect.type === "read-remote")).toHaveLength(REMOTE_READ_RETRIES)
-    expect(exhausted.state.remote).toEqual({ status: "failed", generation: 1, previous: undefined })
+    expect(exhausted.state.remote).toEqual({
+      status: "failed",
+      generation: 1,
+      previous: undefined,
+      reason: undefined,
+    })
   })
 
   test("a tunnel wait that ends while main restarts and the setting is read again still polls", () => {
@@ -238,7 +244,7 @@ describe("transitionPairing", () => {
   test("main going inactive turns a failed dialog unavailable, so Try again cannot call a missing main", () => {
     const failed = failReads(step(started, { type: "dialog.opened" }).state).state
 
-    expect(viewDialog(failed.dialog)).toEqual({ kind: "failed" })
+    expect(viewDialog(failed.dialog)).toEqual({ kind: "failed", reason: "remote", detail: undefined })
 
     const inactive = step(failed, { type: "main.changed", main: { status: "inactive" } }).state
 
@@ -269,7 +275,7 @@ describe("transitionPairing", () => {
 
     const failed = failReads(reading).state
 
-    expect(viewDialog(failed.dialog)).toEqual({ kind: "failed" })
+    expect(viewDialog(failed.dialog)).toEqual({ kind: "failed", reason: "remote", detail: undefined })
     expect(dialogUrl(failed.dialog)).toBeUndefined()
   })
 
@@ -310,7 +316,7 @@ describe("transitionPairing", () => {
       ).state
     }, polling)
 
-    expect(exhausted.dialog).toEqual({ status: "failed", reason: "tunnel" })
+    expect(exhausted.dialog).toEqual({ status: "failed", reason: "tunnel", detail: undefined })
 
     // Remote access is still on: the failure waits for the user instead of polling again.
     const reread = replay(
@@ -321,7 +327,7 @@ describe("transitionPairing", () => {
       exhausted,
     ).state
 
-    expect(reread.dialog).toEqual({ status: "failed", reason: "tunnel" })
+    expect(reread.dialog).toEqual({ status: "failed", reason: "tunnel", detail: undefined })
 
     const retry = step(exhausted, { type: "retry" })
 
@@ -382,7 +388,7 @@ describe("transitionPairing", () => {
 
     const failed = step(refreshing.state, { type: "code.failed", attempt: 5 }).state
 
-    expect(viewDialog(failed.dialog)).toEqual({ kind: "code-error" })
+    expect(viewDialog(failed.dialog)).toEqual({ kind: "code-error", reason: undefined })
 
     const again = step(failed, { type: "code.refresh" })
 
@@ -612,5 +618,124 @@ describe("the display sleep setting", () => {
     expect(
       pairingEffectFailed({ type: "read-screen", generation: 1, attempt: 2, timeoutMs: SCREEN_TIMEOUT_MS }),
     ).toEqual({ type: "screen.read.failed", attempt: 2 })
+  })
+})
+
+describe("registration and credential failures", () => {
+  // Remote access is on with no dialog open: the setting was read as off, toggled on, and the change answered.
+  const on = replay(
+    [
+      { type: "read.succeeded", attempt: 1, enabled: false },
+      { type: "toggled", enabled: true },
+      { type: "change.succeeded", attempt: 3 },
+    ],
+    started,
+  ).state
+
+  test("a named change failure shows its reason and retries re-run the change", () => {
+    const turning = replay(
+      [{ type: "dialog.opened" }, { type: "read.succeeded", attempt: 1, enabled: false }],
+      started,
+    )
+
+    expect(turning.effects).toContainEqual(setRemote(3, true, false))
+
+    const failed = step(turning.state, { type: "change.failed", attempt: 3, reason: "rate-limited" })
+
+    expect(failed.state.remote).toEqual({
+      status: "failed",
+      generation: 1,
+      previous: false,
+      reason: "rate-limited",
+    })
+    expect(viewPairingPage(failed.state)).toMatchObject({ remoteError: true, remoteChecked: false })
+    // The open dialog ends in the guidance for that reason.
+    expect(viewDialog(failed.state.dialog)).toEqual({ kind: "failed", reason: "remote", detail: "rate-limited" })
+
+    // Try again re-runs the change with a restart, because the failure was named.
+    const retry = step(failed.state, { type: "retry" })
+
+    expect(retry.effects).toEqual([setRemote(failed.state.issued + 1, true, true)])
+  })
+
+  test("a change that times out without a reason keeps the generic failure", () => {
+    const turning = replay(
+      [{ type: "dialog.opened" }, { type: "read.succeeded", attempt: 1, enabled: false }],
+      started,
+    )
+
+    const failed = step(turning.state, { type: "change.failed", attempt: 3 })
+
+    expect(failed.state.remote).toMatchObject({ status: "failed", reason: undefined })
+    expect(viewDialog(failed.state.dialog)).toEqual({ kind: "failed", reason: "remote", detail: undefined })
+    // Without a named reason the retry re-reads the setting instead of forcing the write.
+    expect(step(failed.state, { type: "retry" }).effects).toEqual([setRemote(failed.state.issued + 1, true, false)])
+  })
+
+  test("the relay rejecting the credential ends the open dialog in the revoked guidance", () => {
+    const revoked = step(ready, { type: "relay.revoked" })
+
+    expect(revoked.effects).toEqual([])
+    expect(viewDialog(revoked.state.dialog)).toEqual({ kind: "failed", reason: "remote", detail: "revoked" })
+    // Remote access is still on, so the retry restarts the change and main registers a new credential.
+    expect(step(revoked.state, { type: "retry" }).effects).toEqual([setRemote(revoked.state.issued + 1, true, true)])
+  })
+
+  test("the relay rejecting the credential with no dialog open turns the page error into the revoked guidance", () => {
+    const revoked = step(on, { type: "relay.revoked" })
+
+    expect(revoked.effects).toEqual([])
+    expect(revoked.state.remote).toEqual({ status: "failed", generation: 1, previous: true, reason: "revoked" })
+    expect(revoked.state.dialog).toEqual({ status: "closed" })
+    expect(viewPairingPage(revoked.state)).toMatchObject({ remoteError: true, remoteChecked: true })
+
+    // Opening pairing again re-runs the change with a restart, which registers the new credential.
+    const opened = step(revoked.state, { type: "dialog.opened" })
+
+    expect(opened.effects).toEqual([{ type: "open-dialog" }, setRemote(revoked.state.issued + 1, true, true)])
+  })
+
+  test("the revoked report does not interrupt a change already running, and disposes over it", () => {
+    const turning = replay(
+      [{ type: "dialog.opened" }, { type: "read.succeeded", attempt: 1, enabled: false }],
+      started,
+    ).state
+
+    // The change itself answers with the same failure the event reports.
+    expect(step(turning, { type: "relay.revoked" }).state).toBe(turning)
+
+    const changing = replay(
+      [
+        { type: "read.succeeded", attempt: 1, enabled: false },
+        { type: "toggled", enabled: true },
+      ],
+      started,
+    ).state
+
+    expect(step(changing, { type: "relay.revoked" }).state).toBe(changing)
+
+    const disposed = step(ready, { type: "disposed" }).state
+
+    expect(step(disposed, { type: "relay.revoked" }).state).toBe(disposed)
+  })
+
+  test("a named invitation failure shows its reason beside the retry", () => {
+    const refreshing = step(ready, { type: "code.refresh" }).state
+
+    const failed = step(refreshing, { type: "code.failed", attempt: 5, reason: "network" })
+
+    expect(viewDialog(failed.state.dialog)).toEqual({ kind: "code-error", reason: "network" })
+    // Refreshing from the error fetches again, which registers anew when main still needs a credential.
+    const again = step(failed.state, { type: "code.refresh" })
+
+    expect(again.effects).toEqual([{ type: "fetch-code", attempt: 6, timeoutMs: CODE_TIMEOUT_MS }])
+  })
+
+  test("every failure reason names its own copy key", () => {
+    expect(failureKey("network")).toBe("enroll.network")
+    expect(failureKey("rate-limited")).toBe("enroll.rateLimited")
+    expect(failureKey("enroll-disabled")).toBe("enroll.disabled")
+    expect(failureKey("revoked")).toBe("enroll.revoked")
+    expect(failureKey("relay-unavailable")).toBe("relay.unavailable")
   })
 })

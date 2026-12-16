@@ -179,6 +179,7 @@ export const toolMetadata = Schema.decodeUnknownSync(
     files: optional(Schema.Array(Schema.Unknown)),
     loaded: optional(Schema.Array(Schema.Unknown)),
     answers: optional(Schema.Array(Schema.Unknown)),
+    ignored: optional(Schema.Array(Schema.String)),
     diagnostics: optional(Schema.Record(Schema.String, Schema.Array(Schema.Unknown))),
   }).pipe(Schema.catchDecoding(() => Effect.succeed(Option.some({})))),
 )
@@ -2943,6 +2944,9 @@ ToolRegistry.register({
       (toolMetadata(props.metadata).answers ?? []).flatMap((answer) => Option.toArray(decodeAnswer(answer))),
     )
 
+    // The keys of the questions the user skipped; they carry no answer.
+    const ignored = createMemo(() => new Set(toolMetadata(props.metadata).ignored ?? []))
+
     const completed = createMemo(() => answers().length > 0)
 
     const subtitle = createMemo(() => {
@@ -2950,7 +2954,14 @@ ToolRegistry.register({
 
       if (count === 0) return ""
 
-      if (completed()) return i18n.t("ui.question.subtitle.answered", { count })
+      if (completed()) {
+        const skipped = ignored().size
+
+        if (skipped > 0)
+          return i18n.t("ui.question.subtitle.answeredIgnored", { answered: count - skipped, ignored: skipped })
+
+        return i18n.t("ui.question.subtitle.answered", { count })
+      }
 
       return `${count} ${i18n.plural("ui.common.question", count)}`
     })
@@ -2970,13 +2981,16 @@ ToolRegistry.register({
             <For each={items()}>
               {(q, i) => {
                 const answer = () => answers()[i()] ?? []
+                const skipped = () => ignored().has(`q${i()}`)
 
                 return (
                   <div data-slot="question-answer-item">
                     <div data-slot="question-text">
                       <LinkedText text={q.question} />
                     </div>
-                    <div data-slot="answer-text">{answer().join(", ") || i18n.t("ui.question.answer.none")}</div>
+                    <div data-slot="answer-text" data-ignored={skipped() || undefined}>
+                      {skipped() ? i18n.t("ui.question.answer.ignored") : answer().join(", ") || i18n.t("ui.question.answer.none")}
+                    </div>
                   </div>
                 )
               }}

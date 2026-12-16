@@ -49,6 +49,15 @@ export namespace TimelineRow {
     from?: string
   }> {}
 
+  /**
+   * Background callbacks stacked into one inline card: subagent reports, finished commands, generation jobs, watched
+   * sessions and webhook events ride together, newest last. `messageIDs` are the synthetic messages the card lists.
+   */
+  export class Callback extends Data.TaggedClass("Callback")<{
+    userMessageID: string
+    messageIDs: readonly string[]
+  }> {}
+
   export class TurnDivider extends Data.TaggedClass("TurnDivider")<{
     userMessageID: string
   }> {}
@@ -122,6 +131,7 @@ export namespace TimelineRow {
     | UserMessage
     | Shell
     | Notice
+    | Callback
     | TurnDivider
     | AssistantPart
     | Thinking
@@ -137,6 +147,7 @@ export namespace TimelineRow {
     UserMessage: (row) => `user-message:${row.userMessageID}`,
     Shell: (row) => `shell:${row.messageID}`,
     Notice: (row) => `notice:${row.messageID}`,
+    Callback: (row) => `callback:${row.messageIDs.join(":")}`,
     TurnDivider: (row) => `turn-divider:${row.userMessageID}`,
     // Keyed by part identity alone: a page boundary can truncate the leading turn,
     // and its rows regroup under the real user message once older history loads.
@@ -164,6 +175,10 @@ export namespace TimelineRow {
       other.messageID === row.messageID &&
       other.alongside === row.alongside &&
       other.from === row.from,
+    Callback: (row) => (other: TimelineRow) =>
+      Predicate.isTagged(other, "Callback") &&
+      other.messageIDs.length === row.messageIDs.length &&
+      other.messageIDs.every((id, index) => id === row.messageIDs[index]),
     TurnDivider: () => (other: TimelineRow) => Predicate.isTagged(other, "TurnDivider"),
     AssistantPart: (row) => (other: TimelineRow) =>
       Predicate.isTagged(other, "AssistantPart") &&
@@ -238,6 +253,7 @@ export type TimelineRowMap = {
   UserMessage: { userMessageID: string }
   Shell: { userMessageID: string; messageID: string }
   Notice: { userMessageID: string; messageID: string }
+  Callback: { userMessageID: string; messageIDs: readonly string[] }
   TurnDivider: { userMessageID: string }
   AssistantPart: {
     userMessageID: string

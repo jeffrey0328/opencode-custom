@@ -155,7 +155,7 @@ describe("current session timeline rows", () => {
       "user-message:msg_user",
       "notice:msg_agent",
       "assistant-part:part:part:msg_assistant_1:msg_assistant_1:text:0",
-      "notice:msg_background",
+      "callback:msg_background",
       "notice:msg_model",
       "assistant-part:part:part:msg_assistant_2:msg_assistant_2:text:0",
       "notice:msg_restart",
@@ -561,12 +561,12 @@ describe("current session timeline rows", () => {
   })
 
   test.each([
-    ["everything", ["msg_agent", "msg_shell"]],
-    ["detailed", ["msg_agent", "msg_shell"]],
-    ["compact", ["msg_agent", "msg_shell"]],
-    ["quiet", ["msg_agent"]],
+    ["everything", ["callback:msg_agent:msg_shell"]],
+    ["detailed", ["callback:msg_agent:msg_shell"]],
+    ["compact", ["callback:msg_agent:msg_shell"]],
+    ["quiet", ["callback:msg_agent"]],
     ["text-only", []],
-  ] as const)("shows background outcomes as their own rows where they finished: %s", (id, notices) => {
+  ] as const)("shows background outcomes as their own rows where they finished: %s", (id, callbacks) => {
     const step = (messageID: string, created: number) =>
       ({
         id: messageID,
@@ -611,14 +611,13 @@ describe("current session timeline rows", () => {
     ).rows
 
     const keys = rows.map(TimelineRow.key)
-    expect(keys.filter((key) => key.startsWith("notice:"))).toEqual(notices.map((notice) => `notice:${notice}`))
+    expect(keys.filter((key) => key.startsWith("callback:"))).toEqual([...callbacks])
 
     if (id === "compact")
       expect(keys).toEqual([
         "user-message:msg_user",
         "assistant-part:context:context:msg_before:msg_before_read",
-        "notice:msg_agent",
-        "notice:msg_shell",
+        "callback:msg_agent:msg_shell",
         "assistant-part:context:context:msg_after:msg_after_read",
       ])
   })
@@ -691,19 +690,17 @@ describe("current session timeline rows", () => {
     const complete = [
       "part:reply:text:0",
       ...[1, 2, 3].flatMap((index) => [
-        placement === "grouped"
-          ? `context:notice-${index}+work-${index}:text:0+tool-${index}`
-          : `context:notice-${index}+tool-${index}`,
+        placement === "grouped" ? `context:work-${index}:text:0+tool-${index}` : `context:tool-${index}`,
         `part:reply-${index}:text:0`,
       ]),
     ]
 
     expect(groups(rows(runs.complete, "idle"))).toEqual(complete)
-    expect(groups(rows(runs.toolOnly, "busy"))).toEqual([...complete, "context:tool-only-notice+tool-only-call"])
+    expect(groups(rows(runs.toolOnly, "busy"))).toEqual([...complete, "context:tool-only-call"])
 
     const live = [
       "part:prior:text:0",
-      placement === "grouped" ? "context:wake+working:text:0+running" : "context:wake+running",
+      placement === "grouped" ? "context:working:text:0+running" : "context:running",
     ]
 
     expect(groups(rows(runs.busy, "busy"))).toEqual(live)
@@ -714,7 +711,7 @@ describe("current session timeline rows", () => {
       beforeStep: groups(rows(runs.busy.slice(0, -1), "busy")),
     }).toEqual({
       justClosed: ["part:prior:text:0"],
-      beforeStep: ["part:prior:text:0", "context:wake"],
+      beforeStep: ["part:prior:text:0"],
     })
   })
 

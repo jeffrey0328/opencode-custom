@@ -35,12 +35,16 @@ export class CancelledError extends Schema.TaggedError<CancelledError>()("Questi
   }
 }
 
-export const toModelContent = (questions: ReadonlyArray<Question.Prompt>, answers: ReadonlyArray<Question.Answer>) => {
+export const toModelContent = (
+  questions: ReadonlyArray<Question.Prompt>,
+  answers: ReadonlyArray<Question.Answer>,
+  ignored?: ReadonlySet<string>,
+) => {
   const formatted = questions
-    .map(
-      (question, index) =>
-        `"${question.question}"="${answers[index]?.length ? answers[index].join(", ") : "Unanswered"}"`,
-    )
+    .map((question, index) => {
+      const value = answers[index]?.length ? answers[index].join(", ") : ignored?.has(`q${index}`) ? "Skipped" : "Unanswered"
+      return `"${question.question}"="${value}"`
+    })
     .join(", ")
   return `User has answered your questions: ${formatted}. You can now continue with the user's answers in mind.`
 }
@@ -93,8 +97,11 @@ export const Plugin = {
                   if (state.status === "cancelled" && state.message !== undefined)
                     return Effect.fail(new ToolFailure({ message: state.message }))
                   if (state.status === "cancelled") return Effect.die(new CancelledError())
+                  const ignored = new Set(state.ignored ?? [])
                   const output = {
                     answers: input.questions.map((_, index): Question.Answer => {
+                      // An ignored question carries no answer, even when a draft for it survived.
+                      if (ignored.has(`q${index}`)) return []
                       const value = state.answer[`q${index}`]
                       if (value === undefined) return []
                       if (Array.isArray(value)) return Array.from(value)
@@ -103,8 +110,8 @@ export const Plugin = {
                   }
                   return Effect.succeed({
                     output,
-                    content: toModelContent(input.questions, output.answers),
-                    metadata: { answers: output.answers },
+                    content: toModelContent(input.questions, output.answers, ignored),
+                    metadata: { answers: output.answers, ...(ignored.size ? { ignored: Array.from(ignored) } : {}) },
                   })
                 }),
               ),

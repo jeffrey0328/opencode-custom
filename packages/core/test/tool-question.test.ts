@@ -17,6 +17,7 @@ const assertions: Permission.AssertInput[] = []
 let captured: Form.CreateInput | undefined
 let reject = false
 let deny = false
+let ignored: string[] | undefined
 const capturedInput = () => captured
 const questionInput = {
   questions: [
@@ -51,7 +52,9 @@ const form = Layer.mock(Form.Service, {
       Effect.andThen(
         Effect.sync(
           (): Form.TerminalState =>
-            reject ? { status: "cancelled" } : { status: "answered", answer: { q0: "Build", q1: ["Dev"] } },
+            reject
+              ? { status: "cancelled" }
+              : { status: "answered", answer: { q0: "Build", q1: ["Dev"] }, ...(ignored ? { ignored } : {}) },
         ),
       ),
     ),
@@ -202,6 +205,53 @@ describe("QuestionTool", () => {
             type: "string",
           },
         ],
+      })
+    }),
+  )
+
+  it.effect("reports ignored questions as skipped without an answer", () =>
+    Effect.gen(function* () {
+      captured = undefined
+      reject = false
+      deny = false
+      ignored = ["q2"]
+      yield* Effect.addFinalizer(() => Effect.sync(() => (ignored = undefined)))
+      const registry = yield* Tool.Service
+      const questions = [
+        {
+          question: "What should happen?",
+          header: "Action",
+          options: [{ label: "Build", description: "Build it" }],
+        },
+        {
+          question: "Which environment?",
+          header: "Environment",
+          options: [{ label: "Dev", description: "Development" }],
+          multiple: true,
+        },
+        {
+          question: "Anything else?",
+          header: "Optional",
+          options: [],
+        },
+      ]
+
+      expect(
+        yield* executeTool(registry, {
+          sessionID,
+          ...toolIdentity,
+          call: { type: "tool-call", id: "call-question-ignored", name: QuestionTool.name, input: { questions } },
+        }),
+      ).toEqual({
+        status: "completed",
+        output: { answers: [["Build"], ["Dev"], []] },
+        content: [
+          {
+            type: "text",
+            text: 'User has answered your questions: "What should happen?"="Build", "Which environment?"="Dev", "Anything else?"="Skipped". You can now continue with the user\'s answers in mind.',
+          },
+        ],
+        metadata: { answers: [["Build"], ["Dev"], []], ignored: ["q2"] },
       })
     }),
   )

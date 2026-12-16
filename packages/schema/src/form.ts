@@ -151,7 +151,12 @@ export type Answer = typeof Answer.Type
 
 export const State = Schema.Union([
   Schema.Struct({ status: Schema.Literal("pending") }),
-  Schema.Struct({ status: Schema.Literal("answered"), answer: Answer }),
+  Schema.Struct({
+    status: Schema.Literal("answered"),
+    answer: Answer,
+    // Keys of fields the user skipped on purpose; they carry no answer.
+    ignored: Schema.Array(Schema.String).pipe(optional),
+  }),
   // A message tells the asker why nobody answered, e.g. a non-interactive client.
   Schema.Struct({ status: Schema.Literal("cancelled"), message: Schema.String.pipe(optional) }),
 ])
@@ -167,6 +172,8 @@ export interface Detail extends Schema.Schema.Type<typeof Detail> {}
 
 export const Reply = Schema.Struct({
   answer: Answer,
+  // Keys of fields the user chose to skip. They carry no answer; the asker reports them as ignored.
+  ignored: Schema.Array(Schema.String).pipe(optional),
 }).annotate({ identifier: "Form.Reply" })
 export interface Reply extends Schema.Schema.Type<typeof Reply> {}
 

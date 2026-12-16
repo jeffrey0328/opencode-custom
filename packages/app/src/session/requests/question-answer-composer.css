@@ -17,8 +17,8 @@
   [data-slot="question-body"] {
     gap: 4px;
     /* The last answer's highlight sits 6px from the bottom, as from the sides. */
-    padding-block: 10px 6px;
-    padding-inline-start: 16px;
+    padding-block: 8px 6px;
+    padding-inline-start: 12px;
 
     &:not(:has([data-slot="question-option"]:first-child [data-slot="option-description"])) {
       gap: 2px;
@@ -76,8 +76,8 @@
 
   [data-slot="question-problem"] {
     margin-block-start: 4px;
-    font-size: 13px;
-    line-height: var(--line-height-compact);
+    font-size: 14px;
+    line-height: var(--line-height-base);
     color: var(--v2-state-fg-danger);
   }
 
@@ -90,7 +90,7 @@
   }
 
   [data-slot="question-options"] {
-    --option-inset: 10px;
+    --option-inset: 8px;
     --option-gap: 10px;
     --option-row-gap: 1px;
 
@@ -103,12 +103,12 @@
     padding: 0;
   }
 
-  /* 7px + 20px label + 2px gap + 16px description + 7px = 52px. Without a description, 34px keeps the same 9px above
+  /* 4px + 20px label + 2px gap + 20px description + 4px = 50px. Without a description, 32px keeps the same 9px above
      the box. */
   [data-slot="question-option"] {
     gap: var(--option-gap);
-    min-block-size: 34px;
-    padding: 6px var(--option-inset);
+    min-block-size: 32px;
+    padding: 5px var(--option-inset);
 
     &,
     &[data-picked="true"] {
@@ -116,7 +116,7 @@
     }
 
     &:has([data-slot="option-description"]) {
-      padding-block: 7px;
+      padding-block: 4px;
     }
 
     &:not(:has([data-slot="option-description"])) {

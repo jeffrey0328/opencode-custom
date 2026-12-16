@@ -447,20 +447,23 @@ function NewSessionLocation(props: {
             </Tooltip>
             <Menu.Portal>
               <Menu.Content class="min-w-52">
-                <Menu.Group>
-                  <Menu.GroupLabel>{language.t("session.new.project.trigger.tooltip")}</Menu.GroupLabel>
-                  <For each={props.controller.projects()}>
-                    {(item) => (
-                      <Menu.Item onSelect={() => props.controller.select(item)}>
-                        <Icon name="phone-folder" class="shrink-0 text-v2-icon-icon-muted" />
-                        <span class="min-w-0 flex-1 truncate">{displayName(item)}</span>
-                        <Show when={props.controller.isSelected(item)}>
-                          <Icon name="check" class="shrink-0 text-v2-icon-icon-muted" />
-                        </Show>
-                      </Menu.Item>
-                    )}
-                  </For>
-                </Menu.Group>
+                {/* The list scrolls under its own thumb; the add entry stays pinned below the scroll area so it is always reachable. */}
+                <MenuScroll class="max-h-[min(20rem,50dvh)]">
+                  <Menu.Group>
+                    <Menu.GroupLabel>{language.t("session.new.project.trigger.tooltip")}</Menu.GroupLabel>
+                    <For each={props.controller.projects()}>
+                      {(item) => (
+                        <Menu.Item onSelect={() => props.controller.select(item)}>
+                          <Icon name="phone-folder" class="shrink-0 text-v2-icon-icon-muted" />
+                          <span class="min-w-0 flex-1 truncate">{displayName(item)}</span>
+                          <Show when={props.controller.isSelected(item)}>
+                            <Icon name="check" class="shrink-0 text-v2-icon-icon-muted" />
+                          </Show>
+                        </Menu.Item>
+                      )}
+                    </For>
+                  </Menu.Group>
+                </MenuScroll>
                 <Menu.Separator />
                 <Menu.Item onSelect={() => props.controller.add(props.project.server?.key)}>
                   <Icon name="plus" class="shrink-0 text-v2-icon-icon-muted" />

@@ -10,6 +10,7 @@ import type {
 import { Effect, Option, Predicate, Schema } from "effect"
 import { createComputed, createMemo, createSignal, mapArray, untrack, type Accessor } from "solid-js"
 import { turnCommentary } from "../timeline/commentary"
+import { stackCallbackRows } from "../timeline/callback"
 import { timelineNoticeRequired, type TimelineDetail } from "../timeline/detail"
 import { TimelineRow, type PartGroup, type PartRef } from "../timeline/timeline-row"
 import {
@@ -443,11 +444,12 @@ function constructRows(input: Input) {
   )
 
   const messageByID = new Map(input.messages.map((message) => [message.id, message]))
+  const callbacks = stackCallbackRows(rows, messageByID)
 
   return {
     activeMessageID,
     turnPhaseByID,
-    rows: pairSwitches(groupNotices(rows, input.detail, messageByID), messageByID),
+    rows: pairSwitches(groupNotices(callbacks, input.detail, messageByID), messageByID),
   }
 }
 

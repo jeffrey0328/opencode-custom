@@ -23,9 +23,10 @@ const decodeStatus = Schema.decodeUnknownOption(
 )
 
 /**
- * The conversation's current task list: the input of the newest completed `todowrite` call, unless the user has sent a
- * message since, which makes that list the previous turn's. Every message is read through its own memo, so a history
- * page that lands or a tool that updates reads only what changed.
+ * The conversation's current task list: the input of the newest completed `todowrite` call. The list stays across
+ * later user messages until a newer one replaces it, so the walk back stops only at a list, never at a user message.
+ * Every message is read through its own memo, so a history page that lands or a tool that updates reads only what
+ * changed.
  */
 export function sessionTodos(
   messages: Accessor<readonly SessionMessageInfo[]>,
@@ -42,8 +43,6 @@ export function sessionTodos(
 
       if (end && entry.id >= end) continue
 
-      if (entry.type === "user") return []
-
       if (entry.type === "todos") return entry.todos
     }
 
@@ -51,11 +50,9 @@ export function sessionTodos(
   })
 }
 
-type Entry = { id: string; type: "user" | "other" } | { id: string; type: "todos"; todos: Todo[] }
+type Entry = { id: string; type: "other" } | { id: string; type: "todos"; todos: Todo[] }
 
 function listed(message: SessionMessageInfo): Entry {
-  if (message.type === "user") return { id: message.id, type: "user" }
-
   const call =
     message.type === "assistant"
       ? message.content.findLast(

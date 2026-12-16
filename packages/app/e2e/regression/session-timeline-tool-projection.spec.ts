@@ -55,6 +55,38 @@ test("keeps shell and question failures in their Used group", async ({ page }) =
   await expect(question).toContainText(/dismissed/i)
 })
 
+test("shows an ignored question as skipped in the answered receipt, apart from a dismissed one", async ({ page }) => {
+  const questionID = "prt_question_ignored_receipt"
+
+  const timeline = await setupTimeline(page, {
+    messages: [
+      userMessage(),
+      assistantMessage([
+        toolPart(
+          questionID,
+          "question",
+          "completed",
+          {
+            questions: [
+              { header: "Stability", question: "Keep it stable?", options: [] },
+              { header: "Scope", question: "How far?", options: [] },
+            ],
+          },
+          {
+            output: 'User has answered your questions: "Keep it stable?"="Yes", "How far?"="Skipped".',
+            metadata: { answers: [["Yes"], []], ignored: ["q1"] },
+          },
+        ),
+      ]),
+    ],
+  })
+
+  const question = page.locator(`[data-timeline-part-id="${questionID}"]`)
+  await expect(question).toContainText("1 answered, 1 skipped")
+  await expect(question.locator('[data-slot="answer-text"][data-ignored]')).toHaveText("Ignored")
+  await expect(question.locator('[data-slot="answer-text"]').first()).toHaveText("Yes")
+})
+
 test("keeps rendering when a plugin tool reports progress metadata that is not an object", async ({ page }) => {
   const toolID = "prt_plugin_progress"
   const input = { prompt: "a cat" }

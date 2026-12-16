@@ -1,3 +1,5 @@
+import type { RemoteFailure } from "./contract"
+
 /** How long one read of the remote access setting may take. */
 export const REMOTE_READ_TIMEOUT_MS = 15_000
 
@@ -57,7 +59,13 @@ export type RemoteState =
       /** The setting before the change, when it was known. */
       readonly previous: boolean | undefined
     }
-  | { readonly status: "failed"; readonly generation: number; readonly previous: boolean | undefined }
+  | {
+      readonly status: "failed"
+      readonly generation: number
+      readonly previous: boolean | undefined
+      /** Why a change could not turn remote access on, when main named one; a read that never answered has none. */
+      readonly reason: RemoteFailure | undefined
+    }
   | { readonly status: "disposed" }
 
 /** Whether main keeps the display awake, read and changed through one generation of pairing's main side. */
@@ -109,8 +117,13 @@ export type DialogState =
       /** The attempt fetching the next code while this one stays on screen. */
       readonly refreshing: number | undefined
     }
-  | { readonly status: "code-error"; readonly tunnel: string }
-  | { readonly status: "failed"; readonly reason: "remote" | "tunnel" }
+  | { readonly status: "code-error"; readonly tunnel: string; readonly reason: RemoteFailure | undefined }
+  | {
+      readonly status: "failed"
+      readonly reason: "remote" | "tunnel"
+      /** The registration or credential failure behind a "remote" failure, when main named one. */
+      readonly detail: RemoteFailure | undefined
+    }
 
 /**
  * The pairing page: the remote access setting, the dialog that turns it on, and the display sleep setting. One
@@ -135,8 +148,8 @@ export type PairingEvent =
   /** The user flipped the remote access switch. */
   | { readonly type: "toggled"; readonly enabled: boolean }
   | { readonly type: "change.succeeded"; readonly attempt: number }
-  /** The change failed or timed out. */
-  | { readonly type: "change.failed"; readonly attempt: number }
+  /** The change failed or timed out; `reason` names it when main reported one. */
+  | { readonly type: "change.failed"; readonly attempt: number; readonly reason?: RemoteFailure }
   | { readonly type: "screen.read.succeeded"; readonly attempt: number; readonly enabled: boolean }
   /** The display sleep setting's read failed or timed out. */
   | { readonly type: "screen.read.failed"; readonly attempt: number }
@@ -155,6 +168,8 @@ export type PairingEvent =
   | { readonly type: "tunnel.missing"; readonly attempt: number }
   /** A `wait` effect's delay ended; `for` names the phase it belongs to, as the effect did. */
   | { readonly type: "wait.ended"; readonly for: "read" | "screen" | "tunnel"; readonly attempt: number }
+  /** The relay rejected this computer's device credential and dropped the connection. */
+  | { readonly type: "relay.revoked" }
   | {
       readonly type: "code.loaded"
       readonly attempt: number
@@ -162,8 +177,8 @@ export type PairingEvent =
       readonly expiresIn: number
       readonly now: number
     }
-  /** The code request failed or timed out. */
-  | { readonly type: "code.failed"; readonly attempt: number }
+  /** The code request failed or timed out; `reason` names it when main reported one. */
+  | { readonly type: "code.failed"; readonly attempt: number; readonly reason?: RemoteFailure }
   | { readonly type: "code.refresh" }
   | { readonly type: "retry" }
   /** The dialog's clock: a code that expired, even while the window slept, is replaced. */
@@ -312,7 +327,10 @@ export function transitionPairing(state: PairingState, event: PairingEvent): Pai
 
     if (remote.failures >= REMOTE_READ_RETRIES)
       return settle(
-        { ...state, remote: { status: "failed", generation: remote.generation, previous: undefined } },
+        {
+          ...state,
+          remote: { status: "failed", generation: remote.generation, previous: undefined, reason: undefined },
+        },
         effects,
       )
 
@@ -362,10 +380,44 @@ export function transitionPairing(state: PairingState, event: PairingEvent): Pai
         remote:
           event.type === "change.succeeded"
             ? { status: "ready", generation: remote.generation, enabled: remote.enabled }
-            : { status: "failed", generation: remote.generation, previous: remote.previous },
+            : {
+                status: "failed",
+                generation: remote.generation,
+                previous: remote.previous,
+                reason: event.reason,
+              },
       },
       [{ type: "abort", attempt: event.attempt }],
     )
+  }
+
+  if (event.type === "relay.revoked") {
+    // Main reports the hub rejecting this computer's credential. A change already running answers with the same
+    // failure itself; a dialog past its setup ends in the revoked guidance, and with no dialog open the page's
+    // remote error carries it while the switch stays enabled.
+    if (
+      dialog.status === "tunnel" ||
+      dialog.status === "code" ||
+      dialog.status === "ready" ||
+      dialog.status === "code-error"
+    )
+      return toDialog(state, [...abortDialog(dialog)], { status: "failed", reason: "remote", detail: "revoked" })
+
+    if (dialog.status === "closed" && remote.status === "ready" && remote.enabled)
+      return {
+        state: {
+          ...state,
+          remote: {
+            status: "failed",
+            generation: remote.generation,
+            previous: remote.enabled,
+            reason: "revoked",
+          },
+        },
+        effects: NONE,
+      }
+
+    return { state, effects: NONE }
   }
 
   if (event.type === "dialog.opened") {
@@ -374,8 +426,9 @@ export function transitionPairing(state: PairingState, event: PairingEvent): Pai
     const opened: PairingState = { ...state, dialog: { status: "turning-on" } }
     const effects: readonly PairingEffect[] = [{ type: "open-dialog" }]
 
-    // Every pairing goes through remote access, so opening the dialog tries again after a failure.
-    if (remote.status === "failed") return settle(...change(opened, effects, true, false))
+    // Every pairing goes through remote access, so opening the dialog tries again after a failure. A named
+    // failure re-runs the change, which registers a new credential when the old one was revoked.
+    if (remote.status === "failed") return settle(...change(opened, effects, true, remote.reason !== undefined))
 
     return settle(opened, effects)
   }
@@ -387,9 +440,10 @@ export function transitionPairing(state: PairingState, event: PairingEvent): Pai
 
     const retrying: PairingState = { ...state, dialog: { status: "turning-on" } }
 
-    // A tunnel that never connected comes back when the service starts it again.
+    // A tunnel that never connected comes back when the service starts it again; a named failure re-runs the
+    // change, so a revoked credential is registered anew before the connection retries.
     if (remote.status === "ready" || remote.status === "failed")
-      return settle(...change(retrying, NONE, true, dialog.reason === "tunnel"))
+      return settle(...change(retrying, NONE, true, dialog.reason === "tunnel" || dialog.detail !== undefined))
 
     return settle(retrying, NONE)
   }
@@ -540,7 +594,10 @@ function transitionCode(state: PairingState, event: PairingEvent): PairingTransi
       return { state, effects: NONE }
 
     if (dialog.retries >= TUNNEL_RETRIES)
-      return { state: { ...state, dialog: { status: "failed", reason: "tunnel" } }, effects: abortDialog(dialog) }
+      return {
+        state: { ...state, dialog: { status: "failed", reason: "tunnel", detail: undefined } },
+        effects: abortDialog(dialog),
+      }
 
     return {
       state: {
@@ -598,7 +655,11 @@ function transitionCode(state: PairingState, event: PairingEvent): PairingTransi
                 loadedAt: event.now,
                 refreshing: undefined,
               }
-            : { status: "code-error", tunnel: dialog.tunnel },
+            : {
+                status: "code-error",
+                tunnel: dialog.tunnel,
+                reason: event.type === "code.failed" ? event.reason : undefined,
+              },
       },
       effects: [{ type: "abort", attempt: event.attempt }],
     }
@@ -692,7 +753,8 @@ function settle(state: PairingState, effects: readonly PairingEffect[]): Pairing
     dialog.status === "ready" ||
     dialog.status === "code-error"
   ) {
-    if (remote.status === "failed") return toDialog(state, effects, { status: "failed", reason: "remote" })
+    if (remote.status === "failed")
+      return toDialog(state, effects, { status: "failed", reason: "remote", detail: remote.reason })
 
     // Main going away or restarting is a suspension: the code needs only the server.
     if (remote.status !== "changing" && !(remote.status === "ready" && !remote.enabled)) return { state, effects }
@@ -705,7 +767,8 @@ function settle(state: PairingState, effects: readonly PairingEffect[]): Pairing
 
     if (remote.status === "changing") return toDialog(state, effects, { status: "turning-on" })
 
-    if (remote.status === "failed") return toDialog(state, effects, { status: "failed", reason: "remote" })
+    if (remote.status === "failed")
+      return toDialog(state, effects, { status: "failed", reason: "remote", detail: remote.reason })
 
     // A tunnel that never connected waits for "Try again", which restarts the service.
     if (dialog.reason === "remote" && remote.status === "ready" && remote.enabled) return startTunnel(state, effects)
@@ -721,7 +784,8 @@ function setUp(state: PairingState, effects: readonly PairingEffect[]): PairingT
 
   if (remote.status === "inactive") return toDialog(state, effects, { status: "unavailable" })
 
-  if (remote.status === "failed") return toDialog(state, effects, { status: "failed", reason: "remote" })
+  if (remote.status === "failed")
+    return toDialog(state, effects, { status: "failed", reason: "remote", detail: remote.reason })
 
   if (remote.status === "ready" && remote.enabled) return startTunnel(state, effects)
 
@@ -748,7 +812,7 @@ function toDialog(
 
   const same =
     dialog.status === "failed"
-      ? next.status === "failed" && dialog.reason === next.reason
+      ? next.status === "failed" && dialog.reason === next.reason && dialog.detail === next.detail
       : dialog.status === next.status
 
   if (same) return { state, effects }
@@ -832,8 +896,8 @@ export type DialogView =
       readonly qr: string
       readonly refreshing: boolean
     }
-  | { readonly kind: "code-error" }
-  | { readonly kind: "failed" }
+  | { readonly kind: "code-error"; readonly reason: RemoteFailure | undefined }
+  | { readonly kind: "failed"; readonly reason: "remote" | "tunnel"; readonly detail: RemoteFailure | undefined }
 
 export function viewDialog(dialog: DialogState): DialogView {
   if (dialog.status === "turning-on" || dialog.status === "tunnel") return { kind: "loading", setup: true }
@@ -848,11 +912,27 @@ export function viewDialog(dialog: DialogState): DialogView {
       refreshing: dialog.refreshing !== undefined,
     }
 
-  if (dialog.status === "code-error") return { kind: "code-error" }
+  if (dialog.status === "code-error") return { kind: "code-error", reason: dialog.reason }
 
-  if (dialog.status === "failed") return { kind: "failed" }
+  if (dialog.status === "failed") return { kind: "failed", reason: dialog.reason, detail: dialog.detail }
 
   return { kind: "unavailable" }
+}
+
+/**
+ * The copy key that names one registration or credential failure. Each reason gets its own retry or guidance,
+ * so a failed setup never falls back to the generic sentence while a specific reason is known.
+ */
+export function failureKey(reason: RemoteFailure) {
+  if (reason === "network") return "enroll.network"
+
+  if (reason === "rate-limited") return "enroll.rateLimited"
+
+  if (reason === "enroll-disabled") return "enroll.disabled"
+
+  if (reason === "revoked") return "enroll.revoked"
+
+  return "relay.unavailable"
 }
 
 /** The link the dialog shows, which the copy button copies. */

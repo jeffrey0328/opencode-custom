@@ -21,6 +21,7 @@ import { useServer } from "@/runtime/server/current"
 import { inferHomeDirectory } from "@/runtime/server/global-sync/bootstrap"
 import { useLanguage } from "@/runtime/i18n/language"
 import { ServerConnection, serverName, useServers } from "@/runtime/server/registry"
+import { useConversations } from "@/shell/conversations"
 import { pathKey } from "@/workspaces/path-key"
 import type { LocationRef } from "@opencode/client/promise"
 import {
@@ -82,6 +83,7 @@ export function DirectoryPickerDialog(props: DirectoryPickerDialogProps) {
   const sdk = serverCtx.sdk
   const dialog = useDialog()
   const language = useLanguage()
+  const conversations = useConversations()
   const policy = pickerMode(props.mode ?? "directory", props.start)
 
   const action = {
@@ -147,10 +149,15 @@ export function DirectoryPickerDialog(props: DirectoryPickerDialogProps) {
     if ((props.mode ?? "directory") !== "directory") return []
     const seen = new Set<string>()
     const items = [...serverCtx.projects.list(), ...sync.data.project]
+    const server = ServerConnection.key(props.server)
 
     return items
       .filter((project) => {
         if (!project.worktree || project.id === "global") return false
+
+        // A project the user closed stays out of the suggestions; picking its folder again re-adds and reopens it.
+        if (conversations?.closed(project.worktree, server)) return false
+
         const key = pathKey(project.worktree)
 
         if (seen.has(key)) return false

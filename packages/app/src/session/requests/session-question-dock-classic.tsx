@@ -187,6 +187,7 @@ export const SessionQuestionDockClassic: Component<{
   let customRef: HTMLButtonElement | undefined
   let customInput: HTMLTextAreaElement | undefined
   let dismissRef: HTMLButtonElement | undefined
+  let ignoredMarker: HTMLDivElement | undefined
   let optsRef: HTMLDivElement[] = []
   let focusFrame: number | undefined
 
@@ -195,6 +196,7 @@ export const SessionQuestionDockClassic: Component<{
   const input = () => form.draft(form.tab()).customText
   const on = () => form.draft(form.tab()).customSelected
   const multi = createMemo(() => question()?.multiple === true)
+  const ignored = () => form.ignored(form.tab())
   const count = createMemo(() => options().length + (props.composer ? 0 : 1))
 
   const summary = createMemo(() => {
@@ -332,8 +334,11 @@ export const SessionQuestionDockClassic: Component<{
     )
 
   // Where a question starts: on its answers, or in the field when it has none or already holds a typed answer.
+  // An ignored question has no answers to land on, so focus rests on its marker.
   const land = () => {
     setActiveOption(undefined)
+
+    if (ignored()) return ignoredMarker?.focus({ preventScroll: true })
 
     if (allowCustom() && (options().length === 0 || (on() && input()))) return focusField()
     optionsRef?.focus({ preventScroll: true })
@@ -384,7 +389,12 @@ export const SessionQuestionDockClassic: Component<{
       if (raf !== undefined) cancelAnimationFrame(raf)
     })
 
-    if (!props.composer) return focus(pickFocus())
+    if (!props.composer) {
+      if (ignored()) ignoredMarker?.focus({ preventScroll: true })
+      else focus(pickFocus())
+
+      return
+    }
 
     if (root) guardArrival(root)
     land()
@@ -578,7 +588,7 @@ export const SessionQuestionDockClassic: Component<{
     if (event.altKey || event.ctrlKey || event.metaKey) return
 
     if (/^[1-9]$/.test(event.key)) {
-      if (event.repeat || store.minimized || sending()) return
+      if (event.repeat || store.minimized || sending() || ignored()) return
       const index = Number(event.key) - 1
 
       if (index >= count()) return
@@ -724,9 +734,31 @@ export const SessionQuestionDockClassic: Component<{
       setStore("optionsHeight", optionsRef.scrollHeight)
     }
 
+    // An ignored question has no answers: focus rests on its marker instead of the answer list.
+    if (ignored()) return ignoredMarker?.focus({ preventScroll: true })
+
     if (props.composer) return land()
 
     if (!store.minimized && !keepAnswerFocus) focus(focusIndex ?? pickFocus(tab))
+  }
+
+  // Ignoring a question is local and never submits: the question collapses with its marker, and focus moves on to
+  // the next question or to Submit. Undoing the ignore brings its answers back.
+  const toggleIgnore = () => {
+    if (sending()) return
+
+    const value = !ignored()
+    form.ignore(value)
+
+    if (!value) {
+      if (props.composer) return land()
+
+      return focus(pickFocus())
+    }
+
+    if (last()) return root?.querySelector<HTMLButtonElement>('[data-slot="question-advance"]')?.focus({ preventScroll: true })
+
+    jump(form.tab() + 1)
   }
 
   command.register("session.question.back", () => [
@@ -878,6 +910,7 @@ export const SessionQuestionDockClassic: Component<{
                           data-slot="question-progress-segment"
                           data-active={i() === form.tab()}
                           data-answered={form.answered(i())}
+                          data-ignored={form.ignored(i()) || undefined}
                           disabled={sending()}
                           onClick={() => jump(i())}
                           aria-label={language.t("session.question.number", { number: i() + 1 })}
@@ -963,6 +996,22 @@ export const SessionQuestionDockClassic: Component<{
         }
         footer={
           <>
+            <div data-slot="question-footer-start">
+              <Button
+                data-slot="question-ignore"
+                variant="ghost"
+                size={props.composer ? "normal" : "large"}
+                disabled={sending()}
+                onClick={toggleIgnore}
+              >
+                {ignored() ? language.t("session.question.unignore") : language.t("session.question.ignore")}
+              </Button>
+              <Show when={!props.composer}>
+                <Button variant="ghost" size="large" disabled={sending()} onClick={reject} aria-keyshortcuts="Escape">
+                  {language.t("ui.common.dismiss")}
+                </Button>
+              </Show>
+            </div>
             <Show when={props.composer && allowCustom() && options().length > 0}>
               <button
                 type="button"
@@ -989,11 +1038,6 @@ export const SessionQuestionDockClassic: Component<{
               </button>
             </Show>
             <Show when={props.composer && allowCustom()}>{customField()}</Show>
-            <Show when={!props.composer}>
-              <Button variant="ghost" size="large" disabled={sending()} onClick={reject} aria-keyshortcuts="Escape">
-                {language.t("ui.common.dismiss")}
-              </Button>
-            </Show>
             <div data-slot="question-footer-actions">
               <Show when={form.tab() > 0 && !props.composer}>
                 <Tooltip
@@ -1026,6 +1070,7 @@ export const SessionQuestionDockClassic: Component<{
                 }
               >
                 <Button
+                  data-slot="question-advance"
                   variant={last() ? (props.composer ? "submit" : "contrast") : "neutral"}
                   size={props.composer ? "normal" : "large"}
                   disabled={sending()}
@@ -1047,9 +1092,19 @@ export const SessionQuestionDockClassic: Component<{
           </>
         }
       >
-        <div
-          ref={(el) => (optionsRef = el)}
-          id={props.composer && options().length > 0 ? listID : undefined}
+        {ignored() ? (
+          <div
+            ref={(el) => (ignoredMarker = el)}
+            data-slot="question-ignored"
+            role="status"
+            tabindex={-1}
+          >
+            {language.t("ui.question.answer.ignored")}
+          </div>
+        ) : (
+          <div
+            ref={(el) => (optionsRef = el)}
+            id={props.composer && options().length > 0 ? listID : undefined}
           data-slot="question-options"
           data-browsing={activeOption() !== undefined || undefined}
           data-scrollable
@@ -1157,7 +1212,8 @@ export const SessionQuestionDockClassic: Component<{
               </Show>
             </div>
           </Show>
-        </div>
+          </div>
+        )}
       </DockPrompt>
     </div>
   )

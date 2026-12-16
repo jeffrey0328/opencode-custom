@@ -307,7 +307,6 @@ const setup: Plugin.Setup<typeof Review> = (ctx) => {
     order: 40,
     enabled: !!(sessions.current() ?? sessions.draft())?.project && !layout.narrow(),
     restore: true,
-    hideSideToolbar: true,
     open: show,
   }))
 

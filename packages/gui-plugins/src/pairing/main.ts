@@ -1,13 +1,22 @@
-import { readFileSync } from "node:fs"
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { homedir, hostname } from "node:os"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 import { powerSaveBlocker, safeStorage } from "electron"
 import { Schema } from "effect"
 import { builtinMainContext } from "@opencode/plugin/gui/builtin"
 import type { Plugin } from "@opencode/plugin/gui/main"
+import type { RemoteFailure } from "./contract"
 import { Computer, Computers, Pairing } from "./contract"
 import { computerConnections } from "./computers"
+import { enrollDevice } from "./enroll"
 import { phoneRelay } from "./phone-relay"
+
+const KEY_FILE = join(homedir(), ".local", "share", "opencode-phone", "device.key")
+
+const KEY = /^[a-zA-Z0-9_-]{43}$/
+
+/** The connection gets its window before the page's own change timeout ends the attempt. */
+const CONNECT_TIMEOUT_MS = 8_000
 
 const setup: Plugin.MainSetup = (ctx) => {
   const stored = builtinMainContext(ctx).storage.store("keepScreenActive", {
@@ -20,10 +29,17 @@ const setup: Plugin.MainSetup = (ctx) => {
 
   const entry = "https://agent.jeffrey-hub-private.com/opencode/"
 
+  // The hub turned this credential away; register a new one before the next connection attempt.
+  let revoked = false
+
   const relay = phoneRelay({
     entry,
-    key: () => readFileSync(join(homedir(), ".local", "share", "opencode-phone", "device.key"), "utf8").trim(),
+    key: () => readFileSync(KEY_FILE, "utf8").trim(),
     endpoint: () => ctx.serverEndpoints.get("sidecar"),
+    onRevoked: () => {
+      revoked = true
+      pairingProvider.emit("revoked", null)
+    },
   })
 
   const grant = ctx.storage.store("visitor", { schema: Schema.String, initial: "" })
@@ -49,6 +65,54 @@ const setup: Plugin.MainSetup = (ctx) => {
 
   if (grant.value) void connections.refresh(ctx.signal).catch(() => undefined)
 
+  function storedKey() {
+    if (!existsSync(KEY_FILE)) return undefined
+
+    const key = readFileSync(KEY_FILE, "utf8").trim()
+
+    return KEY.test(key) ? key : undefined
+  }
+
+  /**
+   * The relay needs a credential this installation can use. Registers one through the open endpoint when the key
+   * file is missing, malformed or revoked, then starts the connection and waits for it, so turning remote access
+   * on answers with the reason it failed instead of leaving the page to poll a socket that will never connect.
+   */
+  async function connect(signal: AbortSignal): Promise<RemoteFailure | undefined> {
+    signal.throwIfAborted()
+
+    if (revoked || storedKey() === undefined) {
+      const enrolled = await enrollDevice(entry, hostname(), signal)
+
+      if (!enrolled.ok) return enrolled.reason
+      mkdirSync(dirname(KEY_FILE), { recursive: true })
+      writeFileSync(KEY_FILE, enrolled.code)
+      // The key belongs to this installation; keep it owner-only.
+      chmodSync(KEY_FILE, 0o600)
+      revoked = false
+    }
+
+    if (!relay.start()) return "relay-unavailable"
+
+    try {
+      await relay.waitConnected(AbortSignal.any([signal, AbortSignal.timeout(CONNECT_TIMEOUT_MS)]))
+
+      return undefined
+    } catch {
+      return revoked ? "revoked" : "relay-unavailable"
+    }
+  }
+
+  // One registration and connection at a time, so two windows turning remote access on share one attempt.
+  let ensuring: Promise<RemoteFailure | undefined> | undefined
+
+  function ensureRelay(signal: AbortSignal) {
+    const request = (ensuring ?? Promise.resolve()).then(() => connect(signal))
+    ensuring = request.catch(() => undefined)
+
+    return request
+  }
+
   let blocker: number | undefined
   const screenActive = () => blocker !== undefined && powerSaveBlocker.isStarted(blocker)
 
@@ -70,16 +134,32 @@ const setup: Plugin.MainSetup = (ctx) => {
   // The device key belongs to this installation, not to the app preferences restored from another computer.
   if (enabled.value && !relay.start()) enabled.set(false)
 
-  ctx.provide(Pairing, {
+  const pairingProvider = ctx.provide(Pairing, {
     remote: () => enabled.value,
-    setRemote: (active) => {
-      if (active && !relay.start()) throw new Error("This computer needs a phone relay device key")
+    setRemote: async (active, caller) => {
+      if (!active) {
+        relay.disconnect()
+        enabled.set(false)
 
-      if (!active) relay.disconnect()
-      enabled.set(active)
+        return "ok"
+      }
+
+      const failed = await ensureRelay(caller.signal)
+
+      if (failed) return { failed }
+
+      enabled.set(true)
+
+      return "ok"
     },
     address: relay.address,
-    invite: (_, caller) => relay.invite(caller.signal),
+    invite: async (_, caller) => {
+      const failed = await ensureRelay(caller.signal)
+
+      if (failed) return { failed }
+
+      return relay.invite(caller.signal)
+    },
     visitors: relay.visitors,
     revokeVisitor: relay.revokeVisitor,
     screenActive,

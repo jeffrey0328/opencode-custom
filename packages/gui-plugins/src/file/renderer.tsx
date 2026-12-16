@@ -611,7 +611,6 @@ const setup: Plugin.Setup<typeof File> = (ctx) => {
     order: 10,
     enabled: !!(sessions.current() ?? sessions.draft()),
     restore: true,
-    hideSideToolbar: true,
     open: browse,
   }))
 

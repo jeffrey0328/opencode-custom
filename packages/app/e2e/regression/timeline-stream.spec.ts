@@ -78,18 +78,20 @@ test.describe("static projection", () => {
     })
 
     const notices = page.locator('[data-slot="session-timeline-notice"]')
-    await expect(notices).toHaveCount(4)
+    await expect(notices).toHaveCount(3)
     await expect(notices.nth(0)).toHaveText(/^Agent changed\s*Explore$/)
-    await expect(notices.nth(1)).toContainText("Explore finished · Search code")
-    await expect(notices.nth(2)).toContainText("Continuing after restart")
-    await expect(notices.nth(3)).toContainText("Skill · Review")
+    await expect(notices.nth(1)).toContainText("Continuing after restart")
+    await expect(notices.nth(2)).toContainText("Skill · Review")
     await expect(notices).toHaveClass([
-      /text-v2-text-text-faint/,
       /text-v2-text-text-faint/,
       /text-v2-text-text-faint/,
       /text-v2-text-text-faint/,
     ])
     await expect(notices.locator(".text-v2-text-text-base")).toHaveCount(0)
+    // The background subagent outcome reads as an inline callback card, not as a notice row.
+    const card = page.locator('[data-component="callback-card"]')
+    await expect(card).toBeVisible()
+    await expect(card.locator('[data-component="callback-entry"]')).toContainText("Search code")
     expect(ownerWarnings).toEqual([])
   })
 
@@ -627,17 +629,34 @@ test("shows a background subagent's outcome as its own row where it finished", a
     messageUpdated(completedAssistantInfo(after)),
   ])
 
-  // The outcome sits between the work before and after it instead of folding into either group.
-  const notice = page.locator('[data-slot="session-timeline-notice"]')
-  await expect(page.getByText(/^Used\s*1\s*Read$/).or(notice)).toHaveText([
-    /^Used\s*1\s*Read$/,
-    /^Explore finished · Map the inbox$/,
-    /^Used\s*1\s*Read$/,
-  ])
-  await expect(notice).toHaveAttribute("data-outcome", "completed")
+  // The outcome sits between the work before and after it as its own callback card.
+  const groups = page.getByText(/^Used\s*1\s*Read$/)
+  await expect(groups).toHaveCount(2)
+  const card = page.locator('[data-component="callback-card"]')
+  const entry = card.locator('[data-component="callback-entry"]')
+  await expect(entry).toContainText("Map the inbox")
+  await expect(entry.locator('[data-slot="callback-entry-state"]')).toHaveText("Completed")
 
-  await expect(notice.locator('[data-slot="icon-svg"]')).toHaveCount(0)
-  await notice.click()
+  const [beforeBox, cardBox, afterBox] = await Promise.all([
+    groups.nth(0).boundingBox(),
+    card.boundingBox(),
+    groups.nth(1).boundingBox(),
+  ])
+
+  expect(beforeBox && cardBox && afterBox && beforeBox.y < cardBox.y && cardBox.y < afterBox.y).toBe(true)
+
+  // Clicking an entry opens the full callback in a dialog; Escape closes it and returns focus to the entry.
+  await entry.click()
+  const dialog = page.locator('[data-component="dialog-v2"]')
+  await expect(dialog).toBeVisible()
+  await expect(dialog.locator('[data-slot="callback-dialog-content"]')).toHaveText("done")
+  await page.keyboard.press("Escape")
+  await expect(dialog).toHaveCount(0)
+  await expect(entry).toBeFocused()
+
+  // The related entry jumps to the child session from the dialog.
+  await entry.click()
+  await dialog.getByRole("button", { name: "Open sub-session" }).click()
   await expect(page).toHaveURL(new RegExp(`/session/${childID}$`))
 })
 
@@ -671,7 +690,7 @@ test("holds undelivered input still while live status above it comes and goes", 
       },
     })
 
-  const first = page.locator('[data-slot="session-timeline-notice"]').filter({ hasText: "Audit constraints" })
+  const first = page.locator('[data-component="callback-entry"]').filter({ hasText: "Audit constraints" })
 
   const gap = async () => {
     const [above, below] = await Promise.all([answer.boundingBox(), first.boundingBox()])
@@ -681,7 +700,8 @@ test("holds undelivered input still while live status above it comes and goes", 
 
   await expect(answer).toBeVisible()
   await timeline.send(outcome("msg_pending_outcome", "Audit constraints"))
-  await expect(first).toHaveText(/^General finished · Audit constraints$/)
+  await expect(first).toContainText("Audit constraints")
+  await expect(first.locator('[data-slot="callback-entry-state"]')).toHaveText("Completed")
   await expect(working).toHaveCount(0)
   // Live status moves above the waiting notice, but takes no room while it has nothing to show.
   await expect.poll(lane).toBe(0)
@@ -692,7 +712,9 @@ test("holds undelivered input still while live status above it comes and goes", 
   await expect.poll(gap).toBe(pending)
 
   await timeline.send(outcome("msg_pending_review", "Review copy"))
-  await expect(page.locator('[data-slot="session-timeline-notice"]').filter({ hasText: "Review copy" })).toBeVisible()
+  await expect(
+    page.locator('[data-component="callback-entry"]').filter({ hasText: "Review copy" }),
+  ).toBeVisible()
   await expect.poll(lane).toBe(0)
 
   // A finished read keeps Working on; the next streaming text hides it again. Once shown, the lane stays.

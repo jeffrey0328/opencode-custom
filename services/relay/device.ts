@@ -30,6 +30,8 @@ export type ConnectOptions = {
   onPair?: (url: string) => void
   onStatus?: (online: boolean) => void
   onRequest?: () => void
+  /** The hub refused this credential (a revoked device key): reconnecting cannot fix it, so the connection ends. */
+  onAuthFailed?: () => void
   endpoint?: () => { url: string; headers: Readonly<Record<string, string>> } | undefined
   signal?: AbortSignal
 }
@@ -71,6 +73,21 @@ export function connect(options: ConnectOptions): DeviceConnection {
     controllers.clear()
     failManagement()
     socket?.close(1000, "device disconnected")
+    finish()
+  }
+
+  // The hub turned this device away: the credential is gone, so there is nothing to retry with.
+  const rejected = () => {
+    if (stopped) return
+    stopped = true
+    options.signal?.removeEventListener("abort", disconnect)
+    if (retryTimer) clearTimeout(retryTimer)
+    clearInterval(heartbeat)
+    controllers.forEach((controller) => controller.abort())
+    controllers.clear()
+    failManagement()
+    socket?.close()
+    options.onAuthFailed?.()
     finish()
   }
 
@@ -125,8 +142,16 @@ export function connect(options: ConnectOptions): DeviceConnection {
       if (socket !== current || stopped || binary) return
       void receive(data.toString())
     })
-    current.on("close", lost)
+    current.on("close", (code: number) => {
+      // The hub drops a revoked device with 4001; retrying the same credential would only be turned away again.
+      if (code === 4001) return rejected()
+      lost()
+    })
     current.on("error", lost)
+    current.on("unexpected-response", (_request, response) => {
+      if (response.statusCode === 403) return rejected()
+      lost()
+    })
 
     function lost() {
       if (socket !== current || stopped) return

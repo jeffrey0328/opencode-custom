@@ -6,6 +6,7 @@ import { showToast } from "@/shell/notifications/toast"
 import {
   QUESTION_REQUEST_TIMEOUT_MS,
   buildFormAnswer,
+  buildFormIgnored,
   createQuestionDockState,
   isQuestionBusy,
   questionAnswer,
@@ -82,11 +83,15 @@ export function createQuestionDock(
       controller = current
       timeout = setTimeout(() => dispatch({ type: "request.timed-out", attempt }), QUESTION_REQUEST_TIMEOUT_MS)
 
-      void Promise.try(() =>
-        action.type === "reply"
-          ? serverSDK.api.session.form.reply({ ...target, answer: action.answer }, { signal: current.signal })
-          : serverSDK.api.session.form.cancel(target, { signal: current.signal }),
-      ).then(
+      void Promise.try(() => {
+        if (action.type !== "reply") return serverSDK.api.session.form.cancel(target, { signal: current.signal })
+
+        const body = action.ignored
+          ? { ...target, answer: action.answer, ignored: action.ignored }
+          : { ...target, answer: action.answer }
+
+        return serverSDK.api.session.form.reply(body, { signal: current.signal })
+      }).then(
         () => dispatch({ type: "request.succeeded", attempt }),
         (error: Error) => dispatch({ type: "request.failed", attempt, error: error.message }),
       )
@@ -126,6 +131,8 @@ export function createQuestionDock(
       return !!spec && questionAnswer(spec, draft(index)).length > 0
     },
     selectTab: (index: number) => dispatch({ type: "tab.select", tab: index }),
+    ignored: (index: number) => questionDraft(dockState(), index).ignored,
+    ignore: (ignored: boolean) => dispatch({ type: "question.ignore", tab: tab(), ignored }),
     pick: (value: string) => dispatch({ type: "option.pick", value, multiple: questions()[tab()]?.multiple === true }),
     input: (text: string) => dispatch({ type: "custom.input", text, multiple: questions()[tab()]?.multiple === true }),
     selectCustom: () => dispatch({ type: "custom.select", multiple: questions()[tab()]?.multiple === true }),
@@ -134,7 +141,14 @@ export function createQuestionDock(
       const current = untrack(dockState)
 
       if (current.status !== "answering" || (serverSDK?.connection && serverSDK.connection.status() !== "connected")) return
-      dispatch({ type: "send", action: { type: "reply", answer: buildFormAnswer(questions(), current.drafts) } })
+
+      const answer = buildFormAnswer(questions(), current.drafts)
+      const ignored = buildFormIgnored(questions(), current.drafts)
+
+      dispatch({
+        type: "send",
+        action: ignored.length ? { type: "reply", answer, ignored } : { type: "reply", answer },
+      })
     },
     dismiss: () => {
       if (serverSDK?.connection && serverSDK.connection.status() !== "connected") return

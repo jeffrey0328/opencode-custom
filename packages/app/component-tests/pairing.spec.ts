@@ -53,3 +53,45 @@ test("the desktop Devices page orders the visitors, connect-phone and switch blo
   await expect(component.getByRole("switch", { name: "Keep screen active", exact: true })).toBeVisible()
   await expect(component.getByRole("button", { name: "Revoke access", exact: true })).toHaveCount(2)
 })
+
+// The pairing dialog portals outside the mount root, so these locate it from the page.
+
+test("a rate-limited registration shows its own retry guidance, and the retry connects", async ({ mount, page }) => {
+  await mount("app-dialog-pair-device--enrollment-rate-limited")
+  await expect(page.getByRole("alert")).toHaveText("Registration is rate-limited right now. Try again later.")
+
+  await page.getByRole("button", { name: "Try again", exact: true }).click()
+  await expect(page.getByRole("img", { name: "Pairing QR code" })).toBeVisible()
+})
+
+test("a revoked credential ends the dialog in its guidance, and Try again registers anew", async ({ mount, page }) => {
+  await mount("app-dialog-pair-device--credential-revoked")
+  await expect(page.getByRole("alert")).toHaveText(
+    "This computer’s device credential was revoked. Try again to register it anew.",
+  )
+
+  await page.getByRole("button", { name: "Try again", exact: true }).click()
+  await expect(page.getByRole("img", { name: "Pairing QR code" })).toBeVisible()
+})
+
+test("a relay with open enrollment turned off points at the administrator", async ({ mount, page }) => {
+  await mount("app-dialog-pair-device--self-registration-disabled")
+  const guidance = "Self-registration is turned off. Ask the relay administrator for a device code."
+  await expect(page.getByRole("alert")).toHaveText(guidance)
+
+  // The retry runs again and meets the same governed relay, so the guidance comes back after the loader.
+  await page.getByRole("button", { name: "Try again", exact: true }).click()
+  await expect(page.getByRole("alert")).toHaveCount(0)
+  await expect(page.getByRole("alert")).toHaveText(guidance)
+})
+
+test("the settings page names the registration failure beside the remote switch", async ({ mount }) => {
+  const component = await mount("plugins-pairing--enrollment-rate-limited")
+  const toggle = component.getByRole("switch", { name: "Allow phone access", exact: true })
+  await expect(toggle).toBeEnabled()
+
+  await toggle.focus()
+  await toggle.press("Space")
+  await expect(component.getByRole("alert")).toHaveText("Registration is rate-limited right now. Try again later.")
+  await expect(toggle).not.toBeChecked()
+})

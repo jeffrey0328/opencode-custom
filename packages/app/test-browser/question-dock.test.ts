@@ -31,6 +31,7 @@ function setup() {
   const listeners = new Map<string, (event: { data: { id: string } }) => void>()
   const aborted: string[] = []
   const toasts: string[] = []
+  const replied: unknown[] = []
 
   const sdk = {
     // SAFETY: a scope is any string without a null byte.
@@ -38,13 +39,16 @@ function setup() {
     api: {
       session: {
         form: {
-          reply: (_: { formID: string }, options: { signal: AbortSignal }) =>
-            new Promise<void>((_, reject) =>
+          reply: (input: { formID: string; answer: unknown; ignored?: readonly string[] }, options: { signal: AbortSignal }) => {
+            replied.push(input)
+
+            return new Promise<void>((_, reject) =>
               options.signal.addEventListener("abort", () => {
                 aborted.push("reply")
                 reject(new Error("aborted"))
               }),
-            ),
+            )
+          },
         },
       },
     },
@@ -70,7 +74,7 @@ function setup() {
     dispose,
   }))
 
-  return { ...owned, listeners, aborted, toasts }
+  return { ...owned, listeners, aborted, toasts, replied }
 }
 
 describe("createQuestionDock", () => {
@@ -124,5 +128,16 @@ describe("createQuestionDock", () => {
 
     expect(owner.listeners.size).toBe(0)
     expect(questionCache.get(cacheKey)?.tab).toBe(0)
+  })
+
+  test("a reply carries the ignored question and leaves the answered one out of it", () => {
+    const owner = setup()
+    owner.dock.pick("wide")
+    owner.dock.ignore(true)
+    owner.dock.reply()
+
+    expect(owner.replied).toEqual([
+      { sessionID: "ses_dock", formID: "frm_dock", answer: {}, ignored: ["layout"] },
+    ])
   })
 })

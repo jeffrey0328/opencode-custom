@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test"
 import type { FormInfo } from "@opencode/client/promise"
 import {
   buildFormAnswer,
+  buildFormIgnored,
   createQuestionDockState,
   isQuestionBusy,
   questionDraft,
@@ -103,6 +104,7 @@ describe("transitionQuestionDock", () => {
       selected: ["focused"],
       customText: "  Split view ",
       customSelected: false,
+      ignored: false,
     })
     expect(buildFormAnswer(questions, picked.status === "answering" ? picked.drafts : [])).toEqual({
       layout: "focused",
@@ -244,8 +246,89 @@ describe("transitionQuestionDock", () => {
   })
 })
 
+describe("question.ignore", () => {
+  const ignore = (tab: number, ignored: boolean): QuestionDockEvent => ({ type: "question.ignore", tab, ignored })
+
+  test("ignores one question, keeps its typed answer for undo, and drops it from the reply", () => {
+    const start = answering([
+      { type: "option.pick", value: "wide", multiple: false },
+      { type: "tab.select", tab: 1 },
+      { type: "custom.input", text: "Diagnostics", multiple: true },
+    ])
+
+    const ignored = transitionQuestionDock(start, ignore(1, true))
+
+    expect(ignored.effects).toEqual([])
+    const marked = ignored.state
+
+    if (marked.status !== "answering") throw new Error(`expected answering, got ${marked.status}`)
+    expect(questionDraft(marked, 0).ignored).toBe(false)
+    expect(questionDraft(marked, 1)).toEqual({
+      selected: [],
+      customText: "Diagnostics",
+      customSelected: true,
+      ignored: true,
+    })
+    expect(buildFormAnswer(questions, marked.drafts)).toEqual({ layout: "wide" })
+    expect(buildFormIgnored(questions, marked.drafts)).toEqual(["include"])
+    expect(questionProblem(questions[1]!, questionDraft(marked, 1))).toBeUndefined()
+
+    const undoneState = transitionQuestionDock(marked, ignore(1, false)).state
+
+    if (undoneState.status !== "answering") throw new Error(`expected answering, got ${undoneState.status}`)
+
+    expect(questionDraft(undoneState, 1)).toEqual({
+      selected: [],
+      customText: "Diagnostics",
+      customSelected: true,
+      ignored: false,
+    })
+    expect(buildFormAnswer(questions, undoneState.drafts)).toEqual({ layout: "wide", include: ["Diagnostics"] })
+    expect(buildFormIgnored(questions, undoneState.drafts)).toEqual([])
+  })
+
+  test("an ignored question is satisfied even when it is required", () => {
+    expect(
+      questionProblem(
+        { multiple: false, required: true },
+        { selected: [], customText: "", customSelected: false, ignored: true },
+      ),
+    ).toBeUndefined()
+  })
+
+  test("ignoring applies only while answering, only to known tabs, and only to a change", () => {
+    const start = createQuestionDockState(questions.length)
+
+    expect(transitionQuestionDock(start, ignore(0, false)).state).toBe(start)
+    expect(transitionQuestionDock(start, ignore(2, true)).state).toBe(start)
+
+    const ignored = transitionQuestionDock(start, ignore(1, true)).state
+
+    expect(transitionQuestionDock(ignored, ignore(1, true)).state).toBe(ignored)
+
+    const sending = transitionQuestionDock(ignored, reply(ignored)).state
+
+    expect(transitionQuestionDock(sending, ignore(0, true)).state).toBe(sending)
+  })
+
+  test("restores an ignored question from the draft cache", () => {
+    const start = answering([{ type: "question.ignore", tab: 1, ignored: true }])
+    const restored = createQuestionDockState(questions.length, { tab: 1, drafts: start.drafts })
+
+    if (restored.status !== "answering") throw new Error(`expected answering, got ${restored.status}`)
+    expect(restored).toMatchObject({ status: "answering", tab: 1 })
+    expect(questionDraft(restored, 1).ignored).toBe(true)
+    expect(buildFormIgnored(questions, restored.drafts)).toEqual(["include"])
+  })
+})
+
 describe("questionProblem", () => {
-  const draft = (selected: string[], customText = "") => ({ selected, customText, customSelected: customText !== "" })
+  const draft = (selected: string[], customText = "") => ({
+    selected,
+    customText,
+    customSelected: customText !== "",
+    ignored: false,
+  })
 
   test.each([
     ["an optional unanswered question", { multiple: false, required: false }, draft([]), undefined],

@@ -31,6 +31,7 @@ export function SessionQuestionDockWindows(props: {
   const minimized = () => !active() || store.minimized
   let content: HTMLDivElement | undefined
   let customInput: HTMLTextAreaElement | undefined
+  let dockRoot: HTMLDivElement | undefined
 
   createEffect(
     on(
@@ -89,6 +90,40 @@ export function SessionQuestionDockWindows(props: {
   const last = () => form.tab() >= form.questions().length - 1
   const submitKey = () => (settings.general.questionComposer() ? "enter" : settings.general.questionSubmitKey())
   const advanceLabel = () => (last() ? language.t("ui.common.submit") : language.t("ui.common.next"))
+  const ignored = () => form.ignored(form.tab())
+  const ignoredCount = createMemo(() => form.questions().reduce((sum, _, index) => sum + (form.ignored(index) ? 1 : 0), 0))
+
+  // Focus the question that just took the tab: its first answer, its typed field, or the advance button.
+  const focusQuestion = () => {
+    queueMicrotask(() => {
+      const option = content?.querySelector<HTMLButtonElement>('[role="option"]')
+
+      if (option) return option.focus({ preventScroll: true })
+
+      if (customInput?.isConnected) return customInput.focus({ preventScroll: true })
+
+      dockRoot?.querySelector<HTMLButtonElement>('[data-slot="windows-question-advance"]')?.focus({ preventScroll: true })
+    })
+  }
+
+  // Ignoring a question is local: it collapses the question with its marker kept, and moves on. Undoing the ignore
+  // brings the question's answers back.
+  const toggleIgnore = () => {
+    if (form.busy()) return
+
+    const value = !ignored()
+    form.ignore(value)
+
+    if (!value) return focusQuestion()
+
+    const next = form.questions().findIndex((_, index) => index > form.tab() && !form.ignored(index))
+
+    if (next < 0)
+      return dockRoot?.querySelector<HTMLButtonElement>('[data-slot="windows-question-advance"]')?.focus({ preventScroll: true })
+
+    form.selectTab(next)
+    focusQuestion()
+  }
 
   const next = () => {
     if (disabled()) return
@@ -111,7 +146,12 @@ export function SessionQuestionDockWindows(props: {
   }
 
   return (
-    <div data-component="session-question-dock" data-variant="windows" data-minimized={minimized() || undefined}>
+    <div
+      ref={(el) => (dockRoot = el)}
+      data-component="session-question-dock"
+      data-variant="windows"
+      data-minimized={minimized() || undefined}
+    >
       <DockPrompt
         kind="question"
         collapsed={minimized()}
@@ -126,6 +166,11 @@ export function SessionQuestionDockWindows(props: {
                 <Show when={question()?.options.length}>
                   <span data-slot="question-type">
                     {language.t(question()?.multiple ? "session.question.multiple" : "session.question.single")}
+                  </span>
+                </Show>
+                <Show when={ignoredCount() > 0}>
+                  <span data-slot="question-ignored-count">
+                    {language.t("session.question.ignoredCount", { count: ignoredCount() })}
                   </span>
                 </Show>
               </div>
@@ -157,6 +202,15 @@ export function SessionQuestionDockWindows(props: {
               {language.t("provider.connect.form.skip")}
             </Button>
             <div data-slot="question-footer-actions">
+              <Button
+                data-slot="windows-question-ignore"
+                variant="ghost"
+                size="normal"
+                disabled={form.busy()}
+                onClick={toggleIgnore}
+              >
+                {ignored() ? language.t("session.question.unignore") : language.t("session.question.ignore")}
+              </Button>
               <Show when={form.tab() > 0}>
                 <Button
                   variant="ghost"
@@ -185,6 +239,11 @@ export function SessionQuestionDockWindows(props: {
             <div data-slot="question-text">
               <Markdown text={question()?.question ?? ""} />
             </div>
+            <Show when={ignored()}>
+              <div data-slot="windows-question-ignored" role="status">
+                {language.t("ui.question.answer.ignored")}
+              </div>
+            </Show>
             <Show when={problem()}>
               {(issue) => (
                 <div data-slot="question-problem" role="status">
@@ -192,7 +251,7 @@ export function SessionQuestionDockWindows(props: {
                 </div>
               )}
             </Show>
-            <Show when={question()?.options.length}>
+            <Show when={!ignored() && question()?.options.length}>
               <div
                 role="listbox"
                 aria-label={question()?.question}
@@ -267,7 +326,7 @@ export function SessionQuestionDockWindows(props: {
                 </For>
               </div>
             </Show>
-            <Show when={question()?.custom}>
+            <Show when={!ignored() && question()?.custom}>
               <div
                 data-slot="windows-question-custom-row"
                 data-chosen={form.draft(form.tab()).customSelected || undefined}

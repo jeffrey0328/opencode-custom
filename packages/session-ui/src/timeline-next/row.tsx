@@ -68,6 +68,7 @@ import { scriptFileFact, type FileFact } from "../timeline/facts"
 import { diffOpens, placeContent } from "../timeline/place"
 import { goal as goalMessage, movedInPlace, thoughtOpens, toolRule } from "./rules"
 import { Separator } from "./separator"
+import { CallbackCard } from "../timeline/callback-card"
 import { timelineGaps, type TimelineGap } from "./spacing"
 import { AssistantContent } from "./tools/assistant-content"
 import { firstAssistantText } from "../timeline/first-assistant-text"
@@ -1398,6 +1399,26 @@ export function createNextTimelineRowRenderer(input: {
       return (
         <Frame row={current()}>
           <Notice messageID={current().messageID} alongside={current().alongside} from={current().from} />
+        </Frame>
+      )
+    }
+
+    if (Predicate.isTagged(row(), "Callback")) {
+      const current = () => {
+        const value = row()
+
+        if (!Predicate.isTagged(value, "Callback")) throw new Error("Expected a callback timeline row")
+
+        return value
+      }
+
+      return (
+        <Frame row={current()}>
+          <CallbackCard
+            messageIDs={current().messageIDs}
+            messageByID={input.projection.messageByID}
+            revealPart={input.revealPart}
+          />
         </Frame>
       )
     }

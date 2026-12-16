@@ -11,7 +11,8 @@ import { ModelVerification, type ModelVerificationStatus } from "./model-verific
 export function ModelFetchDialog(props: {
   open: boolean
   disabled: boolean
-  loading: boolean
+  /** The list is fetching: a spinner stands in for the models. The custom form opens the list only once it loads. */
+  loading?: boolean
   error?: string
   models: readonly ConfigProvider.ModelSuggestion[]
   selected: readonly string[]
