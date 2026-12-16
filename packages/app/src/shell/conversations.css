@@ -839,6 +839,18 @@ html[data-desk][data-color-scheme="light"] [data-conversations] {
   }
 }
 
+/* The Projects heading's own collapse toggle sits inline with the archive, manage and sort actions. */
+.conversation-heading > .conversation-heading-toggle {
+  display: flex;
+  align-items: center;
+  width: auto;
+  flex: 0 1 auto;
+  min-width: 0;
+  gap: 6px;
+  padding-inline: 4px;
+  margin-inline-start: -4px;
+}
+
 .conversation-project-row {
   display: grid;
   grid-template-rows: 1fr;
@@ -873,7 +885,7 @@ html[data-motion="reduce"] .conversation-project-row {
   transition: none;
 }
 
-.conversation-heading:not(:hover, :focus-within) > button:not([aria-pressed="true"]) {
+.conversation-heading:not(:hover, :focus-within) > button:not([aria-pressed="true"]):not(.conversation-heading-toggle) {
   opacity: 0;
 }
 
