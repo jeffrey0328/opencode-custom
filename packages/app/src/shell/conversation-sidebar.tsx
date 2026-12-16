@@ -83,12 +83,6 @@ const statusKindLabels = {
   completed: "sidebar.conversations.status.completed",
 } as const
 
-const statusKindDots = {
-  working: "bg-[#526fe0] motion-safe:animate-pulse",
-  attention: "bg-v2-state-fg-warning",
-  completed: "bg-v2-state-fg-success",
-} as const
-
 async function searchTranscript(entry: InboxEntry, term: string, signal: AbortSignal) {
   let cursor: string | undefined
 
@@ -516,7 +510,7 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
 
       if (value === "working") members.working.push(entry)
       else if (value === "approval" || value === "input" || value === "failed") members.attention.push(entry)
-      else members.completed.push(entry)
+      else if (value === "done") members.completed.push(entry)
     }
 
     // An empty group renders nothing; its collapsed key stays in prefs when conversations join it again.
@@ -769,7 +763,7 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
                     <span class="truncate">{language.t("sidebar.recent.pin")}</span>
                     <Icon
                       name={pinnedClosed() ? "phone-chevron-down" : "phone-chevron-up"}
-                      class="ms-auto shrink-0"
+                      class="shrink-0"
                     />
                   </button>
                   <Show when={!pinnedClosed()}>
@@ -787,9 +781,8 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
                   return (
                     <section class="conversation-status mb-2" role="group" aria-label={language.t(statusKindLabels[group.kind])}>
                       <button type="button" aria-expanded={!closed()} onClick={() => setPrefs("collapsed", key(), !closed())}>
-                        <span class={`size-2.5 shrink-0 rounded-full ${statusKindDots[group.kind]}`} aria-hidden="true" />
                         <bdi class="truncate">{language.t(statusKindLabels[group.kind])}</bdi>
-                        <Icon name={closed() ? "phone-chevron-down" : "phone-chevron-up"} class="ms-auto shrink-0" />
+                        <Icon name={closed() ? "phone-chevron-down" : "phone-chevron-up"} class="shrink-0" />
                       </button>
                       <Show when={!closed()}>
                         <For each={group.entries}>{(entry) => <ConversationRow entryKey={entry.key} />}</For>
@@ -937,7 +930,7 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
                             onDrop={(event: DragEvent & { currentTarget: HTMLElement }) =>
                               dropPin("pinnedProjects", projectKeys(), groupKey, event, event.currentTarget)
                             }
-                            class="conversation-action min-w-0 flex-1 font-semibold"
+                            class="conversation-action min-w-0 flex-1"
                             onClick={(event: MouseEvent & { currentTarget: HTMLButtonElement }) => {
                               if (state.selectedProjects !== undefined) return selectProject(groupKey, event.shiftKey)
 
@@ -965,6 +958,7 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
                             <bdi class="truncate" title={group().name}>
                               {group().name}
                             </bdi>
+                            <Icon name={closed() ? "phone-chevron-down" : "phone-chevron-up"} class="shrink-0" />
                             <Show when={prefs.pinnedProjects.includes(groupKey)}>
                               <Icon name="pin" class="shrink-0" aria-label={language.t("sidebar.recent.pinned")} />
                             </Show>

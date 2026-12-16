@@ -2971,11 +2971,16 @@ test("a conversation opens from both its status group and its project", async ({
   await mockWorkspace(page, {
     name: "DualEntry",
     sessions: [
-      { id: "ses_dual_working", title: "Working conversation", time: { created: T0, updated: T0 + 3 } },
+      { id: "ses_dual_working", title: "Working conversation", time: { created: T0, updated: T0 + 4 } },
       {
         id: "ses_dual_failed",
         title: "Failed conversation",
         outcome: "failed",
+        time: { created: T0, updated: T0 + 3, idle: T0 + 3 },
+      },
+      {
+        id: "ses_dual_unread",
+        title: "Finished conversation",
         time: { created: T0, updated: T0 + 2, idle: T0 + 2 },
       },
       {
@@ -2998,12 +3003,13 @@ test("a conversation opens from both its status group and its project", async ({
     .getByRole("group", { name: "DualEntry", exact: true })
     .locator("xpath=ancestor::section[1]")
 
-  // Each conversation joins the group its dot shows: running, failed needing the user, or finished. A failed
-  // conversation counts as needs attention, and every row keeps its project entry.
+  // Each conversation joins the group its dot shows: running, failed needing the user, or an unread finish. A
+  // conversation already read leaves the Completed group; every row keeps its project entry.
   await expect(working.getByRole("button", { name: "Working conversation", exact: true })).toBeVisible()
   await expect(attention.getByRole("button", { name: "Failed conversation", exact: true })).toBeVisible()
-  await expect(completed.getByRole("button", { name: "Read conversation", exact: true })).toBeVisible()
-  await expect(project.locator(".conversation-row")).toHaveCount(3)
+  await expect(completed.getByRole("button", { name: "Finished conversation", exact: true })).toBeVisible()
+  await expect(completed.getByRole("button", { name: "Read conversation", exact: true })).toHaveCount(0)
+  await expect(project.locator(".conversation-row")).toHaveCount(4)
 
   // The status group entry opens the conversation, and it stays listed in the project.
   await attention.getByRole("button", { name: "Failed conversation", exact: true }).click()
@@ -3014,8 +3020,8 @@ test("a conversation opens from both its status group and its project", async ({
   )
 
   // From another conversation, the project entry opens the same one again.
-  await completed.getByRole("button", { name: "Read conversation", exact: true }).click()
-  await expectSessionTitle(page, "Read conversation")
+  await completed.getByRole("button", { name: "Finished conversation", exact: true }).click()
+  await expectSessionTitle(page, "Finished conversation")
   await project.getByRole("button", { name: "Failed conversation", exact: true }).click()
   await expectSessionTitle(page, "Failed conversation")
 })
