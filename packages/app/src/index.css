@@ -4,6 +4,47 @@
 @import "tw-animate-css";
 @import "./shell/conversations.css";
 
+/* Desktop buttons share flat surfaces; page-specific rules may still set their own colours and sizes. */
+html[data-desktop] :where([data-component="button-v2"], [data-component="icon-button-v2"]) {
+  &:where([data-variant="neutral"], [data-variant="danger"], [data-variant="warning"]) {
+    background: transparent;
+    box-shadow: none;
+
+    &:is(:hover, [data-state="hover"]):not(:disabled, [data-state="disabled"]) {
+      background: var(--v2-overlay-simple-overlay-hover);
+    }
+
+    &:is(:active, [data-state="pressed"], [data-expanded]):not(:disabled, [data-state="disabled"]) {
+      background: var(--v2-overlay-simple-overlay-pressed);
+    }
+  }
+
+  &:where([data-variant="contrast"], [data-variant="submit"]) {
+    --desktop-button-fill: var(--v2-background-bg-icon-button-contrast);
+    background: var(--desktop-button-fill);
+    box-shadow: none;
+    text-shadow: none;
+
+    &:is(:hover, [data-state="hover"]):not(:disabled, [data-state="disabled"]) {
+      background: color-mix(in srgb, var(--desktop-button-fill), currentColor 12%);
+    }
+
+    &:is(:active, [data-state="pressed"]):not(:disabled, [data-state="disabled"]) {
+      background: color-mix(in srgb, var(--desktop-button-fill), currentColor 20%);
+    }
+
+    &:is(:disabled, [data-state="disabled"]) {
+      background: light-dark(#d0d1d3, #55575b);
+      color: light-dark(#77797d, #b5b6b8);
+      opacity: 1;
+    }
+  }
+
+  &:where([data-component="button-v2"][data-variant="contrast"]) {
+    --desktop-button-fill: var(--v2-background-bg-contrast);
+  }
+}
+
 /* Set on the timeline viewport and changed on every frame while the composer region grows. Neither inherits, so a change
    restyles the viewport alone instead of every row inside it. */
 @property --session-timeline-inset {

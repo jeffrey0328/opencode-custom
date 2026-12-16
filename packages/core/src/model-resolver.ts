@@ -13,10 +13,12 @@ import {
   VideoModelSchema,
 } from "@opencode/ai/effect"
 import { Auth, mergeTransport, type ProviderPackage } from "@opencode/ai/route"
-import { Context, Effect, Layer, Schema, Struct } from "effect"
+import { Context, Effect, Layer, Option, Schema, Struct } from "effect"
 import { AISDK } from "./aisdk.js"
 import { Credential } from "./credential.js"
+import { Config } from "./config.js"
 import { Integration } from "./integration.js"
+import { ModelsDev } from "./models-dev.js"
 import { Capabilities, Compatibility, ID, Info, Model, Ref, VariantID } from "./model.js"
 import type { RuntimeInfo } from "./model.js"
 import { Npm } from "@opencode/util/npm"
@@ -516,6 +518,7 @@ export const layer = Layer.effect(
     const providers = yield* Provider.Service
     const models = yield* Model.Service
     const integrations = yield* Integration.Service
+    const config = Option.getOrUndefined(yield* Effect.serviceOption(Config.Service))
     const npm = yield* Npm.Service
     const aisdk = yield* AISDK.Service
     const dependencies: Dependencies = {
@@ -529,10 +532,49 @@ export const layer = Layer.effect(
       )
       const credential = connection ? yield* integrations.connection.resolve(connection) : undefined
       const selectedVariant = yield* withVariant(selected, variant)
+      const entries =
+        config && connection?.type === "credential" && credential?.type === "key" ? yield* config.entries() : []
+      const scoped =
+        connection?.type === "credential" && credential?.type === "key"
+          ? Config.credentialBaseURL(entries, selected.providerID, connection.id)
+          : undefined
+      if (
+        scoped?.type === "unavailable" &&
+        entries.some((entry) => entry.type === "directory" && entry.experimental?.global)
+      )
+        return yield* new ModelConfigurationError({
+          providerID: selected.providerID,
+          modelID: selected.id,
+          package: selected.package ?? "unknown",
+          detail: "The selected connection has no endpoint configuration for this provider.",
+        })
+      const isolate = scoped?.type === "scoped"
+      const catalog =
+        isolate && scoped.baseURL === undefined
+          ? (yield* ModelsDev.bundledSnapshot(false).pipe(Effect.orDie)).find(
+              (item) => item.info.id === selected.providerID,
+            )
+          : undefined
+      const baseURL = isolate
+        ? (scoped.baseURL ??
+          catalog?.models.find((item) => item.id === selected.id)?.settings?.baseURL ??
+          catalog?.info.settings?.baseURL)
+        : undefined
+      const settings = Provider.mergeOverlay(provider?.settings, Provider.modelSettings(selectedVariant.settings))
       const runtimeInfo: RuntimeInfo = {
         ...selectedVariant,
-        settings: Provider.mergeOverlay(provider?.settings, Provider.modelSettings(selectedVariant.settings)),
+        settings: isolate
+          ? { ...Struct.omit(settings ?? {}, ["baseURL"]), ...(baseURL === undefined ? {} : { baseURL }) }
+          : settings,
       }
+      const boundURL = credential?.type === "key" ? credential.metadata?.modelBaseURL : undefined
+      if (typeof boundURL === "string" && runtimeInfo.settings?.baseURL !== boundURL)
+        return yield* new ModelConfigurationError({
+          providerID: selected.providerID,
+          modelID: selected.id,
+          package: selected.package ?? "unknown",
+          detail: "The credential endpoint does not match the configured model endpoint.",
+        })
       return { provider, credential, runtimeInfo }
     })
     const load = Effect.fn("ModelResolver.resolveModel")(function* (selected: Info, variant?: VariantID) {
@@ -670,5 +712,5 @@ function usesAPIKeyAuth(packageName: string | undefined) {
 export const node = makeLocationNode({
   service: Service,
   layer,
-  deps: [Provider.node, Model.node, Integration.node, Npm.node, AISDK.node],
+  deps: [Provider.node, Model.node, Integration.node, Config.node, Npm.node, AISDK.node],
 })

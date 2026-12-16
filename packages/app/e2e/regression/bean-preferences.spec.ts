@@ -3,6 +3,7 @@ import { SERVER } from "../utils/app"
 import { mockWorkspace } from "../utils/workspace"
 
 test("desktop preferences open from the shortcut and keep the workspace default", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" })
   await mockWorkspace(page, {
     name: "Preferences",
     seed: { tabs: [], settings: { appearance: { conversationSidebar: true } } },
@@ -26,7 +27,40 @@ test("desktop preferences open from the shortcut and keep the workspace default"
   await settings.locator('[data-action="settings-timeline-width"]').click()
   await expect(page.getByRole("option")).toHaveCount(2)
   await expect(page.getByRole("option", { name: "Focused", exact: true })).toHaveCount(0)
+
+  const menu = page.locator('[data-slot="select-v2-content"]')
+
+  const entry = await menu.evaluate(async (element) => {
+    const name = getComputedStyle(element).animationName
+    await Promise.all(element.getAnimations().map((animation) => animation.finished.catch(() => undefined)))
+
+    return name
+  })
+
+  expect(entry).not.toBe("none")
+
+  const closing = await menu.evaluateHandle((element) => {
+    const started: string[] = []
+    element.addEventListener("animationstart", (event) => {
+      if (event instanceof AnimationEvent && event.target === element) started.push(event.animationName)
+    })
+
+    return started
+  })
+
+  await page.getByRole("option", { selected: true }).click()
+  await expect(menu).toHaveCount(0)
+  expect(await closing.jsonValue()).toEqual([])
+  await expect(settings.locator('[data-action="settings-shell"]')).toBeVisible()
+
+  const trigger = settings.locator('[data-action="settings-timeline-width"] [data-component="select-v2"]')
+  await expect(trigger).toBeFocused()
+  await page.keyboard.press("Enter")
+  await expect(page.getByRole("option")).toHaveCount(2)
   await page.keyboard.press("Escape")
+  await expect(menu).toHaveCount(0)
+  await expect(settings.locator('[data-action="settings-shell"]')).toBeVisible()
+  await expect(trigger).toBeFocused()
   await page.keyboard.press("Escape")
   await expect(settings).toBeHidden()
   await page.keyboard.press("Control+,")

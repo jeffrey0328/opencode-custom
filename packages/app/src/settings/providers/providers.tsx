@@ -1,8 +1,7 @@
-import { Predicate } from "effect"
 import { Button } from "@opencode/ui/button"
 import { Badge } from "@opencode/ui/badge"
 import { useDialog } from "@opencode/ui/context/dialog"
-import { Dialog, DialogFooter, DialogHeader, DialogTitleGroup } from "@opencode/ui/dialog"
+import { Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitleGroup } from "@opencode/ui/dialog"
 import { Icon } from "@opencode/ui/icon"
 import { IconButton } from "@opencode/ui/icon-button"
 import { Loader } from "@opencode/ui/loader"
@@ -31,6 +30,7 @@ import { ServerProvider } from "@/runtime/server/current"
 import { formatServerError } from "@/runtime/server/errors"
 import { CONSOLE_INTEGRATION } from "@/providers/connect/dialog-machine"
 import { DialogConnectProvider, useProviderConnectController } from "@/providers/connect/dialog"
+import { connectMethods } from "@/providers/connect/machine"
 import { ProviderModelIcon } from "@/providers/models/provider-group"
 import { useModels } from "@/providers/models/models"
 import { SettingsList } from "@/settings/list"
@@ -48,9 +48,9 @@ import { PresetProviderForm } from "./preset-form"
 import { useProviderAccountActions } from "./account-actions"
 import { customProviderDefinition, customProviderIDs, projectProviderIDs } from "./custom"
 import { CustomProviderForm, DialogCustomProvider } from "./custom-form"
-import { CUSTOM_PROVIDER_PACKAGES, type CustomProviderProtocol } from "./custom-form-machine"
 import { ModelLibrary } from "./model-library"
-import { modelList } from "./model-parameters"
+import { ConnectionForm, EditConnectionForm } from "./connection-form"
+import { connectionModels, modelList } from "./model-parameters"
 import {
   availableProviders,
   connectedProviders,
@@ -70,57 +70,8 @@ type CombinedPage =
   | { type: "list" }
   | { type: "add"; tab: "preset" | "custom"; preset?: string }
   | { type: "provider"; id: string }
-
-/** A preset's service name is fixed; only the connection a person adds is named. */
-function ConnectionName(props: {
-  label: string
-  renaming: boolean
-  onRename: () => void
-  onClose: () => void
-  onSave: (label: string) => Promise<boolean>
-}) {
-  const language = useLanguage()
-
-  return (
-    <div class="settings-provider-connection">
-      <span class="settings-provider-connection-label">{language.t("settings.providers.connection.displayName")}</span>
-      <Show
-        when={props.renaming}
-        fallback={
-          <>
-            <span class="settings-provider-connection-value">{props.label}</span>
-            <Button variant="ghost-muted" size="normal" class="settings-provider-rename" onClick={props.onRename}>
-              {language.t("common.rename")}
-            </Button>
-          </>
-        }
-      >
-        <AccountNameInput
-          value={props.label}
-          class="settings-provider-connection-input"
-          onSave={props.onSave}
-          onClose={props.onClose}
-        />
-      </Show>
-    </div>
-  )
-}
-
-const PROTOCOL_LABEL = {
-  openai: "settings.providers.custom.protocol.chatCompletions",
-  "openai-responses": "settings.providers.custom.protocol.responses",
-  anthropic: "settings.providers.custom.protocol.anthropicMessages",
-  google: "settings.providers.custom.protocol.googleGemini",
-} as const satisfies Record<CustomProviderProtocol, string>
-
-const PROTOCOL_PACKAGES: readonly (readonly [CustomProviderProtocol, string])[] = [
-  ["openai", CUSTOM_PROVIDER_PACKAGES.openai],
-  ["openai-responses", CUSTOM_PROVIDER_PACKAGES["openai-responses"]],
-  ["anthropic", CUSTOM_PROVIDER_PACKAGES.anthropic],
-  ["google", CUSTOM_PROVIDER_PACKAGES.google],
-]
-
-const PROTOCOL_BY_PACKAGE = new Map(PROTOCOL_PACKAGES.map(([protocol, pkg]) => [pkg, protocol]))
+  | { type: "connection"; provider: ProviderItem }
+  | { type: "edit-connection"; provider: ProviderItem; account: ProviderAccount }
 
 const PROVIDER_NOTES = [
   { match: (id: string) => id === "opencode-go", key: "dialog.provider.opencodeGo.tagline" },
@@ -154,8 +105,6 @@ export const SettingsProviders: Component<{
 
   const [consoleExpanded, setConsoleExpanded] = createSignal(false)
   const [presetFilter, setPresetFilter] = createSignal("")
-  // The credential whose name is edited in place on the provider's page.
-  const [connectionEditor, setConnectionEditor] = createSignal<string>()
   const [pageState, setPageState] = createSignal(createSettingsProvidersState<ProviderItem>())
   const accountView = createMemo(() => providerAccountView(pageState()))
 
@@ -228,7 +177,22 @@ export const SettingsProviders: Component<{
         .catch((error) =>
           showToast({ title: language.t("common.requestFailed"), description: formatServerError(error, language.t) }),
         )
-        .finally(() => dispatch({ type: "account.settled", attempt: effect.attempt }))
+        .finally(() => {
+          configEntries.invalidate()
+          const page = combinedPage()
+
+          if (
+            props.combined &&
+            effect.type === "account.remove.run" &&
+            effect.final &&
+            page.type === "provider" &&
+            !providerAccounts(integrations.list().find((item) => item.id === effect.integrationID)).some(
+              (account) => account.id === effect.account.id,
+            )
+          )
+            setCombinedPage({ type: "list" })
+          dispatch({ type: "account.settled", attempt: effect.attempt })
+        })
 
       return
     }
@@ -340,6 +304,24 @@ export const SettingsProviders: Component<{
     const id = item.integrationID ?? item.id
 
     return integrations.list().find((entry) => entry.id === id)
+  }
+
+  const currentDefinition = (item: ProviderItem, account = activeProviderAccount(integration(item))) => {
+    const definition = customProviderDefinition(entries(), item.id)
+    const scoped = connectionModels(entries(), account?.id, item.id)
+
+    if (!definition || !scoped) return definition
+
+    const settings = { ...definition.settings }
+    delete settings.baseURL
+
+    if (scoped.base_url !== undefined) settings.baseURL = scoped.base_url
+
+    return {
+      ...definition,
+      models: scoped.models ?? {},
+      settings,
+    }
   }
 
   // The muted line the list shows under a service: how its active connection is authorized, when it has one.
@@ -533,17 +515,17 @@ export const SettingsProviders: Component<{
       catalog: untrack(available),
     })
 
-  const remove = (provider: ProviderItem, providerName: string, account: ProviderAccount) =>
+  const remove = (provider: ProviderItem, providerName: string, account: ProviderAccount, label = account.label) =>
     void dialog.push(() => (
       <DialogConfirmProviderRemoval
-        title={language.t("settings.providers.account.remove.title", { account: account.label })}
+        title={language.t("settings.providers.account.remove.title", { account: label })}
         description={language.t(
           providerAccounts(integration(provider)).length === 1
             ? "settings.providers.account.remove.finalDescription"
             : "settings.providers.account.remove.description",
           { provider: providerName },
         )}
-        action={language.t("dialog.provider.accounts.remove")}
+        action={language.t(props.combined ? "common.delete" : "dialog.provider.accounts.remove")}
         // The account list can change while the dialog is open, so whether this is the last one is read on confirm.
         onConfirm={() =>
           dispatch({
@@ -567,7 +549,7 @@ export const SettingsProviders: Component<{
           directory={props.directory}
           mode="edit"
           providerID={provider.id}
-          definition={customProviderDefinition(entries(), provider.id)}
+          definition={currentDefinition(provider)}
         />
       </ServerProvider>
     ))
@@ -756,13 +738,7 @@ export const SettingsProviders: Component<{
                 </Show>
               </Menu.Group>
               <Show when={props.combined}>
-                <Menu.Item
-                  onSelect={() =>
-                    isCustom(menuProps.provider)
-                      ? editCustom(menuProps.provider)
-                      : setCombinedPage({ type: "add", tab: "preset", preset: menuProps.provider.id })
-                  }
-                >
+                <Menu.Item onSelect={() => setCombinedPage({ type: "connection", provider: menuProps.provider })}>
                   {language.t("settings.modelVerification.addConnection")}
                 </Menu.Item>
               </Show>
@@ -822,6 +798,27 @@ export const SettingsProviders: Component<{
       return page.type === "add" && page.tab === "preset" ? page.preset : undefined
     }
 
+    const connectionProvider = () => {
+      const page = combinedPage()
+
+      return page.type === "connection" ? page.provider : undefined
+    }
+
+    const editedConnection = () => {
+      const page = combinedPage()
+
+      return page.type === "edit-connection" ? page : undefined
+    }
+
+    const editButtons = new Map<string, HTMLButtonElement>()
+
+    const returnFromEdit = (page: Extract<CombinedPage, { type: "edit-connection" }>) => {
+      configEntries.invalidate()
+      void accountActions.refresh().catch(() => undefined)
+      setCombinedPage({ type: "provider", id: page.provider.id })
+      queueMicrotask(() => editButtons.get(page.account.id)?.focus({ preventScroll: true }))
+    }
+
     const pendingDetailID = () => {
       const page = combinedPage()
 
@@ -832,110 +829,67 @@ export const SettingsProviders: Component<{
     // appears without a change to this page. An integration that only reads environment variables has nothing to add.
     const connection = (item: ProviderItem) => activeProviderAccount(integration(item))
 
-    // A config entry names the package its provider speaks; a preset's package lives on the server, so only what the
-    // configuration declares is shown.
-    const providerProtocol = (item: ProviderItem) => {
-      const pkg = customProviderDefinition(entries(), item.id)?.package?.replace(/^aisdk:/, "")
+    // An integration that only reads environment variables has no connectable method and no credential, so there is
+    // no connection to add. Its models stay managed on the page, as before the connection list existed.
+    const environmentOnly = (item: ProviderItem) => {
+      const current = integration(item)
 
-      if (!pkg) return undefined
-      const protocol = PROTOCOL_BY_PACKAGE.get(pkg)
-
-      return protocol ? language.t(PROTOCOL_LABEL[protocol]) : language.t("settings.providers.custom.protocol.custom")
+      return (
+        !!current &&
+        providerAccounts(current).length === 0 &&
+        connectMethods(current).length === 0 &&
+        (current.connections.some((entry) => entry.type === "env") ||
+          current.methods.some((entry) => entry.type === "env"))
+      )
     }
 
-    const providerURL = (item: ProviderItem) => {
-      const value = customProviderDefinition(entries(), item.id)?.settings?.baseURL
-
-      return Predicate.isString(value) && value ? value : undefined
-    }
-
-    const renameConnection = async (item: ProviderItem, label: string) => {
-      const account = connection(item)
-
-      if (!account) return false
-      const saved = await accountActions.rename(account, label)
-
-      if (saved) setConnectionEditor(undefined)
-
-      return saved
-    }
-
-    // Removing a provider removes the connection shown with it, so a service with two subscriptions keeps the other.
-    // The last provider stays: the model list needs one to fall back to. A provider that is connected only by its
-    // environment or configuration has no connection to remove here.
-    const canRemove = (item: ProviderItem) => {
-      if (connected().length <= 1) return false
-      const accounts = providerAccounts(integration(item))
-
-      if (accounts.length > 1) return true
-
-      return isCustom(item) || accounts.length === 1
-    }
+    const canRemove = (item: ProviderItem) => connected().length > 1 && isCustom(item)
 
     const removeProvider = (item: ProviderItem) => {
-      const account = connection(item)
       const service = names.label(item.id, item.name)
-      const accounts = providerAccounts(integration(item))
-
-      if (accounts.length > 1 && account) {
-        void dialog.push(() => (
-          <DialogConfirmProviderRemoval
-            title={language.t("settings.providers.account.remove.title", { account: account.label })}
-            description={language.t("settings.providers.account.remove.description", { provider: service })}
-            action={language.t("dialog.provider.accounts.remove")}
-            onConfirm={() =>
-              dispatch({
-                type: "account.remove.requested",
-                integrationID: item.integrationID ?? item.id,
-                providerName: service,
-                account,
-                final: false,
-                catalog: untrack(available),
-              })
-            }
-          />
-        ))
-
-        return
-      }
-
-      if (isCustom(item)) {
-        void dialog.push(() => (
-          <DialogConfirmProviderRemoval
-            title={language.t("settings.providers.custom.delete.title", { provider: service })}
-            description={language.t("settings.providers.custom.delete.description")}
-            action={language.t("settings.providers.custom.delete")}
-            onConfirm={() => {
-              models.forget(item.id)
-              dispatch({
-                type: "custom.delete.requested",
-                providerID: item.id,
-                integrationID: item.integrationID ?? item.id,
-                providerName: service,
-              })
-            }}
-          />
-        ))
-
-        return
-      }
 
       void dialog.push(() => (
         <DialogConfirmProviderRemoval
-          title={language.t("settings.providers.disconnect.title", { provider: service })}
-          description={language.t("settings.providers.disconnect.description")}
-          action={language.t("common.disconnect")}
-          onConfirm={() =>
+          title={language.t("settings.providers.custom.delete.title", { provider: service })}
+          description={language.t("settings.providers.custom.delete.description")}
+          action={language.t("settings.providers.custom.delete")}
+          onConfirm={() => {
+            models.forget(item.id)
             dispatch({
-              type: "disconnect.requested",
-              providerIDs: [item.id],
+              type: "custom.delete.requested",
+              providerID: item.id,
               integrationID: item.integrationID ?? item.id,
               providerName: service,
             })
-          }
+          }}
         />
       ))
     }
+
+    // The model list opens in its own dialog so the detail page stays a connection list. The dialog mounts outside
+    // the settings tree, so it re-supplies the server context the way the other pushed dialogs here do.
+    const manageModels = (item: ProviderItem) =>
+      void dialog.push(() => (
+        <ServerProvider conn={serverSdk.server}>
+          <Dialog size="large" class="settings-provider-models-dialog">
+            <DialogHeader>
+              <DialogTitleGroup title={names.label(item.id, item.name)} />
+            </DialogHeader>
+            <DialogBody class="min-h-0 flex-1 overflow-y-auto">
+              <ModelLibrary
+                directory={props.directory}
+                providerID={item.id}
+                entries={entries()}
+                catalog={models.listed().filter((model) => model.provider.id === item.id)}
+                refresh={() => {
+                  configEntries.invalidate()
+                  void accountActions.refresh().catch(() => undefined)
+                }}
+              />
+            </DialogBody>
+          </Dialog>
+        </ServerProvider>
+      ))
 
     return (
       <>
@@ -951,12 +905,19 @@ export const SettingsProviders: Component<{
           </div>
         </div>
         <div class="settings-tab-body settings-tab-body--sectioned settings-providers" data-focus-scope>
-          <Show when={combinedPage().type !== "list"}>
+          <Show
+            when={
+              combinedPage().type !== "list" &&
+              combinedPage().type !== "connection" &&
+              combinedPage().type !== "edit-connection"
+            }
+          >
             <Button
               variant="ghost-muted"
               size="normal"
               icon="chevron-left"
               class="settings-provider-back"
+              disabled={accountView().busy}
               onClick={() => setCombinedPage({ type: "list" })}
             >
               {language.t("settings.providerModels.back")}
@@ -1098,14 +1059,92 @@ export const SettingsProviders: Component<{
               </Show>
             </div>
           </Show>
+          <Show when={connectionProvider() && configEntries.view().status !== "ready"}>
+            <Button
+              variant="ghost-muted"
+              icon="chevron-left"
+              onClick={() => {
+                const provider = connectionProvider()
+
+                if (provider) setCombinedPage({ type: "provider", id: provider.id })
+              }}
+            >
+              {language.t("settings.providerModels.back")}
+            </Button>
+            <div class="flex items-center gap-2 text-13-regular text-v2-text-text-muted" role="status">
+              <Show
+                when={configEntries.view().status !== "error"}
+                fallback={
+                  <Button variant="neutral" onClick={() => configEntries.retry()}>
+                    {language.t("common.retry")}
+                  </Button>
+                }
+              >
+                <Loader class="size-4 shrink-0" />
+                {language.t("common.loading")}
+              </Show>
+            </div>
+          </Show>
+          <Show when={configEntries.view().status === "ready" && connectionProvider()} keyed>
+            {(provider) => (
+              <ConnectionForm
+                directory={props.directory}
+                providerID={provider.id}
+                integrationID={provider.integrationID ?? provider.id}
+                definition={isCustom(provider) ? currentDefinition(provider) : undefined}
+                name={names.label(provider.id, provider.name)}
+                onCancel={() => setCombinedPage({ type: "provider", id: provider.id })}
+                onConnected={() => {
+                  dispatch({ type: "provider.reconnected", providerID: provider.id })
+                  configEntries.invalidate()
+                  void accountActions.refresh().catch(() => undefined)
+                  setCombinedPage({ type: "provider", id: provider.id })
+                }}
+              />
+            )}
+          </Show>
+          <Show when={editedConnection()} keyed>
+            {(page) => (
+              <Show
+                when={configEntries.view().status === "ready"}
+                fallback={
+                  <>
+                    <Button variant="ghost-muted" icon="chevron-left" onClick={() => returnFromEdit(page)}>
+                      {language.t("settings.providerModels.back")}
+                    </Button>
+                    <Show
+                      when={configEntries.view().status !== "error"}
+                      fallback={
+                        <Button variant="neutral" onClick={() => configEntries.retry()}>
+                          {language.t("common.retry")}
+                        </Button>
+                      }
+                    >
+                      <div role="status">
+                        <Loader class="size-4" /> {language.t("common.loading")}
+                      </div>
+                    </Show>
+                  </>
+                }
+              >
+                <EditConnectionForm
+                  directory={props.directory}
+                  providerID={page.provider.id}
+                  integrationID={page.provider.integrationID ?? page.provider.id}
+                  account={page.account}
+                  definition={isCustom(page.provider) ? currentDefinition(page.provider, page.account) : undefined}
+                  name={names.label(page.provider.id, page.provider.name)}
+                  onCancel={() => returnFromEdit(page)}
+                  onSaved={() => returnFromEdit(page)}
+                />
+              </Show>
+            )}
+          </Show>
           <Show when={combinedPage().type === "provider"}>
             <Show
               when={selectedProvider()}
               fallback={
                 <div class="flex flex-col items-start gap-4">
-                  <Button size="normal" variant="neutral" onClick={() => setCombinedPage({ type: "list" })}>
-                    {language.t("settings.providerModels.back")}
-                  </Button>
                   <Show when={pendingDetailID()}>
                     <div class="flex items-center gap-2 text-13-regular text-v2-text-text-muted" role="status">
                       <Loader class="size-4 shrink-0" />
@@ -1116,96 +1155,113 @@ export const SettingsProviders: Component<{
               }
             >
               {(item) => (
-                <div class="settings-section">
-                  <div class="settings-section-header">
-                    <h3 class="settings-tab-title truncate">
-                      <bdi dir="auto">{names.label(item().id, item().name)}</bdi>
-                    </h3>
-                    <div class="settings-provider-actions">
-                      <AccountMenu provider={item()} />
-                      <Show when={isCustom(item())}>
-                        <CustomProviderMenu provider={item()} name={names.label(item().id, item().name)} />
-                      </Show>
+                <>
+                  <Show when={!environmentOnly(item())}>
+                    <div class="settings-section">
+                      <div class="settings-section-header">
+                        <h3 class="settings-tab-title truncate">
+                          <bdi dir="auto">{names.label(item().id, item().name)}</bdi>
+                        </h3>
+                        <Button
+                          variant="neutral"
+                          size="normal"
+                          disabled={accountView().busy}
+                          onClick={() => setCombinedPage({ type: "connection", provider: item() })}
+                        >
+                          {language.t("settings.modelVerification.addConnection")}
+                        </Button>
+                      </div>
+                      <div role="radiogroup" aria-label={names.label(item().id, item().name)} data-focus-scope>
+                        <Show when={providerAccounts(integration(item())).length === 0}>
+                          <div class="settings-provider-empty">{language.t("settings.providers.connections.empty")}</div>
+                        </Show>
+                        <For each={providerAccounts(integration(item())).toSorted((a, b) => a.id.localeCompare(b.id))}>
+                          {(account) => {
+                            const label = () =>
+                              providerAccountLabels(providerAccounts(integration(item()))).get(account.id) ??
+                              account.label
+
+                            return (
+                              <div class="settings-provider-account-row">
+                                <label class="settings-provider-account-choice">
+                                  <input
+                                    type="radio"
+                                    name={`provider-${item().id}-connection`}
+                                    checked={(accountView().activating ?? connection(item())?.id) === account.id}
+                                    disabled={accountView().busy}
+                                    onChange={() => activate(item(), names.label(item().id, item().name), account)}
+                                    value={account.id}
+                                  />
+                                  <bdi dir="auto">{label()}</bdi>
+                                </label>
+                                <Button
+                                  variant="ghost-muted"
+                                  size="normal"
+                                  disabled={accountView().busy}
+                                  ref={(element: HTMLButtonElement) => editButtons.set(account.id, element)}
+                                  onClick={() =>
+                                    setCombinedPage({ type: "edit-connection", provider: item(), account })
+                                  }
+                                >
+                                  {language.t("common.edit")}
+                                </Button>
+                                <Button
+                                  variant="ghost-muted"
+                                  size="normal"
+                                  disabled={accountView().busy}
+                                  onClick={() => remove(item(), names.label(item().id, item().name), account, label())}
+                                >
+                                  {language.t("common.delete")}
+                                </Button>
+                              </div>
+                            )
+                          }}
+                        </For>
+                      </div>
+                      {/* The provider definition and its model list are managed from here; each connection keeps its own row-level edit. */}
+                      <div class="settings-provider-remove gap-2">
+                        <Show when={isCustom(item())}>
+                          <Button variant="ghost-muted" size="normal" onClick={() => editCustom(item())}>
+                            {language.t("common.edit")}
+                          </Button>
+                        </Show>
+                        <Button variant="ghost-muted" size="normal" onClick={() => manageModels(item())}>
+                          {language.t("settings.providers.connections.manageModels")}
+                        </Button>
+                        <Show when={canRemove(item())}>
+                          <Button
+                            variant="ghost-muted"
+                            size="normal"
+                            class="settings-provider-remove-button"
+                            onClick={() => removeProvider(item())}
+                          >
+                            {language.t("settings.providers.custom.delete")}
+                          </Button>
+                        </Show>
+                      </div>
                     </div>
-                  </div>
-                  <Show when={connection(item())}>
-                    {(account) => (
-                      <ConnectionName
-                        label={
-                          providerAccountLabels(providerAccounts(integration(item()))).get(account().id) ??
-                          account().label
-                        }
-                        renaming={connectionEditor() === account().id}
-                        onRename={() => setConnectionEditor(account().id)}
-                        onClose={() => setConnectionEditor(undefined)}
-                        onSave={(label) => renameConnection(item(), label)}
+                  </Show>
+                  <Show when={environmentOnly(item())}>
+                    <div class="settings-section">
+                      <div class="settings-section-header">
+                        <h3 class="settings-tab-title truncate">
+                          <bdi dir="auto">{names.label(item().id, item().name)}</bdi>
+                        </h3>
+                      </div>
+                      <div class="settings-provider-empty">{language.t("settings.providers.connections.environment")}</div>
+                      <ModelLibrary
+                        directory={props.directory}
+                        providerID={item().id}
+                        entries={entries()}
+                        catalog={models.listed().filter((model) => model.provider.id === item().id)}
+                        refresh={() => {
+                          configEntries.invalidate()
+                          void accountActions.refresh().catch(() => undefined)
+                        }}
                       />
-                    )}
-                  </Show>
-                  <Show when={connection(item()) || providerProtocol(item()) || providerURL(item())}>
-                    <div class="settings-provider-fields">
-                      <Show when={connection(item())}>
-                        {(account) => (
-                          <div class="settings-provider-field">
-                            <span class="settings-provider-field-label">
-                              {language.t("settings.providers.connection.auth")}
-                            </span>
-                            <span class="settings-provider-field-value">
-                              {language.t(
-                                account().method === "key"
-                                  ? "settings.providers.connection.auth.key"
-                                  : "settings.providers.connection.auth.account",
-                              )}
-                            </span>
-                          </div>
-                        )}
-                      </Show>
-                      <Show when={providerProtocol(item())}>
-                        {(value) => (
-                          <div class="settings-provider-field">
-                            <span class="settings-provider-field-label">
-                              {language.t("settings.providers.custom.protocol.label")}
-                            </span>
-                            <span class="settings-provider-field-value">{value()}</span>
-                          </div>
-                        )}
-                      </Show>
-                      <Show when={providerURL(item())}>
-                        {(value) => (
-                          <div class="settings-provider-field">
-                            <span class="settings-provider-field-label">
-                              {language.t("settings.providers.custom.url.label")}
-                            </span>
-                            <span class="settings-provider-field-value">{value()}</span>
-                          </div>
-                        )}
-                      </Show>
                     </div>
                   </Show>
-                  <ModelLibrary
-                    directory={props.directory}
-                    providerID={item().id}
-                    credentialID={connection(item())?.id}
-                    entries={entries()}
-                    catalog={models.listed().filter((model) => model.provider.id === item().id)}
-                    refresh={() => {
-                      configEntries.invalidate()
-                      void accountActions.refresh().catch(() => undefined)
-                    }}
-                  />
-                  <Show when={canRemove(item())}>
-                    <div class="settings-provider-remove">
-                      <Button
-                        variant="ghost-muted"
-                        size="normal"
-                        class="settings-provider-remove-button"
-                        onClick={() => removeProvider(item())}
-                      >
-                        {language.t(isCustom(item()) ? "settings.providers.custom.delete" : "common.disconnect")}
-                      </Button>
-                    </div>
-                  </Show>
-                </div>
+                </>
               )}
             </Show>
           </Show>

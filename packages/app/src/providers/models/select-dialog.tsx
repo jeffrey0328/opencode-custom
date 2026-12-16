@@ -1852,7 +1852,7 @@ function ModelPickerDialog(props: {
               <Button
                 variant="ghost-muted"
                 data-slot="model-dialog-manage-connections"
-                class="w-full"
+                class="mx-auto flex !h-8 px-2"
                 onClick={manageConnections}
               >
                 {language.t("dialog.model.account.manageProviders")}

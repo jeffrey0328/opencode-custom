@@ -52,6 +52,18 @@ export function parameterLibrary(entries: readonly ConfigEntry[]): Readonly<Reco
   )
 }
 
+export function connectionModels(
+  entries: readonly ConfigEntry[],
+  credentialID: string | undefined,
+  providerID: string,
+) {
+  if (!credentialID) return
+
+  return globalSettings(entries)
+    .map((settings) => settings.connection_models?.[credentialID]?.[providerID])
+    .findLast((record) => record !== undefined)
+}
+
 export function modelList(entries: readonly ConfigEntry[]): ConfigProvider.ModelList {
   const lists = globalSettings(entries).flatMap((settings) => Object.entries(settings.model_list ?? {}))
 

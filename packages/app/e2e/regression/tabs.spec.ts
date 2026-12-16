@@ -2708,7 +2708,8 @@ test("opening a completed conversation leaves it where it was in the conversatio
 
   const rows = page
     .getByRole("group", { name: "ConversationPlace", exact: true })
-    .locator("xpath=ancestor::section[1]/button")
+    .locator("xpath=ancestor::section[1]")
+    .locator(".conversation-row")
 
   const older = rows.filter({ hasText: "Older conversation" })
   const editor = page.locator('[data-component="composer-editor"]')

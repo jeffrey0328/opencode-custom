@@ -15,6 +15,143 @@ import { tmpdirScoped } from "../../core/test/fixture/tmpdir"
 import { it } from "../../core/test/lib/effect"
 import { serveRoutes } from "./fixture/routes"
 
+it.live("isolates model lists and parameters between credentials, including an empty list", () =>
+  Effect.gen(function* () {
+    const tmp = yield* tmpdirScoped("model-list-credentials-")
+    const server = yield* serveRoutes(
+      { database: { path: path.join(tmp.path, "history.db") }, fs: { filewatcher: false }, models: { fetch: false } },
+      [Global.node.replace(tempGlobalLayer)],
+    )
+    const client = OpenCode.make({
+      baseUrl: "http://opencode.local",
+      fetch: Object.assign(
+        (input: string | URL | Request, init?: RequestInit) => server.handler(new Request(input, init)),
+        { preconnect: fetch.preconnect },
+      ),
+    })
+    const location = { directory: tmp.path }
+    yield* Effect.promise(() =>
+      client.experimental.config.update({
+        providers: {
+          local: {
+            package: "@ai-sdk/openai-compatible",
+            settings: { apiKey: "test-only", baseURL: "http://127.0.0.1:1/a" },
+            models: { shared: {}, original: {}, added: {} },
+          },
+        },
+      }),
+    )
+    yield* server.pluginsLoaded(tmp.path)
+    const first = yield* Effect.promise(() =>
+      client.credential.create({ integrationID: "local", label: "First", value: { type: "key", key: "first" } }),
+    )
+    const list = () =>
+      Effect.promise(async () => {
+        const entries = await client.config.get({ location })
+        const doc = entries.find((entry) => entry.type === "document" && entry.info.providers?.local)
+        if (!doc || doc.type !== "document") throw new Error("Missing global provider document")
+        expect(doc.info.providers?.local).toBeDefined()
+        return doc.info.experimental?.model_list?.local
+      })
+    const baseURL = () =>
+      Effect.promise(async () => {
+        const entries = await client.config.get({ location })
+        const doc = entries.find((entry) => entry.type === "document" && entry.info.providers?.local)
+        if (!doc || doc.type !== "document") throw new Error("Missing global provider document")
+        return doc.info.providers?.local.settings?.baseURL
+      })
+    const catalog = () =>
+      Effect.promise(async () =>
+        (await client.model.list({ location })).data.filter((model) => model.providerID === "local"),
+      )
+    yield* Effect.promise(() =>
+      client.experimental.config.update({
+        experimental: {
+          model_list: {
+            local: { shared: { visible: true, parameters: { context: 10000 } }, original: { visible: false } },
+          },
+        },
+      }),
+    )
+    expect(yield* baseURL()).toBe("http://127.0.0.1:1/a")
+    expect(yield* list()).toEqual({
+      shared: { visible: true, parameters: { context: 10000 } },
+      original: { visible: false },
+    })
+    const second = yield* Effect.promise(() =>
+      client.credential.create({ integrationID: "local", label: "Second", value: { type: "key", key: "second" } }),
+    )
+    yield* Effect.promise(() =>
+      client.experimental.config.update({
+        experimental: {
+          model_credential: second.id,
+          model_reset: true,
+          model_base_url: "http://127.0.0.1:1/b",
+          model_list: {
+            local: {
+              shared: { visible: true, parameters: { context: 20000 } },
+              added: { visible: true, parameters: {} },
+            },
+          },
+        },
+      }),
+    )
+    expect(yield* baseURL()).toBe("http://127.0.0.1:1/b")
+    expect(yield* list()).toEqual({
+      shared: { visible: true, parameters: { context: 20000 } },
+      added: { visible: true, parameters: {} },
+    })
+    expect((yield* catalog()).find((model) => model.id === "shared")?.limit.context).toBe(20000)
+    yield* Effect.promise(() =>
+      client.experimental.config.update({
+        experimental: { model_credential: second.id, model_list: { local: { shared: { visible: false } } } },
+      }),
+    )
+    expect(yield* list()).toEqual({
+      shared: { visible: false, parameters: { context: 20000 } },
+      added: { visible: true, parameters: {} },
+    })
+    expect((yield* catalog()).map((model) => model.id)).toEqual(["added"])
+    yield* Effect.promise(() =>
+      client.experimental.config.update({
+        experimental: { model_credential: second.id, model_list: { local: { shared: null, added: null } } },
+      }),
+    )
+    expect(yield* list()).toEqual({})
+    expect(yield* catalog()).toEqual([])
+    yield* Effect.promise(() => client.credential.activate({ credentialID: first.id }))
+    expect(yield* baseURL()).toBe("http://127.0.0.1:1/a")
+    expect(yield* list()).toEqual({
+      shared: { visible: true, parameters: { context: 10000 } },
+      original: { visible: false },
+    })
+    const original = yield* catalog()
+    expect(original.map((model) => model.id).sort()).toEqual(["shared"])
+    expect(original.find((model) => model.id === "shared")?.limit.context).toBe(10000)
+    yield* Effect.promise(() => client.credential.activate({ credentialID: second.id }))
+    expect(yield* baseURL()).toBe("http://127.0.0.1:1/b")
+    expect(yield* list()).toEqual({})
+    expect(yield* catalog()).toEqual([])
+    yield* Effect.promise(() =>
+      client.experimental.config.update({
+        experimental: {
+          model_credential: second.id,
+          model_list: { local: { shared: { visible: true, parameters: { context: 30000 } } } },
+        },
+      }),
+    )
+    expect(yield* list()).toEqual({ shared: { visible: true, parameters: { context: 30000 } } })
+    expect((yield* catalog()).find((model) => model.id === "shared")?.limit.context).toBe(30000)
+    yield* Effect.promise(() => client.credential.activate({ credentialID: first.id }))
+    expect(yield* baseURL()).toBe("http://127.0.0.1:1/a")
+    expect(yield* list()).toEqual({
+      shared: { visible: true, parameters: { context: 10000 } },
+      original: { visible: false },
+    })
+    expect((yield* catalog()).find((model) => model.id === "shared")?.limit.context).toBe(10000)
+  }),
+)
+
 it.live("shares used models, manual additions and hidden selections without removing provider definitions", () =>
   Effect.gen(function* () {
     const tmp = yield* tmpdirScoped("model-list-")
@@ -49,7 +186,15 @@ it.live("shares used models, manual additions and hidden selections without remo
           local: {
             package: "@ai-sdk/openai-compatible",
             settings: { apiKey: "test-only", baseURL: "http://127.0.0.1:1/v1" },
-            models: { used: {}, unused: {}, selected: {}, base: {}, "base-fast": {}, "missing-fast": {}, "manual-fast": {} },
+            models: {
+              used: {},
+              unused: {},
+              selected: {},
+              base: {},
+              "base-fast": {},
+              "missing-fast": {},
+              "manual-fast": {},
+            },
           },
         },
       }),
@@ -79,12 +224,12 @@ it.live("shares used models, manual additions and hidden selections without remo
       ('msg_cold', '${session.id}', 'assistant', 107, 7, 7, '{"model":{"providerID":"local","id":"cold-fast"},"finish":"stop"}')`)
     const catalog = () => Effect.promise(async () => (await other.model.list({ location })).data)
     const initial = yield* catalog()
-    expect(initial.filter((item) => item.providerID === "local").map((item) => item.id).sort()).toEqual([
-      "base",
-      "base-fast",
-      "manual-fast",
-      "used",
-    ])
+    expect(
+      initial
+        .filter((item) => item.providerID === "local")
+        .map((item) => item.id)
+        .sort(),
+    ).toEqual(["base", "base-fast", "manual-fast", "used"])
     const initialized = yield* Effect.promise(() => other.config.get({ location }))
     const global = initialized.find((entry) => entry.type === "document" && entry.info.experimental?.model_list)
     if (!global || global.type !== "document") throw new Error("Missing initialized model list")

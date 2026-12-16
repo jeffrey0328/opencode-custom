@@ -11,8 +11,9 @@ import type { SessionReviewDiffStyle } from "../../components/session-review"
 import { ResizeHandle } from "@opencode/ui/resize-handle"
 import { useLocale } from "@kobalte/core/i18n"
 import { makeEventListener } from "@solid-primitives/event-listener"
+import { createResizeObserver } from "@solid-primitives/resize-observer"
 import { prefersReducedMotion } from "@opencode/ui/motion"
-import { Show, createContext, createEffect, createMemo, createSignal, on, onCleanup, untrack, type JSX } from "solid-js"
+import { Show, createContext, createEffect, createMemo, createSignal, on, onCleanup, onMount, untrack, type JSX } from "solid-js"
 import { getWorkerPool } from "../../pierre/worker"
 import {
   SIDEBAR_EXIT_TIMEOUT_MS,
@@ -58,6 +59,7 @@ export type SessionReviewV2Props = {
   onExpandModeChange: (mode: SessionReviewExpandMode) => void
   preview?: JSX.Element
   hasDiffs: boolean
+  previewRef?: (element: HTMLDivElement) => void
 }
 
 export type SessionReviewV2SidebarProps = {
@@ -81,6 +83,10 @@ export type SessionReviewV2SidebarProps = {
   onWidthChange?: (width: number) => void
   minWidth?: number
   maxWidth?: number
+  adaptive?: {
+    defaultWidth: (available: number) => number
+    onReset: () => void
+  }
   viewportRef?: (element: HTMLDivElement) => void
   children?: JSX.Element
 }
@@ -88,9 +94,50 @@ export type SessionReviewV2SidebarProps = {
 export function SessionReviewV2Sidebar(props: SessionReviewV2SidebarProps) {
   const i18n = useI18n()
   const [resizing, setResizing] = createSignal(false)
-  const width = () => props.width ?? SESSION_REVIEW_V2_SIDEBAR_WIDTH_DEFAULT
-  const minWidth = () => props.minWidth ?? SESSION_REVIEW_V2_SIDEBAR_WIDTH_MIN
-  const maxWidth = () => props.maxWidth ?? SESSION_REVIEW_V2_SIDEBAR_WIDTH_MAX
+  const [available, setAvailable] = createSignal(0)
+  const [draft, setDraft] = createSignal<number>()
+  let root: HTMLDivElement | undefined
+
+  onMount(() => {
+    const parent = root?.closest<HTMLElement>('[data-slot="session-review-v2-body"]')
+
+    if (!parent) return
+
+    setAvailable(parent.clientWidth)
+    createResizeObserver(parent, (rect) => setAvailable(rect.width))
+  })
+
+  const maxWidth = () =>
+    props.adaptive && available()
+      ? Math.max(0, available() - Math.min(240, available() / 2))
+      : (props.maxWidth ?? SESSION_REVIEW_V2_SIDEBAR_WIDTH_MAX)
+
+  const minWidth = () =>
+    props.adaptive ? Math.min(96, maxWidth()) : (props.minWidth ?? SESSION_REVIEW_V2_SIDEBAR_WIDTH_MIN)
+
+  const defaultWidth = () =>
+    props.adaptive ? props.adaptive.defaultWidth(available()) : SESSION_REVIEW_V2_SIDEBAR_WIDTH_DEFAULT
+
+  const width = () => {
+    const value = props.adaptive ? (draft() ?? props.width ?? defaultWidth()) : (props.width ?? defaultWidth())
+
+    return props.adaptive ? Math.max(minWidth(), Math.min(value, maxWidth())) : value
+  }
+
+  const resize = (next: number) => {
+    if (!props.adaptive) return props.onWidthChange?.(next)
+
+    if (resizing()) return setDraft(next)
+    props.onWidthChange?.(next)
+  }
+
+  const reset = () => {
+    if (!props.adaptive) return props.onWidthChange?.(SESSION_REVIEW_V2_SIDEBAR_WIDTH_DEFAULT)
+
+    setDraft(undefined)
+    props.adaptive.onReset()
+  }
+
   const [presence, setPresence] = createSignal(createSidebarPresenceState(untrack(() => props.open)))
   let exitTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -120,7 +167,12 @@ export function SessionReviewV2Sidebar(props: SessionReviewV2SidebarProps) {
   const closing = () => presence().status === "closing"
 
   return (
-    <div data-component="session-review-v2-sidebar-root">
+    <div
+      ref={root}
+      data-component="session-review-v2-sidebar-root"
+      data-adaptive={props.adaptive ? "" : undefined}
+      style={props.adaptive ? { "--session-review-v2-sidebar-width": `${width()}px` } : undefined}
+    >
       <Show when={selectSidebarMounted(presence())}>
         <aside
           data-slot="session-review-v2-sidebar"
@@ -194,9 +246,41 @@ export function SessionReviewV2Sidebar(props: SessionReviewV2SidebarProps) {
             size={width()}
             min={minWidth()}
             max={maxWidth()}
-            onResize={(next) => props.onWidthChange?.(next)}
-            onDraggingChange={setResizing}
-            onDblClick={() => props.onWidthChange?.(SESSION_REVIEW_V2_SIDEBAR_WIDTH_DEFAULT)}
+            onResize={resize}
+            onDraggingChange={(dragging) => {
+              setResizing(dragging)
+
+              if (dragging || !props.adaptive) return
+              const value = draft()
+
+              if (value !== undefined) props.onWidthChange?.(value)
+              setDraft(undefined)
+            }}
+            role={props.adaptive ? "separator" : undefined}
+            tabIndex={props.adaptive ? 0 : undefined}
+            aria-label={props.adaptive ? i18n.t("ui.sessionReviewV2.resizeSidebar") : undefined}
+            aria-orientation={props.adaptive ? "vertical" : undefined}
+            aria-valuenow={props.adaptive ? Math.round(width()) : undefined}
+            aria-valuemin={props.adaptive ? Math.round(minWidth()) : undefined}
+            aria-valuemax={props.adaptive ? Math.round(maxWidth()) : undefined}
+            onKeyDown={(event) => {
+              if (!props.adaptive || !["ArrowLeft", "ArrowRight", "Home", "End", "Enter"].includes(event.key)) return
+              event.preventDefault()
+
+              if (event.key === "Enter") return reset()
+
+              const rtl = getComputedStyle(event.currentTarget).direction === "rtl"
+              const sign = (rtl ? -1 : 1) * (props.side === "end" ? -1 : 1)
+
+              if (event.key === "Home") return resize(minWidth())
+
+              if (event.key === "End") return resize(maxWidth())
+
+              const next = width() + (event.key === "ArrowRight" ? 10 : -10) * sign
+
+              resize(Math.max(minWidth(), Math.min(next, maxWidth())))
+            }}
+            onDblClick={reset}
           />
         </div>
       </Show>
@@ -454,6 +538,7 @@ export function SessionReviewV2(props: SessionReviewV2Props) {
         sidebarToggle={props.sidebarToggle}
         sidebarCollapsed={props.sidebarOpen === false}
         sidebarSide={props.sidebarSide}
+        previewRef={props.previewRef}
         onSidebarSideChange={props.onSidebarSideChange}
         toolbar={!props.compact && (props.hasDiffs || props.sidebarOpen === false)}
         toolbarStart={props.compact ? undefined : toolbarStart()}

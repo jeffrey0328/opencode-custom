@@ -1,4 +1,6 @@
 import { Button } from "@opencode/ui/button"
+import { useDialog } from "@opencode/ui/context/dialog"
+import { Dialog, DialogFooter, DialogHeader, DialogTitleGroup } from "@opencode/ui/dialog"
 import { Loader } from "@opencode/ui/loader"
 import { Switch } from "@opencode/ui/switch"
 import { TextInput } from "@opencode/ui/text-input"
@@ -11,7 +13,7 @@ import { useServerSDK } from "@/runtime/server/client"
 import { formatServerError } from "@/runtime/server/errors"
 import { thinkingLevelLabelKey } from "@/providers/models/thinking-menu"
 import type { useModels } from "@/providers/models/models"
-import { modelList, modelParameters, parameterLibrary } from "./model-parameters"
+import { connectionModels, modelList, modelParameters, parameterLibrary } from "./model-parameters"
 import { customProviderDefinition } from "./custom"
 import {
   transitionLibrary,
@@ -21,6 +23,9 @@ import {
   type LibraryState,
 } from "./model-library-machine"
 import { ModelVerification, modelDiscoveryReason, type ModelVerificationStatus } from "./model-verification"
+import { ModelFetchDialog } from "./model-fetch-dialog"
+import { ModelContextSlider } from "./model-context-slider"
+import { isValidContext } from "./model-context-scale"
 
 type Parameters = ConfigProvider.ModelParameters
 
@@ -28,10 +33,9 @@ type Suggestion = ConfigProvider.ModelSuggestion
 
 type Draft = { id: string; name: string; context: string; output: string; input: string[]; levels: string[] }
 
-const levels = ["none", "low", "medium", "high", "xhigh", "max"] as const
+const levels = ["low", "medium", "high", "xhigh", "max"] as const
 
 const levelKeys = {
-  none: "model.thinking.level.none",
   low: "model.thinking.level.low",
   medium: "model.thinking.level.medium",
   high: "model.thinking.level.high",
@@ -69,12 +73,24 @@ export function ModelLibrary(props: {
   refresh: () => void
 }) {
   const language = useLanguage()
+  const dialog = useDialog()
   const sdk = useServerSDK()
   const library = createMemo(() => parameterLibrary(props.entries))
-  const list = createMemo(() => (props.providerID ? (modelList(props.entries)[props.providerID] ?? {}) : {}))
+
+  const scoped = createMemo(() =>
+    props.providerID ? connectionModels(props.entries, props.credentialID, props.providerID) : undefined,
+  )
+
+  const list = createMemo(() =>
+    props.providerID ? (scoped()?.list ?? modelList(props.entries)[props.providerID] ?? {}) : {},
+  )
 
   const configuredModels = createMemo(() =>
-    props.providerID ? customProviderDefinition(props.entries, props.providerID)?.models : undefined,
+    props.providerID
+      ? scoped()
+        ? scoped()?.models
+        : customProviderDefinition(props.entries, props.providerID)?.models
+      : undefined,
   )
 
   const added = (id: string) => Object.hasOwn(list(), id) || Object.hasOwn(configuredModels() ?? {}, id)
@@ -86,6 +102,7 @@ export function ModelLibrary(props: {
     value: Draft
     inputEdited: boolean
     levelsEdited: boolean
+    contextEdited: boolean
     suggestions: Suggestion[]
     selected: string[]
     fetchOpen: boolean
@@ -96,6 +113,7 @@ export function ModelLibrary(props: {
     value: draft(),
     inputEdited: false,
     levelsEdited: false,
+    contextEdited: false,
     suggestions: [],
     selected: [],
     fetchOpen: false,
@@ -139,7 +157,7 @@ export function ModelLibrary(props: {
     return next
   }
 
-  const start = (operation: LibraryOperation) => {
+  const start = (operation: LibraryOperation, target = { credentialID: props.credentialID }) => {
     const state = dispatch({ type: "start", operation })
 
     if (state.status !== "running" || state.operation !== operation) return
@@ -163,7 +181,7 @@ export function ModelLibrary(props: {
 
         const result = await sdk.api.experimental.model
           .discover(
-            { providerID: operation.providerID, credentialID: props.credentialID, location: location() },
+            { providerID: operation.providerID, credentialID: target.credentialID, location: location() },
             { signal: AbortSignal.any([controller.signal, signal]) },
           )
           .catch((error) => {
@@ -185,7 +203,21 @@ export function ModelLibrary(props: {
 
       if (operation.type === "models.save") {
         await sdk.api.experimental.config.update({
-          experimental: { model_list: { [operation.providerID]: operation.models } },
+          experimental: {
+            model_credential: target.credentialID,
+            model_list: { [operation.providerID]: operation.models },
+          },
+        })
+
+        return
+      }
+
+      if (operation.type === "models.delete") {
+        await sdk.api.experimental.config.update({
+          experimental: {
+            model_credential: target.credentialID,
+            model_list: { [operation.providerID]: { [operation.id]: null } },
+          },
         })
 
         return
@@ -201,7 +233,7 @@ export function ModelLibrary(props: {
 
           const verification = await sdk.api.experimental.model
             .verify(
-              { providerID: operation.providerID, id, credentialID: props.credentialID, location: location() },
+              { providerID: operation.providerID, id, credentialID: target.credentialID, location: location() },
               { signal: AbortSignal.any([controller.signal, signal]) },
             )
             .then(
@@ -244,7 +276,10 @@ export function ModelLibrary(props: {
         if (models.length) {
           await sdk.api.experimental.config.update(
             {
-              experimental: { model_list: { [operation.providerID]: Object.fromEntries(models) } },
+              experimental: {
+                model_credential: target.credentialID,
+                model_list: { [operation.providerID]: Object.fromEntries(models) },
+              },
             },
             { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(30_000)]) },
           )
@@ -265,6 +300,7 @@ export function ModelLibrary(props: {
 
           if (
             operation.type === "models.save" ||
+            operation.type === "models.delete" ||
             operation.type === "models.resolve" ||
             operation.type === "library.save"
           )
@@ -282,6 +318,7 @@ export function ModelLibrary(props: {
 
           if (
             operation.type === "models.save" ||
+            operation.type === "models.delete" ||
             (operation.type === "models.resolve" && result?.type === "resolved" && !result.failed.length) ||
             operation.type === "library.save"
           )
@@ -301,13 +338,13 @@ export function ModelLibrary(props: {
 
   createEffect(
     on(
-      () => props.credentialID,
+      () => [props.providerID, props.credentialID] as const,
       () => {
         const current = untrack(machine)
         const next = dispatch({ type: "connection.changed" })
 
         if (current.status === "running" && next !== current) controllers.get(current.attempt)?.abort()
-        setForm({ fetchOpen: false, suggestions: [], selected: [] })
+        setForm({ editing: false, fetchOpen: false, suggestions: [], selected: [] })
         setForm("verification", reconcile({}))
       },
       { defer: true },
@@ -322,7 +359,15 @@ export function ModelLibrary(props: {
   })
 
   const rows = createMemo(() => {
+    if (scoped()) {
+      const known = new Map(Object.entries(configuredModels() ?? {}).map(([id, item]) => [id, item.name ?? id]))
+      Object.entries(list()).forEach(([id, item]) => known.set(id, item.parameters?.name ?? known.get(id) ?? id))
+
+      return [...known].map(([id, name]) => ({ id, name, entry: list()[id] }))
+    }
+
     const known = new Map((props.catalog ?? []).map((item) => [item.id, item.name]))
+    Object.entries(configuredModels() ?? {}).forEach(([id, item]) => known.set(id, item.name ?? known.get(id) ?? id))
     Object.entries(list()).forEach(([id, item]) => known.set(id, item.parameters?.name ?? known.get(id) ?? id))
 
     return [...known].map(([id, name]) => ({ id, name, entry: list()[id] }))
@@ -333,6 +378,7 @@ export function ModelLibrary(props: {
     const strengths = value.levels ?? Object.keys(item?.variants ?? {}).filter((level) => level !== "thinking")
 
     const thinking = strengths
+      .filter((level) => level !== "none")
       .map((level) => {
         const key = thinkingLevelLabelKey(level)
 
@@ -380,6 +426,7 @@ export function ModelLibrary(props: {
       value: draft(id, value),
       inputEdited: value?.input !== undefined,
       levelsEdited: value?.levels !== undefined,
+      contextEdited: false,
       fetchOpen: false,
     })
     setForm("verification", reconcile({}))
@@ -393,7 +440,7 @@ export function ModelLibrary(props: {
 
     if (
       !id ||
-      (form.value.context && (!Number.isSafeInteger(Number(form.value.context)) || Number(form.value.context) <= 0)) ||
+      !isValidContext(form.value.context) ||
       (form.value.output && (!Number.isSafeInteger(Number(form.value.output)) || Number(form.value.output) <= 0))
     )
       return
@@ -406,7 +453,14 @@ export function ModelLibrary(props: {
       models: {
         [id]: {
           visible: list()[id]?.visible ?? true,
-          manual: modelParameters(manual, list()[id]?.parameters, configured(id), undefined),
+          manual: modelParameters(
+            manual,
+            form.contextEdited && !form.value.context
+              ? { ...list()[id]?.parameters, context: undefined }
+              : list()[id]?.parameters,
+            form.contextEdited && !form.value.context ? { ...configured(id), context: undefined } : configured(id),
+            undefined,
+          ),
           personal: library()[id],
         },
       },
@@ -419,6 +473,84 @@ export function ModelLibrary(props: {
     setForm("levelsEdited", true)
   }
 
+  const errorMessage = (cause: unknown) => {
+    const reason = modelDiscoveryReason(cause)
+
+    return reason === "failed"
+      ? language.t("settings.providers.custom.models.fetch.failed")
+      : reason
+        ? language.t(`settings.modelVerification.${reason}`)
+        : cause === "timeout"
+          ? language.t("common.requestFailed")
+          : formatServerError(cause, language.t)
+  }
+
+  const fetchModels = () => {
+    const providerID = props.providerID
+
+    if (!providerID) return
+    setForm({ suggestions: [], selected: [] })
+    setForm("verification", reconcile({}))
+    start({ type: "discover", providerID })
+  }
+
+  const applyModels = () => {
+    const providerID = props.providerID
+
+    if (!providerID) return
+    start({
+      type: "models.resolve",
+      providerID,
+      models: Object.fromEntries(
+        form.suggestions
+          .filter((item) => form.selected.includes(item.id) && !added(item.id))
+          .map((item) => [item.id, { visible: true, personal: library()[item.id], discovered: item }]),
+      ),
+    })
+  }
+
+  const openModels = () => {
+    if (form.fetchOpen || !props.providerID) return
+    setForm("fetchOpen", true)
+    void dialog.push(
+      () => (
+        <ModelFetchDialog
+          open={form.fetchOpen}
+          loading={busy()}
+          error={error() ? errorMessage(error()) : undefined}
+          models={form.suggestions}
+          selected={form.selected}
+          added={added}
+          verification={form.verification}
+          disabled={busy() || !form.selected.some((id) => !added(id))}
+          toggle={(id) =>
+            setForm("selected", (ids) => (ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id]))
+          }
+          apply={applyModels}
+          retry={!busy() && (!!error() || !form.suggestions.length) ? fetchModels : undefined}
+        />
+      ),
+      () => {
+        if (!form.fetchOpen) return
+        const current = untrack(machine)
+
+        if (current.status === "idle") dispatch({ type: "connection.changed" })
+
+        if (
+          current.status === "running" &&
+          (current.operation.type === "discover" || current.operation.type === "models.resolve")
+        ) {
+          dispatch({ type: "connection.changed" })
+          controllers.get(current.attempt)?.abort()
+        }
+
+        setForm({ fetchOpen: false, suggestions: [], selected: [] })
+        setForm("verification", reconcile({}))
+      },
+    )
+    fetchModels()
+  }
+
   return (
     <section class="model-library" data-focus-scope>
       <div class="settings-section-header">
@@ -427,16 +559,7 @@ export function ModelLibrary(props: {
         </h3>
         <div class="model-library-actions">
           <Show when={props.providerID}>
-            <Button
-              variant="neutral"
-              size="normal"
-              disabled={busy()}
-              onClick={() => {
-                const providerID = props.providerID
-
-                if (providerID) start({ type: "discover", providerID })
-              }}
-            >
+            <Button variant="neutral" size="normal" disabled={busy() && !form.fetchOpen} onClick={openModels}>
               {language.t("settings.providers.custom.models.fetch")}
             </Button>
           </Show>
@@ -445,146 +568,66 @@ export function ModelLibrary(props: {
           </Button>
         </div>
       </div>
-      <Show when={busy()}>
+      <Show when={busy() && !form.fetchOpen}>
         <div role="status">
           <Loader class="size-4" /> {language.t("common.loading")}
         </div>
       </Show>
-      <Show when={error()}>
+      <Show when={!form.fetchOpen && error()}>
         {(cause) => (
           <div role="alert" class="settings-custom-provider-error">
-            {(() => {
-              const reason = modelDiscoveryReason(cause())
-
-              return reason === "failed"
-                ? language.t("settings.providers.custom.models.fetch.failed")
-                : reason
-                  ? language.t(`settings.modelVerification.${reason}`)
-                  : cause() === "timeout"
-                    ? language.t("common.requestFailed")
-                    : formatServerError(cause(), language.t)
-            })()}
+            {errorMessage(cause())}
           </div>
         )}
       </Show>
-      <Show when={form.fetchOpen}>
-        <div class="model-library-panel">
-          <h4>{language.t("settings.providers.custom.models.fetch.title")}</h4>
-          <Show when={form.suggestions.length} fallback={<p>{language.t("dialog.model.empty")}</p>}>
-            <div class="model-library-results" data-scrollable>
-              <For each={form.suggestions}>
-                {(item) => (
-                  <label class="model-library-choice">
-                    <input
-                      type="checkbox"
-                      checked={added(item.id) || form.selected.includes(item.id)}
-                      disabled={busy() || added(item.id)}
-                      onChange={() =>
-                        setForm("selected", (ids) =>
-                          ids.includes(item.id) ? ids.filter((id) => id !== item.id) : [...ids, item.id],
-                        )
-                      }
-                    />{" "}
-                    <span>
-                      {item.name ?? item.id}{" "}
-                      <Show when={item.name && item.name !== item.id}>
-                        <small>{item.id}</small>
-                      </Show>
-                      <ModelVerification status={form.verification[item.id]} />
-                    </span>
-                  </label>
-                )}
-              </For>
-            </div>
-          </Show>
-          <div class="model-library-actions">
-            <Button variant="neutral" size="small" onClick={() => setForm("fetchOpen", false)}>
-              {language.t("common.cancel")}
-            </Button>
-            <Button
-              variant="contrast"
-              size="small"
-              disabled={busy() || !form.selected.some((id) => !added(id))}
-              onClick={() => {
-                const providerID = props.providerID
-
-                if (!providerID) return
-                start({
-                  type: "models.resolve",
-                  providerID,
-                  models: Object.fromEntries(
-                    form.suggestions
-                      .filter((item) => form.selected.includes(item.id) && !added(item.id))
-                      .map((item) => [
-                        item.id,
-                        {
-                          visible: true,
-                          personal: library()[item.id],
-                          discovered: item,
-                        },
-                      ]),
-                  ),
-                })
-              }}
-            >
-              {language.t("settings.providers.custom.models.fetch.apply")}
-            </Button>
-          </div>
-        </div>
-      </Show>
       <Show when={form.editing}>
         <div class="model-library-panel">
-          <label>
-            {language.t("settings.providers.custom.models.id.placeholder")}
-            <TextInput
-              class="!w-full"
-              placeholder={language.t("settings.providers.custom.models.id.placeholder")}
-              value={form.value.id}
-              disabled={busy() || form.existing}
-              onInput={(event) => {
-                setBuiltin(undefined)
-                setForm("verification", reconcile({}))
-                setForm("value", "id", event.currentTarget.value)
-                suggest()
-              }}
-            />
-          </label>
-          <label>
-            {language.t("settings.providers.custom.models.name.placeholder")}
-            <TextInput
-              class="!w-full"
-              value={form.value.name}
-              placeholder={fallback().name ?? ""}
-              disabled={busy()}
-              onInput={(event) => setForm("value", "name", event.currentTarget.value)}
-            />
-          </label>
           <div class="model-library-grid">
             <label>
-              {language.t("settings.providers.custom.models.context.label")}
+              {language.t("settings.providers.custom.models.id.placeholder")}
               <TextInput
                 class="!w-full"
-                type="number"
-                min="1"
-                value={form.value.context}
-                placeholder={String(fallback().context ?? "")}
-                disabled={busy()}
-                onInput={(event) => setForm("value", "context", event.currentTarget.value)}
+                placeholder={language.t("settings.providers.custom.models.id.placeholder")}
+                value={form.value.id}
+                disabled={busy() || form.existing}
+                onInput={(event) => {
+                  setBuiltin(undefined)
+                  setForm("verification", reconcile({}))
+                  setForm("value", "id", event.currentTarget.value)
+                  suggest()
+                }}
               />
             </label>
             <label>
-              {language.t("model.details.output")}
+              {language.t("settings.providers.custom.models.name.placeholder")}
               <TextInput
                 class="!w-full"
-                type="number"
-                min="1"
-                value={form.value.output}
-                placeholder={String(fallback().output ?? "")}
+                value={form.value.name}
+                placeholder={fallback().name ?? ""}
                 disabled={busy()}
-                onInput={(event) => setForm("value", "output", event.currentTarget.value)}
+                onInput={(event) => setForm("value", "name", event.currentTarget.value)}
               />
             </label>
           </div>
+          <ModelContextSlider
+            value={form.value.context}
+            fallback={
+              props.providerID
+                ? (fallback().context ??
+                  (scoped()
+                    ? undefined
+                    : props.catalog?.find((item) => item.id === form.value.id.trim())?.limit?.context))
+                : undefined
+            }
+            label={language.t("settings.providers.custom.models.context.aria", {
+              model: form.value.id.trim() || form.value.name.trim(),
+            })}
+            disabled={busy()}
+            onInput={(value) => {
+              setForm("value", "context", value)
+              setForm("contextEdited", true)
+            }}
+          />
           <ModelVerification status={form.verification[form.value.id.trim()]} />
           <fieldset>
             <legend>{language.t("settings.providers.custom.models.thinking.label")}</legend>
@@ -616,7 +659,12 @@ export function ModelLibrary(props: {
             >
               {language.t("common.cancel")}
             </Button>
-            <Button variant="contrast" size="small" disabled={busy() || !form.value.id.trim()} onClick={save}>
+            <Button
+              variant="contrast"
+              size="small"
+              disabled={busy() || !form.value.id.trim() || !isValidContext(form.value.context)}
+              onClick={save}
+            >
               {language.t("common.save")}
             </Button>
           </div>
@@ -659,7 +707,7 @@ export function ModelLibrary(props: {
                       row.id,
                       row.name,
                       modelParameters(row.entry?.parameters, configured(row.id), undefined, undefined),
-                      props.catalog?.find((item) => item.id === row.id),
+                      scoped() ? undefined : props.catalog?.find((item) => item.id === row.id),
                     )}
                   </small>
                 </span>
@@ -673,6 +721,27 @@ export function ModelLibrary(props: {
                 >
                   {language.t("common.edit")}
                 </Button>
+                <Show when={added(row.id)}>
+                  <Button
+                    size="small"
+                    variant="ghost-muted"
+                    disabled={busy()}
+                    onClick={() => {
+                      const providerID = props.providerID
+                      const target = { credentialID: props.credentialID }
+
+                      if (!providerID) return
+                      void dialog.push(() => (
+                        <ConfirmModelDelete
+                          name={row.name}
+                          onConfirm={() => start({ type: "models.delete", providerID, id: row.id }, target)}
+                        />
+                      ))
+                    }}
+                  >
+                    {language.t("common.delete")}
+                  </Button>
+                </Show>
                 <Switch
                   checked={row.entry?.visible ?? true}
                   disabled={busy()}
@@ -691,5 +760,37 @@ export function ModelLibrary(props: {
         </Show>
       </div>
     </section>
+  )
+}
+
+export function ConfirmModelDelete(props: { name: string; onConfirm: () => void }) {
+  const dialog = useDialog()
+  const language = useLanguage()
+
+  return (
+    <Dialog fit>
+      <DialogHeader hideClose>
+        <DialogTitleGroup
+          title={language.t("settings.modelLibrary.delete.title", { model: props.name })}
+          description={language.t("settings.modelLibrary.delete.description")}
+        />
+      </DialogHeader>
+      <DialogFooter>
+        <Button variant="ghost" autofocus disabled={dialog.closing} onClick={() => dialog.close()}>
+          {language.t("common.cancel")}
+        </Button>
+        <Button
+          variant="danger"
+          disabled={dialog.closing}
+          onClick={() => {
+            if (dialog.closing) return
+            dialog.close()
+            props.onConfirm()
+          }}
+        >
+          {language.t("common.delete")}
+        </Button>
+      </DialogFooter>
+    </Dialog>
   )
 }

@@ -276,6 +276,7 @@ export function Select<T>(props: SelectProps<T>) {
           data-kb-top-layer=""
           data-component="menu-v2-content"
           data-slot="select-v2-content"
+          data-owns-escape=""
           onCloseAutoFocus={(event) => overlayFocus.restore(event, trigger)}
         >
           <MenuScroll viewportRef={(element) => (scroller = element)}>

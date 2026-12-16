@@ -22,6 +22,7 @@ const source = {
   "ui.sessionReviewV2.expandMode": "Expand or collapse diff",
   "ui.sessionReviewV2.filterFiles": "Filter files",
   "ui.sessionReviewV2.toggleSidebar": "Toggle file tree",
+  "ui.sessionReviewV2.resizeSidebar": "Resize file tree",
   "ui.sessionReviewV2.sidebarPosition": "Sidebar position",
   "ui.sessionReviewV2.sidebarPosition.left": "Left",
   "ui.sessionReviewV2.sidebarPosition.right": "Right",

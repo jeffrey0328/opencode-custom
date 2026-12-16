@@ -2080,6 +2080,52 @@ export interface UiSelectProps<T extends string = string> {
   readonly class?: string
 }
 
+/** Props of `Ui.Page`. */
+export interface UiPageProps {
+  /** Optional page heading. */
+  readonly title?: JSX.Element
+  /** Optional controls at the end of the heading. */
+  readonly actions?: JSX.Element
+  /** Compact panel or wider page layout. Defaults to `panel`. */
+  readonly variant?: "panel" | "page"
+  /** The page contents. */
+  readonly children: JSX.Element
+  /** Additional classes on the scrollable page. */
+  readonly class?: string
+}
+
+/** Props of `Ui.Section`. */
+export interface UiSectionProps {
+  /** Optional section heading. */
+  readonly title?: JSX.Element
+  /** Optional controls at the end of the heading. */
+  readonly actions?: JSX.Element
+  /** The section contents. */
+  readonly children: JSX.Element
+  /** Additional classes on the section. */
+  readonly class?: string
+}
+
+/** Props of `Ui.Card`. */
+export interface UiCardProps {
+  /** Surface style. Defaults to `default`. */
+  readonly variant?: "default" | "subtle"
+  /** The card contents. */
+  readonly children: JSX.Element
+  /** Additional classes on the card. */
+  readonly class?: string
+}
+
+/** Props of `Ui.List`. */
+export interface UiListProps {
+  /** Separated rows or vertically spaced cards. Defaults to `rows`. */
+  readonly variant?: "rows" | "cards"
+  /** The list items. */
+  readonly children: JSX.Element
+  /** Additional classes on the list. */
+  readonly class?: string
+}
+
 /** Props of `Ui.SettingsLayout`. */
 export interface UiSettingsLayoutProps {
   /** The page's title, at the top of the page. Pass translated copy, usually the `SettingsPage.title`. */
@@ -2123,6 +2169,30 @@ export interface UiSettingsRowProps {
  * renders with the context of the plugin that renders it, and works in any of its contributions and dialogs.
  */
 export interface Ui {
+  /**
+   * A scrollable, responsive frame for an extension page or panel.
+   *
+   * @param props - The optional heading, actions and page contents.
+   */
+  Page(props: UiPageProps): JSX.Element
+  /**
+   * A group of related content with an optional heading and actions.
+   *
+   * @param props - The heading, actions and section contents.
+   */
+  Section(props: UiSectionProps): JSX.Element
+  /**
+   * A padded, rounded surface for related content.
+   *
+   * @param props - The surface style and contents.
+   */
+  Card(props: UiCardProps): JSX.Element
+  /**
+   * A vertical list of separated rows or spaced cards.
+   *
+   * @param props - The list style and items.
+   */
+  List(props: UiListProps): JSX.Element
   /**
    * An icon, by the name every `icon` field of the SDK takes: one of the app's own icons, or one the plugin declared
    * in `Plugin.define({ icons })`.

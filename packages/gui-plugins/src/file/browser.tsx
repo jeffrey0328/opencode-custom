@@ -44,6 +44,7 @@ import {
   type FileSearchState,
 } from "./search-machine"
 import { SessionFileView } from "./view"
+import type File from "./index"
 
 const emptyFiles: readonly string[] = []
 
@@ -62,7 +63,7 @@ export function SessionFileBrowserTab(props: {
   focusRequest: () => number | undefined
   mobile?: boolean
 }) {
-  const ctx = usePlugin()
+  const ctx = usePlugin<typeof File>()
   const shared = useShared()
   const file = props.screen.file
   const resultsID = `session-file-browser-results-${createUniqueId()}`
@@ -271,8 +272,22 @@ export function SessionFileBrowserTab(props: {
             filterControls={resultsID}
             filterActiveDescendant={highlighted() ? optionID(highlighted()!) : undefined}
             filterExpanded={query().length > 0 && files().length > 0}
-            width={props.state.width()}
-            onWidthChange={props.mobile ? undefined : props.state.resize}
+            width={fixedSidebar() ? (ctx.stores.sidebar.value.width ?? undefined) : props.state.width()}
+            onWidthChange={
+              props.mobile
+                ? undefined
+                : fixedSidebar()
+                  ? (width) => ctx.stores.sidebar.set({ width })
+                  : props.state.resize
+            }
+            adaptive={
+              fixedSidebar()
+                ? {
+                    defaultWidth: () => 132,
+                    onReset: () => ctx.stores.sidebar.set({ width: null }),
+                  }
+                : undefined
+            }
           >
             <Switch
               fallback={

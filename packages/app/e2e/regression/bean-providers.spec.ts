@@ -3,6 +3,8 @@ import { provider, SERVER } from "../utils/app"
 import { APP_READY_TIMEOUT } from "../utils/waits"
 import { mockWorkspace } from "../utils/workspace"
 
+type Discovery = { models: { id: string }[] | undefined }
+
 test("manages an entirely free provider before and after hiding every model", async ({ page }) => {
   await mockWorkspace(page, {
     name: "FreeProvider",
@@ -29,22 +31,27 @@ test("manages an entirely free provider before and after hiding every model", as
 
   await settings.getByRole("tab", { name: "Providers and models", exact: true }).click()
   await settings.getByRole("button", { name: /OpenCode/ }).click()
-  const visible = settings.getByRole("switch", { name: "Free One", exact: true })
+  // The model list opens from the connection list's bottom entry instead of living on the detail page.
+  await settings.getByRole("button", { name: "Manage models", exact: true }).click()
+  const models = page.getByRole("dialog", { name: "OpenCode", exact: true })
+  const visible = models.getByRole("switch", { name: "Free One", exact: true })
 
   await expect(visible).toBeChecked()
   await visible.focus()
   await page.keyboard.press("Space")
-  await expect(settings.getByRole("switch", { name: "free-one", exact: true })).not.toBeChecked()
-  await settings.getByRole("button", { name: "All providers", exact: true }).click()
-  await settings.getByRole("button", { name: /OpenCode/ }).click()
-  const hidden = settings.getByRole("switch", { name: "free-one", exact: true })
+  await expect(models.getByRole("switch", { name: "free-one", exact: true })).not.toBeChecked()
+  await page.keyboard.press("Escape")
+  await expect(models).toBeHidden()
+  await settings.getByRole("button", { name: "Manage models", exact: true }).click()
+  const hidden = models.getByRole("switch", { name: "free-one", exact: true })
 
   await hidden.focus()
   await page.keyboard.press("Space")
-  await expect(settings.getByRole("switch", { name: "Free One", exact: true })).toBeChecked()
-  await settings.getByRole("button", { name: "All providers", exact: true }).click()
-  await settings.getByRole("button", { name: /OpenCode/ }).click()
-  await expect(settings.getByRole("switch", { name: "Free One", exact: true })).toBeChecked()
+  await expect(models.getByRole("switch", { name: "Free One", exact: true })).toBeChecked()
+  await page.keyboard.press("Escape")
+  await expect(models).toBeHidden()
+  await settings.getByRole("button", { name: "Manage models", exact: true }).click()
+  await expect(models.getByRole("switch", { name: "Free One", exact: true })).toBeChecked()
 })
 
 test("keeps the provider empty state when OpenCode has no models or connection", async ({ page }) => {
@@ -102,22 +109,32 @@ test("provider models are managed by source and a custom provider is added insid
   const settings = page.getByTestId("settings-screen")
   await settings.getByRole("tab", { name: "Providers and models", exact: true }).click()
   await settings.getByRole("button", { name: /Alpha/ }).click()
+  // Each provider's model list opens from its connection list's bottom entry.
+  await settings.getByRole("button", { name: "Manage models", exact: true }).click()
+  const models = page.getByRole("dialog", { name: "Alpha", exact: true })
 
   const visibility = page.waitForRequest(
     (request) => request.method() === "PATCH" && new URL(request.url()).pathname === "/api/experimental/config",
   )
 
-  await settings.getByRole("switch", { name: "Shared" }).focus()
+  await models.getByRole("switch", { name: "Shared" }).focus()
   await page.keyboard.press("Space")
 
   expect((await visibility).postDataJSON()).toMatchObject({
     experimental: { model_list: { alpha: { shared: { visible: false } } } },
   })
-  await expect(settings.getByRole("switch", { name: "Shared" })).not.toBeChecked()
+  await expect(models.getByRole("switch", { name: "Shared" })).not.toBeChecked()
   expect(errors).toEqual([])
+  await page.keyboard.press("Escape")
+  await expect(models).toBeHidden()
   await settings.getByRole("button", { name: "All providers" }).click()
   await settings.getByRole("button", { name: /Beta/ }).click()
-  await expect(settings.getByRole("switch", { name: "Shared" })).toBeChecked()
+  await settings.getByRole("button", { name: "Manage models", exact: true }).click()
+  // Hiding alpha's model leaves beta's same-named model visible.
+  await expect(
+    page.getByRole("dialog", { name: "Beta", exact: true }).getByRole("switch", { name: "Shared" }),
+  ).toBeChecked()
+  await page.keyboard.press("Escape")
   await settings.getByRole("button", { name: "All providers" }).click()
   await settings.getByRole("button", { name: "Add provider", exact: true }).click()
   await settings.getByRole("button", { name: "Custom", exact: true }).click()
@@ -135,6 +152,29 @@ test("provider models are managed by source and a custom provider is added insid
   await settings.getByLabel("API key", { exact: true }).fill("sk-acme")
   await settings.getByLabel("Model ID", { exact: true }).fill("acme-large")
   await settings.getByLabel("Display name (optional)", { exact: true }).fill("Acme Large")
+  const context = settings.getByRole("slider", { name: "Max context for model acme-large", exact: true })
+  const contextInput = settings.getByRole("textbox", { name: "Max context for model acme-large", exact: true })
+
+  await context.press("Home")
+  await expect(context).toHaveAttribute("aria-valuetext", "Default")
+  await expect(contextInput).toHaveValue("")
+  await contextInput.fill("32768")
+  await expect(context).toHaveAttribute("aria-valuetext", "32768")
+  await context.press("End")
+  await expect(context).toHaveAttribute("aria-valuetext", "2000000")
+  await expect(contextInput).toHaveValue("2000000")
+  await contextInput.fill("32768")
+  await expect(context).toHaveAttribute("aria-valuetext", "32768")
+
+  const thinking = settings.getByRole("group", { name: "Thinking strength for model acme-large", exact: true })
+
+  for (const level of ["Low", "Medium", "High", "Extra high", "Max"])
+    await expect(thinking.getByRole("checkbox", { name: level, exact: true })).toBeVisible()
+
+  await expect(thinking.getByRole("checkbox")).toHaveCount(5)
+  await expect(thinking.getByRole("checkbox", { name: "Off", exact: true })).toHaveCount(0)
+  await expect(settings.getByLabel("Output", { exact: true })).toHaveCount(0)
+  await expect(settings.getByText("Output", { exact: true })).toHaveCount(0)
   await expect(settings.getByText("Input modalities", { exact: true })).toHaveCount(0)
   expect(errors).toEqual([])
 
@@ -163,21 +203,112 @@ test("provider models are managed by source and a custom provider is added insid
         models: {
           "acme-large": {
             name: "Acme Large",
-            limit: { context: 128000 },
+            limit: { context: 32768 },
             capabilities: { input: ["text"] },
           },
         },
       },
     },
   })
-  // Saving opens the new provider's detail page, with its protocol, URL, and model connection.
+  // Saving opens the new provider's detail page: the connection list with its provider-level edit entry.
   await expect(settings.getByRole("heading", { name: "Acme", exact: true })).toBeVisible()
   await expect(settings.getByRole("button", { name: "Add provider", exact: true })).toHaveCount(0)
-  await expect(settings.getByText("OpenAI Chat Completions", { exact: true })).toBeVisible()
-  await expect(settings.getByText("https://acme.test/v1", { exact: true })).toBeVisible()
-  await expect(settings.locator(".settings-provider-name").filter({ hasText: "Acme Large" })).toBeVisible()
-  await expect(settings.getByRole("switch", { name: "Acme Large", exact: true })).toBeChecked()
+  await expect(settings.getByText("No connections yet", { exact: true })).toBeVisible()
+  await expect(settings.getByRole("button", { name: "Add connection", exact: true })).toBeVisible()
+  await expect(settings.getByRole("button", { name: "Edit", exact: true })).toBeVisible()
   expect(errors).toEqual([])
+
+  // The saved model reaches the composer's picker.
+  await page.keyboard.press("Escape")
+  const model = page.locator('[data-action="composer-model"]')
+  const picker = page.getByRole("dialog", { name: "Select model", exact: true })
+  await model.click()
+  await picker.getByRole("combobox", { name: "Search models", exact: true }).fill("acme-large")
+  await expect(picker.locator('[data-option-key="acme:acme-large"]')).toBeVisible()
+})
+
+test("editing custom provider contexts removes older model-list overrides without losing other settings", async ({
+  page,
+}) => {
+  await mockWorkspace(page, {
+    name: "CustomProviderContextOverrides",
+    provider: {
+      all: [
+        {
+          id: "acme",
+          name: "Acme",
+          models: {
+            visible: { id: "visible", name: "Visible model" },
+            hidden: { id: "hidden", name: "Hidden model" },
+          },
+        },
+      ],
+      connected: ["acme"],
+      default: {},
+    },
+    configEntries: [
+      {
+        type: "document",
+        path: "/home/test/.blackbean/opencode.jsonc",
+        info: {
+          providers: {
+            acme: {
+              name: "Acme",
+              package: "@ai-sdk/openai-compatible",
+              settings: { baseURL: "https://acme.test/v1" },
+              models: {
+                visible: { name: "Visible model", limit: { context: 64000, output: 4096 } },
+                hidden: { name: "Hidden model", limit: { context: 64000, output: 4096 } },
+              },
+            },
+          },
+          experimental: {
+            model_list: {
+              acme: {
+                visible: { visible: true, parameters: { context: 200000, output: 8192, name: "Visible override" } },
+                hidden: { visible: false, parameters: { context: 200000, output: 8192, name: "Hidden override" } },
+              },
+            },
+          },
+        },
+      },
+      { type: "directory", path: "/home/test/.blackbean", experimental: { global: true } },
+    ],
+    seed: { tabs: [], settings: { appearance: { conversationSidebar: true } } },
+  })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+  await expect(page.locator('[data-component="composer-editor"]')).toBeEditable({ timeout: APP_READY_TIMEOUT })
+  await page.keyboard.press("Control+,")
+  const settings = page.getByTestId("settings-screen")
+
+  await settings.getByRole("tab", { name: "Providers and models", exact: true }).click()
+  await settings.getByRole("button", { name: /Acme/ }).click()
+  // The provider definition opens from the connection list's bottom edit entry.
+  await settings.getByRole("button", { name: "Edit", exact: true }).click()
+  const edit = page.getByRole("dialog", { name: "Edit custom provider", exact: true })
+
+  for (const id of ["visible", "hidden"]) {
+    const context = edit.getByRole("textbox", { name: `Max context for model ${id}`, exact: true })
+
+    await expect(context).toHaveValue("200000")
+    await context.fill("32768")
+  }
+
+  const saved = page.waitForRequest(
+    (request) => request.method() === "PATCH" && new URL(request.url()).pathname === "/api/experimental/config",
+  )
+
+  await edit.getByRole("button", { name: "Save", exact: true }).click()
+  const payload = (await saved).postDataJSON()
+
+  expect(payload.providers.acme.models).toMatchObject({
+    visible: { limit: { context: 32768, output: 4096 } },
+    hidden: { limit: { context: 32768, output: 4096 } },
+  })
+  expect(payload.experimental.model_list.acme).toEqual({
+    visible: { visible: true, parameters: { output: 8192, name: "Visible override" } },
+    hidden: { visible: false, parameters: { output: 8192, name: "Hidden override" } },
+  })
 })
 
 test("fetching custom models only lists them and failed verification preserves the selection for retry", async ({
@@ -222,7 +353,7 @@ test("fetching custom models only lists them and failed verification preserves t
   await settings.getByLabel("API key", { exact: true }).fill("sk-acme")
   await settings.getByLabel("Model ID", { exact: true }).fill("one")
   await settings.getByRole("button", { name: "Fetch models", exact: true }).click()
-  const fetched = settings.getByRole("region", { name: "Fetched models" })
+  const fetched = page.getByRole("dialog", { name: "Fetched models", exact: true })
   await expect(fetched.getByRole("checkbox", { name: "unselected" })).toBeVisible()
   expect(discoveries).toEqual([
     expect.objectContaining({ providerID: "acme", baseURL: "https://acme.test/v1", apiKey: "sk-acme" }),
@@ -231,7 +362,29 @@ test("fetching custom models only lists them and failed verification preserves t
   await expect(fetched.getByRole("checkbox", { name: /one/ })).toBeChecked()
   await expect(fetched.getByRole("checkbox", { name: /one/ })).toBeDisabled()
   await fetched.getByRole("checkbox", { name: "two", exact: true }).check()
+  const apply = fetched.getByRole("button", { name: "Add selected", exact: true })
+  const cancel = fetched.getByRole("button", { name: "Cancel", exact: true })
+  await expect(apply).toBeEnabled()
+  await expect(apply).toHaveCSS("background-image", "none")
+  await expect(apply).toHaveCSS("box-shadow", "none")
+  await expect(apply).toHaveCSS("text-shadow", "none")
+  await expect(cancel).toHaveCSS("background-color", "rgba(0, 0, 0, 0)")
+  await expect(cancel).toHaveCSS("background-image", "none")
+  await fetched.getByRole("button", { name: "Cancel", exact: true }).click()
+  await expect(fetched).toBeHidden()
+  await expect(settings.getByLabel("Model ID", { exact: true })).toHaveValue("one")
+  await settings.getByRole("button", { name: "Fetch models", exact: true }).click()
+  await expect(fetched.getByRole("checkbox", { name: "two", exact: true })).not.toBeChecked()
+  await fetched.getByRole("checkbox", { name: "two", exact: true }).check()
+  await page.keyboard.press("Escape")
+  await expect(fetched).toBeHidden()
+  await expect(settings.getByLabel("API key", { exact: true })).toHaveValue("sk-acme")
+  await expect(settings.getByLabel("Model ID", { exact: true })).toHaveValue("one")
+  await settings.getByRole("button", { name: "Fetch models", exact: true }).click()
+  await fetched.getByRole("checkbox", { name: "two", exact: true }).check()
   await fetched.getByRole("button", { name: "Add selected", exact: true }).click()
+  await expect(fetched).toBeHidden()
+  await expect(settings.getByLabel("API key", { exact: true })).toHaveValue("sk-acme")
   await settings.getByRole("button", { name: "Fetch models", exact: true }).click()
   await expect(fetched.getByRole("checkbox", { name: /two/ })).toBeChecked()
   await expect(fetched.getByRole("checkbox", { name: /two/ })).toBeDisabled()
@@ -239,6 +392,8 @@ test("fetching custom models only lists them and failed verification preserves t
   await expect(fetched.getByRole("checkbox", { name: /unselected/ })).not.toBeChecked()
   await expect(fetched.getByRole("button", { name: "Add selected", exact: true })).toBeDisabled()
   await fetched.getByRole("button", { name: "Cancel", exact: true }).click()
+  await expect(fetched).toBeHidden()
+  await expect(settings.getByLabel("API key", { exact: true })).toHaveValue("sk-acme")
   await expect(settings.getByLabel("Model ID", { exact: true })).toHaveCount(2)
   expect(verified).toEqual([])
   await settings.getByRole("button", { name: "Add", exact: true }).click()
@@ -263,12 +418,16 @@ test("fetching custom models only lists them and failed verification preserves t
 
 test("a failed model list fetch still permits a manually entered model", async ({ page }) => {
   const verified: { id: string }[] = []
+  const discovery: Discovery = { models: undefined }
+  const discoveries: unknown[] = []
   await mockWorkspace(page, {
     name: "ManualModelAfterFetchFailure",
     configEntries: [
       { type: "document", path: "/home/test/.config/opencode/opencode.jsonc", info: { providers: {} } },
       { type: "directory", path: "/home/test/.config/opencode" },
     ],
+    modelDiscovery: () => discovery.models,
+    onModelDiscover: (input) => discoveries.push(input),
     onModelVerify: (input) => {
       verified.push(input)
 
@@ -287,8 +446,19 @@ test("a failed model list fetch still permits a manually entered model", async (
   await settings.getByLabel("Request URL", { exact: true }).fill("https://acme.test/v1")
   await settings.getByLabel("API key", { exact: true }).fill("sk-acme")
   await settings.getByRole("button", { name: "Fetch models", exact: true }).click()
-  await expect(settings.getByText("Could not fetch models. You can still add them manually.")).toBeVisible()
+  const fetched = page.getByRole("dialog", { name: "Fetched models", exact: true })
+  await expect(fetched.getByText("Could not fetch models. You can still add them manually.")).toBeVisible()
+  discovery.models = []
+  await fetched.getByRole("button", { name: "Fetch models", exact: true }).click()
+  await expect(fetched.getByText("No model results", { exact: true })).toBeVisible()
+  discovery.models = [{ id: "found-model" }]
+  await fetched.getByRole("button", { name: "Fetch models", exact: true }).click()
+  await expect(fetched.getByRole("checkbox", { name: "found-model", exact: true })).toBeVisible()
+  expect(discoveries).toHaveLength(3)
   expect(verified).toEqual([])
+  await page.keyboard.press("Escape")
+  await expect(fetched).toBeHidden()
+  await expect(settings.getByLabel("API key", { exact: true })).toHaveValue("sk-acme")
   await settings.getByLabel("Model ID", { exact: true }).fill("manual-model")
   await settings.getByRole("button", { name: "Add", exact: true }).click()
   await expect(settings.getByRole("heading", { name: "Acme", exact: true })).toBeVisible()
@@ -298,7 +468,12 @@ test("a failed model list fetch still permits a manually entered model", async (
 test("personal model parameter library saves an entry", async ({ page }) => {
   await mockWorkspace(page, {
     name: "PersonalModelParameters",
-    configEntries: [{ type: "document", info: { experimental: { model_parameters: {} } } }],
+    configEntries: [
+      {
+        type: "document",
+        info: { experimental: { model_parameters: { existing: { name: "Existing", context: 32768, output: 4096 } } } },
+      },
+    ],
     seed: { tabs: [], settings: { appearance: { conversationSidebar: true } } },
   })
   await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
@@ -312,9 +487,63 @@ test("personal model parameter library saves an entry", async ({ page }) => {
     .locator("section")
     .filter({ has: page.getByRole("heading", { name: "Model parameter library" }) })
 
+  const existing = library.locator(".settings-provider-row").filter({ hasText: "Existing" })
+  await existing.getByRole("button", { name: "Edit", exact: true }).click()
+  await expect(library.getByRole("slider", { name: "Max context for model existing", exact: true })).toHaveAttribute(
+    "aria-valuetext",
+    "32768",
+  )
+  await expect(library.getByRole("textbox", { name: "Max context for model existing", exact: true })).toHaveValue(
+    "32768",
+  )
+  await library.getByLabel("Display name (optional)", { exact: true }).fill("Renamed")
+
+  const renamed = page.waitForRequest(
+    (request) => request.method() === "PATCH" && new URL(request.url()).pathname === "/api/experimental/config",
+  )
+
+  await library.getByRole("button", { name: "Save", exact: true }).click()
+  expect((await renamed).postDataJSON()).toMatchObject({
+    experimental: { model_parameters: { existing: { name: "Renamed", context: 32768, output: 4096 } } },
+  })
+  await expect(library.locator(".settings-provider-row").filter({ hasText: "Renamed" })).toBeVisible()
   await library.getByRole("button", { name: "Add model", exact: true }).click()
   await library.getByPlaceholder("Model ID", { exact: true }).fill("personal-model")
-  await library.getByLabel("Max context", { exact: true }).fill("64000")
+  await library.getByLabel("Display name (optional)", { exact: true }).fill("Personal Model")
+  const context = library.getByRole("slider", { name: "Max context for model personal-model", exact: true })
+  const contextInput = library.getByRole("textbox", { name: "Max context for model personal-model", exact: true })
+
+  await context.press("Home")
+  await expect(context).toHaveAttribute("aria-valuetext", "Default")
+  await expect(contextInput).toHaveValue("")
+  await contextInput.fill("32768")
+  await expect(context).toHaveAttribute("aria-valuetext", "32768")
+  await contextInput.clear()
+  await expect(context).toHaveAttribute("aria-valuetext", "Default")
+  await expect(contextInput).toHaveValue("")
+  await contextInput.fill("0")
+  await expect(library.getByRole("button", { name: "Save", exact: true })).toBeDisabled()
+  await contextInput.clear()
+  await context.press("End")
+  await expect(context).toHaveAttribute("aria-valuetext", "2000000")
+  await expect(contextInput).toHaveValue("2000000")
+  await context.press("Home")
+  await context.press("PageUp")
+  await expect(context).toHaveAttribute("aria-valuetext", "32000")
+  await context.press("PageUp")
+  await expect(context).toHaveAttribute("aria-valuetext", "64000")
+  await expect(contextInput).toHaveValue("64000")
+
+  const thinking = library.getByRole("group", { name: "Thinking strength", exact: true })
+
+  for (const level of ["Low", "Medium", "High", "Extra high", "Max"])
+    await expect(thinking.getByRole("checkbox", { name: level, exact: true })).toBeVisible()
+
+  await expect(thinking.getByRole("checkbox")).toHaveCount(5)
+  await expect(thinking.getByRole("checkbox", { name: "Off", exact: true })).toHaveCount(0)
+  await expect(library.getByLabel("Output", { exact: true })).toHaveCount(0)
+  await expect(library.getByText("Output", { exact: true })).toHaveCount(0)
+  await thinking.getByRole("checkbox", { name: "High", exact: true }).check()
 
   const saved = page.waitForRequest(
     (request) => request.method() === "PATCH" && new URL(request.url()).pathname === "/api/experimental/config",
@@ -323,14 +552,23 @@ test("personal model parameter library saves an entry", async ({ page }) => {
   await library.getByRole("button", { name: "Save", exact: true }).click()
 
   expect((await saved).postDataJSON()).toMatchObject({
-    experimental: { model_parameters: { "personal-model": { context: 64000 } } },
+    experimental: {
+      model_parameters: { "personal-model": { name: "Personal Model", context: 64000, levels: ["high"] } },
+    },
   })
-  await expect(library.locator(".settings-provider-row").filter({ hasText: "personal-model" })).toContainText(
-    "Max context 64000",
-  )
+  const row = library.locator(".settings-provider-row").filter({ hasText: "personal-model" })
+  await expect(row).toContainText("Max context 64000")
+  await row.getByRole("button", { name: "Edit", exact: true }).click()
+  await expect(library.getByPlaceholder("Model ID", { exact: true })).toHaveValue("personal-model")
+  await expect(library.getByLabel("Display name (optional)", { exact: true })).toHaveValue("Personal Model")
+  await expect(context).toHaveAttribute("aria-valuetext", "64000")
+  await expect(contextInput).toHaveValue("64000")
+  await expect(thinking.getByRole("checkbox", { name: "High", exact: true })).toBeChecked()
 })
 
-test("provider detail shows the protocol, request URL and each model's context and thinking", async ({ page }) => {
+test("provider detail edit dialog shows the protocol, request URL and each model's context and thinking", async ({
+  page,
+}) => {
   await mockWorkspace(page, {
     name: "ProviderDetail",
     provider: {
@@ -361,6 +599,13 @@ test("provider detail shows the protocol, request URL and each model's context a
               name: "Acme",
               package: "@ai-sdk/openai",
               settings: { baseURL: "https://acme.test/v1" },
+              models: {
+                "acme-large": {
+                  name: "Acme Large",
+                  limit: { context: 256000, output: 8192 },
+                  capabilities: { reasoning: { supported: true, effort: ["low", "medium", "xhigh", "max"] } },
+                },
+              },
             },
           },
         },
@@ -376,13 +621,37 @@ test("provider detail shows the protocol, request URL and each model's context a
   await settings.getByRole("tab", { name: "Providers and models", exact: true }).click()
   await settings.getByRole("button", { name: /Acme/ }).click()
 
-  // The service name is the heading and cannot be edited here.
+  // The detail page is the connection list; the service name is the heading and the provider definition opens
+  // from the bottom edit entry.
   await expect(settings.getByRole("heading", { name: "Acme", exact: true })).toBeVisible()
-  await expect(settings.getByText("OpenAI Responses", { exact: true })).toBeVisible()
-  await expect(settings.getByText("https://acme.test/v1", { exact: true })).toBeVisible()
-  await expect(
-    settings.getByText("acme-large · Max context 256000 · Thinking: Low, Medium, Extra high, Max", { exact: true }),
-  ).toBeVisible()
+  await expect(settings.getByText("No connections yet", { exact: true })).toBeVisible()
+  await settings.getByRole("button", { name: "Edit", exact: true }).click()
+  const edit = page.getByRole("dialog", { name: "Edit custom provider", exact: true })
+  await expect(edit).toBeVisible()
+
+  await expect(edit.getByText("OpenAI Responses", { exact: true })).toBeVisible()
+  await expect(edit.getByLabel("Request URL", { exact: true })).toHaveValue("https://acme.test/v1")
+
+  const context = edit.getByRole("slider", { name: "Max context for model acme-large", exact: true })
+  const contextInput = edit.getByRole("textbox", { name: "Max context for model acme-large", exact: true })
+  await expect(contextInput).toHaveValue("256000")
+  await contextInput.fill("32768")
+  await expect(context).toHaveAttribute("aria-valuetext", "32768")
+  await context.press("End")
+  await expect(contextInput).toHaveValue("2000000")
+
+  const thinking = edit.getByRole("group", { name: "Thinking strength for model acme-large", exact: true })
+  await expect(thinking.getByRole("checkbox", { name: "Low", exact: true })).toBeChecked()
+  await expect(thinking.getByRole("checkbox", { name: "Medium", exact: true })).toBeChecked()
+  await expect(thinking.getByRole("checkbox", { name: "High", exact: true })).not.toBeChecked()
+  await expect(thinking.getByRole("checkbox", { name: "Extra high", exact: true })).toBeChecked()
+  await expect(thinking.getByRole("checkbox", { name: "Max", exact: true })).toBeChecked()
+
+  await edit.getByRole("button", { name: "Cancel", exact: true }).click()
+  await expect(edit).toBeHidden()
+  // Cancel returns to the connection list.
+  await expect(settings.getByRole("heading", { name: "Acme", exact: true })).toBeVisible()
+  await expect(settings.getByText("No connections yet", { exact: true })).toBeVisible()
 })
 
 test("preset connection returns to settings and makes its model available in the composer", async ({ page }) => {
@@ -444,6 +713,16 @@ test("preset connection returns to settings and makes its model available in the
   await settings.getByLabel("Name", { exact: true }).fill("My Router")
   await settings.getByLabel("API key", { exact: true }).fill("example-test-key")
   await settings.getByLabel("Model ID", { exact: true }).fill("example")
+  const context = settings.getByRole("slider", { name: "Max context for model example", exact: true })
+  const contextInput = settings.getByRole("textbox", { name: "Max context for model example", exact: true })
+
+  await contextInput.fill("32768")
+  await expect(context).toHaveAttribute("aria-valuetext", "32768")
+  await context.press("End")
+  await expect(contextInput).toHaveValue("2000000")
+  await contextInput.clear()
+  await expect(contextInput).toHaveValue("")
+  await expect(context).toHaveAttribute("aria-valuetext", "Default")
   await settings.getByRole("button", { name: "Add", exact: true }).click()
   await expect
     .poll(() => verified)
@@ -462,7 +741,7 @@ test("preset connection returns to settings and makes its model available in the
     experimental: { model_list: { openrouter: { example: { visible: true, parameters: {} } } } },
   })
   expect(patches[0]).not.toHaveProperty("providers")
-  await expect(settings.getByRole("switch", { name: "Example Model", exact: true })).toBeChecked()
+  await expect(settings.getByRole("radio", { name: "API key", exact: true })).toBeChecked()
   await page.keyboard.press("Escape")
   await expect(page.locator('[data-action="composer-model"]')).toContainText("Example Model")
 })
@@ -487,9 +766,13 @@ test("hiding the selected model moves the composer to another visible provider",
   const settings = page.getByTestId("settings-screen")
   await settings.getByRole("tab", { name: "Providers and models", exact: true }).click()
   await settings.getByRole("button", { name: /Alpha/ }).click()
-  await settings.getByRole("switch", { name: "Shared" }).focus()
+  await settings.getByRole("button", { name: "Manage models", exact: true }).click()
+  const models = page.getByRole("dialog", { name: "Alpha", exact: true })
+  await models.getByRole("switch", { name: "Shared" }).focus()
   await page.keyboard.press("Space")
-  await expect(settings.getByRole("switch", { name: "Shared" })).not.toBeChecked()
+  await expect(models.getByRole("switch", { name: "Shared" })).not.toBeChecked()
+  await page.keyboard.press("Escape")
+  await expect(models).toBeHidden()
   await page.keyboard.press("Escape")
   await expect(model).toContainText("Beta")
   // The picker offers only the still-visible provider.
@@ -501,9 +784,13 @@ test("hiding the selected model moves the composer to another visible provider",
   await page.keyboard.press("Control+,")
   await settings.getByRole("tab", { name: "Providers and models", exact: true }).click()
   await settings.getByRole("button", { name: /Beta/ }).click()
-  await settings.getByRole("switch", { name: "Shared" }).focus()
+  await settings.getByRole("button", { name: "Manage models", exact: true }).click()
+  const betaModels = page.getByRole("dialog", { name: "Beta", exact: true })
+  await betaModels.getByRole("switch", { name: "Shared" }).focus()
   await page.keyboard.press("Space")
-  await expect(settings.getByRole("switch", { name: "Shared" })).not.toBeChecked()
+  await expect(betaModels.getByRole("switch", { name: "Shared" })).not.toBeChecked()
+  await page.keyboard.press("Escape")
+  await expect(betaModels).toBeHidden()
   await page.keyboard.press("Escape")
   await expect(model).toContainText("Select model")
   await model.click()
@@ -569,9 +856,14 @@ test("desktop model connections: cancelling a custom provider returns to the pic
 })
 
 test("desktop model connections: saving a custom provider returns to the picker", async ({ page }) => {
+  const connections: unknown[] = []
   await mockWorkspace(page, {
     name: "ModelCustomSave",
     modelSuggestions: [{ id: "acme-large", context: 128000 }],
+    modelDiscovery: [{ id: "acme-large" }, { id: "acme-second" }, { id: "acme-third" }],
+    onConnectKey: (input) => {
+      connections.push(input)
+    },
     provider: {
       all: [{ id: "openai", name: "OpenAI", models: { example: { id: "example", name: "Example Model" } } }],
       connected: ["openai"],
@@ -594,6 +886,25 @@ test("desktop model connections: saving a custom provider returns to the picker"
   await add.getByLabel("Request URL", { exact: true }).fill("https://acme.test/v1")
   await add.getByLabel("API key", { exact: true }).fill("sk-acme")
   await add.getByLabel("Model ID", { exact: true }).fill("acme-large")
+  await add.getByRole("button", { name: "Fetch models", exact: true }).click()
+  const fetched = page.getByRole("dialog", { name: "Fetched models", exact: true })
+  await expect(fetched.getByRole("checkbox", { name: /acme-large/ })).toBeDisabled()
+  await fetched.getByRole("checkbox", { name: "acme-second", exact: true }).check()
+  await fetched.getByRole("button", { name: "Cancel", exact: true }).click()
+  await expect(fetched).toBeHidden()
+  await expect(add.getByLabel("API key", { exact: true })).toHaveValue("sk-acme")
+  await expect(add.getByLabel("Model ID", { exact: true })).toHaveValue("acme-large")
+  await add.getByRole("button", { name: "Fetch models", exact: true }).click()
+  await fetched.getByRole("checkbox", { name: "acme-second", exact: true }).check()
+  await page.keyboard.press("Escape")
+  await expect(fetched).toBeHidden()
+  await expect(add.getByLabel("Name", { exact: true })).toHaveValue("Acme")
+  await expect(add.getByLabel("API key", { exact: true })).toHaveValue("sk-acme")
+  await add.getByRole("button", { name: "Fetch models", exact: true }).click()
+  await fetched.getByRole("checkbox", { name: "acme-second", exact: true }).check()
+  await fetched.getByRole("button", { name: "Add selected", exact: true }).click()
+  await expect(fetched).toBeHidden()
+  await expect(add.getByLabel("Model ID", { exact: true })).toHaveCount(2)
 
   const saved = page.waitForRequest(
     (request) => request.method() === "PATCH" && new URL(request.url()).pathname === "/api/experimental/config",
@@ -605,6 +916,26 @@ test("desktop model connections: saving a custom provider returns to the picker"
   await expect(editor).toHaveText("Keep this draft")
   await expect(picker).toBeVisible()
   await expect(search).toHaveValue("Example")
+  await picker.getByRole("button", { name: "Add provider", exact: true }).click()
+  await add.getByRole("button", { name: "Custom", exact: true }).click()
+  await add.getByLabel("Name", { exact: true }).fill("Acme")
+  await add.getByLabel("Request URL", { exact: true }).fill("https://acme.test/v1")
+  await add.getByLabel("API key", { exact: true }).fill("sk-acme-second")
+  await add.getByLabel("Model ID", { exact: true }).fill("acme-large")
+  await add.getByRole("button", { name: "Fetch models", exact: true }).click()
+  await expect(fetched.getByRole("checkbox", { name: /acme-large/ })).toBeChecked()
+  await expect(fetched.getByRole("checkbox", { name: /acme-second/ })).toBeChecked()
+  await expect(fetched.getByRole("checkbox", { name: /acme-second/ })).toBeDisabled()
+  await fetched.getByRole("checkbox", { name: "acme-third", exact: true }).check()
+  await fetched.getByRole("button", { name: "Add selected", exact: true }).click()
+  await expect(add.getByLabel("API key", { exact: true })).toHaveValue("sk-acme-second")
+  await add.getByRole("button", { name: "Add", exact: true }).click()
+  await expect(add).toBeHidden()
+  await expect(picker).toBeVisible()
+  expect(connections).toEqual([
+    expect.objectContaining({ integrationID: "acme", body: expect.objectContaining({ key: "sk-acme" }) }),
+    expect.objectContaining({ integrationID: "acme", body: expect.objectContaining({ key: "sk-acme-second" }) }),
+  ])
 })
 
 test("desktop model connections: adds a preset from the picker", async ({ page }) => {
@@ -764,6 +1095,8 @@ test("desktop model connections: switches the provider connection without losing
   await expect(page.getByRole("menuitemradio", { name: "Personal", exact: true })).toBeChecked()
   await expect(page.getByRole("menuitemradio", { name: "Work", exact: true })).not.toBeChecked()
   await page.keyboard.press("Escape")
+  // The account menu leaves with an exit animation; wait for it to be gone before reading the picker rows.
+  await expect(page.getByRole("menu")).toBeHidden()
   await expect(picker.getByRole("option", { name: /Example Model/ })).toHaveCount(1)
   await expect(editor).toHaveText("Keep this draft")
   await picker.getByRole("combobox", { name: "Search models" }).focus()
@@ -779,12 +1112,20 @@ test("desktop model connections: switches the provider connection without losing
   // The service name stays as the server lists it; the connection shown beside it is what a person names.
   await expect(settings.getByRole("heading", { name: "OpenAI", exact: true })).toBeVisible()
   await expect(settings.getByLabel("Display name", { exact: true })).toHaveCount(0)
-  await settings.getByRole("button", { name: "Rename", exact: true }).click()
-  await settings.getByLabel("Account name", { exact: true }).fill("Office AI")
-  await settings.getByLabel("Account name", { exact: true }).press("Enter")
-  await expect(settings.locator(".settings-provider-connection-value")).toHaveText("Office AI")
+  const connections = settings.getByRole("radiogroup", { name: "OpenAI", exact: true })
+  await connections
+    .locator(".settings-provider-account-row")
+    .filter({ has: page.getByRole("radio", { name: "Personal", exact: true }) })
+    .getByRole("button", { name: "Edit", exact: true })
+    .click()
+  await settings.getByLabel("Name", { exact: true }).fill("Office AI")
+  await settings.getByRole("button", { name: "Save", exact: true }).click()
+  await expect(connections.getByRole("radio", { name: "Office AI", exact: true })).toBeChecked()
   await expect(settings.getByRole("heading", { name: "OpenAI", exact: true })).toBeVisible()
-  await page.keyboard.press("Escape")
+  // This case owns connection switching and draft retention; the Escape-closes-settings contract lives in the
+  // settings keepers, so close through the dialog's Close button and wait for it to leave.
+  await settings.getByRole("button", { name: "Close", exact: true }).click()
+  await expect(settings).toBeHidden()
   const model = page.locator('[data-action="composer-model"]')
   await expect(model).toContainText("OpenAI")
   await expect(model).toContainText("Office AI")
@@ -856,7 +1197,7 @@ test("removing a provider asks first and removes only the connection it shows", 
       connected: ["openai", "anthropic"],
       default: { providerID: "openai", modelID: "example" },
     },
-    integrations: [
+    integrations: () => [
       {
         id: "openai",
         name: "OpenAI",
@@ -864,7 +1205,7 @@ test("removing a provider asks first and removes only the connection it shows", 
         connections: [
           { type: "credential", id: "cred_work", label: "Work", method: "key" },
           { type: "credential", id: "cred_home", label: "Home", method: "key" },
-        ],
+        ].filter((item) => !removals.includes(`/api/credential/${item.id}`)),
       },
     ],
     seed: { tabs: [], settings: { appearance: { conversationSidebar: true } } },
@@ -886,17 +1227,23 @@ test("removing a provider asks first and removes only the connection it shows", 
   await expect(settings.getByLabel("Display name", { exact: true })).toHaveCount(0)
   await expect(settings.getByRole("button", { name: "Add account", exact: true })).toHaveCount(0)
 
-  await settings.getByRole("button", { name: "Disconnect", exact: true }).click()
+  const group = settings.getByRole("radiogroup", { name: "OpenAI", exact: true })
+  await group
+    .locator(".settings-provider-account-row")
+    .filter({ has: page.getByRole("radio", { name: "Work", exact: true }) })
+    .getByRole("button", { name: "Delete", exact: true })
+    .click()
   const confirm = page.getByRole("dialog", { name: "Remove Work?", exact: true })
   await expect(confirm).toBeVisible()
-  await confirm.getByRole("button", { name: "Remove", exact: true }).click()
+  await confirm.getByRole("button", { name: "Delete", exact: true }).click()
   await expect.poll(() => removals).toEqual(["/api/credential/cred_work"])
   await settings.getByRole("button", { name: "All providers", exact: true }).click()
   await expect(settings.getByRole("button", { name: /OpenAI/ })).toBeVisible()
   await expect(settings.getByRole("button", { name: /Anthropic/ })).toBeVisible()
 })
 
-test("the last provider cannot be removed", async ({ page }) => {
+test("the last provider connection can be removed after confirmation", async ({ page }) => {
+  const removals: string[] = []
   await mockWorkspace(page, {
     name: "ProviderLast",
     provider: {
@@ -904,14 +1251,17 @@ test("the last provider cannot be removed", async ({ page }) => {
       connected: ["openai"],
       default: { providerID: "openai", modelID: "example" },
     },
-    integrations: [
+    integrations: () => [
       {
         id: "openai",
         name: "OpenAI",
         methods: [{ type: "key", label: "API key" }],
-        connections: [{ type: "credential", id: "cred_only", label: "Work", method: "key" }],
+        connections: removals.length ? [] : [{ type: "credential", id: "cred_only", label: "Work", method: "key" }],
       },
     ],
+    onCredentialRemove: (id) => {
+      removals.push(id)
+    },
     seed: { tabs: [], settings: { appearance: { conversationSidebar: true } } },
   })
   await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
@@ -921,10 +1271,366 @@ test("the last provider cannot be removed", async ({ page }) => {
   await settings.getByRole("tab", { name: "Providers and models", exact: true }).click()
   await settings.getByRole("button", { name: /OpenAI/ }).click()
   await expect(settings.getByRole("heading", { name: "OpenAI", exact: true })).toBeVisible()
-  await expect(settings.getByRole("button", { name: "Disconnect", exact: true })).toHaveCount(0)
+  await settings.getByRole("button", { name: "Delete", exact: true }).click()
+  const confirm = page.getByRole("dialog", { name: "Remove Work?", exact: true })
+  await confirm.getByRole("button", { name: "Cancel", exact: true }).click()
+  expect(removals).toEqual([])
+  await settings.getByRole("button", { name: "Delete", exact: true }).click()
+  await confirm.getByRole("button", { name: "Delete", exact: true }).click()
+  await expect.poll(() => removals).toEqual(["cred_only"])
 })
 
-test("provider detail shows the current connection and keeps a model draft when switching", async ({ page }) => {
+test("adding another custom provider connection uses a clean account form and keeps both connections", async ({
+  page,
+}) => {
+  const state = { active: "cred_work", added: false }
+  const connections: unknown[] = []
+  const patches: unknown[] = []
+  const verified: unknown[] = []
+
+  page.on("request", (request) => {
+    if (request.method() === "PATCH" && new URL(request.url()).pathname === "/api/experimental/config")
+      patches.push(request.postDataJSON())
+  })
+  await mockWorkspace(page, {
+    name: "CustomProviderAdditionalConnection",
+    provider: {
+      all: [{ id: "acme", name: "Acme", models: { example: { id: "example", name: "Example" } } }],
+      connected: ["acme"],
+      default: { providerID: "acme", modelID: "example" },
+    },
+    integrations: () => [
+      {
+        id: "acme",
+        name: "Acme",
+        methods: [{ type: "key", label: "API key" }],
+        connections: [
+          { type: "credential" as const, id: "cred_work", label: "Work", method: "key" as const },
+          ...(state.added
+            ? [{ type: "credential" as const, id: "cred_home", label: "Home", method: "key" as const }]
+            : []),
+        ].toSorted((a, b) => Number(b.id === state.active) - Number(a.id === state.active)),
+      },
+    ],
+    configEntries: [
+      {
+        type: "document",
+        path: "/home/test/.blackbean/opencode.jsonc",
+        info: {
+          providers: {
+            acme: {
+              name: "Acme",
+              package: "@ai-sdk/openai-compatible",
+              settings: { baseURL: "https://acme.test/v1" },
+              models: { example: { name: "Example", limit: { context: 64000, output: 4096 } } },
+            },
+          },
+        },
+      },
+      { type: "directory", path: "/home/test/.blackbean", experimental: { global: true } },
+    ],
+    onConnectKey: (input) => {
+      connections.push(input)
+
+      if (connections.length === 1) return { error: "Invalid API key" }
+
+      state.added = true
+      state.active = "cred_home"
+    },
+    onCredentialActivate: (id) => {
+      state.active = id
+    },
+    onModelVerify: (input) => {
+      verified.push(input)
+
+      return "ok"
+    },
+    seed: { tabs: [], settings: { appearance: { conversationSidebar: true } } },
+  })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+  await expect(page.locator('[data-component="composer-editor"]')).toBeEditable({ timeout: APP_READY_TIMEOUT })
+  await page.keyboard.press("Control+,")
+  const settings = page.getByTestId("settings-screen")
+
+  await settings.getByRole("tab", { name: "Providers and models", exact: true }).click()
+  await settings.getByRole("button", { name: /Acme/ }).click()
+  const group = settings.getByRole("radiogroup", { name: "Acme", exact: true })
+
+  const row = (name: string) =>
+    group.locator(".settings-provider-account-row").filter({
+      has: page.getByRole("radio", { name, exact: true }),
+    })
+
+  await expect(group.getByRole("radio", { name: "Work", exact: true })).toBeChecked()
+  await settings.getByRole("button", { name: "Add connection", exact: true }).click()
+  await expect(settings.getByRole("heading", { name: "Add connection", exact: true })).toBeVisible()
+  await expect(page.getByRole("dialog", { name: "Edit custom provider", exact: true })).toHaveCount(0)
+  const url = settings.getByLabel("Request URL", { exact: true })
+  const model = settings.getByLabel("Model ID", { exact: true })
+  const account = settings.getByLabel("Name", { exact: true })
+  const key = settings.getByLabel("API key", { exact: true })
+
+  await expect(account).toHaveValue("Acme")
+  await expect(key).toHaveValue("")
+  await expect(url).toHaveValue("https://acme.test/v1")
+  await expect(model).toHaveValue("")
+  await expect(key).toHaveAttribute("type", "password")
+  await account.fill("Discarded")
+  await key.fill("discarded-key")
+  await settings.getByRole("button", { name: "Cancel", exact: true }).click()
+  await expect(settings.getByRole("heading", { name: "Acme", exact: true })).toBeVisible()
+  await expect(group.getByRole("radio", { name: "Work", exact: true })).toBeChecked()
+  expect(connections).toEqual([])
+  await settings.getByRole("button", { name: "Add connection", exact: true }).click()
+  await expect(settings.getByRole("heading", { name: "Add connection", exact: true })).toBeVisible()
+  await expect(account).toHaveValue("Acme")
+  await expect(key).toHaveValue("")
+  await expect(url).toHaveValue("https://acme.test/v1")
+  await expect(model).toHaveValue("")
+  await account.fill("Home")
+  await url.fill("https://home.acme.test/v1")
+  await model.fill("home-model")
+  await key.fill("bad-test-key")
+  await settings.getByRole("button", { name: "Add", exact: true }).click()
+  await expect(settings.getByText("Invalid API key", { exact: true })).toBeVisible()
+  await expect(account).toHaveValue("Home")
+  await expect(key).toHaveValue("bad-test-key")
+  await expect(url).toHaveValue("https://home.acme.test/v1")
+  await expect(model).toHaveValue("home-model")
+  await key.fill("home-test-key")
+  await settings.getByRole("button", { name: "Add", exact: true }).click()
+  await expect
+    .poll(() => connections)
+    .toEqual([
+      { integrationID: "acme", body: expect.objectContaining({ key: "bad-test-key", label: "Home" }) },
+      { integrationID: "acme", body: expect.objectContaining({ key: "home-test-key", label: "Home" }) },
+    ])
+  await expect(settings.getByRole("heading", { name: "Acme", exact: true })).toBeVisible()
+  await expect(group.getByRole("radio", { name: "Home", exact: true })).toBeChecked()
+  expect(verified).toContainEqual(
+    expect.objectContaining({ providerID: "acme", id: "home-model", baseURL: "https://home.acme.test/v1" }),
+  )
+  expect(patches).toContainEqual(
+    expect.objectContaining({
+      experimental: expect.objectContaining({
+        model_credential: "cred_home",
+        model_reset: true,
+        model_base_url: "https://home.acme.test/v1",
+        model_list: expect.objectContaining({ acme: expect.objectContaining({ "home-model": expect.anything() }) }),
+      }),
+    }),
+  )
+  await group.getByRole("radio", { name: "Work", exact: true }).check()
+  await expect(group.getByRole("radio", { name: "Work", exact: true })).toBeChecked()
+  await row("Work").getByRole("button", { name: "Edit", exact: true }).click()
+  await expect(url).toHaveValue("https://acme.test/v1")
+  await expect(model).toHaveValue("example")
+  await settings.getByRole("button", { name: "Cancel", exact: true }).click()
+  await group.getByRole("radio", { name: "Home", exact: true }).check()
+  await expect(group.getByRole("radio", { name: "Home", exact: true })).toBeChecked()
+  await row("Home").getByRole("button", { name: "Edit", exact: true }).click()
+  await expect(url).toHaveValue("https://home.acme.test/v1")
+  await expect(model).toHaveValue("home-model")
+  await settings.getByRole("button", { name: "Cancel", exact: true }).click()
+})
+
+test("deleting configured models without a managed credential permits adding the last model again", async ({
+  page,
+}) => {
+  const patches: unknown[] = []
+  const verified: unknown[] = []
+
+  page.on("request", (request) => {
+    if (request.method() === "PATCH" && new URL(request.url()).pathname === "/api/experimental/config")
+      patches.push(request.postDataJSON())
+  })
+  await mockWorkspace(page, {
+    name: "DeleteConnectionModels",
+    provider: {
+      all: [{ id: "acme", name: "Acme", models: {} }],
+      connected: ["acme"],
+      default: {},
+    },
+    // An environment-only integration has no connectable method and no credential, so its detail keeps the model
+    // manager instead of the connection list.
+    integrations: () => [
+      {
+        id: "acme",
+        name: "Acme",
+        methods: [{ type: "env", names: ["ACME_API_KEY"] }],
+        connections: [{ type: "env", name: "ACME_API_KEY" }],
+      },
+    ],
+    configEntries: [
+      {
+        type: "document",
+        path: "/home/test/.blackbean/opencode.jsonc",
+        info: {
+          providers: {
+            acme: {
+              name: "Acme",
+              package: "@ai-sdk/openai-compatible",
+              settings: { baseURL: "https://acme.test/v1" },
+              models: {
+                alpha: { name: "Alpha", limit: { context: 64000, output: 4096 } },
+                beta: { name: "Beta", limit: { context: 128000, output: 8192 } },
+              },
+            },
+          },
+          experimental: {
+            model_list: {
+              acme: {
+                alpha: { visible: true, parameters: { context: 200000 } },
+                beta: { visible: true, parameters: { context: 256000 } },
+              },
+            },
+          },
+        },
+      },
+      { type: "directory", path: "/home/test/.blackbean", experimental: { global: true } },
+    ],
+    onModelVerify: (input) => {
+      verified.push(input)
+
+      return "ok"
+    },
+    seed: { tabs: [], settings: { appearance: { conversationSidebar: true } } },
+  })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+  await expect(page.locator('[data-component="composer-editor"]')).toBeEditable({ timeout: APP_READY_TIMEOUT })
+  await page.keyboard.press("Control+,")
+  const settings = page.getByTestId("settings-screen")
+
+  await settings.getByRole("tab", { name: "Providers and models", exact: true }).click()
+  await settings.getByRole("button", { name: /Acme/ }).click()
+  const alpha = settings.locator(".settings-provider-row").filter({ hasText: "Alpha" })
+  const beta = settings.locator(".settings-provider-row").filter({ hasText: "Beta" })
+  await expect(alpha.getByRole("switch", { name: "Alpha", exact: true })).toBeChecked()
+  await expect(beta.getByRole("switch", { name: "Beta", exact: true })).toBeChecked()
+  await alpha.getByRole("button", { name: "Delete", exact: true }).click()
+  const confirm = page.getByRole("dialog", { name: "Delete Alpha?", exact: true })
+
+  await expect(confirm).toBeVisible()
+  await confirm.getByRole("button", { name: "Cancel", exact: true }).click()
+  await expect(confirm).toBeHidden()
+  await expect(alpha.getByRole("button", { name: "Delete", exact: true })).toBeVisible()
+  expect(patches).toEqual([])
+  await alpha.getByRole("button", { name: "Delete", exact: true }).click()
+
+  const deleted = page.waitForRequest(
+    (request) => request.method() === "PATCH" && new URL(request.url()).pathname === "/api/experimental/config",
+  )
+
+  await confirm.getByRole("button", { name: "Delete", exact: true }).click()
+  expect((await deleted).postDataJSON()).toMatchObject({
+    experimental: { model_list: { acme: { alpha: null } } },
+  })
+  await expect(alpha).toHaveCount(0)
+  await expect(beta.getByRole("switch", { name: "Beta", exact: true })).toBeChecked()
+  await expect(beta).toContainText("Max context 256000")
+  await beta.getByRole("button", { name: "Delete", exact: true }).click()
+  const last = page.getByRole("dialog", { name: "Delete Beta?", exact: true })
+
+  const deletedLast = page.waitForRequest(
+    (request) => request.method() === "PATCH" && new URL(request.url()).pathname === "/api/experimental/config",
+  )
+
+  await last.getByRole("button", { name: "Delete", exact: true }).click()
+  expect((await deletedLast).postDataJSON()).toMatchObject({
+    experimental: { model_list: { acme: { beta: null } } },
+  })
+  await expect(beta).toHaveCount(0)
+  await expect(settings.getByRole("heading", { name: "Acme", exact: true })).toBeVisible()
+  await expect(settings.getByText("Models are provided by the environment.", { exact: true })).toBeVisible()
+  await settings.getByRole("button", { name: "Add model", exact: true }).click()
+  await settings.getByPlaceholder("Model ID", { exact: true }).fill("alpha")
+
+  const readded = page.waitForRequest(
+    (request) => request.method() === "PATCH" && new URL(request.url()).pathname === "/api/experimental/config",
+  )
+
+  await settings.getByRole("button", { name: "Save", exact: true }).click()
+  expect((await readded).postDataJSON()).toMatchObject({
+    experimental: { model_list: { acme: { alpha: { visible: true } } } },
+  })
+  await expect.poll(() => verified).toContainEqual(expect.objectContaining({ providerID: "acme", id: "alpha" }))
+  await expect(settings.getByRole("switch", { name: "alpha", exact: true })).toBeChecked()
+  await expect(settings.getByRole("switch", { name: "Beta", exact: true })).toHaveCount(0)
+  await expect(settings.getByRole("heading", { name: "Acme", exact: true })).toBeVisible()
+  await page.keyboard.press("Escape")
+  await page.locator('[data-action="composer-model"]').click()
+  const picker = page.getByRole("dialog", { name: "Select model", exact: true })
+
+  await picker.getByRole("option", { name: /Acme.*1 model/ }).click()
+  await expect(picker.getByRole("option", { name: /alpha/ })).toBeVisible()
+})
+
+test("adding a preset subscription starts the selected sign-in with its account name and can be cancelled", async ({
+  page,
+}) => {
+  const attempts: unknown[] = []
+  const cancelled: string[] = []
+
+  await mockWorkspace(page, {
+    name: "PresetAdditionalSubscription",
+    provider: {
+      all: [{ id: "github-copilot", name: "GitHub Copilot", models: { example: { id: "example", name: "Example" } } }],
+      connected: ["github-copilot"],
+      default: { providerID: "github-copilot", modelID: "example" },
+    },
+    integrations: [
+      {
+        id: "github-copilot",
+        name: "GitHub Copilot",
+        methods: [
+          { type: "key", label: "API key" },
+          { id: "device", type: "oauth", label: "GitHub" },
+        ],
+        connections: [{ type: "credential", id: "cred_work", label: "Work", method: "oauth" }],
+      },
+    ],
+    onIntegrationOAuth: (input) => {
+      attempts.push(input)
+
+      return { url: "https://auth.example.test/device?user_code=GH12-3456" }
+    },
+    onIntegrationOAuthCancel: (id) => cancelled.push(id),
+    seed: { tabs: [], settings: { appearance: { conversationSidebar: true } } },
+  })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+  await expect(page.locator('[data-component="composer-editor"]')).toBeEditable({ timeout: APP_READY_TIMEOUT })
+  await page.keyboard.press("Control+,")
+  const settings = page.getByTestId("settings-screen")
+
+  await settings.getByRole("tab", { name: "Providers and models", exact: true }).click()
+  await settings.getByRole("button", { name: /GitHub Copilot/ }).click()
+  const current = settings.getByRole("radio", { name: "Work", exact: true })
+  await expect(current).toBeChecked()
+  await settings.getByRole("button", { name: "Add connection", exact: true }).click()
+  await expect(settings.getByRole("heading", { name: "Add connection", exact: true })).toBeVisible()
+  await expect(settings.getByLabel("Model ID", { exact: true })).toHaveValue("")
+  await expect(settings.getByRole("heading", { name: "Add provider", exact: true })).toHaveCount(0)
+  await expect(settings.getByLabel("Name", { exact: true })).toHaveValue("GitHub Copilot")
+  await settings.getByLabel("Name", { exact: true }).fill("Personal")
+  await settings.getByRole("button", { name: "GitHub", exact: true }).click()
+  await expect(settings.getByLabel("Confirmation code", { exact: true })).toHaveValue("GH12-3456")
+  await expect
+    .poll(() => attempts)
+    .toEqual([
+      expect.objectContaining({
+        integrationID: "github-copilot",
+        body: expect.objectContaining({ label: "Personal", methodID: "device" }),
+      }),
+    ])
+  await settings.getByRole("button", { name: "Cancel", exact: true }).click()
+  await expect.poll(() => cancelled).toEqual(["con_mock_1"])
+  await expect(settings.getByRole("heading", { name: "GitHub Copilot", exact: true })).toBeVisible()
+  await expect(current).toBeChecked()
+})
+
+test("provider detail shows the connection list for a free provider and switches managed connections", async ({
+  page,
+}) => {
   const state = { active: "cred_work" }
   await mockWorkspace(page, {
     name: "DetailConnections",
@@ -959,26 +1665,28 @@ test("provider detail shows the current connection and keeps a model draft when 
   const settings = page.getByTestId("settings-screen")
   await settings.getByRole("tab", { name: "Providers and models", exact: true }).click()
   await settings.getByRole("button", { name: /OpenCode/ }).click()
-  const current = settings.getByRole("button", { name: "Current connection" })
-  await expect(current).toContainText("Default / free connection")
-  await current.click()
-  await expect(page.getByRole("menuitem", { name: "Add connection" })).toBeVisible()
-  await page.getByRole("menuitemradio", { name: "Default / free connection" }).click()
+
+  // A connectable provider shows the connection list even with no connections: the empty list and the add entry,
+  // never the old default-connection dropdown or the per-provider model manager.
+  await expect(settings.getByRole("heading", { name: "OpenCode", exact: true })).toBeVisible()
+  await expect(settings.getByRole("button", { name: "Add connection", exact: true })).toBeVisible()
+  await expect(settings.getByText("No connections yet", { exact: true })).toBeVisible()
+  await expect(settings.getByRole("button", { name: "Current connection" })).toHaveCount(0)
+  await expect(settings.getByRole("button", { name: "Add model", exact: true })).toHaveCount(0)
   await settings.getByRole("button", { name: "All providers", exact: true }).click()
   await settings.getByRole("button", { name: /OpenAI/ }).click()
-  await expect(current).toContainText("Work")
-  await settings.getByRole("button", { name: "Add model", exact: true }).click()
-  const modelID = settings.getByPlaceholder("Model ID")
-  await modelID.fill("draft-model")
-  await current.click()
-  await page.getByRole("menuitemradio", { name: "Home", exact: true }).click()
-  await expect(current).toContainText("Home")
-  await expect(modelID).toHaveValue("draft-model")
+  const accounts = settings.getByRole("radiogroup", { name: "OpenAI", exact: true })
+  await expect(accounts.getByRole("radio", { name: "Work", exact: true })).toBeChecked()
+  await accounts.getByRole("radio", { name: "Home", exact: true }).check()
+  await expect(accounts.getByRole("radio", { name: "Home", exact: true })).toBeChecked()
+  await expect(settings.getByRole("button", { name: "Add model", exact: true })).toHaveCount(0)
 })
 
 test("fetching models marks saved models including hidden ones without selecting catalog-only models", async ({
   page,
 }) => {
+  const discovery: Discovery = { models: undefined }
+  const discoveries: unknown[] = []
   await mockWorkspace(page, {
     name: "SavedFetchedModels",
     provider: {
@@ -996,7 +1704,8 @@ test("fetching models marks saved models including hidden ones without selecting
       },
       { type: "directory", path: "/home/test/.blackbean", experimental: { global: true } },
     ],
-    modelDiscovery: [{ id: "saved" }, { id: "hidden" }, { id: "catalog" }, { id: "new" }],
+    modelDiscovery: () => discovery.models,
+    onModelDiscover: (input) => discoveries.push(input),
     seed: { tabs: [], settings: { appearance: { conversationSidebar: true } } },
   })
   await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
@@ -1005,13 +1714,174 @@ test("fetching models marks saved models including hidden ones without selecting
   const settings = page.getByTestId("settings-screen")
   await settings.getByRole("tab", { name: "Providers and models", exact: true }).click()
   await settings.getByRole("button", { name: /OpenAI/ }).click()
-  await settings.getByRole("button", { name: "Fetch models" }).click()
+  // The model list and its fetch action open from the connection list's bottom entry.
+  await settings.getByRole("button", { name: "Manage models", exact: true }).click()
+  const models = page.getByRole("dialog", { name: "OpenAI", exact: true })
+  await models.getByRole("button", { name: "Fetch models" }).click()
+  const fetched = page.getByRole("dialog", { name: "Fetched models", exact: true })
+  await expect(fetched.getByRole("alert")).toBeVisible()
+  discovery.models = []
+  await fetched.getByRole("button", { name: "Fetch models", exact: true }).click()
+  await expect(fetched.getByText("No model results", { exact: true })).toBeVisible()
+  discovery.models = [{ id: "saved" }, { id: "hidden" }, { id: "catalog" }, { id: "new" }]
+  await fetched.getByRole("button", { name: "Fetch models", exact: true }).click()
+  await expect(fetched.getByRole("checkbox", { name: "new", exact: true })).toBeVisible()
+  expect(discoveries).toHaveLength(3)
 
   for (const id of ["saved", "hidden"]) {
-    await expect(settings.getByRole("checkbox", { name: id, exact: true })).toBeChecked()
-    await expect(settings.getByRole("checkbox", { name: id, exact: true })).toBeDisabled()
+    await expect(fetched.getByRole("checkbox", { name: `${id} Already added`, exact: true })).toBeChecked()
+    await expect(fetched.getByRole("checkbox", { name: `${id} Already added`, exact: true })).toBeDisabled()
   }
 
-  await expect(settings.getByRole("checkbox", { name: "catalog", exact: true })).not.toBeChecked()
-  await expect(settings.getByRole("checkbox", { name: "new", exact: true })).not.toBeChecked()
+  await expect(fetched.getByRole("checkbox", { name: "catalog", exact: true })).not.toBeChecked()
+  await expect(fetched.getByRole("checkbox", { name: "new", exact: true })).not.toBeChecked()
+})
+
+test("edits an inactive connection in place and confirms removal through the last connection", async ({ page }) => {
+  const removed: string[] = []
+  const state = { active: "cred_work", home: "Home", removed }
+  const updates: { id: string; body: { label?: string; experimental?: { key: string; baseURL?: string } } }[] = []
+  await mockWorkspace(page, {
+    name: "EditInactiveProviderConnection",
+    provider: {
+      all: [{ id: "acme", name: "Acme", models: {} }],
+      connected: ["acme"],
+      default: { providerID: "acme", modelID: "work-model" },
+    },
+    integrations: () => [
+      {
+        id: "acme",
+        name: "Acme",
+        methods: [{ type: "key", label: "API key" }],
+        connections: [
+          { type: "credential" as const, id: "cred_work", label: "Work", method: "key" as const },
+          { type: "credential" as const, id: "cred_home", label: state.home, method: "key" as const },
+        ]
+          .filter((item) => !state.removed.includes(item.id))
+          .toSorted((a, b) => Number(b.id === state.active) - Number(a.id === state.active)),
+      },
+    ],
+    configEntries: [
+      {
+        type: "document",
+        path: "/home/test/.blackbean/opencode.jsonc",
+        info: {
+          providers: {
+            acme: {
+              name: "Acme",
+              package: "@ai-sdk/openai-compatible",
+              settings: { baseURL: "https://work.test/v1" },
+              models: {},
+            },
+          },
+          experimental: {
+            connection_models: {
+              cred_work: {
+                acme: {
+                  base_url: "https://work.test/v1",
+                  list: { "work-model": { visible: true } },
+                  models: { "work-model": { limit: { context: 32768 } } },
+                },
+              },
+              cred_home: {
+                acme: {
+                  base_url: "https://home.test/v1",
+                  list: { "home-model": { visible: true } },
+                  models: { "home-model": { limit: { context: 16384 } } },
+                },
+              },
+            },
+          },
+        },
+      },
+      { type: "directory", path: "/home/test/.blackbean", experimental: { global: true } },
+    ],
+    onCredentialActivate: (id) => {
+      state.active = id
+    },
+    onCredentialUpdate: (id, body) => {
+      updates.push({ id, body })
+
+      if (id === "cred_home" && body.label) state.home = body.label
+    },
+    onCredentialRemove: (id) => {
+      state.removed.push(id)
+    },
+    seed: { tabs: [], settings: { appearance: { conversationSidebar: true } } },
+  })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+  await expect(page.locator('[data-component="composer-editor"]')).toBeEditable({ timeout: APP_READY_TIMEOUT })
+  await page.keyboard.press("Control+,")
+  const settings = page.getByTestId("settings-screen")
+  await settings.getByRole("tab", { name: "Providers and models", exact: true }).click()
+  await settings.getByRole("button", { name: /Acme/ }).click()
+  const group = settings.getByRole("radiogroup", { name: "Acme", exact: true })
+
+  const row = (name: string) =>
+    group.locator(".settings-provider-account-row").filter({ has: page.getByRole("radio", { name, exact: true }) })
+
+  await expect(group.getByRole("radio", { name: "Work", exact: true })).toBeChecked()
+  await expect(group.getByRole("radio", { name: "Home", exact: true })).not.toBeChecked()
+  await row("Home").getByRole("button", { name: "Edit", exact: true }).click()
+  const name = settings.getByLabel("Name", { exact: true })
+  const key = settings.getByLabel("API key", { exact: true })
+  const url = settings.getByLabel("Request URL", { exact: true })
+  await expect(name).toHaveValue("Home")
+  await expect(key).toHaveValue("")
+  await expect(url).toHaveValue("https://home.test/v1")
+  await expect(settings.getByLabel("Model ID", { exact: true })).toHaveValue("home-model")
+  await expect(settings.getByRole("textbox", { name: "Max context for model home-model", exact: true })).toHaveValue(
+    "16384",
+  )
+  await name.fill("Discarded")
+  await settings.getByRole("button", { name: "Cancel", exact: true }).click()
+  await expect(group.getByRole("radio", { name: "Home", exact: true })).toBeVisible()
+  expect(updates).toEqual([])
+  await row("Home").getByRole("button", { name: "Edit", exact: true }).click()
+  await name.fill("Home edited")
+  await settings.getByRole("textbox", { name: "Max context for model home-model", exact: true }).fill("65536")
+  await settings.getByRole("button", { name: "Save", exact: true }).click()
+  await expect(group.getByRole("radio", { name: "Home edited", exact: true })).toBeVisible()
+  await expect(group.getByRole("radio", { name: "Work", exact: true })).toBeChecked()
+  expect(updates).toEqual([{ id: "cred_home", body: { label: "Home edited" } }])
+  await group.getByRole("radio", { name: "Home edited", exact: true }).check()
+  await expect(group.getByRole("radio", { name: "Home edited", exact: true })).toBeChecked()
+  await row("Home edited").getByRole("button", { name: "Edit", exact: true }).click()
+  await expect(url).toHaveValue("https://home.test/v1")
+  await expect(settings.getByLabel("Model ID", { exact: true })).toHaveValue("home-model")
+  await expect(settings.getByRole("textbox", { name: "Max context for model home-model", exact: true })).toHaveValue(
+    "65536",
+  )
+  await url.fill("https://home-new.test/v1")
+  await key.fill("replacement-test-key")
+  await settings.getByRole("button", { name: "Save", exact: true }).click()
+  await expect(group.getByRole("radio", { name: "Home edited", exact: true })).toBeChecked()
+  expect(updates).toContainEqual({
+    id: "cred_home",
+    body: expect.objectContaining({
+      experimental: { key: "replacement-test-key", baseURL: "https://home-new.test/v1" },
+    }),
+  })
+  await group.getByRole("radio", { name: "Work", exact: true }).check()
+  await expect(group.getByRole("radio", { name: "Work", exact: true })).toBeChecked()
+  await row("Work").getByRole("button", { name: "Edit", exact: true }).click()
+  await expect(url).toHaveValue("https://work.test/v1")
+  await expect(settings.getByLabel("Model ID", { exact: true })).toHaveValue("work-model")
+  await expect(settings.getByRole("textbox", { name: "Max context for model work-model", exact: true })).toHaveValue(
+    "32768",
+  )
+  await settings.getByRole("button", { name: "Cancel", exact: true }).click()
+  await row("Home edited").getByRole("button", { name: "Delete", exact: true }).click()
+  const confirm = page.getByRole("dialog", { name: "Remove Home edited?", exact: true })
+  await confirm.getByRole("button", { name: "Cancel", exact: true }).click()
+  expect(state.removed).toEqual([])
+  await row("Home edited").getByRole("button", { name: "Delete", exact: true }).click()
+  await confirm.getByRole("button", { name: "Delete", exact: true }).click()
+  await expect(group.getByRole("radio", { name: "Home edited", exact: true })).toHaveCount(0)
+  await row("Work").getByRole("button", { name: "Delete", exact: true }).click()
+  await page
+    .getByRole("dialog", { name: "Remove Work?", exact: true })
+    .getByRole("button", { name: "Delete", exact: true })
+    .click()
+  await expect.poll(() => state.removed).toEqual(["cred_home", "cred_work"])
 })

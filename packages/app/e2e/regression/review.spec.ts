@@ -70,6 +70,93 @@ test("desktop narrow review lists deep changed files beside a unified diff", asy
   await expect(after).toBeVisible()
 })
 
+test("desktop review and file lists remember independent widths without resizing the workspace", async ({ page }) => {
+  const id = "ses_review_sidebar_width"
+  const directory = "C:/OpenCode/ReviewSidebarWidth"
+  await mockWorkspace(page, {
+    name: "ReviewSidebarWidth",
+    sessions: [{ id, title: "Sidebar widths" }],
+    vcsDiff: [fileDiff("changed.ts")],
+    fileList: (path) => path ? [] : [fileNode(directory, "README.md")],
+    fileContent: (path) => ({ type: "text", content: `contents:${path}` }),
+    seed: { settings: { appearance: { conversationSidebar: true } } },
+  })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER, path: sessionHref(id, "sidecar") })}`)
+  await expectSessionTitle(page, "Sidebar widths")
+  await toggleReview(page)
+
+  const panel = page.locator("#review-panel")
+  await panel.getByRole("button", { name: "Add tab", exact: true }).click()
+  await openReviewLauncher(panel)
+  await expect(panel.locator('[data-slot="file-tree-v2-row"]').filter({ hasText: "changed.ts" })).toBeVisible()
+  await expect(panel.locator('[data-component="file"][data-mode="diff"]')).toBeVisible()
+
+  const review = panel.locator("#session-side-panel-review-tab")
+  await openFileLauncher(panel)
+  const selectedFile = panel.getByRole("tab", { name: "Open file", exact: true, selected: true })
+  await expect(selectedFile).toBeVisible()
+  await expect(panel.getByRole("treeitem", { name: "README.md" })).toBeVisible()
+  await panel.getByRole("treeitem", { name: "README.md" }).click()
+  const file = panel.getByRole("tab", { name: "README.md", exact: true })
+  await expect(file).toHaveAttribute("aria-selected", "true")
+  await expect(panel.getByText("contents:README.md", { exact: true })).toBeVisible()
+  await review.click()
+  await expect(review).toHaveAttribute("aria-selected", "true")
+  await expect(panel.locator('[data-component="file"][data-mode="diff"]')).toBeVisible()
+
+  const sidebar = panel.locator('[data-slot="session-review-v2-sidebar"]:visible')
+  const handle = panel.locator('[data-slot="session-review-v2-sidebar-resize"]').getByRole("separator")
+  await expect(sidebar).toBeVisible()
+  await expect(handle).toBeVisible()
+
+  const width = async (target: Locator) => (await target.boundingBox())?.width ?? 0
+
+  const drag = async (distance: number) => {
+    const box = await handle.boundingBox()
+    expect(box).not.toBeNull()
+
+    if (!box) throw new Error("Resize handle has no bounds")
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width / 2 + distance, box.y + box.height / 2)
+    await page.mouse.up()
+  }
+
+  const outer = await width(panel)
+  const reviewDefault = await width(sidebar)
+  await drag(-30)
+  await expect.poll(() => width(sidebar)).toBeLessThan(reviewDefault - 20)
+  const reviewWidth = await width(sidebar)
+  await expect.poll(() => width(panel)).toBeCloseTo(outer, 0)
+
+  await file.click()
+  await expect(file).toHaveAttribute("aria-selected", "true")
+  await expect(panel.getByText("contents:README.md", { exact: true })).toBeVisible()
+  const fileDefault = await width(sidebar)
+  await drag(30)
+  await expect.poll(() => width(sidebar)).toBeGreaterThan(fileDefault + 20)
+  const fileWidth = await width(sidebar)
+  await expect.poll(() => width(panel)).toBeCloseTo(outer, 0)
+
+  await review.click()
+  await expect.poll(() => width(sidebar)).toBeCloseTo(reviewWidth, 0)
+  await file.click()
+  await expect.poll(() => width(sidebar)).toBeCloseTo(fileWidth, 0)
+  await page.reload()
+  await expectSessionTitle(page, "Sidebar widths")
+  await expect(file).toHaveAttribute("aria-selected", "true")
+  await expect.poll(() => width(sidebar)).toBeCloseTo(fileWidth, 0)
+  await review.click()
+  await expect.poll(() => width(sidebar)).toBeCloseTo(reviewWidth, 0)
+  await handle.dblclick()
+  await expect.poll(() => width(sidebar)).toBeCloseTo(reviewDefault, 0)
+  await file.click()
+  await expect.poll(() => width(sidebar)).toBeCloseTo(fileWidth, 0)
+  await handle.dblclick()
+  await expect.poll(() => width(sidebar)).toBeCloseTo(fileDefault, 0)
+  await expect.poll(() => width(panel)).toBeCloseTo(outer, 0)
+})
+
 test("desktop review with no changes shows its empty state without an empty file list", async ({ page }) => {
   const id = "ses_review_empty_desktop"
   await mockWorkspace(page, {

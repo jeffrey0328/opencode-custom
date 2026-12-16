@@ -1,4 +1,4 @@
-import { createEffect, createMemo, For, onCleanup, Show } from "solid-js"
+import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js"
 import { createStore, produce } from "solid-js/store"
 import { Portal } from "solid-js/web"
 import { createMediaQuery } from "@solid-primitives/media"
@@ -13,6 +13,7 @@ import { Updater } from "@opencode/plugin/gui/updater"
 import { useLanguage } from "@/runtime/i18n/language"
 import { createIpcClients } from "@/runtime/plugin/ipc"
 import { usePlatform } from "@/runtime/platform/platform"
+import { createPresence } from "@/runtime/presence"
 import { ServerConnection } from "@/runtime/server/registry"
 import { useGlobal } from "@/runtime/server/runtime"
 import { useSettingsCommand, useSettingsDialog } from "@/settings/command"
@@ -804,15 +805,21 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
                   const key = () => `${state.archived}:${groupKey}`
                   const closed = () => (term() ? state.searchCollapsed[groupKey] : prefs.collapsed[key()])
 
-                  const shownKeys = createMemo(() => {
-                    if (!closed()) return group().keys
+                  const [element, setElement] = createSignal<HTMLElement | null>(null)
+                  const [animated, setAnimated] = createSignal(false)
+                  const presence = createPresence({ show: () => !closed(), element })
 
-                    return group().keys.filter((entryKey) => {
-                      const entry = inbox.byKey().get(entryKey)
+                  const collapsible = (entryKey: string) => {
+                    const entry = inbox.byKey().get(entryKey)
 
-                      return !!entry && collapsedVisible.has(status(entry))
-                    })
-                  })
+                    return !entry || !collapsedVisible.has(status(entry))
+                  }
+
+                  const hidden = (entryKey: string) => !!closed() && collapsible(entryKey)
+
+                  const shownKeys = createMemo(() =>
+                    presence.present() ? group().keys : group().keys.filter((entryKey) => !hidden(entryKey)),
+                  )
 
                   return (
                     <section class="mb-2">
@@ -832,8 +839,24 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
                               dropPin("pinnedProjects", projectKeys(), groupKey, event, event.currentTarget)
                             }
                             class="conversation-action min-w-0 flex-1 font-semibold"
-                            onClick={(event: MouseEvent) => {
+                            onClick={(event: MouseEvent & { currentTarget: HTMLButtonElement }) => {
                               if (state.selectedProjects !== undefined) return selectProject(groupKey, event.shiftKey)
+
+                              const trigger = event.currentTarget
+
+                              if (!closed() && trigger.closest("section")?.contains(document.activeElement)) {
+                                trigger.focus({ preventScroll: true })
+                              }
+
+                              if (!closed()) {
+                                setElement(
+                                  trigger.closest("section")?.querySelector<HTMLElement>(
+                                    ".conversation-project-row[data-collapsible]",
+                                  ) ?? null,
+                                )
+                              }
+
+                              setAnimated(true)
 
                               if (term()) return setState("searchCollapsed", groupKey, !closed())
                               setPrefs("collapsed", key(), !closed())
@@ -886,7 +909,31 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
                           />
                         </Show>
                       </div>
-                      <For each={shownKeys()}>{(entryKey) => <ConversationRow entryKey={entryKey} />}</For>
+                      <div class="conversation-project-list" data-animated={animated() || undefined}>
+                        <For each={shownKeys()}>
+                          {(entryKey) => {
+                            let row: HTMLDivElement | undefined
+
+                            onCleanup(() => {
+                              if (element() === row) setElement(null)
+                            })
+
+                            return (
+                              <div
+                                ref={row}
+                                class="conversation-project-row"
+                                data-collapsible={collapsible(entryKey) || undefined}
+                                data-collapsed={hidden(entryKey) || undefined}
+                                inert={hidden(entryKey)}
+                              >
+                                <div>
+                                  <ConversationRow entryKey={entryKey} />
+                                </div>
+                              </div>
+                            )
+                          }}
+                        </For>
+                      </div>
                     </section>
                   )
                 }}

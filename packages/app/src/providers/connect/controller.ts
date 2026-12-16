@@ -46,6 +46,8 @@ export function createProviderDialogController(options: {
   onConnected?: (provider: string) => void
   /** Rendered inside a settings page instead of a dialog: completion does not close a dialog. */
   embedded?: boolean
+  /** Adds only a connection, without changing model visibility, opening a conversation or replacing accounts. */
+  connectionOnly?: boolean
   /** Starts on the provider's API key method instead of offering interactive sign-in. */
   keyOnly?: boolean
 }) {
@@ -177,6 +179,12 @@ export function createProviderDialogController(options: {
   }
 
   const run = (effect: ProviderDialogEffect) => {
+    if (
+      options.connectionOnly &&
+      (effect.type === "models.reveal" || effect.type === "model.apply" || effect.type === "claude.replace")
+    )
+      return
+
     if (effect.type === "connect.effect") return runConnect(effect)
 
     if (effect.type === "controller.sync") return options.onSelect(effect.provider)
@@ -278,6 +286,7 @@ export function createProviderDialogController(options: {
 
     if (effect.type === "dialog.close") {
       if (!options.embedded) dialog.close()
+
       return
     }
 
@@ -459,10 +468,12 @@ export function createProviderDialogController(options: {
     const label = options.connectionName?.(integrationID)
 
     if (effect.method.type === "command") {
-      void serverSDK.api.integration.command.connect({ integrationID, methodID: effect.method.id, location, label }).then(
-        (response) => result({ type: "command.started", attempt: effect.attempt, command: response.data }),
-        (error) => failed(formatServerError(error, language.t)),
-      )
+      void serverSDK.api.integration.command
+        .connect({ integrationID, methodID: effect.method.id, location, label })
+        .then(
+          (response) => result({ type: "command.started", attempt: effect.attempt, command: response.data }),
+          (error) => failed(formatServerError(error, language.t)),
+        )
 
       return
     }
@@ -671,7 +682,11 @@ export function createProviderDialogController(options: {
     checkClaude: () => {
       const id = provider()
 
-      if (id) dispatch({ type: "claude.check", replacing: serverAccounts(id).map((account) => account.id) })
+      if (id)
+        dispatch({
+          type: "claude.check",
+          replacing: options.connectionOnly ? [] : serverAccounts(id).map((account) => account.id),
+        })
     },
     // A connection that needs a fresh sign-in either has its own link or signs in again.
     chooseAccount: (account: ProviderAccount) => {

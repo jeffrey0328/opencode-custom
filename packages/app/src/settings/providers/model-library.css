@@ -24,6 +24,7 @@
 .model-library-panel > label,
 .model-library-grid > label {
   display: flex;
+  min-width: 0;
   flex-direction: column;
   gap: 6px;
 }
@@ -44,17 +45,6 @@
 }
 .model-library-choice small {
   color: var(--v2-text-text-muted);
-}
-.model-library-results {
-  max-height: 240px;
-  overflow-y: auto;
-}
-.model-library-results .model-library-choice {
-  display: flex;
-  flex-direction: row;
-  justify-content: flex-start;
-  align-items: flex-start;
-  padding: 6px 0;
 }
 .model-library-choice input {
   flex: none;

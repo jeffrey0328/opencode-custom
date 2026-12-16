@@ -1,0 +1,100 @@
+[data-component="plugin-ui-page"] {
+  container-type: inline-size;
+  min-height: 0;
+  min-width: 0;
+  flex: 1;
+  height: 100%;
+  overflow-y: auto;
+  color: var(--v2-text-text-base);
+}
+
+[data-slot="plugin-ui-page-content"] {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  width: 100%;
+  max-width: 960px;
+  margin-inline: auto;
+  padding: 24px;
+}
+
+[data-component="plugin-ui-page"][data-variant="panel"] [data-slot="plugin-ui-page-content"] {
+  max-width: 640px;
+  padding: 16px;
+}
+
+[data-component="plugin-ui-section"] {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 12px;
+}
+
+[data-slot="plugin-ui-heading"] {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+}
+
+[data-slot="plugin-ui-title"],
+[data-slot="plugin-ui-section-title"] {
+  min-width: 0;
+  margin: 0;
+  font-weight: var(--font-weight-medium);
+}
+
+[data-slot="plugin-ui-title"] {
+  font-size: 16px;
+  line-height: var(--line-height-base);
+}
+
+[data-slot="plugin-ui-section-title"] {
+  font-size: 13px;
+  line-height: var(--line-height-compact);
+}
+
+[data-slot="plugin-ui-actions"] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+
+[data-component="plugin-ui-card"] {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--v2-border-border-muted);
+  border-radius: 8px;
+  background: var(--v2-background-bg-base);
+}
+
+[data-component="plugin-ui-card"][data-variant="subtle"] {
+  background: var(--v2-background-bg-layer-01);
+}
+
+[data-component="plugin-ui-list"] {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+[data-component="plugin-ui-list"][data-variant="cards"] {
+  gap: 8px;
+}
+
+[data-component="plugin-ui-list"][data-variant="rows"] > * + * {
+  border-block-start: 1px solid var(--v2-border-border-muted);
+}
+
+@container (max-width: 400px) {
+  [data-slot="plugin-ui-page-content"] {
+    gap: 16px;
+    padding: 16px;
+  }
+
+  [data-slot="plugin-ui-heading"] {
+    flex-wrap: wrap;
+  }
+}

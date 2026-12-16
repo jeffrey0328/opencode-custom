@@ -1391,7 +1391,7 @@ const EndpointCredentialUpdate = (raw: RawClient["server.credential"]) => (input
   preserveEffect<CredentialUpdateOutput>()(
     raw["credential.update"]({
       params: { credentialID: input["credentialID"] },
-      payload: { label: input["label"] },
+      payload: { label: input["label"], experimental: input["experimental"] },
     }).pipe(Effect.mapError(mapClientError)),
   )
 

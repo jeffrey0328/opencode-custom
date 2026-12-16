@@ -13,6 +13,7 @@ export const observe = Effect.fnUntraced(function* (
   event: EventDomain,
   reload: Effect.Effect<void>,
   select?: (entries: readonly Entry[]) => unknown,
+  synchronous = false,
 ) {
   const loaded = { entries: yield* config.entries() }
   const refresh = Effect.gen(function* () {
@@ -21,10 +22,15 @@ export const observe = Effect.fnUntraced(function* (
     loaded.entries = entries
     if (changed) yield* reload
   })
-  yield* event.subscribe({ types: ["config.updated"] }).pipe(
-    Stream.runForEach(() => refresh),
-    Effect.forkScoped({ startImmediately: true }),
-  )
+  if (synchronous && config.observeEntries) {
+    const unsubscribe = yield* config.observeEntries(refresh)
+    yield* Effect.addFinalizer(() => Effect.sync(unsubscribe))
+  } else {
+    yield* event.subscribe({ types: ["config.updated"] }).pipe(
+      Stream.runForEach(() => refresh),
+      Effect.forkScoped({ startImmediately: true }),
+    )
+  }
   // Close the race between the first read and establishing the subscription.
   loaded.entries = yield* config.entries()
   return loaded

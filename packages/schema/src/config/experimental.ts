@@ -9,6 +9,17 @@ import { ConfigProvider } from "./provider.js"
 
 export class Info extends Schema.Class<Info>("ConfigExperimental.Info")({
   model_list: ConfigProvider.ModelList.pipe(optional),
+  connection_models: Schema.Record(
+    Schema.String,
+    Schema.Record(
+      Schema.String,
+      Schema.Struct({
+        list: Schema.Record(Schema.String, ConfigProvider.ModelEntry),
+        models: ConfigProvider.Info.fields.models,
+        base_url: Schema.String.pipe(optional),
+      }),
+    ),
+  ).pipe(optional),
   model_parameters: Schema.Record(Schema.String, ConfigProvider.ModelParameters).pipe(optional),
   portable_shell_scanner: Schema.Boolean.pipe(optional).annotate({
     description: "Deprecated: the built-in shell permission scanner is now always enabled.",

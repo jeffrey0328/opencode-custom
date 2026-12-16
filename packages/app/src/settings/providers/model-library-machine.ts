@@ -11,6 +11,7 @@ export type LibraryOperation =
   | { type: "discover"; providerID: string }
   | { type: "suggest"; providerID: string; id: string }
   | { type: "models.save"; providerID: string; models: Readonly<Record<string, ConfigProvider.ModelEntry>> }
+  | { type: "models.delete"; providerID: string; id: string }
   | {
       type: "models.resolve"
       providerID: string

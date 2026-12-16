@@ -50,6 +50,7 @@ export default function Layout(props: ParentProps) {
     setDeskIcons(on)
     // Menus, popovers and dialogs portal outside the shell, so the layout's motion rules key off the document.
     document.documentElement.toggleAttribute("data-desk", on)
+    document.documentElement.toggleAttribute("data-desktop", platform.platform === "desktop")
   })
 
   if (platform.settingsWindow) return <SettingsWindowShell>{props.children}</SettingsWindowShell>
