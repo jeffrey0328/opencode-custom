@@ -1,6 +1,6 @@
 import { builtinCatalog } from "@opencode/plugin/gui/builtin"
 import { Schema } from "effect"
-import { Plugin } from "@opencode/plugin/gui"
+import { Plugin, Store } from "@opencode/plugin/gui"
 import { BuiltinStore } from "@opencode/plugin/gui/builtin"
 import en from "./i18n/en"
 
@@ -18,6 +18,7 @@ const SessionState = Schema.Struct({
 
 export default Plugin.define({
   stores: {
+    sidebar: Store.global(Schema.Struct({ width: Schema.NullOr(Schema.Number) }), { width: null }),
     diff: BuiltinStore.global(
       DiffState,
       { diffStyle: "split" },

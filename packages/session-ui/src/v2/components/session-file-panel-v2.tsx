@@ -19,6 +19,7 @@ export function SessionFilePanelV2(props: {
   toolbar: boolean
   toolbarStart?: JSX.Element
   toolbarEnd?: JSX.Element
+  previewRef?: (element: HTMLDivElement) => void
   children?: JSX.Element
 }) {
   const side = () => props.sidebarSide ?? "start"
@@ -40,7 +41,7 @@ export function SessionFilePanelV2(props: {
         <SessionFilePanelV2SideMenu side={side()} onChange={props.onSidebarSideChange}>
           {props.sidebar}
         </SessionFilePanelV2SideMenu>
-        <div data-slot="session-review-v2-preview">
+        <div data-slot="session-review-v2-preview" ref={props.previewRef}>
           <Show when={props.toolbar}>
             <div data-slot="session-review-v2-toolbar">
               <div data-slot="session-review-v2-toolbar-group" class="session-review-v2-toolbar-group--start">

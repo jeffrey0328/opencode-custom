@@ -1,11 +1,15 @@
 import { expect, test } from "bun:test"
 import {
   createCustomProviderFormState,
+  customProviderAccountConfigChanged,
+  customProviderCredentialRejected,
   customProviderEntry,
+  customProviderEditedEntry,
   customProviderFetchReady,
   customProviderFormView,
   customProviderPreparedEntry,
   customProviderModelRowErrors,
+  customProviderModelListPatch,
   transitionCustomProviderForm,
   type CustomProviderFormEvent,
   type CustomProviderFormState,
@@ -13,11 +17,485 @@ import {
 
 const error = new Error("offline")
 
+test("renaming or replacing the key leaves configuration alone but model changes do not", () => {
+  const initial = createCustomProviderFormState({
+    mode: "edit",
+    providerID: "acme",
+    presetName: "Old",
+    accountEdit: true,
+  })
+
+  const loading = transitionCustomProviderForm(initial, { type: "edit.loading" }).state
+
+  const loaded = transitionCustomProviderForm(loading, {
+    type: "edit.loaded",
+    attempt: loading.attempt,
+    credentialID: "account",
+    list: { model: { visible: true } },
+  }).state
+
+  const renamed = replay([{ type: "field.changed", field: "name", value: "New" }], loaded)
+
+  expect(customProviderAccountConfigChanged(renamed)).toBe(false)
+  expect(
+    customProviderAccountConfigChanged(
+      transitionCustomProviderForm(renamed, { type: "model.visibility", index: 0, visible: false }).state,
+    ),
+  ).toBe(true)
+  expect(
+    customProviderAccountConfigChanged(
+      transitionCustomProviderForm(renamed, { type: "model.removed", index: 0 }).state,
+    ),
+  ).toBe(true)
+  expect(
+    customProviderAccountConfigChanged(
+      transitionCustomProviderForm(renamed, { type: "field.changed", field: "apiKey", value: "key" }).state,
+    ),
+  ).toBe(false)
+})
+
+test("a discovered model saves its displayed parameters and honors a cleared context", () => {
+  const initial = createCustomProviderFormState({
+    mode: "edit",
+    providerID: "acme",
+    presetName: "Acme",
+    accountEdit: true,
+  })
+
+  const loading = transitionCustomProviderForm(initial, { type: "edit.loading" }).state
+
+  const loaded = transitionCustomProviderForm(loading, {
+    type: "edit.loaded",
+    attempt: loading.attempt,
+    list: {},
+  }).state
+
+  const opened = transitionCustomProviderForm(loaded, { type: "models.fetch.opened" }).state
+
+  const fetched = transitionCustomProviderForm(opened, {
+    type: "models.fetch.succeeded",
+    attempt: opened.attempt,
+    models: [{ id: "new", name: "New", context: 64000, output: 4000, input: ["text"], levels: ["high"] }],
+  }).state
+
+  const selected = transitionCustomProviderForm(fetched, { type: "models.fetch.toggled", id: "new" }).state
+  const applied = transitionCustomProviderForm(selected, { type: "models.fetch.applied" }).state
+
+  expect(customProviderModelListPatch(applied.draft.models, {})).toEqual({
+    new: {
+      visible: true,
+      parameters: { name: "New", context: 64000, output: 4000, input: ["text"], levels: ["high"] },
+    },
+  })
+
+  const cleared = transitionCustomProviderForm(applied, {
+    type: "model.changed",
+    index: 0,
+    field: "context",
+    value: "",
+  }).state
+
+  expect(customProviderModelListPatch(cleared.draft.models, {}).new.parameters?.context).toBeUndefined()
+})
+
+test("account editing preserves its identity, visibility and address-key binding", () => {
+  const initial = createCustomProviderFormState({
+    mode: "edit",
+    providerID: "acme",
+    presetName: "Work",
+    accountEdit: true,
+    definition: { name: "Acme", settings: { baseURL: "https://old.test" } },
+  })
+
+  expect(initial.preset).toBe(false)
+  const loading = transitionCustomProviderForm(initial, { type: "edit.loading" }).state
+
+  const loaded = transitionCustomProviderForm(loading, {
+    type: "edit.loaded",
+    attempt: loading.attempt,
+    credentialID: "target",
+    list: { alpha: { visible: false, parameters: { context: 64000 } } },
+  }).state
+
+  const renamed = replay(
+    [
+      { type: "field.changed", field: "name", value: "Personal" },
+      { type: "field.changed", field: "baseURL", value: "https://new.test" },
+    ],
+    loaded,
+  )
+
+  const rejected = transitionCustomProviderForm(renamed, { type: "submitted" })
+
+  expect(rejected.effects).toEqual([])
+  expect(customProviderFormView(rejected.state).errors.apiKey).toBe("settings.providers.custom.error.keyRequired")
+
+  const changed = replay(
+    [
+      { type: "field.changed", field: "apiKey", value: "new-key" },
+      { type: "model.visibility", index: 0, visible: true },
+    ],
+    rejected.state,
+  )
+
+  expect(changed.draft.id).toBe("acme")
+  expect(customProviderModelListPatch(changed.draft.models, loaded.savedList ?? {})).toMatchObject({
+    alpha: { visible: true, parameters: { context: 64000 } },
+  })
+  expect(transitionCustomProviderForm(changed, { type: "submitted" }).effects[0]).toMatchObject({
+    type: "save",
+    apiKey: "new-key",
+  })
+})
+
+test("subscription account edits do not verify models with an API key", () => {
+  const initial = createCustomProviderFormState({
+    mode: "edit",
+    providerID: "acme",
+    presetName: "Subscription",
+    accountEdit: true,
+    subscription: true,
+  })
+
+  const loading = transitionCustomProviderForm(initial, { type: "edit.loading" }).state
+
+  const loaded = transitionCustomProviderForm(loading, {
+    type: "edit.loaded",
+    attempt: loading.attempt,
+    credentialID: "target",
+    list: { model: { visible: true } },
+  }).state
+
+  expect(transitionCustomProviderForm(loaded, { type: "submitted" }).effects[0]).toMatchObject({
+    type: "save",
+    verify: [],
+  })
+})
+
+test("a preset account rename retains its saved models without verifying them", () => {
+  const initial = createCustomProviderFormState({
+    mode: "edit",
+    providerID: "acme",
+    presetName: "Old",
+    accountEdit: true,
+  })
+
+  const loading = transitionCustomProviderForm(initial, { type: "edit.loading" }).state
+
+  const loaded = transitionCustomProviderForm(loading, {
+    type: "edit.loaded",
+    attempt: loading.attempt,
+    credentialID: "target",
+    list: { model: { visible: true } },
+  }).state
+
+  const renamed = replay([{ type: "field.changed", field: "name", value: "New" }], loaded)
+
+  expect(transitionCustomProviderForm(renamed, { type: "submitted" }).effects[0]).toMatchObject({
+    type: "save",
+    verify: [],
+  })
+})
+
+test("hiding a definition-only model creates a visibility entry", () => {
+  const definition = { name: "Acme", models: { model: { name: "Model" } } }
+  const initial = createCustomProviderFormState({ mode: "edit", providerID: "acme", definition, accountEdit: true })
+  const loading = transitionCustomProviderForm(initial, { type: "edit.loading" }).state
+
+  const loaded = transitionCustomProviderForm(loading, {
+    type: "edit.loaded",
+    attempt: loading.attempt,
+    list: {},
+  }).state
+
+  const hidden = transitionCustomProviderForm(loaded, { type: "model.visibility", index: 0, visible: false }).state
+
+  expect(customProviderModelListPatch(hidden.draft.models, {}, definition)).toEqual({ model: { visible: false } })
+})
+
+test("account loading replaces projected models with the selected credential's own definitions", () => {
+  const initial = createCustomProviderFormState({
+    mode: "edit",
+    providerID: "acme",
+    presetName: "Work",
+    accountEdit: true,
+    definition: { name: "Acme", models: { other: { name: "Other" } } },
+  })
+
+  const loading = transitionCustomProviderForm(initial, { type: "edit.loading" }).state
+
+  const loaded = transitionCustomProviderForm(loading, {
+    type: "edit.loaded",
+    attempt: loading.attempt,
+    credentialID: "work",
+    models: { own: { name: "Own" } },
+    list: {},
+  }).state
+
+  expect(loaded.draft.models.map((row) => row.id)).toEqual(["own"])
+  expect(Object.keys(loaded.original?.models ?? {})).toEqual(["own"])
+})
+
+test("failed edit loading waits for retry and ignores stale results", () => {
+  const initial = createCustomProviderFormState({ mode: "edit", providerID: "acme", definition: { name: "Acme" } })
+  const first = transitionCustomProviderForm(initial, { type: "edit.loading" })
+  expect(first.effects).toEqual([{ type: "edit.load", attempt: first.state.attempt }])
+  const failed = transitionCustomProviderForm(first.state, { type: "edit.failed", attempt: first.state.attempt, error })
+  expect(failed.state.modelsLoading).toBe(false)
+  expect(customProviderFormView(failed.state).requestError).toBe(error)
+  expect(transitionCustomProviderForm(failed.state, { type: "submitted" }).effects).toEqual([])
+  expect(failed.effects).toEqual([])
+
+  const retry = transitionCustomProviderForm(failed.state, { type: "edit.loading" })
+  expect(retry.effects).toEqual([{ type: "edit.load", attempt: retry.state.attempt }])
+  expect(
+    transitionCustomProviderForm(retry.state, {
+      type: "edit.loaded",
+      attempt: first.state.attempt,
+      credentialID: "old",
+      list: { old: { visible: true } },
+    }).state,
+  ).toBe(retry.state)
+
+  const loaded = transitionCustomProviderForm(retry.state, {
+    type: "edit.loaded",
+    attempt: retry.state.attempt,
+    credentialID: "new",
+    list: {},
+  }).state
+
+  expect(loaded.editCredentialID).toBe("new")
+  expect(customProviderFormView(loaded).disabled).toBe(false)
+  const disposed = transitionCustomProviderForm(retry.state, { type: "disposed" }).state
+  expect(
+    transitionCustomProviderForm(disposed, { type: "edit.failed", attempt: retry.state.attempt, error }).state,
+  ).toBe(disposed)
+})
+
+test("only explicit credential rejections unlock a retry", () => {
+  expect(customProviderCredentialRejected({ tag: "MockBadRequest" })).toBe(true)
+  expect(customProviderCredentialRejected({ tag: "InvalidRequestError" })).toBe(true)
+  expect(customProviderCredentialRejected({ status: 400 })).toBe(true)
+  expect(customProviderCredentialRejected({ tag: "ClientError" })).toBe(false)
+  expect(customProviderCredentialRejected({ tag: "TransportError" })).toBe(false)
+})
+
+test("editing a connection loads its model list and preserves hidden and unchanged parameters", () => {
+  const initial = createCustomProviderFormState({
+    mode: "edit",
+    providerID: "acme",
+    definition: { name: "Acme", settings: { baseURL: "https://acme.test" }, models: {} },
+  })
+
+  const loading = transitionCustomProviderForm(initial, { type: "edit.loading" }).state
+
+  const list = {
+    alpha: { visible: false, parameters: { name: "Alpha", context: 64000, levels: ["low", "high"], output: 1024 } },
+    beta: { visible: true, parameters: { name: "Beta", context: 32000 } },
+  }
+
+  const loaded = transitionCustomProviderForm(loading, {
+    type: "edit.loaded",
+    attempt: loading.attempt,
+    credentialID: "current",
+    list,
+  }).state
+
+  expect(loaded.draft.models[0]).toMatchObject({
+    id: "alpha",
+    name: "Alpha",
+    context: "64000",
+    levels: ["low", "high"],
+  })
+  expect(customProviderModelListPatch(loaded.draft.models, list)).toEqual(list)
+
+  const changed = transitionCustomProviderForm(loaded, {
+    type: "model.changed",
+    index: 0,
+    field: "context",
+    value: "128000",
+  }).state
+
+  expect(customProviderModelListPatch(changed.draft.models, list)).toEqual({
+    ...list,
+    alpha: { visible: false, parameters: { ...list.alpha.parameters, context: 128000 } },
+  })
+  const effect = transitionCustomProviderForm(changed, { type: "submitted" }).effects[0]
+  expect(effect).toMatchObject({ type: "save", verify: [] })
+})
+
+test("editing a provider with an empty connection list does not require a model", () => {
+  const initial = createCustomProviderFormState({
+    mode: "edit",
+    providerID: "acme",
+    definition: { name: "Acme", settings: { baseURL: "https://acme.test" }, models: {} },
+  })
+
+  const loading = transitionCustomProviderForm(initial, { type: "edit.loading" }).state
+
+  const loaded = transitionCustomProviderForm(loading, {
+    type: "edit.loaded",
+    attempt: loading.attempt,
+    credentialID: "current",
+    list: {},
+  }).state
+
+  const result = transitionCustomProviderForm(loaded, { type: "submitted" })
+  expect(result.effects[0]).toMatchObject({ type: "save", verify: [] })
+  expect(customProviderModelListPatch(loaded.draft.models, {})).toEqual({})
+})
+
+test("editing a legacy model preserves separate definition and list output parameters", () => {
+  const definition = {
+    name: "Acme",
+    settings: { baseURL: "https://acme.test" },
+    models: { alpha: { limit: { context: 16000, output: 4096 } } },
+  }
+
+  const list = { alpha: { visible: false, parameters: { output: 8192, context: 64000 } } }
+  const initial = createCustomProviderFormState({ mode: "edit", providerID: "acme", definition })
+  const loading = transitionCustomProviderForm(initial, { type: "edit.loading" }).state
+
+  const loaded = transitionCustomProviderForm(loading, {
+    type: "edit.loaded",
+    attempt: loading.attempt,
+    credentialID: "active",
+    list,
+  }).state
+
+  const changed = transitionCustomProviderForm(loaded, {
+    type: "model.changed",
+    index: 0,
+    field: "context",
+    value: "32768",
+  }).state
+
+  expect(customProviderEditedEntry(changed.draft, definition, list).models.alpha.limit).toEqual({
+    context: 32768,
+    output: 4096,
+  })
+  expect(customProviderModelListPatch(changed.draft.models, list, definition)).toEqual({
+    alpha: { visible: false, parameters: { output: 8192 } },
+  })
+})
+
+test("a new custom connection keeps its provider and address but starts without its models", () => {
+  const state = createCustomProviderFormState({
+    mode: "add",
+    connectionOnly: true,
+    providerID: "acme",
+    presetName: "Acme",
+    definition: {
+      name: "Acme",
+      package: "@ai-sdk/anthropic",
+      settings: { baseURL: "https://acme.test/v1" },
+      models: { existing: { name: "Existing" } },
+    },
+  })
+
+  expect(state.preset).toBe(false)
+  expect(state.draft.baseURL).toBe("https://acme.test/v1")
+  expect(state.draft.protocol).toBe("anthropic")
+  expect(state.draft.models.map((row) => row.id)).toEqual([""])
+
+  const edited = replay(
+    [
+      { type: "field.changed", field: "name", value: "Another" },
+      { type: "field.changed", field: "apiKey", value: "secret" },
+    ],
+    state,
+  )
+
+  expect(edited.draft.id).toBe("acme")
+  const result = transitionCustomProviderForm(edited, { type: "submitted" })
+  expect(result.effects[0]).toMatchObject({ type: "save", verify: [] })
+})
+
+test("an additional preset connection retries a rejected key and keeps the identified credential after a partial save", () => {
+  const initial = createCustomProviderFormState({ mode: "add", providerID: "acme", presetName: "Acme" })
+  const detected = transitionCustomProviderForm(initial, { type: "connection.detected", existing: true }).state
+  const edited = replay([{ type: "field.changed", field: "apiKey", value: "bad" }], detected)
+  const saving = transitionCustomProviderForm(edited, { type: "submitted" }).state
+
+  const pending = transitionCustomProviderForm(saving, {
+    type: "credential.creating",
+    attempt: saving.attempt,
+    ids: ["old"],
+  }).state
+
+  const rejected = transitionCustomProviderForm(pending, { type: "credential.rejected", attempt: saving.attempt }).state
+
+  const failed = transitionCustomProviderForm(rejected, {
+    type: "save.failed",
+    attempt: saving.attempt,
+    stage: "key",
+    error,
+  }).state
+
+  expect(failed.credentialBefore).toBeUndefined()
+  const retried = replay([{ type: "field.changed", field: "apiKey", value: "good" }], failed)
+  const again = transitionCustomProviderForm(retried, { type: "submitted" }).state
+
+  const identified = transitionCustomProviderForm(again, {
+    type: "credential.created",
+    attempt: again.attempt,
+    credentialID: "new",
+  }).state
+
+  const written = transitionCustomProviderForm(identified, {
+    type: "credential.models.saved",
+    attempt: again.attempt,
+  }).state
+
+  const partial = transitionCustomProviderForm(written, { type: "save.partial", attempt: again.attempt }).state
+  expect(partial.credentialID).toBe("new")
+  expect(partial.modelReset).toBe(true)
+  expect(transitionCustomProviderForm(partial, { type: "submitted" }).effects[0]).toMatchObject({
+    type: "save",
+    apiKey: undefined,
+  })
+})
+
+test("an additional connection does not fill its rows from the old connection's parameters", () => {
+  const initial = createCustomProviderFormState({ mode: "add", providerID: "acme", presetName: "Acme" })
+
+  const loaded = transitionCustomProviderForm(initial, {
+    type: "library.loaded",
+    library: { model: { context: 1000, name: "Old" } },
+  }).state
+
+  const detected = transitionCustomProviderForm(loaded, { type: "connection.detected", existing: true }).state
+
+  const result = transitionCustomProviderForm(detected, {
+    type: "model.changed",
+    index: 0,
+    field: "id",
+    value: "model",
+  })
+
+  expect(result.effects).toEqual([])
+  expect(result.state.draft.models[0]).toMatchObject({ id: "model", name: "", context: "" })
+
+  const suggested = transitionCustomProviderForm(result.state, {
+    type: "model.suggested",
+    id: "model",
+    parameters: { context: 1000, name: "Old" },
+  })
+
+  expect(suggested.state).toBe(result.state)
+})
+
 function replay(events: CustomProviderFormEvent[], state = createCustomProviderFormState({ mode: "add" })) {
   return events.reduce<CustomProviderFormState>(
     (current, event) => transitionCustomProviderForm(current, event).state,
     state,
   )
+}
+
+function loadEdit(state: CustomProviderFormState) {
+  const loading = transitionCustomProviderForm(state, { type: "edit.loading" }).state
+
+  return transitionCustomProviderForm(loading, { type: "edit.loaded", attempt: loading.attempt }).state
 }
 
 // A draft that passes validation: a name, a saved key, one model and a request URL. A full form starts with one row.
@@ -27,6 +505,42 @@ const ready = replay([
   { type: "field.changed", field: "baseURL", value: "https://acme.test/v1" },
   { type: "field.changed", field: "apiKey", value: " sk-secret " },
 ])
+
+test("context accepts exact values, blocks invalid drafts, and clears an old override", () => {
+  const edit = loadEdit(
+    createCustomProviderFormState({
+      mode: "edit",
+      providerID: "acme",
+      definition: {
+        name: "Acme",
+        settings: { baseURL: "https://acme.test/v1" },
+        models: { model: { limit: { context: 200000, output: 4096 }, settings: { temperature: 0.5 } } },
+      },
+    }),
+  )
+
+  const invalid = replay([{ type: "model.changed", index: 0, field: "context", value: "1.5" }], edit)
+  expect(transitionCustomProviderForm(invalid, { type: "submitted" }).effects).toEqual([])
+
+  const exact = replay([{ type: "model.changed", index: 0, field: "context", value: "32768" }], edit)
+  expect(customProviderEntry(exact.draft, edit.original).models?.model?.limit).toEqual({
+    context: 32768,
+    output: 4096,
+  })
+
+  const cleared = replay([{ type: "model.changed", index: 0, field: "context", value: "" }], edit)
+  const effect = transitionCustomProviderForm(cleared, { type: "submitted" }).effects[0]
+
+  if (effect?.type !== "save") throw new Error("expected save")
+  expect(customProviderPreparedEntry(effect, {}, {}).models?.model).toMatchObject({
+    limit: { output: 4096 },
+    settings: { temperature: 0.5 },
+  })
+  expect(customProviderPreparedEntry(effect, {}, {}).models?.model?.limit?.context).toBeUndefined()
+  expect(customProviderPreparedEntry(effect, { model: { context: 64000 } }, {}).models?.model?.limit?.context).toBe(
+    64000,
+  )
+})
 
 test("a display name slugs into the id until the id is typed", () => {
   const named = replay([{ type: "field.changed", field: "name", value: "My Provider!" }])
@@ -268,7 +782,7 @@ test("manual edits outrank personal, discovered and built-in parameters and savi
     models: { old: { limit: { context: 1000, output: 100 }, settings: { temperature: 0.5 } } },
   }
 
-  const edit = createCustomProviderFormState({ mode: "edit", providerID: "acme", definition: original })
+  const edit = loadEdit(createCustomProviderFormState({ mode: "edit", providerID: "acme", definition: original }))
 
   const enriched = replay(
     [
@@ -440,7 +954,9 @@ test("a preset can save only a new connection after discovery finds an already s
   }
 
   const cleared = replay([{ type: "field.changed", field: "apiKey", value: "" }], discovered)
-  expect(customProviderFormView(transitionCustomProviderForm(cleared, { type: "submitted" }).state).errors).toMatchObject({
+  expect(
+    customProviderFormView(transitionCustomProviderForm(cleared, { type: "submitted" }).state).errors,
+  ).toMatchObject({
     apiKey: "settings.providers.custom.error.keyRequired",
     models: "settings.providers.custom.error.modelRequired",
   })

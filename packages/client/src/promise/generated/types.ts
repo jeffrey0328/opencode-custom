@@ -2957,6 +2957,50 @@ export type ConfigEntry =
         }
         experimental?: {
           model_list?: ConfigProviderModelList
+          connection_models?: {
+            [x: string]: {
+              [x: string]: {
+                list: { [x: string]: ConfigProviderModelEntry }
+                models?: {
+                  [x: string]: {
+                    modelID?: string
+                    type?: ModelType
+                    family?: string
+                    name?: string
+                    releaseDate?: string
+                    compatibility?: ModelCompatibility
+                    package?: string
+                    settings?: ConfigModelSettings
+                    headers?: { [x: string]: string }
+                    body?: { [x: string]: JsonValue }
+                    capabilities?: ConfigModelCapabilities
+                    variants?: Array<{
+                      id: string
+                      settings?: ConfigModelVariantSettings
+                      headers?: { [x: string]: string }
+                      body?: { [x: string]: JsonValue }
+                    }>
+                    cost?:
+                      | {
+                          tier?: { type: "context"; size: number }
+                          input: MoneyUSDPerMillionTokens
+                          output: MoneyUSDPerMillionTokens
+                          cache?: { read?: MoneyUSDPerMillionTokens; write?: MoneyUSDPerMillionTokens }
+                        }
+                      | Array<{
+                          tier?: { type: "context"; size: number }
+                          input: MoneyUSDPerMillionTokens
+                          output: MoneyUSDPerMillionTokens
+                          cache?: { read?: MoneyUSDPerMillionTokens; write?: MoneyUSDPerMillionTokens }
+                        }>
+                    disabled?: boolean
+                    limit?: { context?: number; input?: number; output?: number }
+                  }
+                }
+                base_url?: string
+              }
+            }
+          }
           model_parameters?: { [x: string]: ConfigProviderModelParameters }
           portable_shell_scanner?: boolean
           codemode_vm?: boolean
@@ -4693,7 +4737,11 @@ export type CredentialCreateInput = {
 
 export type CredentialCreateOutput = { data: CredentialEntry }["data"]
 
-export type CredentialUpdateInput = { readonly credentialID: string; readonly label: string }
+export type CredentialUpdateInput = {
+  readonly credentialID: string
+  readonly label?: string | undefined
+  readonly experimental?: { readonly key: string; readonly baseURL?: string } | undefined
+}
 
 export type CredentialUpdateOutput = void
 
@@ -5491,9 +5539,12 @@ export type ExperimentalConfigUpdateInput = {
                 readonly input?: ReadonlyArray<string>
                 readonly levels?: ReadonlyArray<string>
               }
-            }
+            } | null
           }
         }
+        readonly model_credential?: string
+        readonly model_reset?: boolean
+        readonly model_base_url?: string
         readonly model_parameters?: {
           readonly [x: string]: {
             readonly name?: string

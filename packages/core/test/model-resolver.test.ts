@@ -2,10 +2,13 @@ import { describe, expect } from "bun:test"
 import { ai, LanguageModel, Message } from "@opencode/ai/effect"
 import { OpenAIChat } from "@opencode/ai/protocols"
 import { compileRequest } from "@opencode/ai/testing"
-import { ConfigProvider, Effect, Layer } from "effect"
+import { ConfigProvider, Effect, Layer, Schema } from "effect"
 import { Headers } from "effect/http"
 import { AISDKNative } from "@opencode/core/aisdk-native"
 import { Credential } from "@opencode/core/credential"
+import { Config } from "@opencode/core/config"
+import { Entry } from "@opencode/schema/config"
+import path from "node:path"
 import { Integration } from "@opencode/core/integration"
 import { Compatibility, ID, Info, Model, VariantID } from "@opencode/core/model"
 import { Provider } from "@opencode/core/provider"
@@ -1622,6 +1625,83 @@ describe("ModelResolver", () => {
             }),
         },
       )
+    }),
+  )
+
+  it.effect("isolates runtime endpoints from stale models and rejects unavailable connections", () =>
+    Effect.gen(function* () {
+      const root = path.resolve("scoped-fixture")
+      const entries = Schema.decodeUnknownSync(Schema.Array(Entry))([
+        { type: "directory", path: root, experimental: { global: true } },
+        {
+          type: "document",
+          path: path.join(root, "opencode.json"),
+          info: {
+            experimental: {
+              connection_models: {
+                cred_a: { "test-provider": { list: {}, models: {}, base_url: "http://127.0.0.1:1111/a" } },
+                cred_b: { "test-provider": { list: {}, models: {}, base_url: "http://127.0.0.1:2222/b" } },
+              },
+            },
+          },
+        },
+      ])
+      const selected = model("@opencode/ai/providers/openai-compatible", {
+        settings: { baseURL: "http://127.0.0.1:2222/b" },
+      })
+      let active = Credential.ID.make("cred_a")
+      const layer = ModelResolver.layer.pipe(
+        Layer.provide(Layer.mock(Config.Service, { entries: () => Effect.succeed([...entries]) })),
+        Layer.provide(
+          Layer.mock(Provider.Service, { get: () => Effect.succeed(Provider.Info.empty(selected.providerID)) }),
+        ),
+        Layer.provide(Layer.mock(Model.Service, {})),
+        Layer.provide(
+          Layer.mock(Integration.Service, {
+            revision: () => 0,
+            connection: {
+              active: () => Effect.succeed({ type: "credential", id: active, label: "test", method: "key" }),
+              resolve: () => Effect.succeed({ type: "key", key: "secret-a" }),
+              key: () => Effect.die("unused"),
+              external: () => Effect.die("unused"),
+              activate: () => Effect.die("unused"),
+              remove: () => Effect.die("unused"),
+              status: () => Effect.die("unused"),
+            },
+            oauth: {
+              connect: () => Effect.die("unused"),
+              status: () => Effect.die("unused"),
+              complete: () => Effect.die("unused"),
+              cancel: () => Effect.die("unused"),
+            },
+            command: {
+              connect: () => Effect.die("unused"),
+              status: () => Effect.die("unused"),
+              cancel: () => Effect.die("unused"),
+            },
+          }),
+        ),
+        Layer.provide(
+          Layer.mock(AISDK.Service, {
+            hook: { sdk: () => Effect.die("unused"), language: () => Effect.die("unused") },
+          }),
+        ),
+        Layer.provide(Layer.mock(Npm.Service, {})),
+      )
+      const resolver = yield* ModelResolver.Service.pipe(Effect.provide(layer))
+      const resolved = yield* resolver.resolveModel(selected)
+      expect(resolved.model.route.endpoint.baseURL).toBe("http://127.0.0.1:1111/a")
+      const headers = yield* resolved.model.route.auth.apply({
+        request: ai.request({ model: resolved.model, prompt: "Hello" }),
+        method: "POST",
+        url: resolved.model.route.endpoint.baseURL ?? "",
+        body: "{}",
+        headers: Headers.fromInput(resolved.model.options?.http?.headers),
+      })
+      expect(headers.authorization).toBe("Bearer secret-a")
+      active = Credential.ID.make("cred_missing")
+      const failure = yield* resolver.resolveModel(selected).pipe(Effect.flip)
+      expect(failure).toBeInstanceOf(ModelResolver.ModelConfigurationError)
     }),
   )
 

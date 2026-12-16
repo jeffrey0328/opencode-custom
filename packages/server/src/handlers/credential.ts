@@ -1,10 +1,11 @@
 import { Credential } from "@opencode/core/credential"
+import { Config } from "@opencode/core/config"
 import { FileSystem } from "@opencode/core/filesystem"
 import { Integration } from "@opencode/core/integration"
 import { Location } from "@opencode/core/location"
 import { LocationServiceMap } from "@opencode/core/location-services"
 import { AbsolutePath } from "@opencode/core/schema"
-import { ConflictError } from "@opencode/protocol/errors"
+import { ConflictError, InvalidRequestError } from "@opencode/protocol/errors"
 import { Global } from "@opencode/util/global"
 import { Effect } from "effect"
 import { HttpApiBuilder, HttpApiSchema } from "effect/http-api"
@@ -49,7 +50,28 @@ export const CredentialHandler = HttpApiBuilder.group(Api, "server.credential", 
         "credential.update",
         Effect.fnUntraced(function* (ctx) {
           const credential = yield* Credential.Service
-          yield* credential.update(ctx.params.credentialID, { label: ctx.payload.label })
+          const key = ctx.payload.experimental?.key
+          if (key === undefined) {
+            yield* credential.update(ctx.params.credentialID, { label: ctx.payload.label })
+            return HttpApiSchema.NoContent.make()
+          }
+          const current = yield* credential.get(ctx.params.credentialID)
+          if (!current || current.value.type !== "key" || !key.trim())
+            return yield* new InvalidRequestError({ message: "A non-empty key requires an existing key credential." })
+          yield* requireConnectable(current.integrationID).pipe(
+            Effect.provide(services),
+            Effect.catchIf((error) => error instanceof FileSystem.DirectoryNotFoundError, Effect.die),
+          )
+          yield* credential.update(ctx.params.credentialID, {
+            label: ctx.payload.label,
+            value: {
+              ...current.value,
+              key,
+              ...(ctx.payload.experimental?.baseURL === undefined
+                ? {}
+                : { metadata: { ...current.value.metadata, modelBaseURL: ctx.payload.experimental.baseURL } }),
+            },
+          })
           return HttpApiSchema.NoContent.make()
         }),
       )
@@ -58,6 +80,7 @@ export const CredentialHandler = HttpApiBuilder.group(Api, "server.credential", 
         Effect.fnUntraced(function* (ctx) {
           const credential = yield* Credential.Service
           yield* credential.activate(ctx.params.credentialID)
+          yield* Config.refreshConnections(global)
           return HttpApiSchema.NoContent.make()
         }),
       )
@@ -68,6 +91,10 @@ export const CredentialHandler = HttpApiBuilder.group(Api, "server.credential", 
           // The global config directory always exists.
           const integrations = yield* Integration.Service.pipe(Effect.provide(services), Effect.orDie)
           yield* integrations.connection.remove(ctx.params.credentialID)
+          const config = yield* Config.Service.pipe(Effect.provide(services), Effect.orDie)
+          if (config.removeCredentialModels)
+            yield* config.removeCredentialModels(ctx.params.credentialID).pipe(Effect.orDie)
+          yield* Config.refreshConnections(global)
           return HttpApiSchema.NoContent.make()
         }),
       )

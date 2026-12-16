@@ -3,12 +3,17 @@ import type { ExperimentalConfigUpdateInput } from "@opencode/client/promise"
 import type { CustomProviderInfo } from "./custom"
 import type { ConfigProvider } from "@opencode/schema/config/provider"
 import { modelParameters } from "./model-parameters"
+import { isValidContext } from "./model-context-scale"
 import type { ModelVerificationStatus } from "./model-verification"
 
 /** What a config patch writes for one provider id. */
 type ProviderEntry = NonNullable<NonNullable<ExperimentalConfigUpdateInput["providers"]>[string]>
 
 export type CustomProviderEntry = ProviderEntry
+
+export function customProviderCredentialRejected(input: { readonly tag?: string; readonly status?: number }) {
+  return input.status === 400 || input.tag === "InvalidRequestError" || !!input.tag?.endsWith("BadRequest")
+}
 
 type CustomProviderModelEntry = {
   -readonly [Key in keyof ModelConfig]: ModelConfig[Key] extends readonly (infer Item)[] ? Item[] : ModelConfig[Key]
@@ -54,6 +59,7 @@ export type CustomProviderModelRow = {
   readonly levelsEdited: boolean
   /** True once the row was edited, so fetching models keeps it even while its ID is empty. */
   readonly edited: boolean
+  readonly visible?: boolean
 }
 
 export type CustomProviderDraft = {
@@ -106,6 +112,19 @@ type CustomProviderFetch =
 type Base = {
   readonly mode: "add" | "edit"
   readonly preset: boolean
+  readonly connectionOnly: boolean
+  readonly connectionChecked: boolean
+  readonly accountEdit: boolean
+  readonly subscription: boolean
+  readonly credentialID?: string
+  readonly modelReset?: boolean
+  readonly modelsLoaded: boolean
+  readonly modelsLoading: boolean
+  readonly editCredentialID?: string
+  readonly savedList?: Readonly<Record<string, ConfigProvider.ModelEntry>>
+  readonly savedRows?: readonly CustomProviderModelRow[]
+  readonly savedBaseURL: string
+  readonly credentialBefore?: readonly string[]
   readonly verification: Readonly<Record<string, ModelVerificationStatus>>
   readonly storedKey?: string
   readonly discoveredExisting?: boolean
@@ -143,6 +162,7 @@ export type CustomProviderFormEvent =
   | { readonly type: "protocol.changed"; readonly protocol: CustomProviderProtocol }
   | { readonly type: "model.added" }
   | { readonly type: "model.removed"; readonly index: number }
+  | { readonly type: "model.visibility"; readonly index: number; readonly visible: boolean }
   | {
       readonly type: "model.changed"
       readonly index: number
@@ -151,6 +171,16 @@ export type CustomProviderFormEvent =
     }
   | { readonly type: "model.level.toggled"; readonly index: number; readonly level: CustomProviderThinkingLevel }
   | { readonly type: "library.loaded"; readonly library: Readonly<Record<string, ConfigProvider.ModelParameters>> }
+  | { readonly type: "edit.loading" }
+  | {
+      readonly type: "edit.loaded"
+      readonly attempt: number
+      readonly list?: Readonly<Record<string, ConfigProvider.ModelEntry>>
+      readonly credentialID?: string
+      readonly library?: Readonly<Record<string, ConfigProvider.ModelParameters>>
+      readonly models?: CustomProviderInfo["models"]
+    }
+  | { readonly type: "edit.failed"; readonly attempt: number; readonly error: unknown }
   | { readonly type: "model.suggested"; readonly id: string; readonly parameters: ConfigProvider.ModelParameters }
   | { readonly type: "models.fetch.opened" }
   | {
@@ -171,6 +201,11 @@ export type CustomProviderFormEvent =
       readonly status: ModelVerificationStatus
     }
   | { readonly type: "verification.failed"; readonly attempt: number }
+  | { readonly type: "credential.created"; readonly attempt: number; readonly credentialID: string }
+  | { readonly type: "credential.creating"; readonly attempt: number; readonly ids: readonly string[] }
+  | { readonly type: "credential.rejected"; readonly attempt: number }
+  | { readonly type: "credential.models.saved"; readonly attempt: number }
+  | { readonly type: "connection.detected"; readonly existing: boolean }
   | { readonly type: "save.partial"; readonly attempt: number }
   | { readonly type: "save.succeeded"; readonly attempt: number }
   | {
@@ -182,6 +217,7 @@ export type CustomProviderFormEvent =
   | { readonly type: "disposed" }
 
 export type CustomProviderFormEffect =
+  | { readonly type: "edit.load"; readonly attempt: number }
   | { readonly type: "discover"; readonly attempt: number; readonly draft: CustomProviderDraft }
   | { readonly type: "suggest"; readonly id: string; readonly providerID: string }
   | {
@@ -210,6 +246,9 @@ export type CustomProviderFormTransition = {
 
 export type CustomProviderFormInput = {
   readonly mode: "add" | "edit"
+  readonly connectionOnly?: boolean
+  readonly accountEdit?: boolean
+  readonly subscription?: boolean
   readonly presetName?: string
   readonly providerID?: string
   readonly definition?: CustomProviderInfo
@@ -222,26 +261,27 @@ export function createCustomProviderFormState(input: CustomProviderFormInput): C
   const protocol = protocolOf(definition?.package)
   const baseURL = definition?.settings?.baseURL
 
-  const models: CustomProviderModelRow[] = definition
-    ? Object.entries(definition.models ?? {}).map(([id, model]) => ({
-        id,
-        name: model.name ?? "",
-        context: model.limit?.context ? String(model.limit.context) : "",
-        output: model.limit?.output ? String(model.limit.output) : "",
-        input: model.capabilities?.input ?? [],
-        levels: reasoningLevels(model.capabilities?.reasoning),
-        manual: {
-          name: model.name,
-          context: model.limit?.context,
-          output: model.limit?.output,
-          input: model.capabilities?.input,
-          levels: model.capabilities?.reasoning ? reasoningLevels(model.capabilities.reasoning) : undefined,
-        },
-        manualFields: [],
-        levelsEdited: false,
-        edited: true,
-      }))
-    : []
+  const models: CustomProviderModelRow[] =
+    definition && !input.connectionOnly
+      ? Object.entries(definition.models ?? {}).map(([id, model]) => ({
+          id,
+          name: model.name ?? "",
+          context: model.limit?.context ? String(model.limit.context) : "",
+          output: model.limit?.output ? String(model.limit.output) : "",
+          input: model.capabilities?.input ?? [],
+          levels: reasoningLevels(model.capabilities?.reasoning),
+          manual: {
+            name: model.name,
+            context: model.limit?.context,
+            output: model.limit?.output,
+            input: model.capabilities?.input,
+            levels: model.capabilities?.reasoning ? reasoningLevels(model.capabilities.reasoning) : undefined,
+          },
+          manualFields: [],
+          levelsEdited: false,
+          edited: true,
+        }))
+      : []
 
   // Every add and edit starts with a row to type in.
   if (models.length === 0) models.push(blankModelRow())
@@ -249,7 +289,14 @@ export function createCustomProviderFormState(input: CustomProviderFormInput): C
   return {
     status: "editing",
     mode: input.mode,
-    preset: input.presetName !== undefined,
+    preset: input.presetName !== undefined && (!(input.connectionOnly || input.accountEdit) || !definition),
+    connectionOnly: input.connectionOnly ?? false,
+    accountEdit: input.accountEdit ?? false,
+    subscription: input.subscription ?? false,
+    connectionChecked: !!input.connectionOnly || input.mode !== "add" || input.presetName === undefined,
+    modelsLoaded: input.mode !== "edit",
+    modelsLoading: false,
+    savedBaseURL: Predicate.isString(baseURL) ? baseURL : "",
     verification: {},
     attempt: 0,
     original: definition,
@@ -258,7 +305,7 @@ export function createCustomProviderFormState(input: CustomProviderFormInput): C
     draft: {
       name: input.presetName ?? definition?.name ?? "",
       id: input.providerID ?? "",
-      idEdited: input.mode === "edit" || !!input.presetName,
+      idEdited: input.mode === "edit" || !!input.presetName || !!input.connectionOnly,
       protocol,
       package: definition?.package ?? CUSTOM_PROVIDER_PACKAGES[protocol],
       baseURL: Predicate.isString(baseURL) ? baseURL : "",
@@ -278,6 +325,27 @@ export function transitionCustomProviderForm(
     if (state.status === "disposed") return same
 
     return { state: { ...base(state), status: "disposed" }, effects: [] }
+  }
+
+  if (
+    event.type === "credential.created" ||
+    event.type === "credential.creating" ||
+    event.type === "credential.rejected" ||
+    event.type === "credential.models.saved"
+  ) {
+    if (state.status !== "saving" || state.attempt !== event.attempt) return same
+
+    if (event.type === "credential.creating") return { state: { ...state, credentialBefore: event.ids }, effects: [] }
+
+    if (event.type === "credential.rejected") return { state: { ...state, credentialBefore: undefined }, effects: [] }
+
+    if (event.type === "credential.created")
+      return {
+        state: { ...state, credentialID: event.credentialID, storedKey: state.draft.apiKey.trim() },
+        effects: [],
+      }
+
+    return { state: { ...state, modelReset: true }, effects: [] }
   }
 
   if (event.type === "verification" || event.type === "verification.failed") {
@@ -319,7 +387,80 @@ export function transitionCustomProviderForm(
 
   if (state.status !== "editing") return same
 
+  if (event.type === "edit.loading") {
+    if (state.mode !== "edit" || state.modelsLoading || state.modelsLoaded) return same
+
+    const attempt = state.attempt + 1
+
+    return {
+      state: { ...state, modelsLoading: true, attempt, issue: undefined },
+      effects: [{ type: "edit.load", attempt }],
+    }
+  }
+
+  if (event.type === "edit.failed") {
+    if (!state.modelsLoading || state.attempt !== event.attempt) return same
+
+    return { state: { ...state, modelsLoading: false, issue: { kind: "request", error: event.error } }, effects: [] }
+  }
+
+  if (event.type === "edit.loaded") {
+    if (!state.modelsLoading || state.attempt !== event.attempt) return same
+    const original = event.models === undefined ? state.original : { ...state.original, models: event.models }
+    const next = { ...state, original, library: state.accountEdit ? {} : (event.library ?? state.library) }
+
+    const rows =
+      event.models === undefined
+        ? state.draft.models
+        : createCustomProviderFormState({ mode: "edit", definition: original }).draft.models
+
+    const existing = new Map(rows.filter((row) => row.id.trim()).map((row) => [row.id, row]))
+    const ids = new Set([...existing.keys(), ...Object.keys(event.list ?? {})])
+
+    const models = Array.from(ids, (id) => {
+      const row = existing.get(id) ?? { ...blankModelRow(), id, edited: true }
+      const parameters = event.list?.[id]?.parameters
+
+      return fillRow(
+        {
+          ...row,
+          visible: event.list?.[id]?.visible ?? true,
+          manual: modelParameters(parameters, row.manual, undefined, undefined),
+        },
+        next,
+      )
+    })
+
+    return {
+      state: {
+        ...next,
+        modelsLoaded: true,
+        modelsLoading: false,
+        editCredentialID: event.credentialID,
+        savedList: event.list,
+        savedRows: models.length ? models : [blankModelRow()],
+        draft: { ...state.draft, models: models.length ? models : [blankModelRow()] },
+      },
+      effects: [],
+    }
+  }
+
+  if (event.type === "connection.detected") {
+    if (state.connectionChecked) return same
+
+    return {
+      state: {
+        ...state,
+        connectionChecked: true,
+        connectionOnly: event.existing,
+        library: event.existing ? {} : state.library,
+      },
+      effects: [],
+    }
+  }
+
   if (event.type === "library.loaded") {
+    if (state.connectionOnly || state.accountEdit) return same
     const next = { ...state, library: event.library }
 
     return {
@@ -329,6 +470,7 @@ export function transitionCustomProviderForm(
   }
 
   if (event.type === "model.suggested") {
+    if (state.connectionOnly || state.accountEdit) return same
     const next = { ...state, suggestions: { ...state.suggestions, [event.id]: event.parameters } }
 
     return {
@@ -358,6 +500,15 @@ export function transitionCustomProviderForm(
   if (event.type === "model.added")
     return changed(state, { ...state.draft, models: [...state.draft.models, blankModelRow()] })
 
+  if (event.type === "model.visibility") {
+    return changed(state, {
+      ...state.draft,
+      models: state.draft.models.map((row, index) =>
+        index === event.index ? { ...row, visible: event.visible } : row,
+      ),
+    })
+  }
+
   if (event.type === "model.removed") {
     const models = state.draft.models.filter((_, index) => index !== event.index)
 
@@ -371,7 +522,13 @@ export function transitionCustomProviderForm(
 
     if (!row) return same
 
-    if (row[event.field] === event.value && !state.issue && !state.fetch) return same
+    if (
+      row[event.field] === event.value &&
+      (event.field !== "context" || row.manualFields.includes("context")) &&
+      !state.issue &&
+      !state.fetch
+    )
+      return same
 
     const manual =
       event.field === "id"
@@ -406,7 +563,9 @@ export function transitionCustomProviderForm(
 
     if (event.field !== "id" || !event.value.trim()) return result
 
-    return { ...result, effects: [{ type: "suggest", id: event.value.trim(), providerID: state.draft.id.trim() }] }
+    return state.connectionOnly || state.accountEdit
+      ? result
+      : { ...result, effects: [{ type: "suggest", id: event.value.trim(), providerID: state.draft.id.trim() }] }
   }
 
   if (event.type === "model.level.toggled") {
@@ -522,7 +681,10 @@ export function transitionCustomProviderForm(
 
     return {
       ...result,
-      effects: fetched.map((row) => ({ type: "suggest" as const, id: row.id, providerID: state.draft.id.trim() })),
+      effects:
+        state.connectionOnly || state.accountEdit
+          ? []
+          : fetched.map((row) => ({ type: "suggest" as const, id: row.id, providerID: state.draft.id.trim() })),
     }
   }
 
@@ -562,12 +724,19 @@ export function customProviderFormView(state: CustomProviderFormState) {
     verification: state.verification,
     stored: !!state.storedKey && state.storedKey === state.draft.apiKey.trim(),
     busy: state.status === "saving",
-    disabled: state.status !== "editing",
+    disabled: state.status !== "editing" || !state.modelsLoaded,
     errors: issue?.kind === "validation" ? issue.errors : {},
     requestError: issue?.kind === "request" ? issue.error : undefined,
     fetch,
     rowErrors: issue?.kind === "validation" ? customProviderModelRowErrors(state.draft.models) : [],
   }
+}
+
+export function customProviderAccountConfigChanged(state: CustomProviderFormState) {
+  return (
+    state.draft.baseURL.trim() !== state.savedBaseURL.trim() ||
+    JSON.stringify(state.draft.models) !== JSON.stringify(state.savedRows)
+  )
 }
 
 /** The server can reuse a saved key only at the provider's saved address. */
@@ -637,34 +806,43 @@ export function customProviderEntry(draft: CustomProviderDraft, original?: Custo
   )
 
   const models = Object.fromEntries(
-    draft.models.map((row) => {
-      const id = row.id.trim()
-      const name = row.name.trim()
-      const saved = original?.models?.[id]
-      const entry: CustomProviderModelEntry = { ...saved }
+    draft.models
+      .filter((row) => row.id.trim())
+      .map((row) => {
+        const id = row.id.trim()
+        const name = row.name.trim()
+        const saved = original?.models?.[id]
+        const entry: CustomProviderModelEntry = { ...saved }
 
-      if (name) entry.name = name
+        if (name) entry.name = name
 
-      const context = Number(row.context)
+        const context = Number(row.context)
 
-      if (Number.isInteger(context) && context > 0) entry.limit = { ...saved?.limit, context }
-      const output = Number(row.output)
+        if (Number.isInteger(context) && context > 0) entry.limit = { ...saved?.limit, context }
 
-      if (Number.isInteger(output) && output > 0) entry.limit = { ...entry.limit, output }
+        if (row.manualFields.includes("context") && !row.context) {
+          const limit = { ...saved?.limit }
+          delete limit.context
+          entry.limit = Object.keys(limit).length ? limit : undefined
+        }
 
-      const reasoning = reasoningConfig(row.levels)
-      const savedReasoning = saved?.capabilities?.reasoning
-      const capabilities = { ...saved?.capabilities }
+        const output = Number(row.output)
 
-      if (row.manual.input !== undefined || row.input.length) capabilities.input = [...row.input]
+        if (Number.isInteger(output) && output > 0) entry.limit = { ...entry.limit, output }
 
-      if ((!savedReasoning || row.levelsEdited) && (row.manual.levels !== undefined || row.levels.length))
-        capabilities.reasoning =
-          reasoning.supported && savedReasoning?.supported ? { ...savedReasoning, ...reasoning } : reasoning
-      entry.capabilities = capabilities
+        const reasoning = reasoningConfig(row.levels)
+        const savedReasoning = saved?.capabilities?.reasoning
+        const capabilities = { ...saved?.capabilities }
 
-      return [id, entry] as const
-    }),
+        if (row.manual.input !== undefined || row.input.length) capabilities.input = [...row.input]
+
+        if ((!savedReasoning || row.levelsEdited) && (row.manual.levels !== undefined || row.levels.length))
+          capabilities.reasoning =
+            reasoning.supported && savedReasoning?.supported ? { ...savedReasoning, ...reasoning } : reasoning
+        entry.capabilities = capabilities
+
+        return [id, entry] as const
+      }),
   )
 
   return {
@@ -672,28 +850,137 @@ export function customProviderEntry(draft: CustomProviderDraft, original?: Custo
     name: draft.name.trim(),
     package: draft.package.trim(),
     settings: Object.keys(settings).length ? settings : undefined,
-    models: draft.models.length ? models : undefined,
+    models: Object.keys(models).length ? models : undefined,
   }
 }
 
+export function customProviderModelListPatch(
+  rows: readonly CustomProviderModelRow[],
+  saved: Readonly<Record<string, ConfigProvider.ModelEntry>>,
+  original?: CustomProviderInfo,
+) {
+  const entries: Record<string, ConfigProvider.ModelEntry> = {}
+
+  for (const [id, entry] of Object.entries(saved)) {
+    if (!rows.some((row) => row.id.trim() === id)) entries[id] = { ...entry, visible: false }
+  }
+
+  for (const row of rows) {
+    const id = row.id.trim()
+
+    if (!id) continue
+    const previous = saved[id]
+
+    if (!previous && original?.models?.[id]) {
+      if (row.visible === false) entries[id] = { visible: false }
+      continue
+    }
+
+    if (previous && !row.manualFields.length && !row.levelsEdited) {
+      entries[id] = { ...previous, visible: row.visible ?? previous.visible }
+      continue
+    }
+
+    const parameters = previous
+      ? { ...previous.parameters }
+      : { ...modelParameters(row.manual, undefined, row.discovered, undefined) }
+
+    const model = original?.models?.[id]
+
+    if (!previous && !model) {
+      parameters.name = row.name.trim() || undefined
+      parameters.context = Number(row.context) || undefined
+      parameters.output = Number(row.output) || undefined
+      parameters.input = row.input.length ? [...row.input] : parameters.input
+      parameters.levels = row.levelsEdited ? [...row.levels] : row.levels.length ? [...row.levels] : parameters.levels
+    }
+
+    if (row.manualFields.includes("context")) {
+      if (model) delete parameters.context
+      else parameters.context = Number(row.context) || undefined
+    }
+
+    if (row.manualFields.includes("name") && (!model || previous?.parameters?.name !== undefined))
+      parameters.name = row.name.trim() || undefined
+
+    if (row.levelsEdited && (!model || previous?.parameters?.levels !== undefined)) parameters.levels = [...row.levels]
+    entries[id] = { visible: row.visible ?? previous?.visible ?? true, parameters }
+  }
+
+  return entries
+}
+
+export function customProviderEditedEntry(
+  draft: CustomProviderDraft,
+  original: CustomProviderInfo | undefined,
+  list: Readonly<Record<string, ConfigProvider.ModelEntry>>,
+) {
+  const entry = customProviderEntry({ ...draft, models: [] }, original)
+
+  const models = Object.fromEntries(
+    draft.models.flatMap((row) => {
+      const id = row.id.trim()
+      const saved = original?.models?.[id]
+
+      if (!saved) return []
+      const model: CustomProviderModelEntry = { ...saved }
+      const parameters = list[id]?.parameters
+
+      if (row.manualFields.includes("name") && parameters?.name === undefined) model.name = row.name.trim() || undefined
+
+      if (row.manualFields.includes("context")) {
+        const limit = { ...saved.limit, context: Number(row.context) || undefined }
+        model.limit = limit
+      }
+
+      if (row.manualFields.includes("output") && parameters?.output === undefined)
+        model.limit = { ...model.limit, output: Number(row.output) || undefined }
+
+      if (row.levelsEdited && parameters?.levels === undefined)
+        model.capabilities = { ...saved.capabilities, reasoning: reasoningConfig(row.levels) }
+
+      return [[id, model] as const]
+    }),
+  )
+
+  return { ...entry, models }
+}
+
 function submit(state: Extract<CustomProviderFormState, { status: "editing" }>): CustomProviderFormTransition {
+  if (!state.modelsLoaded) return { state, effects: [] }
+
+  if (state.draft.models.some((row) => !isValidContext(row.context))) return { state, effects: [] }
+
   const connectionOnly =
-    state.mode === "add" &&
-    state.preset &&
-    !!state.draft.apiKey.trim() &&
-    !!state.discoveredExisting &&
-    state.draft.models.every(
-      (row) => !row.id.trim() && !row.name.trim() && !row.context.trim() && !row.output.trim() && !row.levels.length,
-    )
+    state.connectionOnly ||
+    (state.mode === "add" &&
+      state.preset &&
+      !!state.draft.apiKey.trim() &&
+      !!state.discoveredExisting &&
+      state.draft.models.every(
+        (row) => !row.id.trim() && !row.name.trim() && !row.context.trim() && !row.output.trim() && !row.levels.length,
+      ))
 
   const errors: { -readonly [Field in keyof CustomProviderFormErrors]?: CustomProviderFormErrorKey } =
     customProviderFormErrors(state.draft)
 
-  if (connectionOnly) delete errors.models
+  if (
+    (connectionOnly || (state.mode === "edit" && state.modelsLoaded)) &&
+    state.draft.models.every((row) => !row.id.trim() && !row.edited)
+  )
+    delete errors.models
 
   if (!state.preset && !state.draft.baseURL.trim()) errors.baseURL = "settings.providerModels.urlRequired"
 
   if (state.mode === "add" && !state.draft.apiKey.trim()) errors.apiKey = "settings.providers.custom.error.keyRequired"
+
+  if (
+    state.accountEdit &&
+    !state.subscription &&
+    state.draft.baseURL.trim() !== (state.original?.settings?.baseURL ?? "") &&
+    !state.draft.apiKey.trim()
+  )
+    errors.apiKey = "settings.providers.custom.error.keyRequired"
 
   if (Object.keys(errors).length > 0)
     return { state: { ...base(state), status: "editing", issue: { kind: "validation", errors } }, effects: [] }
@@ -703,13 +990,23 @@ function submit(state: Extract<CustomProviderFormState, { status: "editing" }>):
 
   const unchanged =
     !apiKey &&
-    state.original?.settings?.baseURL === state.draft.baseURL.trim() &&
-    protocolOf(state.original.package) === state.draft.protocol
+    (state.preset ||
+      (state.original?.settings?.baseURL === state.draft.baseURL.trim() &&
+        protocolOf(state.original.package) === state.draft.protocol))
 
-  const verify = (connectionOnly ? [] : state.draft.models)
+  const verify = (
+    state.subscription
+      ? []
+      : state.connectionOnly
+        ? state.draft.models.filter((row) => row.id.trim())
+        : connectionOnly
+          ? []
+          : state.draft.models
+  )
     .map((row) => row.id.trim())
+    .filter(Boolean)
     .filter((id) => {
-      if (unchanged && state.original?.models?.[id]) return false
+      if (unchanged && (state.original?.models?.[id] || state.savedList?.[id])) return false
 
       return !apiKey || state.verification[id] !== "ok"
     })
@@ -770,6 +1067,19 @@ function base(state: Base): Base {
   return {
     mode: state.mode,
     preset: state.preset,
+    connectionOnly: state.connectionOnly,
+    connectionChecked: state.connectionChecked,
+    accountEdit: state.accountEdit,
+    subscription: state.subscription,
+    credentialID: state.credentialID,
+    credentialBefore: state.credentialBefore,
+    modelReset: state.modelReset,
+    modelsLoaded: state.modelsLoaded,
+    modelsLoading: state.modelsLoading,
+    editCredentialID: state.editCredentialID,
+    savedList: state.savedList,
+    savedRows: state.savedRows,
+    savedBaseURL: state.savedBaseURL,
     verification: state.verification,
     storedKey: state.storedKey,
     discoveredExisting: state.discoveredExisting,
@@ -826,7 +1136,23 @@ export function customProviderPreparedEntry(
   const state = { ...effect, library, suggestions }
 
   return customProviderEntry(
-    { ...effect.draft, models: effect.draft.models.map((row) => fillRow(row, state)) },
+    {
+      ...effect.draft,
+      models: effect.draft.models.map((row) => {
+        const filled = fillRow(row, state)
+
+        if (!row.manualFields.includes("context") || row.context) return filled
+
+        const context = modelParameters(
+          undefined,
+          library[row.id.trim()],
+          row.discovered,
+          suggestions[row.id.trim()],
+        ).context
+
+        return { ...filled, context: context === undefined ? "" : String(context) }
+      }),
+    },
     effect.original,
   )
 }

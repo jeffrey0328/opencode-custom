@@ -9,8 +9,8 @@
   #review-panel
   [data-review-workspace]
   [data-component="session-review-v2-sidebar-root"]:has([data-slot="session-review-v2-sidebar-tree"]) {
-  width: clamp(128px, 30%, 240px);
-  flex: 0 0 clamp(128px, 30%, 240px);
+  width: var(--session-review-v2-sidebar-width, clamp(128px, 30%, 240px));
+  flex: 0 0 var(--session-review-v2-sidebar-width, clamp(128px, 30%, 240px));
   min-width: 0;
 }
 

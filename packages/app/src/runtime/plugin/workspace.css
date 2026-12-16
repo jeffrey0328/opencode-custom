@@ -598,13 +598,13 @@
 }
 
 :root body #review-panel [data-component="session-review-v2-sidebar-root"]:has([data-slot="session-review-v2-sidebar-tree"]) {
-  width: 132px;
-  flex: 0 0 132px;
+  width: var(--session-review-v2-sidebar-width, 132px);
+  flex: 0 0 var(--session-review-v2-sidebar-width, 132px);
 }
 
 /* The fourth draft's file column: the 132px card itself, project name included, with its own scroll. */
 :root body #review-panel [data-slot="session-review-v2-sidebar"]:has([data-slot="session-review-v2-sidebar-tree"]) {
-  width: 132px;
+  width: var(--session-review-v2-sidebar-width, 132px);
   flex: 1 1 0;
   min-height: 0;
   padding: 10px 6px;

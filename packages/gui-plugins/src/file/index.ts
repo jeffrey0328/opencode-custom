@@ -1,5 +1,6 @@
 import { builtinCatalog } from "@opencode/plugin/gui/builtin"
 import { Plugin, Store } from "@opencode/plugin/gui"
+import { Schema } from "effect"
 import { OpenAppPreferences } from "./apps"
 import en from "./i18n/en"
 
@@ -7,6 +8,7 @@ export default Plugin.define({
   stores: {
     // The open-in-app choice. Only the desktop reads it.
     app: Store.global(OpenAppPreferences, { app: "finder" }, "open.app"),
+    sidebar: Store.global(Schema.Struct({ width: Schema.NullOr(Schema.Number) }), { width: null }),
   },
   i18n: builtinCatalog({
     en,

@@ -15,6 +15,7 @@ import {
 } from "solid-js"
 import { createStore } from "solid-js/store"
 import { ResizeHandle } from "@opencode/ui/resize-handle"
+import { prefersReducedMotion } from "@opencode/ui/motion"
 import type { BackgroundTask, MountedSession, SessionScreen } from "@opencode/plugin/gui"
 import { MessageTimeline } from "@/session/timeline/message-timeline"
 import { ComposerDropzone } from "@/composer/dropzone"
@@ -107,6 +108,27 @@ function SessionScreenContent(props: {
   const conversations = useConversations()
   const newDesktop = () => !!conversations && isDesktop()
   const independent = () => newDesktop() && !!workspace?.independent()
+
+  let conversationContent: HTMLDivElement | undefined
+  createEffect(
+    on(
+      () => session.identity.params.id,
+      () => {
+        if (!session.identity.params.id || !newDesktop() || !conversationContent || prefersReducedMotion()) return
+
+        const animation = conversationContent.animate(
+          [
+            { opacity: 0, transform: "translateY(4px)" },
+            { opacity: 1, transform: "translateY(0)" },
+          ],
+          { duration: 160, easing: "ease-out" },
+        )
+
+        onCleanup(() => animation.cancel())
+      },
+      { defer: true },
+    ),
+  )
 
   onCleanup(attachment.region(region))
   const mobile = createMobileViews()
@@ -348,7 +370,7 @@ function SessionScreenContent(props: {
           throw error()
         }}
       </Show>
-      <div class="relative isolate flex-1 min-h-0 overflow-hidden">
+      <div ref={conversationContent} class="relative isolate flex-1 min-h-0 overflow-hidden">
         <Show when={!isDesktop() && session.identity.params.id}>
           <For each={cachedViews()}>
             {(entry) => (

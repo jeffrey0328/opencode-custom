@@ -56,7 +56,12 @@ export interface MockServerConfig {
   // Runs on POST /api/credential/:id/activate; the fixture swaps its integrations and catalog to the new account.
   onCredentialActivate?: (credentialID: string) => void
   // Runs on PATCH /api/credential/:id with the request body; the fixture applies the new label.
-  onCredentialUpdate?: (credentialID: string, body: { label?: string }) => void
+  onCredentialUpdate?: (
+    credentialID: string,
+    body: { label?: string; experimental?: { key: string; baseURL?: string } },
+  ) => void
+  // Runs after a credential's scoped model records have been removed.
+  onCredentialRemove?: (credentialID: string) => void
   // Runs on POST /api/integration/:id/connect/key; returning `{ error }` rejects the key with a 400 and that message.
   onConnectKey?: (input: { integrationID: string; body: unknown }) => void | { error: string }
   // Terminal shells the settings offer (`/api/config/shell`).
@@ -676,14 +681,119 @@ function mockHandlers(
   const existing = globalInfo && Predicate.isObject(globalInfo.experimental) ? globalInfo.experimental : {}
 
   const selections = new Map(
-    Object.entries(Option.getOrUndefined(Schema.decodeUnknownOption(ConfigProvider.ModelList)(existing.model_list)) ?? {}),
+    Object.entries(
+      Option.getOrUndefined(Schema.decodeUnknownOption(ConfigProvider.ModelList)(existing.model_list)) ?? {},
+    ),
   )
 
-  const library = new Map(Object.entries(Predicate.isObject(existing.model_parameters) ? existing.model_parameters : {}))
+  const library = new Map(
+    Object.entries(Predicate.isObject(existing.model_parameters) ? existing.model_parameters : {}),
+  )
 
   // The providers a config patch wrote, by id; `null` removes the entry the fixture declares.
   const patched = new Map<string, unknown>()
-  const documents = () => withPatchedProviders(configEntries, patched)
+
+  // Provider model fixtures are opaque, as are the configuration documents that seed them.
+  const connections = new Map<
+    string,
+    // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- fixture model definitions pass through unchanged
+    Map<string, { list: ConfigProvider.ModelList[string]; models: Record<string, unknown>; base_url?: string }>
+  >()
+
+  const removedConnections = new Set<string>()
+
+  if (Predicate.isObject(existing.connection_models)) {
+    for (const [credential, providers] of Object.entries(existing.connection_models)) {
+      if (!Predicate.isObject(providers)) continue
+
+      const entries = new Map<
+        string,
+        // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- fixture model definitions pass through unchanged
+        { list: ConfigProvider.ModelList[string]; models: Record<string, unknown>; base_url?: string }
+      >()
+
+      for (const [id, value] of Object.entries(providers)) {
+        if (!Predicate.isObject(value)) continue
+
+        const list = Option.getOrUndefined(
+          Schema.decodeUnknownOption(ConfigProvider.ModelList)({ [id]: value.list }),
+        )?.[id]
+
+        if (!list) continue
+        entries.set(id, {
+          list,
+          models: Predicate.isObject(value.models) ? { ...value.models } : {},
+          base_url: Predicate.isString(value.base_url) ? value.base_url : undefined,
+        })
+      }
+
+      connections.set(credential, entries)
+    }
+  }
+
+  const active = () =>
+    resolve(config.integrations ?? [])
+      .filter(Predicate.isObject)
+      .flatMap((integration) => {
+        if (!Array.isArray(integration.connections)) return []
+        const first = integration.connections[0]
+
+        return Predicate.isObject(first) && Predicate.isString(first.id) ? [first.id] : []
+      })
+
+  const projectedSelections = () => {
+    const result = new Map(selections)
+
+    for (const credential of active()) {
+      for (const [id, value] of connections.get(credential) ?? []) result.set(id, value.list)
+    }
+
+    return result
+  }
+
+  const documents = () => {
+    const boundary = configEntries.findIndex((entry) => Predicate.isObject(entry) && entry.type === "directory")
+
+    return withPatchedProviders(configEntries, patched).map((entry, index) => {
+      if (boundary !== -1 && index >= boundary) return entry
+
+      if (!Predicate.isObject(entry) || entry.type !== "document" || !Predicate.isObject(entry.info)) return entry
+      const providers = Predicate.isObject(entry.info.providers) ? { ...entry.info.providers } : {}
+
+      for (const credential of active()) {
+        for (const [id, value] of connections.get(credential) ?? []) {
+          const provider = providers[id]
+
+          if (!Predicate.isObject(provider)) continue
+          const settings = Predicate.isObject(provider.settings) ? provider.settings : {}
+          providers[id] = {
+            ...provider,
+            models: value.models,
+            settings: value.base_url === undefined ? settings : { ...settings, baseURL: value.base_url },
+          }
+        }
+      }
+
+      if (connections.size === 0 && removedConnections.size === 0 && !Predicate.isObject(existing.connection_models))
+        return entry
+      const experimental = Predicate.isObject(entry.info.experimental) ? entry.info.experimental : {}
+
+      return {
+        ...entry,
+        info: {
+          ...entry.info,
+          providers,
+          experimental: {
+            ...experimental,
+            model_list: Object.fromEntries(projectedSelections()),
+            connection_models: Object.fromEntries(
+              [...connections].map(([credential, providers]) => [credential, Object.fromEntries(providers)]),
+            ),
+          },
+        },
+      }
+    })
+  }
 
   // Every provider the configuration declares, as the server lists it in the catalog and gives it a key method.
   const custom = () =>
@@ -706,6 +816,80 @@ function mockHandlers(
           connections: [],
         })),
     ]
+  }
+
+  const models = () => {
+    const selected = projectedSelections()
+    const scoped = new Set(active().flatMap((credential) => [...(connections.get(credential)?.keys() ?? [])]))
+    const catalog = currentModels(resolve(config.provider))
+    const providers = custom()
+    const available = new Set([...catalog.map((item) => item.providerID), ...providers.map((item) => item.id)])
+    const items = new Map(catalog.map((item) => [`${item.providerID}\n${item.id}`, item]))
+
+    for (const item of providers) {
+      const definitions = Predicate.isObject(item.info.models) ? item.info.models : {}
+
+      for (const [id, model] of Object.entries(definitions)) {
+        const key = `${item.id}\n${id}`
+        const previous = items.get(key)
+
+        items.set(key, {
+          ...previous,
+          id,
+          modelID: id,
+          providerID: item.id,
+          experimental: previous?.experimental,
+          name: Predicate.isObject(model) && Predicate.isString(model.name) ? model.name : (previous?.name ?? id),
+          capabilities: previous?.capabilities ?? { tools: true, input: ["text"], output: ["text"] },
+          variants: previous?.variants ?? [],
+          time: previous?.time ?? { released: Date.now() },
+          cost: previous?.cost ?? [{ input: 0, output: 0, cache: { read: 0, write: 0 } }],
+          status: previous?.status ?? "active",
+          enabled: previous?.enabled ?? true,
+          limit: previous?.limit ?? { context: 200_000, output: 32_000 },
+        })
+      }
+    }
+
+    for (const [providerID, entries] of selected) {
+      if (!available.has(providerID)) continue
+
+      for (const [id, entry] of Object.entries(entries)) {
+        const params = entry.parameters
+
+        if (!params) continue
+        const key = `${providerID}\n${id}`
+        const previous = items.get(key)
+
+        items.set(key, {
+          ...previous,
+          id,
+          modelID: previous?.modelID ?? id,
+          providerID,
+          experimental: previous?.experimental,
+          name: params.name || previous?.name || id,
+          capabilities: {
+            ...(previous?.capabilities ?? { tools: true, input: ["text"], output: ["text"] }),
+            input: params.input ? [...params.input] : (previous?.capabilities.input ?? ["text"]),
+          },
+          variants: previous?.variants ?? [],
+          time: previous?.time ?? { released: Date.now() },
+          cost: previous?.cost ?? [{ input: 0, output: 0, cache: { read: 0, write: 0 } }],
+          status: previous?.status ?? "active",
+          enabled: previous?.enabled ?? true,
+          limit: {
+            context: params.context ?? previous?.limit.context ?? 200_000,
+            output: params.output ?? previous?.limit.output ?? 32_000,
+          },
+        })
+      }
+    }
+
+    return [...items.values()].filter((model) => {
+      const entry = selected.get(model.providerID)?.[model.id]
+
+      return scoped.has(model.providerID) ? entry?.visible === true : entry?.visible !== false
+    })
   }
 
   // Without a persistent PTY config the mock is a server with a working daemon and no terminals, since the desktop
@@ -1011,40 +1195,31 @@ function mockHandlers(
         model: () =>
           Effect.sync(() => ({
             location: location(config),
-            data: [
-              ...currentModels(resolve(config.provider)),
-              ...custom().flatMap((item) => {
-                const models = Predicate.isObject(item.info.models) ? item.info.models : {}
-
-                return Object.entries(models).map(([id, model]) => ({
-                  id,
-                  modelID: id,
-                  providerID: item.id,
-                  name: Predicate.isObject(model) && Predicate.isString(model.name) ? model.name : id,
-                  capabilities: { tools: true, input: ["text"], output: ["text"] },
-                  variants: [],
-                  time: { released: Date.now() },
-                  cost: [{ input: 0, output: 0, cache: { read: 0, write: 0 } }],
-                  status: "active",
-                  enabled: true,
-                  limit: { context: 200_000, output: 32_000 },
-                }))
-              }),
-            ].filter((model) => selections.get(model.providerID)?.[model.id]?.visible !== false),
+            data: models(),
           })),
         modelDefault: () =>
           Effect.sync(() => ({
             location: location(config),
-            data: currentDefaultModel(resolve(config.provider), selections),
+            data: (() => {
+              const selected = resolve(config.provider).default
+              const available = models()
+
+              if (!selected?.providerID || !selected.modelID) return null
+
+              return (
+                available.find((model) => model.providerID === selected.providerID && model.id === selected.modelID) ??
+                available[0] ??
+                null
+              )
+            })(),
           })),
         integrationList: () => Effect.sync(() => ({ location: location(config), data: integrations() })),
         integrationGet: (ctx) =>
           Effect.sync(() => ({
             location: location(config),
-            data:
-              integrations()
-                .filter(Predicate.isObject)
-                .find((integration) => integration.id === ctx.params.integrationID) ?? {
+            data: integrations()
+              .filter(Predicate.isObject)
+              .find((integration) => integration.id === ctx.params.integrationID) ?? {
               id: ctx.params.integrationID,
               name: ctx.params.integrationID,
               methods: [{ type: "key", label: "API key" }],
@@ -1114,14 +1289,19 @@ function mockHandlers(
           Effect.sync(() => config.onCredentialUpdate?.(ctx.params.credentialID, ctx.payload)).pipe(
             Effect.andThen(noContent),
           ),
-        credentialRemove: () => noContent,
+        credentialRemove: (ctx) =>
+          Effect.sync(() => {
+            connections.delete(ctx.params.credentialID)
+            removedConnections.add(ctx.params.credentialID)
+            config.onCredentialRemove?.(ctx.params.credentialID)
+          }).pipe(Effect.andThen(noContent)),
         command: (ctx) =>
           Effect.sync(() => {
             const directory = requestDirectory(config, ctx.request)
 
             return {
               location: location(config, directory),
-              data: Predicate.isFunction(config.commands) ? config.commands(directory) : config.commands ?? [],
+              data: Predicate.isFunction(config.commands) ? config.commands(directory) : (config.commands ?? []),
             }
           }),
         skill: () => Effect.sync(() => ({ location: location(config), data: resolve(config.skills ?? []) })),
@@ -1166,14 +1346,72 @@ function mockHandlers(
             const changes = ctx.payload.experimental
 
             if (changes) {
+              const credential = changes.model_credential
+
               for (const [id, models] of Object.entries(changes.model_list ?? {})) {
-                const next = new Map(Object.entries(selections.get(id) ?? {}))
+                const provider = configuredProviders(withPatchedProviders(configEntries, patched)).findLast(
+                  (item) => item.id === id,
+                )?.info
+
+                const oldModels = provider && Predicate.isObject(provider.models) ? provider.models : {}
+                const settings = provider && Predicate.isObject(provider.settings) ? provider.settings : {}
+                const oldBase = Predicate.isString(settings.baseURL) ? settings.baseURL : undefined
+
+                const integration = resolve(config.integrations ?? [])
+                  .filter(Predicate.isObject)
+                  .find(
+                    (item) =>
+                      Array.isArray(item.connections) &&
+                      item.connections.some((item) => Predicate.isObject(item) && item.id === credential),
+                  )
+
+                if (credential && integration && Array.isArray(integration.connections)) {
+                  for (const item of integration.connections) {
+                    if (!Predicate.isObject(item) || !Predicate.isString(item.id)) continue
+                    const entries = connections.get(item.id) ?? new Map()
+
+                    if (!entries.has(id))
+                      entries.set(id, { list: { ...selections.get(id) }, models: { ...oldModels }, base_url: oldBase })
+                    connections.set(item.id, entries)
+                  }
+                }
+
+                const entries = credential ? (connections.get(credential) ?? new Map()) : undefined
+                const previous = entries?.get(id)
+
+                const next = new Map<string, ConfigProvider.ModelEntry>(
+                  Object.entries(changes.model_reset && credential ? {} : (previous?.list ?? selections.get(id) ?? {})),
+                )
+
+                const definitions = changes.model_reset && credential ? {} : { ...(previous?.models ?? oldModels) }
+                const providerPatch = providers[id]
+
+                if (Predicate.isObject(providerPatch) && Predicate.isObject(providerPatch.models))
+                  Object.assign(definitions, providerPatch.models)
 
                 for (const [key, value] of Object.entries(models)) {
+                  if (value === null) {
+                    next.delete(key)
+                    delete definitions[key]
+                    continue
+                  }
+
                   next.set(key, { ...next.get(key), ...value })
                 }
 
-                selections.set(id, Object.fromEntries(next))
+                if (credential && entries) {
+                  entries.set(id, {
+                    list: Object.fromEntries(next),
+                    models: definitions,
+                    base_url: changes.model_base_url ?? previous?.base_url ?? oldBase,
+                  })
+                  connections.set(credential, entries)
+                } else {
+                  selections.set(id, Object.fromEntries(next))
+
+                  if (provider && Object.values(models).some((value) => value === null))
+                    patched.set(id, { ...provider, models: definitions })
+                }
               }
 
               for (const [id, params] of Object.entries(changes.model_parameters ?? {})) {
@@ -1192,7 +1430,18 @@ function mockHandlers(
               else configEntries[0] = { type: "document", info: { experimental } }
             }
 
-            for (const [id, info] of Object.entries(providers)) patched.set(id, info)
+            for (const [id, info] of Object.entries(providers)) {
+              const provider = Option.getOrUndefined(decodeJsonObject(info))
+
+              if (changes?.model_credential && provider) {
+                const previous = configuredProviders(withPatchedProviders(configEntries, patched)).findLast(
+                  (item) => item.id === id,
+                )?.info
+
+                patched.set(id, { ...provider, models: previous?.models, settings: previous?.settings })
+              } else patched.set(id, info)
+            }
+
             config.onConfigUpdate?.(providers)
             state.emit([
               {
@@ -1227,8 +1476,15 @@ function mockHandlers(
             const list = config.automations ?? []
             const index = list.findIndex((item) => item.id === ctx.params.automationID)
 
-            if (index === -1) return Effect.fail(new MockNotFound({ message: `Automation not found: ${ctx.params.automationID}` }))
-            const updated: AutomationInfo = { ...list[index]!, status: "paused", time: { ...list[index]!.time, updated: Date.now() } }
+            if (index === -1)
+              return Effect.fail(new MockNotFound({ message: `Automation not found: ${ctx.params.automationID}` }))
+
+            const updated: AutomationInfo = {
+              ...list[index]!,
+              status: "paused",
+              time: { ...list[index]!.time, updated: Date.now() },
+            }
+
             list[index] = updated
 
             return Effect.succeed({ data: updated })
@@ -1238,8 +1494,15 @@ function mockHandlers(
             const list = config.automations ?? []
             const index = list.findIndex((item) => item.id === ctx.params.automationID)
 
-            if (index === -1) return Effect.fail(new MockNotFound({ message: `Automation not found: ${ctx.params.automationID}` }))
-            const updated: AutomationInfo = { ...list[index]!, status: "active", time: { ...list[index]!.time, updated: Date.now() } }
+            if (index === -1)
+              return Effect.fail(new MockNotFound({ message: `Automation not found: ${ctx.params.automationID}` }))
+
+            const updated: AutomationInfo = {
+              ...list[index]!,
+              status: "active",
+              time: { ...list[index]!.time, updated: Date.now() },
+            }
+
             list[index] = updated
 
             return Effect.succeed({ data: updated })
@@ -1249,7 +1512,8 @@ function mockHandlers(
             const list = config.automations ?? []
             const index = list.findIndex((item) => item.id === ctx.params.automationID)
 
-            if (index === -1) return Effect.fail(new MockNotFound({ message: `Automation not found: ${ctx.params.automationID}` }))
+            if (index === -1)
+              return Effect.fail(new MockNotFound({ message: `Automation not found: ${ctx.params.automationID}` }))
 
             const item = list[index]!
 
@@ -1270,7 +1534,8 @@ function mockHandlers(
             const list = config.automations ?? []
             const index = list.findIndex((item) => item.id === ctx.params.automationID)
 
-            if (index === -1) return Effect.fail(new MockNotFound({ message: `Automation not found: ${ctx.params.automationID}` }))
+            if (index === -1)
+              return Effect.fail(new MockNotFound({ message: `Automation not found: ${ctx.params.automationID}` }))
             list.splice(index, 1)
 
             return noContent
@@ -1930,22 +2195,6 @@ function currentModels(catalog: MockProviderCatalog) {
           limit: { context: model.limit?.context ?? 200_000, output: model.limit?.output ?? 32_000 },
         })),
     )
-}
-
-function currentDefaultModel(
-  catalog: MockProviderCatalog,
-  selections: ReadonlyMap<string, ConfigProvider.ModelList[string]>,
-) {
-  const selected = catalog.default
-
-  if (!selected?.providerID || !selected.modelID) return null
-
-  const models = currentModels(catalog)
-
-  if (selections.get(selected.providerID)?.[selected.modelID]?.visible === false)
-    return models.find((model) => selections.get(model.providerID)?.[model.id]?.visible !== false) ?? null
-
-  return models.find((model) => model.providerID === selected.providerID && model.id === selected.modelID) ?? null
 }
 
 // Legacy requests (`permission`, `patterns`, `always`, `tool`) become current ones; current ones (`action`) pass as is.

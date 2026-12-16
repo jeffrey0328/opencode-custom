@@ -532,6 +532,89 @@ it.live("uses only the saved custom provider's key at its globally saved address
   }),
 )
 
+it.live("keeps explicitly selected connection keys at their own discovery and verification endpoints", () =>
+  Effect.gen(function* () {
+    const global = yield* Effect.acquireDisposable(Effect.promise(() => tmpdir("model-scoped-global-")))
+    const project = yield* Effect.acquireDisposable(Effect.promise(() => tmpdir("model-scoped-project-")))
+    const seen: string[] = []
+    const remote = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      fetch(request) {
+        seen.push(`${new URL(request.url).pathname} ${request.headers.get("authorization")}`)
+        if (new URL(request.url).pathname.endsWith("/chat/completions"))
+          return Response.json({ choices: [{ message: { role: "assistant", content: "ok" }, finish_reason: "stop" }] })
+        return Response.json({ data: [{ id: "model" }] })
+      },
+    })
+    yield* Effect.addFinalizer(() => Effect.sync(() => remote.stop(true)))
+    const a = `http://127.0.0.1:${remote.port}/a`
+    const b = `http://127.0.0.1:${remote.port}/b`
+    yield* Effect.promise(() =>
+      fs.writeFile(
+        path.join(global.path, "opencode.json"),
+        JSON.stringify({
+          providers: { custom: { package: "@ai-sdk/openai-compatible", settings: { baseURL: b } } },
+          experimental: {
+            connection_models: {
+              cred_a: { custom: { list: {}, models: {}, base_url: a } },
+              cred_b: { custom: { list: {}, models: {}, base_url: b } },
+            },
+          },
+        }),
+      ),
+    )
+    const server = yield* serveRoutes({
+      database: { path: ":memory:" },
+      config: { directory: global.path },
+      fs: { filewatcher: false },
+      models: { fetch: false },
+    })
+    yield* server.pluginsLoaded(project.path)
+    const post = (route: string, payload: object) =>
+      server.fetch(
+        new URL(`${route}?location%5Bdirectory%5D=${encodeURIComponent(project.path)}`, "http://opencode.local"),
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(payload),
+        },
+      )
+    for (const [id, key, activate] of [
+      ["cred_a", "secret-a", false],
+      ["cred_b", "secret-b", true],
+    ] as const) {
+      const created = yield* Effect.promise(() =>
+        post("/api/credential", { id, integrationID: "custom", value: { type: "key", key }, activate }),
+      )
+      expect(created.status).toBe(200)
+    }
+    for (const action of ["discover", "verify"]) {
+      const response = yield* Effect.promise(() =>
+        post(`/api/experimental/model/${action}`, {
+          providerID: "custom",
+          id: "model",
+          protocol: "openai",
+          credentialID: "cred_a",
+        }),
+      )
+      expect(response.status).toBe(200)
+    }
+    expect(seen).toEqual(["/a/models Bearer secret-a", "/a/chat/completions Bearer secret-a"])
+    const rejected = yield* Effect.promise(() =>
+      post("/api/experimental/model/verify", {
+        providerID: "custom",
+        id: "model",
+        protocol: "openai",
+        credentialID: "cred_a",
+        baseURL: b,
+      }),
+    )
+    expect((yield* Effect.promise(() => rejected.json())).data).toEqual({ status: "authentication" })
+    expect(seen).toHaveLength(2)
+  }),
+)
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
 }

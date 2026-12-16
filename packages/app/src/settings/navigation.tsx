@@ -2,6 +2,7 @@ import { Button } from "@opencode/ui/button"
 import { Icon } from "@opencode/ui/icon"
 import { IconButton } from "@opencode/ui/icon-button"
 import { Menu } from "@opencode/ui/menu"
+import { prefersReducedMotion } from "@opencode/ui/motion"
 import { Tabs } from "@opencode/ui/tabs"
 import { Tooltip } from "@opencode/ui/tooltip"
 import { createMediaQuery } from "@solid-primitives/media"
@@ -123,8 +124,25 @@ export function SettingsNavigation(props: {
   const current = () => props.groups.flatMap((group) => group.items).find((item) => item.value === props.value)
 
   const change = (value: string) => {
+    const content =
+      surface.desktop() && value !== props.value ? root?.querySelector<HTMLElement>(".settings-content") : undefined
+
+    content
+      ?.getAnimations()
+      .filter((animation) => animation.id === "settings-page-entry")
+      .forEach((animation) => animation.cancel())
     surface.search.clear()
     props.onChange(value)
+
+    if (content && !prefersReducedMotion()) {
+      content.animate(
+        [
+          { opacity: 0, transform: "translateY(4px)" },
+          { opacity: 1, transform: "translateY(0)" },
+        ],
+        { duration: 160, easing: "ease-out" },
+      ).id = "settings-page-entry"
+    }
   }
 
   let root: HTMLDivElement | undefined

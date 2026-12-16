@@ -97,7 +97,11 @@ test("pointer selection, keyboard navigation, the empty state, and the local fin
   await code.click()
   await expect(view.search).toBeFocused()
   await expect(code).toHaveAttribute("aria-selected", "true")
-  await expect(view.settings.getByRole("textbox", { name: "Code Font", exact: true })).toBeInViewport()
+  await expect(
+    view.settings
+      .getByRole("group", { name: "Code Font", exact: true })
+      .getByRole("button", { name: "Code Font OpenMono", exact: true }),
+  ).toBeInViewport()
   await view.search.press("ArrowDown")
   await expect(terminal).toHaveAttribute("aria-selected", "true")
   // Shift+arrows select text in the field instead of moving through the results.
@@ -106,7 +110,11 @@ test("pointer selection, keyboard navigation, the empty state, and the local fin
   await expect(terminal).toHaveAttribute("aria-selected", "true")
   await view.search.press("Enter")
   await expect(view.search).toBeFocused()
-  await expect(view.settings.getByRole("textbox", { name: "Terminal Font", exact: true })).toBeInViewport()
+  await expect(
+    view.settings
+      .getByRole("group", { name: "Terminal Font", exact: true })
+      .getByRole("button", { name: "Terminal Font OpenMono", exact: true }),
+  ).toBeInViewport()
   await expect(view.settings.locator('[data-search-target="row"]')).toContainText("Terminal Font")
   await view.search.press("End")
   await expect(font).toHaveAttribute("aria-selected", "true")

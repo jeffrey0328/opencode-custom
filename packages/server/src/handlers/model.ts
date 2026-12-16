@@ -40,8 +40,25 @@ export const ModelHandler = HttpApiBuilder.group(Api, "server.model", (handlers)
         (item) => item.info.id === input.providerID,
       )
       const model = catalog?.models.find((item) => item.id === input.id)
+      const integrationID = provider?.integrationID ?? Integration.ID.make(input.providerID)
+      const connection =
+        input.apiKey === undefined && input.credentialID === undefined
+          ? yield* integrations.connection.active(integrationID)
+          : undefined
+      const id =
+        input.credentialID !== undefined
+          ? Credential.ID.make(input.credentialID)
+          : connection?.type === "credential"
+            ? connection.id
+            : undefined
+      const scoped = id === undefined ? undefined : Config.credentialBaseURL(entries, input.providerID, id)
+      const noRoot = directories.length === 0
       const trusted =
-        global?.settings?.baseURL ??
+        (scoped?.type === "scoped"
+          ? scoped.baseURL
+          : scoped?.type === "unavailable" && !noRoot
+            ? undefined
+            : global?.settings?.baseURL) ??
         model?.settings?.baseURL ??
         catalog?.info.settings?.baseURL ??
         (input.providerID === "openai"
@@ -75,38 +92,30 @@ export const ModelHandler = HttpApiBuilder.group(Api, "server.model", (handlers)
               : packageName?.includes("openai") || packageName === "@opencode/ai/providers/openrouter"
                 ? "openai"
                 : undefined)
-      const integrationID = provider?.integrationID ?? Integration.ID.make(input.providerID)
-      const connection =
-        baseURL &&
-        (!input.baseURL || input.baseURL === baseURL) &&
-        input.apiKey === undefined &&
-        input.credentialID === undefined
-          ? yield* integrations.connection.active(integrationID)
-          : undefined
-      const id =
-        input.credentialID !== undefined
-          ? Credential.ID.make(input.credentialID)
-          : connection?.type === "credential"
-            ? connection.id
-            : undefined
       const credential = input.apiKey === undefined && id !== undefined ? yield* credentials.get(id) : undefined
+      const boundURL = credential?.value.type === "key" ? credential.value.metadata?.modelBaseURL : undefined
+      const endpointMismatch = typeof boundURL === "string" && boundURL !== baseURL
       return {
         protocol,
+        endpointMismatch,
         invalidCredential:
           input.apiKey === undefined &&
-          input.credentialID !== undefined &&
-          (!credential ||
-            credential.integrationID !== integrationID ||
-            credential.value.type !== "key" ||
-            !credential.value.key ||
-            !baseURL ||
-            (!!input.baseURL && input.baseURL !== baseURL)),
+          (endpointMismatch ||
+            (input.credentialID !== undefined &&
+              (!credential ||
+                credential.integrationID !== integrationID ||
+                credential.value.type !== "key" ||
+                !credential.value.key ||
+                (scoped?.type === "unavailable" && !noRoot) ||
+                !baseURL ||
+                (!!input.baseURL && input.baseURL !== baseURL)))),
         saved: baseURL
           ? {
               baseURL,
               apiKey:
                 (!input.baseURL || input.baseURL === baseURL) &&
                 credential?.integrationID === integrationID &&
+                !(scoped?.type === "unavailable" && !noRoot) &&
                 credential.value.type === "key"
                   ? credential.value.key
                   : undefined,
@@ -119,6 +128,12 @@ export const ModelHandler = HttpApiBuilder.group(Api, "server.model", (handlers)
         "experimental.model.discover",
         Effect.fnUntraced(function* (ctx) {
           const resolved = yield* resolve(ctx.payload)
+          if (resolved.endpointMismatch)
+            return yield* new InvalidRequestError({
+              message: "The credential endpoint does not match the configured model endpoint.",
+              kind: "model_discovery",
+              field: "configuration",
+            })
           if (resolved.invalidCredential)
             return yield* new InvalidRequestError({
               message: "The selected credential is not available for this provider.",
@@ -145,6 +160,12 @@ export const ModelHandler = HttpApiBuilder.group(Api, "server.model", (handlers)
         "experimental.model.verify",
         Effect.fnUntraced(function* (ctx) {
           const resolved = yield* resolve(ctx.payload)
+          if (resolved.endpointMismatch)
+            return yield* new InvalidRequestError({
+              message: "The credential endpoint does not match the configured model endpoint.",
+              kind: "model_discovery",
+              field: "configuration",
+            })
           if (resolved.invalidCredential) return yield* response(Effect.succeed({ status: "authentication" as const }))
           return yield* response(ModelDiscovery.verify({ ...ctx.payload, protocol: resolved.protocol }, resolved.saved))
         }),

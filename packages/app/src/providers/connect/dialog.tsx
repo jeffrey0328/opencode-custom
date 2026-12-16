@@ -542,7 +542,7 @@ function ProviderPicker(props: { directory?: string; onSelect: (provider: string
   )
 }
 
-function ProviderSteps(props: { provider: string; controller: ProviderDialogController }) {
+export function ProviderSteps(props: { provider: string; controller: ProviderDialogController }) {
   const language = useLanguage()
   const platform = usePlatform()
   const sdk = useServerSDK()

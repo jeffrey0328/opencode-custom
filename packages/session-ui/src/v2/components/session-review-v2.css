@@ -77,6 +77,32 @@
   overflow: visible;
 }
 
+[data-component="session-review-v2-sidebar-root"][data-adaptive] {
+  overflow: visible;
+}
+
+[data-component="session-review-v2-sidebar-root"][data-adaptive] [data-slot="session-review-v2-sidebar-resize"] [data-component="resize-handle"] {
+  touch-action: none;
+}
+
+[data-component="session-review-v2-sidebar-root"][data-adaptive] [data-slot="session-review-v2-sidebar-resize"] [data-component="resize-handle"]::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 3px;
+  width: 2px;
+  pointer-events: none;
+}
+
+[data-component="session-review-v2-sidebar-root"][data-adaptive] [data-slot="session-review-v2-sidebar-resize"] [data-component="resize-handle"]:is(:hover, [data-dragging])::after {
+  background: var(--v2-border-border-focus);
+}
+
+[data-component="session-review-v2-sidebar-root"][data-adaptive] [data-slot="session-review-v2-sidebar-resize"] [data-component="resize-handle"]:focus-visible {
+  outline: 2px solid var(--v2-border-border-focus);
+  outline-offset: -2px;
+}
+
 [data-component="session-review-v2-sidebar-root"] [data-slot="session-review-v2-sidebar-header"] {
   display: flex;
   align-items: center;

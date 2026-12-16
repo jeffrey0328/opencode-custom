@@ -1,4 +1,5 @@
 import { Credential } from "@opencode/schema/credential"
+import { optional } from "@opencode/schema/schema"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from "effect/http-api"
 import { ConflictError, InvalidRequestError } from "../errors.js"
@@ -32,41 +33,42 @@ export const CredentialGroup = HttpApiGroup.make("server.credential")
   .add(
     HttpApiEndpoint.patch("credential.update", "/api/credential/:credentialID", {
       params: { credentialID: Credential.ID },
-      payload: Schema.Struct({ label: Schema.String }),
+      payload: Schema.Struct({
+        label: Schema.String.pipe(optional),
+        experimental: Schema.Struct({ key: Schema.String, baseURL: Schema.String.pipe(optional) }).pipe(optional),
+      }),
       success: HttpApiSchema.NoContent,
-    })
-      .annotateMerge(
-        OpenApi.annotations({
-          identifier: "credential.update",
-          summary: "Update credential",
-          description: "Update a stored credential label.",
-        }),
-      ),
+      error: [InvalidRequestError],
+    }).annotateMerge(
+      OpenApi.annotations({
+        identifier: "credential.update",
+        summary: "Update credential",
+        description: "Update a stored credential label or experimentally replace an existing key.",
+      }),
+    ),
   )
   .annotateMerge(OpenApi.annotations({ title: "credential" }))
   .add(
     HttpApiEndpoint.post("credential.activate", "/api/credential/:credentialID/activate", {
       params: { credentialID: Credential.ID },
       success: HttpApiSchema.NoContent,
-    })
-      .annotateMerge(
-        OpenApi.annotations({
-          identifier: "credential.activate",
-          summary: "Activate credential",
-          description: "Activate a stored integration credential.",
-        }),
-      ),
+    }).annotateMerge(
+      OpenApi.annotations({
+        identifier: "credential.activate",
+        summary: "Activate credential",
+        description: "Activate a stored integration credential.",
+      }),
+    ),
   )
   .add(
     HttpApiEndpoint.delete("credential.remove", "/api/credential/:credentialID", {
       params: { credentialID: Credential.ID },
       success: HttpApiSchema.NoContent,
-    })
-      .annotateMerge(
-        OpenApi.annotations({
-          identifier: "credential.remove",
-          summary: "Remove credential",
-          description: "Remove a stored integration credential.",
-        }),
-      ),
+    }).annotateMerge(
+      OpenApi.annotations({
+        identifier: "credential.remove",
+        summary: "Remove credential",
+        description: "Remove a stored integration credential.",
+      }),
+    ),
   )

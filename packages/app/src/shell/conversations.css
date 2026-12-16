@@ -26,7 +26,7 @@ html[data-desk] [data-conversations] [data-slot="vertical-tabs-mount"] {
 }
 
 html[data-desk] [data-conversations] [data-component="composer"] [data-action="composer-submit"]:disabled {
-  background: var(--bean-submit);
+  background: var(--bean-submit-disabled);
   color: var(--bean-base);
 }
 
@@ -767,6 +767,39 @@ html[data-desk][data-color-scheme="light"] [data-conversations] {
   }
 }
 
+.conversation-project-row {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition: grid-template-rows 200ms ease, opacity 200ms ease;
+
+  &[data-collapsed] {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+
+  > div {
+    min-height: 0;
+    overflow: clip;
+  }
+}
+
+@starting-style {
+  .conversation-project-list[data-animated] .conversation-project-row:not([data-collapsed]) {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .conversation-project-row {
+    transition: none;
+  }
+}
+
+html[data-motion="reduce"] .conversation-project-row {
+  transition: none;
+}
 
 .conversation-project:not(:hover, :focus-within) > button:last-child,
 .conversation-heading:not(:hover, :focus-within) > button:not([aria-pressed="true"]) {
@@ -1052,11 +1085,18 @@ html[data-desk] .bean-flyout-devices {
 }
 
 /* The desktop draft's motion: floating surfaces rise in over 160ms, controls fade their fill over 140ms. */
-[data-desk] {
-  :is([data-component="menu-v2-content"], [data-component="popover-content"], [data-component="dialog-v2"]) {
+@media (prefers-reduced-motion: no-preference) {
+  [data-desk]:not([data-motion="reduce"]) :is(
+    [data-slot="model-dialog-flyout"],
+    .directory-picker-suggestions,
+    [data-component="popover-content"],
+    [data-component="dialog-v2"]
+  ) {
     animation: desk-appear 160ms ease-out;
   }
+}
 
+[data-desk] {
   :is(button, [role="button"], [role="option"], [role="radio"], [role="menuitem"]) {
     transition:
       background-color 140ms,
@@ -1072,20 +1112,12 @@ html[data-desk] .bean-flyout-devices {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  [data-desk] :is([data-component="menu-v2-content"], [data-component="popover-content"], [data-component="dialog-v2"]) {
-    animation: none;
-  }
-
   [data-conversations] [data-component="composer"] {
     transition: none;
   }
 }
 
 html[data-desk][data-motion="reduce"] {
-  :is([data-component="menu-v2-content"], [data-component="popover-content"], [data-component="dialog-v2"]) {
-    animation: none;
-  }
-
   [data-conversations] [data-component="composer"] {
     transition: none;
   }

@@ -193,10 +193,12 @@ test("the dialog's late catalog refresh does not unfreeze the list while an acco
   ])
   expect(availableProviders(switching.state, transient)).toEqual(before)
   expect(providerAccountView(switching.state).busy).toBe(true)
+  expect(providerAccountView(switching.state).activating).toBe(personal.id)
 
   const settled = transitionSettingsProviders(switching.state, { type: "account.settled", attempt: 2 }).state
   expect(availableProviders(settled, transient)).toEqual(transient)
   expect(providerAccountView(settled).busy).toBe(false)
+  expect(providerAccountView(settled).activating).toBeUndefined()
 })
 
 test("a finished account action does not unfreeze the list behind an open connect dialog", () => {
@@ -234,10 +236,10 @@ test("a closed dialog's refresh does not release a dialog opened after it", () =
 
 test("an account action closes a rename and blocks renames and other account actions until it settles", () => {
   const renaming = replay([{ type: "account.rename.started", credentialID: work.id }]).state
-  expect(providerAccountView(renaming)).toEqual({ busy: false, renaming: work.id })
+  expect(providerAccountView(renaming)).toEqual({ busy: false, renaming: work.id, activating: undefined })
 
   const busy = transitionSettingsProviders(renaming, activate(before)).state
-  expect(providerAccountView(busy)).toEqual({ busy: true, renaming: undefined })
+  expect(providerAccountView(busy)).toEqual({ busy: true, renaming: undefined, activating: personal.id })
 
   for (const event of [
     { type: "account.rename.started", credentialID: work.id },
@@ -305,19 +307,13 @@ test("a reconnect does not bring back a custom provider the configuration patch 
   const settled = transitionSettingsProviders(reconnected.state, { type: "custom.delete.succeeded", attempt: 1 })
 
   expect(providerRow(settled.state, "acme").status).toBe("removed")
-  expect(settled.effects).toEqual([
-    { type: "toast.deleted", providerName: "Acme" },
-    { type: "catalog.reload" },
-  ])
+  expect(settled.effects).toEqual([{ type: "toast.deleted", providerName: "Acme" }, { type: "catalog.reload" }])
 })
 
 test("a refused custom removal returns the row, and a second one while the first runs starts nothing", () => {
   const error = new Error("offline")
 
-  const failed = replay([
-    deleteAcme,
-    { type: "custom.delete.failed", attempt: 1, reason: { kind: "request", error } },
-  ])
+  const failed = replay([deleteAcme, { type: "custom.delete.failed", attempt: 1, reason: { kind: "request", error } }])
 
   expect(providerRow(failed.state, "acme")).toEqual({ status: "connected" })
   expect(failed.effects.at(-1)).toEqual({

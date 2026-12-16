@@ -1992,7 +1992,11 @@ export type CredentialCreateOperation<E = never> = (
   input: CredentialCreateInput,
 ) => Effect.Effect<CredentialCreateOutput, E>
 
-export type CredentialUpdateInput = { readonly credentialID: Credential.ID; readonly label: string }
+export type CredentialUpdateInput = {
+  readonly credentialID: Credential.ID
+  readonly label?: string | undefined
+  readonly experimental?: { readonly key: string; readonly baseURL?: string | undefined } | undefined
+}
 export type CredentialUpdateOutput = void
 export type CredentialUpdateOperation<E = never> = (
   input: CredentialUpdateInput,
@@ -3280,10 +3284,13 @@ export type ExperimentalConfigUpdateInput = {
                         readonly levels?: ReadonlyArray<string> | undefined
                       }
                     | undefined
-                }
+                } | null
               }
             }
           | undefined
+        readonly model_credential?: string | undefined
+        readonly model_reset?: boolean | undefined
+        readonly model_base_url?: string | undefined
         readonly model_parameters?:
           | {
               readonly [x: string]: {

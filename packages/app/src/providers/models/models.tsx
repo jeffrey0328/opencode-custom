@@ -2,6 +2,7 @@ import { type Accessor, createMemo } from "solid-js"
 import { produce } from "solid-js/store"
 import { createSimpleContext } from "@opencode/ui/context"
 import { useProviders } from "@/providers/catalog/providers"
+import { useIntegrations } from "@/providers/catalog/integrations"
 import { useGlobal } from "@/runtime/server/runtime"
 import { useServerSDK } from "@/runtime/server/client"
 import { ScopedKey } from "@/runtime/server/scope"
@@ -10,7 +11,8 @@ import { useData } from "@/runtime/server/current"
 import { useLanguage } from "@/runtime/i18n/language"
 import { showToast } from "@/shell/notifications/toast"
 import { createVisibilityQueue } from "./visibility-queue"
-import { explicitlyHidden } from "./hidden-model"
+import { hiddenOrRemoved } from "./hidden-model"
+import { activeProviderAccount } from "@/settings/providers/accounts"
 
 type ModelKey = { providerID: string; modelID: string }
 
@@ -57,6 +59,7 @@ export function uniqueModels(models: ModelKey[]) {
 
 const createModelsController = (directory: Accessor<string | undefined>) => {
   const providers = useProviders(() => directory())
+  const integrations = useIntegrations(() => directory())
   const models = useGlobal().models
   const store = models.store
   const setStore = models.set
@@ -68,7 +71,12 @@ const createModelsController = (directory: Accessor<string | undefined>) => {
   const queue = createVisibilityQueue({
     write: async (key) => {
       await server.api.experimental.config.update(
-        { experimental: { model_list: { [key.providerID]: { [key.modelID]: { visible: false } } } } },
+        {
+          experimental: {
+            model_credential: key.credentialID,
+            model_list: { [key.providerID]: { [key.modelID]: { visible: false } } },
+          },
+        },
         { signal: AbortSignal.timeout(30_000) },
       )
     },
@@ -218,8 +226,18 @@ const createModelsController = (directory: Accessor<string | undefined>) => {
     setStore("user", store.user.length, { ...model, scope: server.scope, visibility: state })
   }
 
+  const visibilityKey = (model: ModelKey) => {
+    const item = find(model)
+
+    const integration = integrations
+      .list()
+      .find((entry) => entry.id === (item?.provider.integrationID ?? model.providerID))
+
+    return { ...standard(model), credentialID: activeProviderAccount(integration)?.id }
+  }
+
   const visible = (model: ModelKey) => {
-    if (find(model)?.listed) return !queue.pending(standard(model))
+    if (find(model)?.listed) return !queue.pending(visibilityKey(model))
     const key = modelKey(model)
     const state = visibility().get(key)
 
@@ -235,7 +253,7 @@ const createModelsController = (directory: Accessor<string | undefined>) => {
 
   const setVisibility = (model: ModelKey, state: boolean) => {
     if (find(model)?.listed) {
-      if (!state) queue.hide(standard(model))
+      if (!state) queue.hide(visibilityKey(model))
 
       return
     }
@@ -243,7 +261,7 @@ const createModelsController = (directory: Accessor<string | undefined>) => {
     update(standard(model), state ? "show" : "hide")
   }
 
-  // Only an explicit hide changes the selection. An old release or a temporarily missing catalog must not.
+  // A hidden or removed listed model changes the selection; a temporarily missing catalog alone must not.
   const resolveSelection = (selected: ModelKey | undefined) => {
     if (!selected) return selected
     const item = find(selected)
@@ -257,12 +275,16 @@ const createModelsController = (directory: Accessor<string | undefined>) => {
       providers.ready() &&
       providers.connected().some((provider) => provider.id === selected.providerID) &&
       entries !== undefined &&
-      explicitlyHidden(entries, selected)
+      hiddenOrRemoved(entries, selected)
 
     if (!hidden) {
       if (!item || !settings.appearance.conversationSidebar()) return selected
 
-      if (item.listed ? !queue.pending(standard(selected)) : visibility().get(modelKey(standard(selected))) !== "hide")
+      if (
+        item.listed
+          ? !queue.pending(visibilityKey(selected))
+          : visibility().get(modelKey(standard(selected))) !== "hide"
+      )
         return selected
     }
 

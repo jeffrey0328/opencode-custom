@@ -152,9 +152,16 @@ export default function ReviewPanelContent(props: {
 function ReviewPanel(props: ReviewPanelProps) {
   const ctx = usePlugin<typeof Review>()
   const [surface, setSurface] = createSignal<HTMLDivElement>()
+  const [preview, setPreview] = createSignal<HTMLDivElement>()
   const [width, setWidth] = createSignal(0)
-  createResizeObserver(surface, (rect) => setWidth(rect.width))
-  const diffStyle = () => (props.compact && width() < 800 ? "unified" : props.diffStyle)
+  const [previewWidth, setPreviewWidth] = createSignal(0)
+  createResizeObserver(() => [surface(), preview()], (rect, element) => {
+    if (element === surface()) setWidth(rect.width)
+
+    if (element === preview()) setPreviewWidth(rect.width)
+  })
+  const forceUnified = () => props.compact && (width() < 800 || (previewWidth() > 0 && previewWidth() < 560))
+  const diffStyle = () => (forceUnified() ? "unified" : props.diffStyle)
 
   const openIn = () => {
     const live = ctx.use(OpenInApp)()
@@ -391,7 +398,8 @@ function ReviewPanel(props: ReviewPanelProps) {
           files={navigationFiles()}
           onSelectFile={props.onSelectFile}
           diffStyle={diffStyle()}
-          onDiffStyleChange={props.compact && width() < 800 ? undefined : props.onDiffStyleChange}
+          onDiffStyleChange={forceUnified() ? undefined : props.onDiffStyleChange}
+          previewRef={setPreview}
           expandMode={props.state.expandMode()}
           onExpandModeChange={props.state.setExpandMode}
           hasDiffs={diffs().length > 0}
@@ -487,8 +495,20 @@ function ReviewPanelSidebar(props: {
       filter={props.state.filter()}
       onFilterChange={props.state.setFilter}
       onFilterKeyDown={onFilterKeyDown}
-      width={props.compact ? undefined : props.state.sidebar.width()}
-      onWidthChange={props.compact ? undefined : props.state.sidebar.resize}
+      width={props.compact ? (ctx.stores.sidebar.value.width ?? undefined) : props.state.sidebar.width()}
+      onWidthChange={
+        props.compact
+          ? (width) => ctx.stores.sidebar.set({ width })
+          : props.state.sidebar.resize
+      }
+      adaptive={
+        props.compact
+          ? {
+              defaultWidth: (available) => Math.max(128, Math.min(available * 0.3, 240)),
+              onReset: () => ctx.stores.sidebar.set({ width: null }),
+            }
+          : undefined
+      }
       minWidth={SESSION_REVIEW_V2_SIDEBAR_WIDTH_MIN}
       maxWidth={SESSION_REVIEW_V2_SIDEBAR_WIDTH_MAX}
     >

@@ -2333,6 +2333,23 @@ ctx.add(Panel, {
 })
 ```
 
+For an extension page or panel, compose `Page`, `Section`, `Card`, and `List` with your own content.
+
+```tsx
+<ui.Page title={ctx.t("summary")} variant="panel">
+  <ui.Section title={ctx.t("recent")}>
+    <ui.List variant="cards">
+      <ui.Card variant="subtle">{ctx.t("summary.empty")}</ui.Card>
+    </ui.List>
+  </ui.Section>
+</ui.Page>
+```
+
+- `Page` defaults to `panel`; use `page` for a wider layout. `Section` groups related content and can have `actions`.
+- `Card` defaults to `default`, with `subtle` as an alternative. `List` defaults to separated `rows`; `cards` spaces its children.
+- Use `Select` and `Menu` for choices and actions to reuse the app's rounded popup styling and opening animation.
+- `SettingsLayout` is for settings pages, not general extension layouts.
+
 - `Icon`, `Button`, and `IconButton` take any `IconName`, as every `icon` field of the SDK does: one of the app's
   icons, or one of [your own](#icons) from `ctx.icons`. An `IconButton`'s `label` is its accessible name; wrap it in
   `Tooltip` to show it on hover.
@@ -2453,6 +2470,10 @@ control at the end.
 
 ```ts
 interface Ui {
+  Page(props: UiPageProps): JSX.Element
+  Section(props: UiSectionProps): JSX.Element
+  Card(props: UiCardProps): JSX.Element
+  List(props: UiListProps): JSX.Element
   Icon(props: UiIconProps): JSX.Element
   Button(props: UiButtonProps): JSX.Element
   IconButton(props: UiIconButtonProps): JSX.Element
@@ -2473,6 +2494,33 @@ interface Ui {
   SettingsLayout(props: UiSettingsLayoutProps): JSX.Element
   SettingsSection(props: UiSettingsSectionProps): JSX.Element
   SettingsRow(props: UiSettingsRowProps): JSX.Element
+}
+
+interface UiPageProps {
+  title?: JSX.Element
+  actions?: JSX.Element
+  variant?: "panel" | "page"
+  children: JSX.Element
+  class?: string
+}
+
+interface UiSectionProps {
+  title?: JSX.Element
+  actions?: JSX.Element
+  children: JSX.Element
+  class?: string
+}
+
+interface UiCardProps {
+  variant?: "default" | "subtle"
+  children: JSX.Element
+  class?: string
+}
+
+interface UiListProps {
+  variant?: "rows" | "cards"
+  children: JSX.Element
+  class?: string
 }
 
 interface UiIconProps {

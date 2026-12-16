@@ -35,6 +35,11 @@ const decodeInfo = Schema.decodeUnknownOption(Info, decodeOptions)
 // operations, and notify already open projects even when filesystem watching is unavailable.
 const writers = new WeakMap<Global.Interface, { lock: Semaphore.Semaphore; readers: Set<Effect.Effect<void>> }>()
 
+export const refreshConnections = (global: Global.Interface) =>
+  Effect.suspend(() =>
+    Effect.forEach(writers.get(global)?.readers ?? [], (read) => read, { discard: true, concurrency: "unbounded" }),
+  )
+
 export function latest<K extends keyof Info>(entries: readonly Entry[], key: K): Info[K] | undefined {
   return entries.findLast((entry): entry is Document => entry.type === "document" && entry.info[key] !== undefined)
     ?.info[key]
@@ -88,9 +93,13 @@ export interface Interface {
    * source files they parse and rebuild their own state.
    */
   readonly changes: () => Stream.Stream<Watcher.Update>
+  readonly observeEntries?: (refresh: Effect.Effect<void>) => Effect.Effect<() => void>
   /** Updates supported global config fields while preserving unrelated JSONC content. */
   readonly update?: (patch: Patch, initializeModels?: boolean) => Effect.Effect<void, FSUtil.Error>
-  readonly groupModelSpeeds?: (speeds: readonly { provider: string; id: string; base: string }[]) => Effect.Effect<void, FSUtil.Error>
+  readonly removeCredentialModels?: (id: Credential.ID) => Effect.Effect<void, FSUtil.Error>
+  readonly groupModelSpeeds?: (
+    speeds: readonly { provider: string; id: string; base: string }[],
+  ) => Effect.Effect<void, FSUtil.Error>
   /**
    * Replaces, or clears with `undefined`, the document an integration connection contributes. It loads right after
    * managed policies: its settings layer below remote, user, and project config, while its policies outrank theirs.
@@ -182,6 +191,7 @@ export const layer = (options?: Options) =>
       const app = yield* App.Service
       const overrides = yield* FlagResolve.Overrides
       const integrations = new Map<string, ConfigIntegration.Document>()
+      const entryObservers = new Set<Effect.Effect<void>>()
       // Integrations set their documents from outside this layer, so their reloads run with its services.
       const context = yield* Effect.context<FSUtil.Service | Global.Service | Location.Service>()
       const reloadLock = Semaphore.makeUnsafe(1)
@@ -401,9 +411,45 @@ export const layer = (options?: Options) =>
         // Integration documents load right after managed policies: every remote, user, and project layer overrides
         // their settings, and since policies evaluate earliest-loaded first, only managed policies outrank theirs.
         // Global entries sit below explicit and direct files; project directories rank above them.
-        const globalSupplementary = sources.global
-          ? yield* loadDirectory(sources.global, references).pipe(Effect.orDie)
-          : []
+        const globalRaw = sources.global ? yield* loadDirectory(sources.global, references).pipe(Effect.orDie) : []
+        const hasConnectionModels = globalRaw.some(
+          (entry) => entry.type === "document" && entry.info.experimental?.connection_models !== undefined,
+        )
+        const storedCredentials = hasConnectionModels ? yield* credentials.all() : []
+        const active = new Map(storedCredentials.map((credential) => [credential.integrationID, credential.id]))
+        const selected = globalRaw.flatMap((entry) =>
+          entry.type === "document"
+            ? Object.entries(entry.info.experimental?.connection_models ?? {}).flatMap(([id, providers]) => {
+                const credential = storedCredentials.find((item) => item.id === id)
+                return credential && active.get(credential.integrationID) === id ? Object.entries(providers) : []
+              })
+            : [],
+        )
+        const globalSupplementary = globalRaw.map((entry) => {
+          if (entry.type !== "document" || !selected.length) return entry
+          const list = { ...entry.info.experimental?.model_list }
+          const providers = { ...entry.info.providers }
+          for (const [id, connection] of selected) {
+            list[id] = connection.list
+            if (providers[id])
+              providers[id] = new ConfigProvider.Info({
+                ...providers[id],
+                models: connection.models,
+                settings:
+                  connection.base_url === undefined
+                    ? providers[id].settings
+                    : { ...providers[id].settings, baseURL: connection.base_url },
+              })
+          }
+          return new Document({
+            ...entry,
+            info: new Info({
+              ...entry.info,
+              providers,
+              experimental: { ...entry.info.experimental, model_list: list },
+            }),
+          })
+        })
         const projectSupplementary = yield* Effect.forEach(
           sources.project.filter((root) => root.present),
           (root) => loadDirectory(root.path, references),
@@ -507,6 +553,7 @@ export const layer = (options?: Options) =>
         if (isDeepStrictEqual(configs, next.configs) && !compatibilityChanged) return
         sources = next.sources
         configs = next.configs
+        yield* Effect.forEach(entryObservers, (refresh) => refresh, { discard: true })
         yield* bus.publish(Event.Updated, {})
       })
 
@@ -522,12 +569,6 @@ export const layer = (options?: Options) =>
         Effect.forkScoped({ startImmediately: true }),
       )
       yield* bus.subscribe(Credential.Event.Switched).pipe(
-        Stream.filterEffect((event) =>
-          wellknown.entries().pipe(
-            Effect.map((entries) => entries.some((entry) => entry.integrationID === event.data.integrationID)),
-            Effect.orElseSucceed(() => false),
-          ),
-        ),
         Stream.runForEach(() =>
           reload().pipe(Effect.catchCause((cause) => Effect.logError("failed to reload wellknown config", { cause }))),
         ),
@@ -580,8 +621,9 @@ export const layer = (options?: Options) =>
           const filepath =
             (yield* Effect.filter(candidates, fs.isFile)).at(-1) ?? path.join(directory, "opencode.jsonc")
           const text = (yield* fs.readFileStringSafe(filepath)) ?? "{}\n"
+          const storedCredentials = patch.experimental?.model_credential ? yield* credentials.all() : []
           const updated = yield* Effect.try({
-            try: () => applyPatch(text, patch, initializeModels),
+            try: () => applyPatch(text, patch, initializeModels, storedCredentials),
             catch: (cause) => new FSUtil.FileSystemError({ method: "config.update", cause }),
           })
           if (updated !== text) yield* fs.writeWithDirs(filepath, updated.endsWith("\n") ? updated : `${updated}\n`)
@@ -593,7 +635,8 @@ export const layer = (options?: Options) =>
         function* (speeds: readonly { provider: string; id: string; base: string }[]) {
           const directory = initial.global ?? AbsolutePath.make(globalService.config)
           const candidates = ConfigDiscovery.names.map((name) => path.join(directory, name))
-          const filepath = (yield* Effect.filter(candidates, fs.isFile)).at(-1) ?? path.join(directory, "opencode.jsonc")
+          const filepath =
+            (yield* Effect.filter(candidates, fs.isFile)).at(-1) ?? path.join(directory, "opencode.jsonc")
           const text = (yield* fs.readFileStringSafe(filepath)) ?? "{}\n"
           const updated = yield* Effect.try({
             try: () => groupSpeeds(text, speeds, configs),
@@ -601,6 +644,30 @@ export const layer = (options?: Options) =>
           })
           if (updated === text) return
           yield* fs.writeWithDirs(filepath, updated.endsWith("\n") ? updated : `${updated}\n`)
+          yield* Effect.forEach(writer.readers, (read) => read, { discard: true, concurrency: "unbounded" })
+        },
+        (effect) => writer.lock.withPermit(effect),
+      )
+      const removeCredentialModels = Effect.fn("Config.removeCredentialModels")(
+        function* (id: Credential.ID) {
+          const directory = initial.global ?? AbsolutePath.make(globalService.config)
+          for (const name of ConfigDiscovery.names) {
+            const filepath = path.join(directory, name)
+            const text = yield* fs.readFileStringSafe(filepath)
+            if (text === undefined) continue
+            const errors: ParseError[] = []
+            const parsed: unknown = parse(text, errors, { allowTrailingComma: true })
+            if (errors.length || !isRecord(parsed))
+              return yield* new FSUtil.FileSystemError({
+                method: "config.removeCredentialModels",
+                cause: "Invalid configuration document",
+              })
+            const experimental = isRecord(parsed.experimental) ? parsed.experimental : {}
+            const connections = isRecord(experimental.connection_models) ? experimental.connection_models : {}
+            if (!Object.hasOwn(connections, id)) continue
+            const updated = editConfigJson(text, ["experimental", "connection_models", id], undefined)
+            yield* fs.writeWithDirs(filepath, updated.endsWith("\n") ? updated : `${updated}\n`)
+          }
           yield* Effect.forEach(writer.readers, (read) => read, { discard: true, concurrency: "unbounded" })
         },
         (effect) => writer.lock.withPermit(effect),
@@ -616,7 +683,13 @@ export const layer = (options?: Options) =>
             agents: Effect.filter(sources.agents, fs.isDir),
           }),
         changes: () => Stream.fromPubSub(updates),
+        observeEntries: (refresh) =>
+          Effect.sync(() => {
+            entryObservers.add(refresh)
+            return () => entryObservers.delete(refresh)
+          }),
         update,
+        removeCredentialModels,
         groupModelSpeeds,
         integration: Effect.fn("Config.integration")(
           function* (integrationID, document) {
@@ -668,7 +741,15 @@ export function configured(options?: Options) {
 
 export const node = configured()
 
-function applyPatch(text: string, patch: Patch, initializeModels: boolean) {
+function applyPatch(
+  text: string,
+  patch: Patch,
+  initializeModels: boolean,
+  credentials: readonly Credential.Info[],
+): string {
+  if (patch.experimental?.model_credential) {
+    return applyConnectionPatch(text, patch, credentials)
+  }
   const withShell = patch.shell !== undefined ? editConfigJson(text, ["shell"], patch.shell ?? undefined) : text
   const withTitle =
     patch.agents?.title?.model === undefined ? withShell : applyTitleModelPatch(withShell, patch.agents.title.model)
@@ -687,6 +768,16 @@ function applyPatch(text: string, patch: Patch, initializeModels: boolean) {
   const selected = Object.entries(list ?? {}).reduce((next, [provider, models]) => {
     const before = entries[provider]
     return Object.entries(models).reduce((text, [id, value]) => {
+      if (value === null) {
+        const withoutList =
+          isRecord(before) && id in before
+            ? editConfigJson(text, ["experimental", "model_list", provider, id], undefined)
+            : text
+        const definition = isRecord(parsed.providers) ? parsed.providers[provider] : undefined
+        return isRecord(definition) && isRecord(definition.models) && id in definition.models
+          ? editConfigJson(withoutList, ["providers", provider, "models", id], undefined)
+          : withoutList
+      }
       const previous = isRecord(before) ? before[id] : undefined
       const entry =
         value.parameters === undefined && isRecord(previous) ? { ...previous, visible: value.visible } : value
@@ -698,6 +789,109 @@ function applyPatch(text: string, patch: Patch, initializeModels: boolean) {
       return next
     return editConfigJson(next, ["experimental", "model_parameters", id], parameters ?? undefined)
   }, selected)
+}
+
+/** Resolve an explicitly selected credential without borrowing the active connection's endpoint. */
+export function credentialBaseURL(
+  entries: readonly Entry[],
+  providerID: string,
+  credentialID: string,
+):
+  | { type: "scoped"; baseURL: string | undefined }
+  | { type: "legacy"; baseURL: string | undefined }
+  | { type: "unavailable" } {
+  const root = entries.find((entry) => entry.type === "directory" && entry.experimental?.global)
+  if (!root || root.type !== "directory") return { type: "unavailable" }
+  const documents = entries.filter(
+    (entry): entry is Document => entry.type === "document" && !!entry.path && path.dirname(entry.path) === root.path,
+  )
+  const scoped = documents.flatMap((document) =>
+    Object.entries(document.info.experimental?.connection_models ?? {}).flatMap(([id, providers]) =>
+      providers[providerID] ? [{ id, value: providers[providerID] }] : [],
+    ),
+  )
+  const target = scoped.findLast((entry) => entry.id === credentialID)
+  if (target) return { type: "scoped", baseURL: target.value.base_url }
+  if (scoped.length) return { type: "unavailable" }
+  const provider = documents.findLast((document) => document.info.providers?.[providerID])?.info.providers?.[providerID]
+  const baseURL = provider?.settings?.baseURL
+  return { type: "legacy", baseURL: typeof baseURL === "string" ? baseURL : undefined }
+}
+
+function applyConnectionPatch(text: string, patch: Patch, credentials: readonly Credential.Info[]): string {
+  const credential = credentials.find((item) => item.id === patch.experimental?.model_credential)
+  if (!credential) throw new Error("Unknown model credential")
+  const errors: ParseError[] = []
+  const parsed: unknown = parse(text, errors, { allowTrailingComma: true })
+  if (errors.length || !isRecord(parsed)) throw new Error("Invalid configuration document")
+  const experimental = isRecord(parsed.experimental) ? parsed.experimental : {}
+  const legacyLists = isRecord(experimental.model_list) ? experimental.model_list : {}
+  const legacyProviders = isRecord(parsed.providers) ? parsed.providers : {}
+  const stored = isRecord(experimental.connection_models) ? experimental.connection_models : {}
+  const ids = new Set([...Object.keys(patch.experimental?.model_list ?? {}), ...Object.keys(patch.providers ?? {})])
+  let result = text
+  for (const provider of ids) {
+    const oldProvider = isRecord(legacyProviders[provider]) ? legacyProviders[provider] : {}
+    const oldList = isRecord(legacyLists[provider]) ? legacyLists[provider] : {}
+    const oldModels = isRecord(oldProvider.models) ? oldProvider.models : {}
+    const oldSettings = isRecord(oldProvider.settings) ? oldProvider.settings : {}
+    const oldBase = typeof oldSettings.baseURL === "string" ? oldSettings.baseURL : undefined
+    for (const sibling of credentials.filter((item) => item.integrationID === credential.integrationID)) {
+      const candidate = stored[sibling.id]
+      const byProvider = isRecord(candidate) ? candidate : {}
+      if (isRecord(byProvider[provider])) continue
+      result = editConfigJson(result, ["experimental", "connection_models", sibling.id, provider], {
+        list: oldList,
+        models: oldModels,
+        base_url: oldBase,
+      })
+    }
+    const candidate = stored[credential.id]
+    const byProvider = isRecord(candidate) ? candidate : {}
+    const entry = byProvider[provider]
+    const previous = isRecord(entry) ? entry : {}
+    const reset = patch.experimental?.model_reset === true
+    const list = reset ? {} : { ...(isRecord(previous.list) ? previous.list : oldList) }
+    const providerPatch = patch.providers?.[provider]
+    const encodedProvider = providerPatch ? Schema.encodeSync(ConfigProvider.Info)(providerPatch) : undefined
+    const models =
+      encodedProvider?.models !== undefined
+        ? { ...encodedProvider.models }
+        : reset
+          ? {}
+          : { ...(isRecord(previous.models) ? previous.models : oldModels) }
+    for (const [id, value] of Object.entries(patch.experimental?.model_list?.[provider] ?? {})) {
+      if (value === null) {
+        delete list[id]
+        delete models[id]
+        continue
+      }
+      const before = list[id]
+      list[id] = value.parameters === undefined && isRecord(before) ? { ...before, visible: value.visible } : value
+    }
+    result = editConfigJson(result, ["experimental", "connection_models", credential.id, provider], {
+      list,
+      models,
+      base_url:
+        patch.experimental?.model_base_url ?? encodedProvider?.settings?.baseURL ?? previous.base_url ?? oldBase,
+    })
+    if (providerPatch !== undefined) {
+      if (providerPatch === null) result = applyProvidersPatch(result, { [provider]: null })
+      else {
+        result = editConfigJson(result, ["providers", provider], {
+          ...encodedProvider,
+          models: oldModels,
+          settings: { ...encodedProvider?.settings, baseURL: oldBase },
+        })
+      }
+    }
+  }
+  const rest = {
+    ...patch,
+    providers: undefined,
+    experimental: { model_parameters: patch.experimental?.model_parameters },
+  }
+  return applyPatch(result, rest, false, credentials)
 }
 
 function groupSpeeds(

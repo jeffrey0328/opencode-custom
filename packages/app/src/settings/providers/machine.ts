@@ -292,7 +292,11 @@ export function availableProviders<T>(state: SettingsProvidersState<T>, live: re
 }
 
 export function providerAccountView(state: SettingsProvidersState) {
-  return { busy: state.account !== undefined, renaming: state.renaming }
+  return {
+    busy: state.account !== undefined,
+    renaming: state.renaming,
+    activating: state.account?.phase === "activating" ? state.account.credentialID : undefined,
+  }
 }
 
 export function providerRow(state: ProvidersBase, providerID: string): ProviderRowState {

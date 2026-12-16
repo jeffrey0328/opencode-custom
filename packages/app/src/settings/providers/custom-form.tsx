@@ -4,22 +4,35 @@ import { Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitleGroup } from
 import { Field } from "@opencode/ui/field"
 import { Icon } from "@opencode/ui/icon"
 import { IconButton } from "@opencode/ui/icon-button"
-import { Loader } from "@opencode/ui/loader"
 import { Select } from "@opencode/ui/select"
 import { TextInput } from "@opencode/ui/text-input"
-import { createEffect, createMemo, createSignal, Index, onCleanup, Show, untrack } from "solid-js"
+import { Switch } from "@opencode/ui/switch"
+import type { ConfigProvider } from "@opencode/schema/config/provider"
+import { Predicate } from "effect"
+import { batch, createEffect, createMemo, createSignal, Index, onCleanup, Show, untrack } from "solid-js"
 import { useLanguage } from "@/runtime/i18n/language"
 import { useServerSDK } from "@/runtime/server/client"
 import { useProviderNames } from "@/providers/names"
+import { useIntegrations } from "@/providers/catalog/integrations"
+import { activeProviderAccount, providerAccounts, type ProviderAccount } from "./accounts"
 import { formatServerError } from "@/runtime/server/errors"
-import { modelList, modelParameters, parameterLibrary } from "./model-parameters"
+import { errorStatus } from "@/shell/errors/description"
+import { connectionModels, modelList, modelParameters, parameterLibrary } from "./model-parameters"
+import { ConfirmModelDelete } from "./model-library"
 import { ModelVerification, modelDiscoveryReason } from "./model-verification"
+import { ModelFetchDialog } from "./model-fetch-dialog"
+import { ModelContextSlider } from "./model-context-slider"
+import { isValidContext } from "./model-context-scale"
 import { useProviderAccountActions } from "./account-actions"
 import { customProviderDefinition, type CustomProviderInfo } from "./custom"
 import {
   createCustomProviderFormState,
+  customProviderAccountConfigChanged,
+  customProviderCredentialRejected,
   customProviderFetchReady,
   customProviderFormView,
+  customProviderEditedEntry,
+  customProviderModelListPatch,
   customProviderPreparedEntry,
   transitionCustomProviderForm,
   CUSTOM_PROVIDER_THINKING_LEVELS,
@@ -42,6 +55,11 @@ type CustomProviderFormProps = {
   providerID?: string
   presetName?: string
   definition?: CustomProviderInfo
+  connectionOnly?: boolean
+  integrationID?: string
+  account?: ProviderAccount
+  onConnectionName?: (name: string) => void
+  onBusyChange?: (busy: boolean) => void
   onSaved?: (id: string) => void
 }
 
@@ -84,6 +102,7 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
   const language = useLanguage()
   const serverSdk = useServerSDK()
   const names = useProviderNames()
+  const integrations = useIntegrations(() => props.directory)
   const [connection, setConnection] = createSignal("")
   const accountActions = useProviderAccountActions(() => props.directory)
 
@@ -92,6 +111,9 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
     providerID: props.providerID,
     presetName: props.presetName,
     definition: props.definition,
+    connectionOnly: props.connectionOnly,
+    accountEdit: !!props.account,
+    subscription: !!props.account && props.account.method !== "key",
   })
 
   const [machine, setMachine] = createSignal(initial)
@@ -103,6 +125,7 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
     providerID: draft.id.trim(),
     location,
     apiKey: draft.apiKey.trim() || undefined,
+    credentialID: draft.apiKey.trim() ? undefined : props.account?.id,
     baseURL: initial.preset ? undefined : draft.baseURL.trim(),
     protocol: initial.preset ? undefined : draft.protocol,
   })
@@ -112,10 +135,65 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
     const next = transitionCustomProviderForm(previous, event)
 
     if (next.state !== previous) setMachine(next.state)
+
+    if (
+      (next.state.connectionOnly || !!props.account) &&
+      (!previous.connectionOnly || (previous.status === "saving") !== (next.state.status === "saving"))
+    )
+      props.onBusyChange?.(next.state.status === "saving")
     next.effects.forEach(run)
   }
 
   const run = (effect: CustomProviderFormEffect) => {
+    if (effect.type === "edit.load") {
+      const credentialID =
+        props.account?.id ??
+        activeProviderAccount(integrations.list().find((item) => item.id === (props.integrationID ?? props.providerID)))
+          ?.id
+
+      void serverSdk.api.config.get(location ? { location } : undefined, { signal: AbortSignal.timeout(15_000) }).then(
+        (entries) => {
+          const current = activeProviderAccount(
+            integrations.list().find((item) => item.id === (props.integrationID ?? props.providerID)),
+          )?.id
+
+          if (!props.account && current !== credentialID) {
+            dispatch({
+              type: "edit.failed",
+              attempt: effect.attempt,
+              error: new Error(language.t("common.requestFailed")),
+            })
+
+            return
+          }
+
+          const scoped = connectionModels(entries, props.account?.id, props.providerID ?? "")
+
+          const hasScoped = entries.some(
+            (entry) =>
+              entry.type === "document" &&
+              Object.values(entry.info.experimental?.connection_models ?? {}).some(
+                (providers) => providers[props.providerID ?? ""] !== undefined,
+              ),
+          )
+
+          dispatch({
+            type: "edit.loaded",
+            attempt: effect.attempt,
+            list: props.account
+              ? (scoped?.list ?? (hasScoped ? {} : modelList(entries)[props.providerID ?? ""]))
+              : modelList(entries)[props.providerID ?? ""],
+            credentialID,
+            library: parameterLibrary(entries),
+            models: props.account && scoped ? (scoped.models ?? {}) : undefined,
+          })
+        },
+        (error) => dispatch({ type: "edit.failed", attempt: effect.attempt, error }),
+      )
+
+      return
+    }
+
     if (effect.type === "discover") {
       const input = target(effect.draft)
       const signal = AbortSignal.timeout(15_000)
@@ -129,10 +207,17 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
             type: "models.fetch.succeeded",
             attempt: effect.attempt,
             models: result.data,
-            added: [
-              ...Object.keys(modelList(entries)[input.providerID] ?? {}),
-              ...Object.keys(customProviderDefinition(entries, input.providerID)?.models ?? {}),
-            ],
+            added: props.account
+              ? [
+                  ...Object.keys(untrack(machine).savedList ?? {}),
+                  ...Object.keys(untrack(machine).original?.models ?? {}),
+                ]
+              : untrack(machine).connectionOnly
+                ? []
+                : [
+                    ...Object.keys(modelList(entries)[input.providerID] ?? {}),
+                    ...Object.keys(customProviderDefinition(entries, input.providerID)?.models ?? {}),
+                  ],
           }),
         (error) =>
           dispatch({
@@ -212,12 +297,33 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
       return
     }
 
-    const models = effect.connectionOnly ? [] : effect.draft.models.filter((row) => !rejected.has(row.id.trim()))
+    if (props.account && !customProviderAccountConfigChanged(untrack(machine))) {
+      const experimental = effect.apiKey
+        ? { key: effect.apiKey, baseURL: props.definition ? effect.draft.baseURL.trim() : undefined }
+        : undefined
+
+      await serverSdk.api.credential.update(
+        { credentialID: props.account.id, label: effect.draft.name.trim(), experimental },
+        { signal: AbortSignal.timeout(15_000) },
+      )
+
+      if (!current()) return
+      await accountActions.refresh().catch(() => undefined)
+      dispatch({ type: rejected.size ? "save.partial" : "save.succeeded", attempt })
+
+      return
+    }
+
+    const models = untrack(machine).connectionOnly
+      ? effect.draft.models.filter((row) => row.id.trim() && !rejected.has(row.id.trim()))
+      : effect.connectionOnly
+        ? []
+        : effect.draft.models.filter((row) => row.id.trim() && !rejected.has(row.id.trim()))
 
     const [entries, results] = await Promise.all([
       serverSdk.api.config.get(location ? { location } : undefined, { signal: AbortSignal.timeout(15_000) }),
       Promise.all(
-        models.map(async (row) => {
+        (untrack(machine).connectionOnly || props.account ? [] : models).map(async (row) => {
           const id = row.id.trim()
 
           const result = await serverSdk.api.experimental.model
@@ -230,16 +336,52 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
     ])
 
     if (!current()) return
-    const library = parameterLibrary(entries)
-    const suggestions = Object.fromEntries(results)
-    const existing = modelList(entries)[effect.id]
-    const visibility = Object.fromEntries(Object.entries(effect.visibility).filter(([id]) => !rejected.has(id)))
+    const editCredentialID = untrack(machine).editCredentialID
+
+    if (props.mode === "edit" && editCredentialID && !props.account) {
+      const integration = await serverSdk.api.integration.get(
+        { integrationID: props.integrationID ?? effect.id, location },
+        { signal: AbortSignal.timeout(15_000) },
+      )
+
+      if (!current()) return
+
+      if (activeProviderAccount(integration.data)?.id !== editCredentialID)
+        throw new Error(language.t("common.requestFailed"))
+    }
+
+    const connectionOnly = untrack(machine).connectionOnly
+    const library = connectionOnly ? {} : parameterLibrary(entries)
+    const suggestions = connectionOnly ? {} : Object.fromEntries(results)
+    const existing = connectionOnly ? undefined : modelList(entries)[effect.id]
+
+    const visibility: Record<string, ConfigProvider.ModelEntry> = Object.fromEntries(
+      Object.entries(effect.visibility).filter(([id]) => !rejected.has(id)),
+    )
+
+    if (!initial.preset) {
+      models.forEach((row) => {
+        const id = row.id.trim()
+        const previous = existing?.[id]
+
+        if (!row.manualFields.includes("context") || previous?.parameters?.context === undefined) return
+        visibility[id] = { ...previous, parameters: { ...previous.parameters, context: undefined } }
+      })
+    }
 
     const preset = () =>
       Object.fromEntries(
         models.map((row) => {
           const id = row.id.trim()
-          const overrides = modelParameters(row.manual, existing?.[id]?.parameters, undefined, undefined)
+          const previous = existing?.[id]?.parameters
+
+          const overrides = modelParameters(
+            row.manual,
+            row.manualFields.includes("context") && !row.context ? { ...previous, context: undefined } : previous,
+            undefined,
+            undefined,
+          )
+
           const parameters = modelParameters(overrides, library[id], row.discovered, suggestions[id])
 
           return [id, { visible: true, parameters }]
@@ -252,8 +394,19 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
       const original =
         customProviderDefinition(boundary < 0 ? entries : entries.slice(0, boundary), effect.id) ?? effect.original
 
+      if (props.mode === "edit") {
+        const entry = customProviderEditedEntry({ ...effect.draft, models }, original, untrack(machine).savedList ?? {})
+        const keep = Object.entries(original?.models ?? {}).filter(([id]) => rejected.has(id))
+
+        return { ...entry, models: { ...Object.fromEntries(keep), ...entry.models } }
+      }
+
       const entry = customProviderPreparedEntry(
-        { ...effect, draft: { ...effect.draft, models }, original },
+        {
+          ...effect,
+          draft: { ...effect.draft, models },
+          original,
+        },
         library,
         suggestions,
       )
@@ -264,11 +417,193 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
       return { ...entry, models: { ...Object.fromEntries(keep), ...entry.models } }
     }
 
+    if (connectionOnly) {
+      const state = untrack(machine)
+      let credentialID = state.credentialID
+
+      if (!credentialID) {
+        const integrationID = props.integrationID ?? effect.id
+
+        const beforeIntegration = state.credentialBefore
+          ? undefined
+          : await serverSdk.api.integration.get({ integrationID, location }, { signal: AbortSignal.timeout(15_000) })
+
+        if (!current()) return
+
+        if (!state.credentialBefore && !beforeIntegration?.data) throw new Error(language.t("common.requestFailed"))
+        const before = state.credentialBefore ?? providerAccounts(beforeIntegration?.data).map((item) => item.id)
+        const ids = new Set(before)
+
+        if (!state.credentialBefore) {
+          dispatch({ type: "credential.creating", attempt, ids: before })
+
+          try {
+            await serverSdk.api.integration.connect.key(
+              {
+                integrationID,
+                location,
+                key: effect.draft.apiKey.trim(),
+                label: effect.draft.name.trim(),
+              },
+              { signal: AbortSignal.timeout(15_000) },
+            )
+          } catch (error) {
+            const tag =
+              Predicate.isObjectOrArray(error) && Predicate.hasProperty(error, "_tag") && Predicate.isString(error._tag)
+                ? error._tag
+                : undefined
+
+            if (customProviderCredentialRejected({ status: errorStatus(error), tag }))
+              dispatch({ type: "credential.rejected", attempt })
+            dispatch({ type: "save.failed", attempt, stage: "key", error })
+
+            return
+          }
+
+          if (!current()) {
+            dispatch({ type: "save.failed", attempt, stage: "key", error: undefined })
+
+            return
+          }
+        }
+
+        const after = await serverSdk.api.integration.get(
+          { integrationID, location },
+          { signal: AbortSignal.timeout(15_000) },
+        )
+
+        if (!current()) {
+          dispatch({ type: "save.failed", attempt, stage: "key", error: undefined })
+
+          return
+        }
+
+        if (!after.data) throw new Error(language.t("common.requestFailed"))
+        const added = providerAccounts(after.data).filter((item) => !ids.has(item.id))
+
+        if (added.length !== 1) throw new Error(language.t("common.requestFailed"))
+        credentialID = added[0].id
+        dispatch({ type: "credential.created", attempt, credentialID })
+      }
+
+      const scoped = {
+        model_credential: credentialID,
+        model_reset: !untrack(machine).modelReset ? true : undefined,
+        model_base_url: !initial.preset ? effect.draft.baseURL.trim() : undefined,
+      }
+
+      await serverSdk.api.experimental.config.update(
+        {
+          experimental: { ...scoped, model_list: { [effect.id]: preset() } },
+        },
+        { signal: AbortSignal.timeout(15_000) },
+      )
+
+      if (!current()) {
+        dispatch({ type: "save.succeeded", attempt })
+
+        return
+      }
+
+      dispatch({ type: "credential.models.saved", attempt })
+
+      if (!rejected.size) await accountActions.refresh().catch(() => undefined)
+      dispatch({ type: rejected.size ? "save.partial" : "save.succeeded", attempt })
+
+      return
+    }
+
+    if (props.account) {
+      const state = untrack(machine)
+
+      const list = Object.fromEntries(
+        Object.entries(customProviderModelListPatch(models, state.savedList ?? {}, effect.original)).filter(
+          ([id]) => !rejected.has(id),
+        ),
+      )
+
+      const deleted = Object.fromEntries(
+        [...new Set([...Object.keys(state.savedList ?? {}), ...Object.keys(effect.original?.models ?? {})])].flatMap(
+          (id) => (!effect.draft.models.some((row) => row.id.trim() === id) && !rejected.has(id) ? [[id, null]] : []),
+        ),
+      )
+
+      const definition = props.definition ? effect.original : undefined
+
+      const entry = definition
+        ? customProviderEditedEntry(
+            { ...effect.draft, name: definition.name ?? effect.id, models },
+            definition,
+            state.savedList ?? {},
+          )
+        : undefined
+
+      const kept = Object.fromEntries(Object.entries(definition?.models ?? {}).filter(([id]) => rejected.has(id)))
+
+      const experimental = effect.apiKey
+        ? { key: effect.apiKey, baseURL: definition ? effect.draft.baseURL.trim() : undefined }
+        : undefined
+
+      await serverSdk.api.credential.update(
+        {
+          credentialID: props.account.id,
+          label: effect.draft.name.trim(),
+          experimental,
+        },
+        { signal: AbortSignal.timeout(15_000) },
+      )
+
+      if (!current()) return
+      await serverSdk.api.experimental.config.update(
+        {
+          providers: entry
+            ? { [effect.id]: { ...entry, name: definition?.name, models: { ...kept, ...entry.models } } }
+            : undefined,
+          experimental: {
+            model_credential: props.account.id,
+            model_base_url: definition ? effect.draft.baseURL.trim() : undefined,
+            model_list: { [effect.id]: { ...list, ...deleted } },
+          },
+        },
+        { signal: AbortSignal.timeout(15_000) },
+      )
+
+      if (!current()) return
+      await accountActions.refresh().catch(() => undefined)
+      dispatch({ type: rejected.size ? "save.partial" : "save.succeeded", attempt })
+
+      return
+    }
+
+    const activeCredential = props.mode === "edit" ? untrack(machine).editCredentialID : undefined
+
+    const currentCredential =
+      props.mode === "edit"
+        ? activeProviderAccount(integrations.list().find((item) => item.id === (props.integrationID ?? effect.id)))?.id
+        : undefined
+
+    if (props.mode === "edit" && !props.account && currentCredential !== activeCredential)
+      throw new Error(language.t("common.requestFailed"))
+
     if (!effect.connectionOnly)
       await serverSdk.api.experimental.config.update(
         {
           providers: initial.preset ? undefined : { [effect.id]: custom() },
-          experimental: { model_list: { [effect.id]: initial.preset ? preset() : visibility } },
+          experimental: {
+            model_credential: activeCredential,
+            model_list: {
+              [effect.id]:
+                props.mode === "edit"
+                  ? Object.fromEntries(
+                      Object.entries(
+                        customProviderModelListPatch(models, untrack(machine).savedList ?? {}, effect.original),
+                      ).filter(([id]) => !rejected.has(id)),
+                    )
+                  : initial.preset
+                    ? preset()
+                    : visibility,
+            },
+          },
         },
         { signal: AbortSignal.timeout(15_000) },
       )
@@ -297,16 +632,49 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
       .then(success, (error) => dispatch({ type: "save.failed", attempt, stage: "key", error }))
   }
 
-  void serverSdk.api.config.get(props.directory ? { location: { directory: props.directory } } : undefined).then(
-    (entries) => dispatch({ type: "library.loaded", library: parameterLibrary(entries) }),
-    () => undefined,
-  )
+  if (props.mode !== "edit")
+    void serverSdk.api.config.get(props.directory ? { location: { directory: props.directory } } : undefined).then(
+      (entries) => {
+        dispatch({ type: "library.loaded", library: parameterLibrary(entries) })
+      },
+      () => undefined,
+    )
+
+  createEffect(() => {
+    const state = machine()
+
+    if (
+      props.mode !== "edit" ||
+      !integrations.ready() ||
+      state.status !== "editing" ||
+      state.modelsLoaded ||
+      state.modelsLoading ||
+      state.issue
+    )
+      return
+
+    dispatch({ type: "edit.loading" })
+  })
+  createEffect(() => {
+    if (machine().connectionChecked || !integrations.ready()) return
+    const integration = integrations.list().find((item) => item.id === (props.integrationID ?? props.providerID))
+    dispatch({ type: "connection.detected", existing: !!activeProviderAccount(integration) })
+  })
+
+  createEffect(() => {
+    if (!machine().connectionOnly) return
+    props.onConnectionName?.(view().draft.name)
+  })
 
   createEffect(() => {
     if (dialog.closing) dispatch({ type: "disposed" })
   })
 
-  onCleanup(() => dispatch({ type: "disposed" }))
+  onCleanup(() => {
+    dispatch({ type: "disposed" })
+
+    if (untrack(machine).connectionOnly || props.account) props.onBusyChange?.(false)
+  })
 
   const protocols = createMemo<{ id: CustomProviderProtocol; label: string }[]>(() => [
     { id: "openai", label: language.t("settings.providers.custom.protocol.chatCompletions") },
@@ -337,415 +705,388 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
     return fetch?.status === "ready" && fetch.added.includes(id)
   }
 
-  const fetchEmpty = () => {
+  const fetched = () => {
     const fetch = view().fetch
 
-    return fetch?.status === "ready" && fetch.models.length === 0
+    return fetch?.status === "ready" ? fetch : undefined
   }
 
   const fetchReady = () =>
     !view().disabled &&
+    (!props.account ||
+      !props.definition ||
+      view().draft.baseURL.trim() === initial.draft.baseURL ||
+      !!view().draft.apiKey.trim()) &&
     (initial.preset
-      ? !!view().draft.apiKey.trim()
+      ? !!view().draft.apiKey.trim() || !!props.account
       : customProviderFetchReady(view().draft, initial.mode === "edit" ? initial.draft.baseURL : undefined))
 
+  const openModels = () => {
+    if (view().fetch) return
+    dispatch({ type: "models.fetch.opened" })
+    void dialog.push(
+      () => (
+        <ModelFetchDialog
+          open={!!view().fetch}
+          loading={view().fetch?.status === "loading"}
+          error={(() => {
+            const fetch = view().fetch
+
+            if (fetch?.status !== "failed") return
+            const reason = modelDiscoveryReason(fetch.error)
+
+            return reason && reason !== "failed"
+              ? language.t(`settings.modelVerification.${reason}`)
+              : language.t("settings.providers.custom.models.fetch.failed")
+          })()}
+          models={fetched()?.models ?? []}
+          selected={fetched()?.selected ?? []}
+          added={modelPresent}
+          disabled={(() => {
+            const fetch = view().fetch
+
+            return view().disabled || fetch?.status !== "ready" || !fetch.selected.length
+          })()}
+          toggle={(id) => dispatch({ type: "models.fetch.toggled", id })}
+          apply={() => dispatch({ type: "models.fetch.applied" })}
+          retry={(() => {
+            const fetch = view().fetch
+
+            if (fetch?.status !== "failed" && !(fetch?.status === "ready" && !fetch.models.length)) return
+
+            return () =>
+              batch(() => {
+                dispatch({ type: "models.fetch.cancelled" })
+                dispatch({ type: "models.fetch.opened" })
+              })
+          })()}
+        />
+      ),
+      () => {
+        if (view().fetch) dispatch({ type: "models.fetch.cancelled" })
+      },
+    )
+  }
+
   return (
-    <form
-      class="settings-custom-provider-form"
-      onSubmit={(event) => {
-        event.preventDefault()
-        dispatch({ type: "submitted" })
-      }}
-    >
-      <DialogBody>
-        <div class="settings-custom-provider-body" data-scrollable>
-          <div class="settings-custom-provider-grid">
-            <Field invalid={view().errors.name !== undefined}>
-              <Field.Label>{language.t("settings.providers.custom.form.name.label")}</Field.Label>
-              <TextInput
-                class="!w-full"
-                appearance="large"
-                value={view().draft.name}
-                placeholder={language.t("settings.providers.custom.name.placeholder")}
-                disabled={view().disabled}
-                invalid={view().errors.name !== undefined}
-                autocomplete="off"
-                spellcheck={false}
-                onInput={(event) =>
-                  dispatch({ type: "field.changed", field: "name", value: event.currentTarget.value })
-                }
-              />
-              {error("name")}
-            </Field>
-
-            <Show when={!initial.preset}>
-              <div class="settings-custom-provider-field">
-                <span class="settings-custom-provider-label">
-                  {language.t("settings.providers.custom.form.protocol.label")}
-                </span>
-                <Select
-                  class="!w-full"
-                  appearance="large"
-                  options={protocols()}
-                  current={protocols().find((option) => option.id === view().draft.protocol)}
-                  value={(option) => option.id}
-                  label={(option) => option.label}
-                  aria-label={language.t("settings.providers.custom.form.protocol.label")}
-                  disabled={view().disabled}
-                  onSelect={(option) => option && dispatch({ type: "protocol.changed", protocol: option.id })}
-                />
-              </div>
-
-              <Field invalid={view().errors.baseURL !== undefined}>
-                <Field.Label>{language.t("settings.providers.custom.url.label")}</Field.Label>
+    <Show when={machine().connectionChecked}>
+      <form
+        class="settings-custom-provider-form"
+        onSubmit={(event) => {
+          event.preventDefault()
+          dispatch({ type: "submitted" })
+        }}
+      >
+        <DialogBody>
+          <div class="settings-custom-provider-body" data-scrollable>
+            <div class="settings-custom-provider-grid">
+              <Field invalid={view().errors.name !== undefined}>
+                <Field.Label>{language.t("settings.providers.custom.form.name.label")}</Field.Label>
                 <TextInput
                   class="!w-full"
                   appearance="large"
-                  value={view().draft.baseURL}
-                  placeholder={language.t("settings.providers.custom.url.placeholder")}
-                  disabled={view().disabled}
-                  invalid={view().errors.baseURL !== undefined}
+                  value={view().draft.name}
+                  placeholder={language.t("settings.providers.custom.name.placeholder")}
+                  disabled={view().disabled || (machine().connectionOnly && !!machine().credentialBefore)}
+                  invalid={view().errors.name !== undefined}
                   autocomplete="off"
                   spellcheck={false}
                   onInput={(event) =>
-                    dispatch({ type: "field.changed", field: "baseURL", value: event.currentTarget.value })
+                    dispatch({ type: "field.changed", field: "name", value: event.currentTarget.value })
                   }
                 />
-                {error("baseURL")}
+                {error("name")}
+              </Field>
+
+              <Show when={!initial.preset}>
+                <div class="settings-custom-provider-field">
+                  <span class="settings-custom-provider-label">
+                    {language.t("settings.providers.custom.form.protocol.label")}
+                  </span>
+                  <Select
+                    class="!w-full"
+                    appearance="large"
+                    options={protocols()}
+                    current={protocols().find((option) => option.id === view().draft.protocol)}
+                    value={(option) => option.id}
+                    label={(option) => option.label}
+                    aria-label={language.t("settings.providers.custom.form.protocol.label")}
+                    disabled={view().disabled || machine().connectionOnly || !!props.account}
+                    onSelect={(option) => option && dispatch({ type: "protocol.changed", protocol: option.id })}
+                  />
+                </div>
+
+                <Field invalid={view().errors.baseURL !== undefined}>
+                  <Field.Label>{language.t("settings.providers.custom.url.label")}</Field.Label>
+                  <TextInput
+                    class="!w-full"
+                    appearance="large"
+                    value={view().draft.baseURL}
+                    placeholder={language.t("settings.providers.custom.url.placeholder")}
+                    disabled={view().disabled || (!!props.account && props.account.method !== "key")}
+                    invalid={view().errors.baseURL !== undefined}
+                    autocomplete="off"
+                    spellcheck={false}
+                    onInput={(event) =>
+                      dispatch({ type: "field.changed", field: "baseURL", value: event.currentTarget.value })
+                    }
+                  />
+                  {error("baseURL")}
+                </Field>
+              </Show>
+
+              <Show when={!props.account || props.account.method === "key"}>
+                <Field invalid={view().errors.apiKey !== undefined}>
+                  <Field.Label>{language.t("settings.providers.custom.key.label")}</Field.Label>
+                  <TextInput
+                    class="!w-full"
+                    appearance="large"
+                    type="password"
+                    value={view().draft.apiKey}
+                    placeholder={language.t(
+                      props.mode === "add"
+                        ? "provider.connect.apiKey.placeholder"
+                        : "settings.providers.custom.key.placeholder",
+                    )}
+                    disabled={view().disabled || (machine().connectionOnly && !!machine().credentialBefore)}
+                    invalid={view().errors.apiKey !== undefined}
+                    autocomplete="off"
+                    spellcheck={false}
+                    onInput={(event) =>
+                      dispatch({ type: "field.changed", field: "apiKey", value: event.currentTarget.value })
+                    }
+                  />
+                  <Field.Suffix>{language.t("settings.providers.custom.key.description")}</Field.Suffix>
+                  {error("apiKey")}
+                </Field>
+              </Show>
+            </div>
+
+            <Show when={!props.account && !machine().connectionOnly && view().draft.apiKey.trim()}>
+              <Field>
+                <Field.Label>{language.t("settings.providers.account.name")}</Field.Label>
+                <TextInput
+                  class="!w-full"
+                  autocomplete="off"
+                  dir="auto"
+                  maxLength={64}
+                  value={connection()}
+                  disabled={view().disabled || view().stored}
+                  onInput={(event) => setConnection(event.currentTarget.value)}
+                />
               </Field>
             </Show>
 
-            <Field invalid={view().errors.apiKey !== undefined}>
-              <Field.Label>{language.t("settings.providers.custom.key.label")}</Field.Label>
-              <TextInput
-                class="!w-full"
-                appearance="large"
-                type="password"
-                value={view().draft.apiKey}
-                placeholder={language.t(
-                  props.mode === "add"
-                    ? "provider.connect.apiKey.placeholder"
-                    : "settings.providers.custom.key.placeholder",
+            <div class="settings-custom-provider-field">
+              <div class="flex w-full items-center justify-between gap-2">
+                <span class="settings-custom-provider-label">
+                  {language.t("settings.providers.custom.models.label")}
+                </span>
+                <Button
+                  variant="neutral"
+                  size="small"
+                  icon="refresh"
+                  class="settings-provider-fetch"
+                  disabled={!fetchReady()}
+                  title={language.t(
+                    fetchReady()
+                      ? "settings.providers.custom.models.fetch"
+                      : !initial.preset && !view().draft.baseURL.trim()
+                        ? "settings.providerModels.urlRequired"
+                        : !view().draft.apiKey.trim()
+                          ? "settings.providers.custom.error.keyRequired"
+                          : "settings.providers.custom.error.urlInvalid",
+                  )}
+                  onClick={openModels}
+                >
+                  {language.t("settings.providers.custom.models.fetch")}
+                </Button>
+              </div>
+
+              <Index each={view().draft.models}>
+                {(row, index) => (
+                  <div class="settings-custom-provider-model-row">
+                    <div class="settings-custom-provider-model-fields">
+                      <div class="settings-custom-provider-config-field">
+                        <span>{language.t("settings.providers.custom.models.id.placeholder")}</span>
+                        <TextInput
+                          class="!w-full"
+                          appearance="large"
+                          value={row().id}
+                          placeholder={language.t("settings.providers.custom.models.id.placeholder")}
+                          aria-label={language.t("settings.providers.custom.models.id.placeholder")}
+                          disabled={view().disabled}
+                          invalid={view().rowErrors[index] !== undefined}
+                          autocomplete="off"
+                          spellcheck={false}
+                          onInput={(event) =>
+                            dispatch({
+                              type: "model.changed",
+                              index,
+                              field: "id",
+                              value: event.currentTarget.value,
+                            })
+                          }
+                        />
+                      </div>
+                      <div class="settings-custom-provider-config-field">
+                        <span>{language.t("settings.providers.custom.models.name.placeholder")}</span>
+                        <TextInput
+                          class="!w-full"
+                          appearance="large"
+                          value={row().name}
+                          placeholder={language.t("settings.providers.custom.models.name.placeholder")}
+                          aria-label={language.t("settings.providers.custom.models.name.placeholder")}
+                          disabled={view().disabled}
+                          autocomplete="off"
+                          spellcheck={false}
+                          onInput={(event) =>
+                            dispatch({
+                              type: "model.changed",
+                              index,
+                              field: "name",
+                              value: event.currentTarget.value,
+                            })
+                          }
+                        />
+                      </div>
+                      <IconButton
+                        variant="ghost-muted"
+                        size="large"
+                        class="shrink-0"
+                        icon={<Icon name="trash" />}
+                        aria-label={language.t("settings.providers.custom.models.remove", { model: modelName(index) })}
+                        disabled={view().disabled}
+                        onClick={() => {
+                          if (
+                            !props.account ||
+                            (!machine().savedList?.[row().id.trim()] && !initial.original?.models?.[row().id.trim()])
+                          ) {
+                            dispatch({ type: "model.removed", index })
+
+                            return
+                          }
+
+                          void dialog.push(() => (
+                            <ConfirmModelDelete
+                              name={modelName(index)}
+                              onConfirm={() => dispatch({ type: "model.removed", index })}
+                            />
+                          ))
+                        }}
+                      />
+                    </div>
+                    <Show
+                      when={
+                        props.account &&
+                        (machine().savedList?.[row().id.trim()] || initial.original?.models?.[row().id.trim()])
+                      }
+                    >
+                      <Switch
+                        checked={row().visible ?? true}
+                        disabled={view().disabled}
+                        onChange={(visible) => dispatch({ type: "model.visibility", index, visible })}
+                        hideLabel
+                      >
+                        {modelName(index)}
+                      </Switch>
+                    </Show>
+                    <div class="settings-custom-provider-context">
+                      <ModelContextSlider
+                        value={
+                          props.mode === "edit" &&
+                          !initial.preset &&
+                          !row().manualFields.includes("context") &&
+                          initial.original?.models?.[row().id.trim()] &&
+                          machine().savedList?.[row().id.trim()]?.parameters?.context !== undefined
+                            ? String(machine().savedList?.[row().id.trim()]?.parameters?.context)
+                            : row().context
+                        }
+                        label={language.t("settings.providers.custom.models.context.aria", { model: modelName(index) })}
+                        disabled={view().disabled}
+                        onInput={(value) => dispatch({ type: "model.changed", index, field: "context", value })}
+                      />
+                    </div>
+                    <div
+                      class="settings-custom-provider-levels"
+                      role="group"
+                      aria-label={language.t("settings.providers.custom.models.thinking.aria", {
+                        model: modelName(index),
+                      })}
+                    >
+                      <span>{language.t("settings.providers.custom.models.thinking.label")}</span>
+                      <Index each={CUSTOM_PROVIDER_THINKING_LEVELS.filter((level) => level !== "none")}>
+                        {(level) => (
+                          <label>
+                            <input
+                              type="checkbox"
+                              class="size-3.5"
+                              value={level()}
+                              checked={row().levels.includes(level())}
+                              disabled={view().disabled}
+                              onChange={() => dispatch({ type: "model.level.toggled", index, level: level() })}
+                            />
+                            {language.t(THINKING_LABEL[level()])}
+                          </label>
+                        )}
+                      </Index>
+                    </div>
+                    <ModelVerification status={view().verification[row().id.trim()]} />
+                    <Show when={view().rowErrors[index]}>
+                      {(message) => (
+                        <div role="alert" class="settings-custom-provider-error">
+                          {language.t(message())}
+                        </div>
+                      )}
+                    </Show>
+                  </div>
                 )}
-                disabled={view().disabled}
-                invalid={view().errors.apiKey !== undefined}
-                autocomplete="off"
-                spellcheck={false}
-                onInput={(event) =>
-                  dispatch({ type: "field.changed", field: "apiKey", value: event.currentTarget.value })
-                }
-              />
-              <Field.Suffix>{language.t("settings.providers.custom.key.description")}</Field.Suffix>
-              {error("apiKey")}
-            </Field>
-          </div>
+              </Index>
 
-          <Show when={view().draft.apiKey.trim()}>
-            <Field>
-              <Field.Label>{language.t("settings.providers.account.name")}</Field.Label>
-              <TextInput
-                class="!w-full"
-                autocomplete="off"
-                dir="auto"
-                maxLength={64}
-                value={connection()}
-                disabled={view().disabled || view().stored}
-                onInput={(event) => setConnection(event.currentTarget.value)}
-              />
-            </Field>
-          </Show>
-
-          <div class="settings-custom-provider-field">
-            <div class="flex w-full items-center justify-between gap-2">
-              <span class="settings-custom-provider-label">{language.t("settings.providers.custom.models.label")}</span>
               <Button
-                variant="neutral"
-                size="small"
-                icon="refresh"
-                class="settings-provider-fetch"
-                disabled={!fetchReady()}
-                title={language.t(
-                  fetchReady()
-                    ? "settings.providers.custom.models.fetch"
-                    : !initial.preset && !view().draft.baseURL.trim()
-                      ? "settings.providerModels.urlRequired"
-                      : !view().draft.apiKey.trim()
-                        ? "settings.providers.custom.error.keyRequired"
-                        : "settings.providers.custom.error.urlInvalid",
-                )}
-                onClick={() => {
-                  const fetch = view().fetch
-
-                  if (fetch) dispatch({ type: "models.fetch.cancelled" })
-
-                  if (!fetch || fetch.status === "failed" || (fetch.status === "ready" && !fetch.models.length))
-                    dispatch({ type: "models.fetch.opened" })
-                }}
+                variant="ghost-muted"
+                size="normal"
+                icon="plus"
+                class="settings-provider-add-model"
+                disabled={view().disabled}
+                onClick={() => dispatch({ type: "model.added" })}
               >
-                {language.t("settings.providers.custom.models.fetch")}
+                {language.t("settings.providers.custom.models.add")}
               </Button>
             </div>
 
-            <Show when={view().fetch}>
-              {(fetch) => (
-                <section
-                  class="flex w-full flex-col gap-2 rounded-lg border border-v2-border-border-base bg-v2-background-bg-layer-01 p-3"
-                  aria-label={language.t("settings.providers.custom.models.fetch.title")}
-                >
-                  <Show when={fetch().status === "loading"}>
-                    <div role="status" class="flex items-center gap-2">
-                      <Loader class="size-4 shrink-0" /> {language.t("common.loading")}
-                    </div>
-                  </Show>
-                  <Show when={fetch().status === "failed"}>
-                    <div role="alert">
-                      {(() => {
-                        const value = fetch()
-                        const reason = value.status === "failed" ? modelDiscoveryReason(value.error) : undefined
-
-                        return reason && reason !== "failed"
-                          ? language.t(`settings.modelVerification.${reason}`)
-                          : language.t("settings.providers.custom.models.fetch.failed")
-                      })()}
-                    </div>
-                  </Show>
-                  <Show when={fetchEmpty()}>
-                    <p>{language.t("dialog.model.empty")}</p>
-                  </Show>
-                  <Show when={fetch().status === "ready" && !fetchEmpty()}>
-                    <div class="flex justify-end gap-2">
-                      <Button variant="neutral" size="small" onClick={() => dispatch({ type: "models.fetch.cancelled" })}>
-                        {language.t("common.cancel")}
-                      </Button>
-                      <Button
-                        variant="contrast"
-                        size="small"
-                        disabled={
-                          view().disabled ||
-                          (() => {
-                            const value = fetch()
-
-                            return value.status !== "ready" || value.selected.length === 0
-                          })()
-                        }
-                        onClick={() => dispatch({ type: "models.fetch.applied" })}
-                      >
-                        {language.t("settings.providers.custom.models.fetch.apply")}
-                      </Button>
-                    </div>
-                  </Show>
-                  <div class="model-library-results flex flex-col" data-scrollable>
-                    <Index
-                      each={(() => {
-                        const value = fetch()
-
-                        return value.status === "ready" ? value.models : []
-                      })()}
-                    >
-                      {(model) => (
-                        <label class="settings-custom-provider-model cursor-pointer rounded px-1 py-1.5">
-                          <input
-                            type="checkbox"
-                            class="size-3.5 shrink-0"
-                            disabled={view().disabled || modelPresent(model().id)}
-                            checked={(() => {
-                              const value = fetch()
-
-                              return (
-                                value.status === "ready" &&
-                                (modelPresent(model().id) || value.selected.includes(model().id))
-                              )
-                            })()}
-                            onChange={() => dispatch({ type: "models.fetch.toggled", id: model().id })}
-                          />
-                          <span class="flex min-w-0 flex-1 flex-col">
-                            <span class="truncate text-13-regular text-v2-text-text-base">
-                              {model().name ?? model().id}
-                            </span>
-                            <Show when={model().name && model().name !== model().id}>
-                              <small class="truncate text-11-regular text-v2-text-text-muted">{model().id}</small>
-                            </Show>
-                          </span>
-                          <Show when={modelPresent(model().id)}>
-                            <small class="shrink-0 text-11-regular text-v2-text-text-muted">
-                              {language.t("settings.providers.custom.models.fetch.added")}
-                            </small>
-                          </Show>
-                        </label>
-                      )}
-                    </Index>
-                  </div>
-                </section>
-              )}
-            </Show>
-
-            <Index each={view().draft.models}>
-              {(row, index) => (
-                <div class="settings-custom-provider-model-row">
-                  <div class="settings-custom-provider-model-fields">
-                    <div class="settings-custom-provider-config-field">
-                      <span>{language.t("settings.providers.custom.models.id.placeholder")}</span>
-                      <TextInput
-                        class="!w-full"
-                        appearance="large"
-                        value={row().id}
-                        placeholder={language.t("settings.providers.custom.models.id.placeholder")}
-                        aria-label={language.t("settings.providers.custom.models.id.placeholder")}
-                        disabled={view().disabled}
-                        invalid={view().rowErrors[index] !== undefined}
-                        autocomplete="off"
-                        spellcheck={false}
-                        onInput={(event) =>
-                          dispatch({
-                            type: "model.changed",
-                            index,
-                            field: "id",
-                            value: event.currentTarget.value,
-                          })
-                        }
-                      />
-                    </div>
-                    <div class="settings-custom-provider-config-field settings-custom-provider-config-field--narrow">
-                      <span>{language.t("model.details.output")}</span>
-                      <TextInput
-                        class="!w-full"
-                        appearance="large"
-                        type="number"
-                        min="1"
-                        step="1"
-                        numeric
-                        value={row().output}
-                        aria-label={language.t("model.details.output")}
-                        disabled={view().disabled}
-                        onInput={(event) =>
-                          dispatch({ type: "model.changed", index, field: "output", value: event.currentTarget.value })
-                        }
-                      />
-                    </div>
-                    <div class="settings-custom-provider-config-field">
-                      <span>{language.t("settings.providers.custom.name.label")}</span>
-                      <TextInput
-                        class="!w-full"
-                        appearance="large"
-                        value={row().name}
-                        placeholder={language.t("settings.providers.custom.models.name.placeholder")}
-                        aria-label={language.t("settings.providers.custom.models.name.placeholder")}
-                        disabled={view().disabled}
-                        autocomplete="off"
-                        spellcheck={false}
-                        onInput={(event) =>
-                          dispatch({
-                            type: "model.changed",
-                            index,
-                            field: "name",
-                            value: event.currentTarget.value,
-                          })
-                        }
-                      />
-                    </div>
-                    <div class="settings-custom-provider-config-field settings-custom-provider-config-field--narrow">
-                      <span>{language.t("settings.providers.custom.models.context.label")}</span>
-                      <TextInput
-                        class="!w-full"
-                        appearance="large"
-                        type="number"
-                        min="1"
-                        step="1"
-                        numeric
-                        value={row().context}
-                        placeholder={language.t("settings.providers.custom.models.context.placeholder")}
-                        aria-label={language.t("settings.providers.custom.models.context.aria", {
-                          model: modelName(index),
-                        })}
-                        disabled={view().disabled}
-                        autocomplete="off"
-                        onInput={(event) =>
-                          dispatch({
-                            type: "model.changed",
-                            index,
-                            field: "context",
-                            value: event.currentTarget.value,
-                          })
-                        }
-                      />
-                    </div>
-                    <IconButton
-                      variant="ghost-muted"
-                      size="large"
-                      class="shrink-0"
-                      icon={<Icon name="trash" />}
-                      aria-label={language.t("settings.providers.custom.models.remove", { model: modelName(index) })}
-                      disabled={view().disabled}
-                      onClick={() => dispatch({ type: "model.removed", index })}
-                    />
-                  </div>
-                  <div
-                    class="settings-custom-provider-levels"
-                    role="group"
-                    aria-label={language.t("settings.providers.custom.models.thinking.aria", {
-                      model: modelName(index),
-                    })}
-                  >
-                    <span>{language.t("settings.providers.custom.models.thinking.label")}</span>
-                    <Index each={CUSTOM_PROVIDER_THINKING_LEVELS}>
-                      {(level) => (
-                        <label>
-                          <input
-                            type="checkbox"
-                            class="size-3.5"
-                            value={level()}
-                            checked={row().levels.includes(level())}
-                            disabled={view().disabled}
-                            onChange={() => dispatch({ type: "model.level.toggled", index, level: level() })}
-                          />
-                          {language.t(THINKING_LABEL[level()])}
-                        </label>
-                      )}
-                    </Index>
-                  </div>
-                  <ModelVerification status={view().verification[row().id.trim()]} />
-                  <Show when={view().rowErrors[index]}>
-                    {(message) => (
-                      <div role="alert" class="settings-custom-provider-error">
-                        {language.t(message())}
-                      </div>
-                    )}
-                  </Show>
+            <Show when={view().requestError}>
+              {(cause) => (
+                <div role="alert" class="settings-custom-provider-error">
+                  {formatServerError(cause(), language.t)}
                 </div>
               )}
-            </Index>
-
-            <Button
-              variant="ghost-muted"
-              size="normal"
-              icon="plus"
-              class="settings-provider-add-model"
-              disabled={view().disabled}
-              onClick={() => dispatch({ type: "model.added" })}
+            </Show>
+            <Show
+              when={props.mode === "edit" && !machine().modelsLoaded && !machine().modelsLoading && view().requestError}
             >
-              {language.t("settings.providers.custom.models.add")}
-            </Button>
+              <Button type="button" variant="neutral" onClick={() => dispatch({ type: "edit.loading" })}>
+                {language.t("common.retry")}
+              </Button>
+            </Show>
           </div>
-
-          <Show when={view().requestError}>
-            {(cause) => (
-              <div role="alert" class="settings-custom-provider-error">
-                {formatServerError(cause(), language.t)}
-              </div>
-            )}
+        </DialogBody>
+        <DialogFooter>
+          <Show when={props.onCancel}>
+            <Button type="button" variant="neutral" disabled={view().busy} onClick={props.onCancel}>
+              {language.t("common.cancel")}
+            </Button>
           </Show>
-        </div>
-      </DialogBody>
-      <DialogFooter>
-        <Show when={props.onCancel}>
-          <Button type="button" variant="neutral" disabled={view().busy} onClick={props.onCancel}>
-            {language.t("common.cancel")}
+          <Button
+            type="submit"
+            variant="contrast"
+            disabled={view().disabled || view().draft.models.some((row) => !isValidContext(row.context))}
+            aria-busy={view().busy}
+          >
+            {language.t(props.mode === "add" ? "settings.providerModels.submit" : "common.save")}
           </Button>
-        </Show>
-        <Button type="submit" variant="contrast" disabled={view().busy} aria-busy={view().busy}>
-          {language.t(props.mode === "add" ? "settings.providerModels.submit" : "common.save")}
-        </Button>
-      </DialogFooter>
-    </form>
+        </DialogFooter>
+      </form>
+    </Show>
   )
 }

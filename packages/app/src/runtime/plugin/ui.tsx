@@ -13,6 +13,7 @@ import { Select } from "@opencode/ui/select"
 import { Switch } from "@opencode/ui/switch"
 import { TextInput } from "@opencode/ui/text-input"
 import { Tooltip } from "@opencode/ui/tooltip"
+import "./ui.css"
 
 const loaderSize = { small: 14, normal: 16, large: 20 }
 
@@ -21,6 +22,58 @@ const loaderSize = { small: 14, normal: 16, large: 20 }
  * a plugin renders exactly what the app renders. The components keep no state of their own.
  */
 export const ui: Ui = {
+  Page: (props) => {
+    const title = children(() => props.title)
+    const actions = children(() => props.actions)
+
+    return (
+      <div data-scrollable data-component="plugin-ui-page" data-variant={props.variant ?? "panel"} class={props.class}>
+        <div data-slot="plugin-ui-page-content">
+          <Show when={title() || actions()}>
+            <header data-slot="plugin-ui-heading">
+              <Show when={title()}>
+                <h1 data-slot="plugin-ui-title">{title()}</h1>
+              </Show>
+              <Show when={actions()}>
+                <div data-slot="plugin-ui-actions">{actions()}</div>
+              </Show>
+            </header>
+          </Show>
+          {props.children}
+        </div>
+      </div>
+    )
+  },
+  Section: (props) => {
+    const title = children(() => props.title)
+    const actions = children(() => props.actions)
+
+    return (
+      <section data-component="plugin-ui-section" class={props.class}>
+        <Show when={title() || actions()}>
+          <header data-slot="plugin-ui-heading">
+            <Show when={title()}>
+              <h2 data-slot="plugin-ui-section-title">{title()}</h2>
+            </Show>
+            <Show when={actions()}>
+              <div data-slot="plugin-ui-actions">{actions()}</div>
+            </Show>
+          </header>
+        </Show>
+        {props.children}
+      </section>
+    )
+  },
+  Card: (props) => (
+    <div data-component="plugin-ui-card" data-variant={props.variant ?? "default"} class={props.class}>
+      {props.children}
+    </div>
+  ),
+  List: (props) => (
+    <div data-component="plugin-ui-list" data-variant={props.variant ?? "rows"} class={props.class}>
+      {props.children}
+    </div>
+  ),
   Icon: (props) => <Icon name={props.name} size={props.size} class={props.class} />,
   Button: (props) => (
     <Button

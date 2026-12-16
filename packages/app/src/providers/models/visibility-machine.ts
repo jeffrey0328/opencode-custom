@@ -1,4 +1,4 @@
-export type VisibilityKey = { providerID: string; modelID: string }
+export type VisibilityKey = { providerID: string; modelID: string; credentialID?: string }
 
 type Work = { key: VisibilityKey; attempt: number }
 
@@ -12,7 +12,8 @@ export type VisibilityEvent =
   | { type: "finished"; attempt: number }
   | { type: "disposed" }
 
-const equal = (a: VisibilityKey, b: VisibilityKey) => a.providerID === b.providerID && a.modelID === b.modelID
+const equal = (a: VisibilityKey, b: VisibilityKey) =>
+  a.providerID === b.providerID && a.modelID === b.modelID && a.credentialID === b.credentialID
 
 export function transitionVisibility(state: VisibilityState, event: VisibilityEvent): VisibilityState {
   if (event.type === "disposed") return { type: "disposed" }
