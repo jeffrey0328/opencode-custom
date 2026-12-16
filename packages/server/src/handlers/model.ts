@@ -79,6 +79,9 @@ export const ModelHandler = HttpApiBuilder.group(Api, "server.model", (handlers)
         /^aisdk:/,
         "",
       )
+      // Provider entrypoint packages name their protocol in the last segment (…/alibaba/chat); the package-name
+      // checks below do not cover them.
+      const entrypoint = packageName?.startsWith("@opencode/ai/providers/") ? packageName.split("/").at(-1) : undefined
       const protocol =
         input.protocol ??
         (packageName === "@ai-sdk/anthropic" ||
@@ -97,7 +100,13 @@ export const ModelHandler = HttpApiBuilder.group(Api, "server.model", (handlers)
               ? "openai-responses"
               : packageName?.includes("openai") || packageName === "@opencode/ai/providers/openrouter"
                 ? "openai"
-                : undefined)
+                : entrypoint === "messages"
+                  ? "anthropic"
+                  : entrypoint === "responses"
+                    ? "openai-responses"
+                    : entrypoint === "chat"
+                      ? "openai"
+                      : undefined)
       // An OAuth credential carries its bearer in the resolved token: resolving refreshes an expiring token the way
       // runtime model resolution does, and a failed or revoked refresh is an authentication failure.
       const oauthOption =

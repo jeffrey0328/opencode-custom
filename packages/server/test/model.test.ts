@@ -764,6 +764,58 @@ it.live("discovers and verifies with an OAuth connection's resolved token, and f
   }),
 )
 
+it.live("discovers models for a catalog provider whose package lives on its models, not the provider (alibaba-cn)", () =>
+  Effect.gen(function* () {
+    const tmp = yield* Effect.acquireDisposable(Effect.promise(() => tmpdir("model-catalog-provider-")))
+    const seen: string[] = []
+    const remote = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      fetch(request) {
+        seen.push(`${new URL(request.url).pathname} ${request.headers.get("authorization")}`)
+        return Response.json({ data: [{ id: "qwen-plus" }] })
+      },
+    })
+    yield* Effect.addFinalizer(() => Effect.sync(() => remote.stop(true)))
+    const address = `http://127.0.0.1:${remote.port}/v1`
+    // Only an endpoint is configured; the package/protocol must come from the catalog's models, as alibaba-cn
+    // carries its sdk on each model rather than on the provider.
+    yield* Effect.promise(() =>
+      fs.writeFile(
+        path.join(tmp.path, "opencode.json"),
+        JSON.stringify({ providers: { "alibaba-cn": { settings: { baseURL: address } } } }),
+      ),
+    )
+    const server = yield* serveRoutes({
+      database: { path: ":memory:" },
+      config: { directory: tmp.path },
+      fs: { filewatcher: false },
+      models: { fetch: false },
+    })
+    yield* server.pluginsLoaded(tmp.path)
+    const post = (route: string, payload: object) =>
+      server.fetch(
+        new URL(`${route}?location%5Bdirectory%5D=${encodeURIComponent(tmp.path)}`, "http://opencode.local"),
+        { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) },
+      )
+    const created = yield* Effect.promise(() =>
+      post("/api/credential", {
+        id: "cred_alibaba",
+        integrationID: "alibaba-cn",
+        value: { type: "key", key: "dash-secret" },
+        activate: true,
+      }),
+    )
+    expect(created.status).toBe(200)
+    const discovered = yield* Effect.promise(() =>
+      post("/api/experimental/model/discover", { providerID: "alibaba-cn", credentialID: "cred_alibaba" }),
+    )
+    expect(discovered.status).toBe(200)
+    expect((yield* Effect.promise(() => discovered.json())).data).toEqual([{ id: "qwen-plus" }])
+    expect(seen).toEqual(["/v1/models Bearer dash-secret"])
+  }),
+)
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
 }
