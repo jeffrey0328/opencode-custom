@@ -59,6 +59,15 @@ html[data-desktop] :where([data-component="button-v2"], [data-component="icon-bu
   initial-value: 0px;
 }
 
+/* The conversation reads one step larger than the rest of the app; the composer keeps its own fixed size. Multiplied by
+   the user's font scale so the appearance font-size setting still applies inside the conversation. */
+[data-slot="session-chat-panel"] {
+  --font-size-small: calc(14px * var(--font-scale, 1));
+  --font-size-base: calc(15px * var(--font-scale, 1));
+  --font-size-large: calc(17px * var(--font-scale, 1));
+  --font-size-x-large: calc(21px * var(--font-scale, 1));
+}
+
 @font-face {
   font-family: "Inter";
   src: url("/assets/Inter.ttf") format("truetype");
@@ -70,6 +79,24 @@ html[data-desktop] :where([data-component="button-v2"], [data-component="icon-bu
 @font-face {
   font-family: "Noto Sans SC";
   src: url("./assets/fonts/NotoSansSC-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* LXGW WenKai, OFL 1.1 (https://github.com/lxgw/LxgwWenKai): a commercial-safe Chinese+Latin kai face. */
+@font-face {
+  font-family: "LXGW WenKai";
+  src: url("./assets/fonts/LXGWWenKai-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Noto Serif SC (Noto Serif CJK SC), OFL 1.1: a commercial-safe Chinese+Latin serif face. */
+@font-face {
+  font-family: "Noto Serif SC";
+  src: url("./assets/fonts/NotoSerifSC-Regular.woff2") format("woff2");
   font-weight: 400;
   font-style: normal;
   font-display: swap;

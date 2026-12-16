@@ -200,6 +200,8 @@ export function createAppearanceSettingsController() {
         settings.appearance.setUIFont,
         () => [
           { value: "Noto Sans SC", label: "Noto Sans SC" },
+          { value: "LXGW WenKai", label: "LXGW WenKai" },
+          { value: "Noto Serif SC", label: "Noto Serif SC" },
           { value: "system-ui", label: language.t("settings.appearance.font.system") },
         ],
         sansDefault,
@@ -302,6 +304,7 @@ function fontSetting(
   fallback: string,
 ) {
   const value = createMemo(() => stored().trim() || fallback)
+
   const all = createMemo(() => {
     const current = value()
     const list = options()

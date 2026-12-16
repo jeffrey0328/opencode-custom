@@ -103,5 +103,18 @@ export const fonts = {
       url: "https://github.com/notofonts/hebrew",
       copyright: ["Copyright 2022 The Noto Project Authors (https://github.com/notofonts/hebrew)"],
     },
+    {
+      name: "LXGW WenKai",
+      url: "https://github.com/lxgw/LxgwWenKai",
+      copyright: ["Copyright 2021 The LXGW WenKai Project Authors (https://github.com/lxgw/LxgwWenKai)"],
+    },
+    {
+      name: "Noto Serif SC",
+      url: "https://github.com/notofonts/noto-cjk",
+      copyright: [
+        "Copyright 2017 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'. All Rights Reserved. Source is a trademark of Adobe in the United States and/or other countries.",
+        "Copyright 2019 Google LLC.",
+      ],
+    },
   ],
 }
