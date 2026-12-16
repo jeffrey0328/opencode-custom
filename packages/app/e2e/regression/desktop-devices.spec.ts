@@ -51,7 +51,8 @@ test("desktop device switching keeps projects, conversations and drafts separate
   await expect(editor).not.toContainText("Local draft")
   await editor.fill("Remote draft")
   await devices.click()
-  await page.getByRole("menuitem", { name: "This computer", exact: true }).click()
+  // The local item always carries the "Current computer" subtitle, whichever device is selected.
+  await page.getByRole("menuitem", { name: "This computer Current computer", exact: true }).click()
   await shared.getByRole("button", { name: "Local conversation", exact: true }).click()
   await expect(editor).toHaveText("Local draft")
   await devices.click()
@@ -108,8 +109,9 @@ test("a same-named project on two computers keeps its own model and thinking lev
   await expect(control).toContainText("Local Model")
   await expect(variant).toHaveText("balanced")
   await variant.click()
-  await page.getByRole("menuitemradio", { name: "high", exact: true }).click()
-  await expect(variant).toHaveText("high")
+  // Named strengths show their published copy; only the custom "balanced" id stays raw.
+  await page.getByRole("menuitemradio", { name: "High", exact: true }).click()
+  await expect(variant).toHaveText("High")
 
   await devices.click()
   await page.getByRole("menuitem", { name: "Remote device", exact: true }).click()
@@ -120,20 +122,21 @@ test("a same-named project on two computers keeps its own model and thinking lev
   await expect(control).toContainText("Remote Model")
   await expect(variant).toHaveText("balanced")
   await variant.click()
-  await page.getByRole("menuitemradio", { name: "low", exact: true }).click()
-  await expect(variant).toHaveText("low")
+  await page.getByRole("menuitemradio", { name: "Low", exact: true }).click()
+  await expect(variant).toHaveText("Low")
 
   await devices.click()
-  await page.getByRole("menuitem", { name: "This computer", exact: true }).click()
+  // The local item always carries the "Current computer" subtitle, whichever device is selected.
+  await page.getByRole("menuitem", { name: "This computer Current computer", exact: true }).click()
   await shared.getByRole("button", { name: "Shared conversation", exact: true }).click()
   await expect(control).toContainText("Local Model")
-  await expect(variant).toHaveText("high")
+  await expect(variant).toHaveText("High")
 
   await devices.click()
   await page.getByRole("menuitem", { name: "Remote device", exact: true }).click()
   await shared.getByRole("button", { name: "Shared conversation", exact: true }).click()
   await expect(control).toContainText("Remote Model")
-  await expect(variant).toHaveText("low")
+  await expect(variant).toHaveText("Low")
 })
 
 test("a disconnected remote keeps the draft and sends it once after reconnecting", async ({ page }) => {
@@ -190,23 +193,25 @@ test("a disconnected remote refuses question and permission answers until it rec
   const sessionID = "ses_remote_requests"
   const transport = await installSseTransport(page, { server: REMOTE_SERVER })
 
-  const forms = [
-    {
-      id: "frm_remote_offline",
-      sessionID,
-      title: "Questions",
-      metadata: { kind: "question" },
-      fields: [
-        {
-          key: "q0",
-          type: "string",
-          title: "Direction",
-          options: [{ value: "minimal", label: "Minimal" }],
-          custom: false,
-        },
-      ],
-    },
-  ]
+  const questionForm = {
+    id: "frm_remote_offline",
+    sessionID,
+    title: "Questions",
+    metadata: { kind: "question" },
+    fields: [
+      {
+        key: "q0",
+        type: "string",
+        title: "Direction",
+        options: [{ value: "minimal", label: "Minimal" }],
+        custom: false,
+      },
+    ],
+  }
+
+  // The mock keeps listing a replied form until `forms` stops returning it, and a reconnect
+  // re-syncs pending forms, so the answered question must drop out before the permission round.
+  let questionReplied = false
 
   const formReplies: unknown[] = []
   const permissionReplies: unknown[] = []
@@ -221,7 +226,7 @@ test("a disconnected remote refuses question and permission answers until it rec
     directory,
     provider: provider(),
     sessions: [{ id: sessionID, title: "Waiting conversation", projectID: "proj_remote" }],
-    forms,
+    forms: () => (questionReplied ? [] : [questionForm]),
     sessionPermissions: {
       [sessionID]: [
         {
@@ -234,7 +239,10 @@ test("a disconnected remote refuses question and permission answers until it rec
         },
       ],
     },
-    onFormReply: (reply) => formReplies.push(reply.body),
+    onFormReply: (reply) => {
+      formReplies.push(reply.body)
+      questionReplied = true
+    },
     onPermissionReply: (reply) => permissionReplies.push(reply.body),
   })
 
@@ -258,24 +266,22 @@ test("a disconnected remote refuses question and permission answers until it rec
   const confirm = permission.getByRole("button", { name: "Confirm", exact: true })
   const first = await transport.waitForConnection()
 
+  // The deck draws only the front card: the permission waits behind the question.
+  await expect(question).toBeVisible()
+  await expect(permission).toHaveCount(0)
   await question.getByRole("option", { name: "Minimal", exact: true }).click()
-  await permission.getByRole("radio", { name: "Allow once", exact: true }).click()
   await expect(answer).toBeEnabled()
-  await expect(confirm).toBeEnabled()
 
   await setRemoteNetwork(page, false)
   await transport.disconnect("Remote computer went offline")
   await expect(answer).toBeDisabled()
-  await expect(confirm).toBeDisabled()
   expect(formReplies).toEqual([])
   expect(permissionReplies).toEqual([])
 
   await setRemoteNetwork(page, true)
-  await transport.waitForConnection({ after: first.id })
+  const reconnected = await transport.waitForConnection({ after: first.id })
   await expect(question.getByRole("option", { name: "Minimal", exact: true })).toHaveAttribute("aria-selected", "true")
   await expect(answer).toBeEnabled()
-  await expect(confirm).toBeEnabled()
-  await expect(permission.getByRole("radio", { name: "Allow once", exact: true })).toBeChecked()
 
   const formReply = page.waitForRequest(
     (request) =>
@@ -285,6 +291,30 @@ test("a disconnected remote refuses question and permission answers until it rec
 
   await answer.click()
   expect((await formReply).postDataJSON()).toEqual({ answer: { q0: "minimal" } })
+  // The server confirms the answer; only then does the deck advance to the permission.
+  await transport.send({
+    id: "evt_remote_form_replied",
+    created: 1700000003000,
+    type: "form.replied",
+    location: { directory },
+    data: { sessionID, id: "frm_remote_offline", answer: { q0: "minimal" } },
+  })
+  await expect(question).toHaveCount(0)
+
+  // Answering the question reveals the permission card; the same contract holds for it.
+  await expect(permission).toBeVisible()
+  await permission.getByRole("radio", { name: "Allow once", exact: true }).click()
+  await expect(confirm).toBeEnabled()
+
+  await setRemoteNetwork(page, false)
+  await transport.disconnect("Remote computer went offline")
+  await expect(confirm).toBeDisabled()
+  expect(permissionReplies).toEqual([])
+
+  await setRemoteNetwork(page, true)
+  await transport.waitForConnection({ after: reconnected.id })
+  await expect(permission.getByRole("radio", { name: "Allow once", exact: true })).toBeChecked()
+  await expect(confirm).toBeEnabled()
 
   const permissionReply = page.waitForRequest(
     (request) =>
