@@ -874,3 +874,29 @@ test.describe("mobile variant drawer", () => {
     })
   }
 })
+
+test.describe("touch model controls", () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } })
+
+  test("selects a model and changes thinking only from the separate composer control", async ({ mount, page }) => {
+    const component = await mount("opencode-composer-touch--states")
+    expect(await page.evaluate(() => matchMedia("(hover: none)").matches)).toBe(true)
+    const bar = component.locator('[data-slot="composer-touch-bar"]')
+    const model = bar.locator('[data-action="composer-model"]')
+    const variant = bar.getByRole("button", { name: "Choose model variant" })
+    await expect(model).not.toContainText("High")
+    await expect(variant).toHaveText("High")
+    await model.tap()
+    const picker = page.getByRole("dialog", { name: "Select model" })
+    await expect(picker.locator('[data-slot="model-thinking-controls"]')).toHaveCount(0)
+    await picker.getByRole("button", { name: "OpenCode", exact: true }).tap()
+    await picker.getByRole("button", { name: "Claude Opus 4.6", exact: true }).tap()
+    await expect(picker).toBeHidden()
+    await expect(model).toContainText("Claude Opus 4.6")
+    await variant.tap()
+    const drawer = page.getByRole("dialog", { name: "Choose model variant" })
+    await drawer.getByRole("button", { name: "Medium", exact: true }).tap()
+    await expect(drawer).toBeHidden()
+    await expect(variant).toHaveText("Medium")
+  })
+})

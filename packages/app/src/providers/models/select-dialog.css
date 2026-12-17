@@ -63,37 +63,6 @@
   }
 }
 
-[data-slot="model-thinking-controls"] {
-  padding: 8px 10px;
-  [role="switch"] {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    min-height: 40px;
-    &::after {
-      content: "";
-      margin-inline-start: auto;
-      width: 42px;
-      height: 26px;
-      border-radius: 13px;
-      background: radial-gradient(circle at 13px 50%, white 10px, transparent 11px) var(--phone-line);
-    }
-    &[aria-checked="true"]::after {
-      background: radial-gradient(circle at 29px 50%, white 10px, transparent 11px) var(--phone-accent);
-    }
-  }
-  [aria-pressed] {
-    min-height: 36px;
-    border-radius: 18px;
-    padding-inline: 14px;
-    background: var(--phone-surface-2);
-    &[aria-pressed="true"] {
-      background: var(--phone-accent);
-      color: var(--phone-on-accent);
-    }
-  }
-}
-
 [data-slot="model-selector-drawer"] {
   /* Keep the gutter inside each scroll boundary so outlines are not clipped. */
   [data-slot="model-selector-actions"] {
@@ -341,59 +310,6 @@
 /* Outranks the list's dark-scheme highlight, which uses a lighter alpha. */
 [data-component="dialog-v2"] .model-dialog [data-component="search-list"] [data-slot="search-list-row"][data-active] {
   background: var(--v2-overlay-simple-overlay-hover);
-}
-
-[data-component="menu-v2-content"][data-slot="model-dialog-flyout"] {
-  position: fixed;
-  /* One width for every model, matching the 168px its placement assumes. */
-  width: 168px;
-  max-height: 400px;
-  padding: 7px;
-  border-radius: 16px;
-  /* The draft's white panel, and in a dark scheme the raised surface its inherited light text needs. */
-  background: light-dark(#ffffff, var(--v2-background-bg-layer-01));
-  box-shadow:
-    0 0 0 1px light-dark(#15161710, transparent),
-    0 12px 36px light-dark(#17181922, rgb(0 0 0 / 40%));
-  animation: none;
-
-  > [data-component="menu-scroll"] > [data-scrollable] {
-    padding: 0;
-  }
-
-  /* The model stats that close the flyout. */
-  [data-slot="menu-scroll-content"] > :last-child {
-    font-size: 11px;
-    line-height: 16px;
-    cursor: default;
-    user-select: none;
-  }
-
-  [data-slot="model-dialog-flyout-title"] {
-    margin: 9px 10px 6px;
-    color: light-dark(#686a70, var(--v2-text-text-muted));
-    font-size: 12px;
-    font-weight: 500;
-    line-height: 18px;
-    cursor: default;
-    user-select: none;
-  }
-
-  [data-component="menu-v2-item"] {
-    height: 36px;
-    padding-block: 0;
-    padding-inline: 10px;
-    border-radius: 11px;
-    justify-content: space-between;
-  }
-
-  [data-component="menu-v2-item"][data-checked] {
-    background: light-dark(#f2f3f5, var(--v2-overlay-simple-overlay-hover));
-  }
-
-  [data-component="menu-v2-item"][data-checked] [data-slot="menu-v2-item-indicator"] {
-    color: light-dark(#202123, var(--v2-text-text-base));
-  }
 }
 
 /* The fourth draft's model picker: a 518px card centred in the window, 20px of padding, one 41px search field,

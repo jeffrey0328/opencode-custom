@@ -1,7 +1,7 @@
 import type { UsageLimitsInfo } from "@opencode/client/promise"
 import { Button } from "@opencode/ui/button"
 import { useDialog } from "@opencode/ui/context/dialog"
-import { onMount } from "solid-js"
+import { onMount, Show } from "solid-js"
 import { createStore } from "solid-js/store"
 import { DialogLabRuntime } from "@/lab/dialog-runtime"
 import type { ModelSelection } from "./selection"
@@ -188,6 +188,7 @@ function SelectorLab(props: {
   empty?: boolean
   many?: boolean
   workspace?: boolean
+  selectVariant?: boolean
 }) {
   const all = props.workspace ? workspaceModels : props.many ? manyModels : models
 
@@ -237,12 +238,16 @@ function SelectorLab(props: {
     },
   } satisfies ModelSelection
 
-  const open = () => void dialog.show(() => <DialogSelectModel model={selection} provider={props.provider} />)
+  const open = () =>
+    void dialog.show(() => <DialogSelectModel model={selection} provider={props.provider} selectVariant={props.selectVariant} />)
 
   onMount(open)
 
   return (
     <div class="flex min-h-[280px] items-end justify-center">
+      <Show when={props.selectVariant}>
+        <output>{store.variant}</output>
+      </Show>
       <Button variant="ghost-muted" onClick={open}>
         {find(store.current)?.name ?? "Select model"}
       </Button>
@@ -259,6 +264,14 @@ export const Dialog = {
   render: () => (
     <DialogLabRuntime>
       <SelectorLab />
+    </DialogLabRuntime>
+  ),
+}
+
+export const TitleModel = {
+  render: () => (
+    <DialogLabRuntime>
+      <SelectorLab selectVariant />
     </DialogLabRuntime>
   ),
 }
