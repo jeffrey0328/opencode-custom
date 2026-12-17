@@ -1,4 +1,20 @@
-import { expect, test } from "../../lab/playwright/test"
+import { expect, sourceURL, test } from "../../lab/playwright/test"
+
+const phoneToast = sourceURL(new URL("../src/phone-hub/toast.fixture.ts", import.meta.url))
+
+test("the unpaired phone entry shows an actionable update offer", async ({ mount, page }) => {
+  await page.route("**/hub/devices", (route) => route.fulfill({ json: [] }))
+  await mount("app-phone-pair--pairing")
+  await page.evaluate(async (fixture) => {
+    const { offerUpdate } = await import(fixture)
+
+    offerUpdate()
+  }, phoneToast)
+
+  await expect(page.getByText("Update ready")).toBeVisible()
+  await page.getByRole("button", { name: "Reload", exact: true }).click()
+  await expect(page.getByText("Update ready")).toHaveCount(0)
+})
 
 test("the connect screen can retry a failed health check after scanning a one-time QR code", async ({ mount }) => {
   const component = await mount("app-connect-to-server--retry-after-scan")
@@ -143,6 +159,15 @@ test("a decision the relay never answers shows the error, and the retry sends it
 })
 
 test("a request without a name shows the fallback label", async ({ mount, page }) => {
-  await mount("app-dialog-pair-request--anonymous")
-  await expect(page.getByText("Unknown device")).toBeVisible()
+  await mount("app-dialog-pair-request--anonymous", { globals: { locale: "zh" } })
+  await expect(page.getByText("未知设备")).toBeVisible()
+})
+
+test("the pairing request and decision failure are in Chinese", async ({ mount, page }) => {
+  await mount("app-dialog-pair-request--approval-fails", { globals: { locale: "zh" } })
+  const dialog = page.getByRole("dialog", { name: "配对请求" })
+  await expect(dialog.getByText("有设备想要连接这台电脑。请仅在确认是自己发起时同意。")).toBeVisible()
+  await expect(dialog.getByRole("button", { name: "拒绝" })).toBeVisible()
+  await dialog.getByRole("button", { name: "同意" }).click()
+  await expect(dialog.getByRole("alert")).toHaveText("无法将决定发送给中继服务器，请重试。")
 })
