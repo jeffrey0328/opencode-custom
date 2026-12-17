@@ -10,7 +10,7 @@ import { TextInput } from "@opencode/ui/text-input"
 import { Switch } from "@opencode/ui/switch"
 import type { ConfigProvider } from "@opencode/schema/config/provider"
 import { Predicate } from "effect"
-import { batch, createEffect, createMemo, createSignal, Index, onCleanup, Show, untrack } from "solid-js"
+import { batch, createEffect, createMemo, createResource, createSignal, Index, onCleanup, Show, untrack } from "solid-js"
 import { useLanguage } from "@/runtime/i18n/language"
 import { useServerSDK } from "@/runtime/server/client"
 import { ServerProvider } from "@/runtime/server/current"
@@ -109,6 +109,19 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
   const serverSdk = useServerSDK()
   const names = useProviderNames()
   const integrations = useIntegrations(() => props.directory)
+
+  const [builtinFree] = createResource(() =>
+    serverSdk.api.model
+      .list(props.directory ? { location: { directory: props.directory } } : undefined, {
+        signal: AbortSignal.timeout(15_000),
+      })
+      .then((result) => result.data.filter((model) => model.experimental?.builtinFree))
+      .catch(() => []),
+  )
+
+  const protectedModels = (providerID: string) =>
+    (builtinFree() ?? []).filter((model) => model.providerID === providerID).map((model) => model.id)
+
   const [connection, setConnection] = createSignal("")
   const accountActions = useProviderAccountActions(() => props.directory)
 
@@ -218,17 +231,20 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
             type: "models.fetch.succeeded",
             attempt: effect.attempt,
             models: result.data,
-            added: props.account
-              ? [
-                  ...Object.keys(untrack(machine).savedList ?? {}),
-                  ...Object.keys(untrack(machine).original?.models ?? {}),
-                ]
-              : untrack(machine).connectionOnly
-                ? []
-                : [
-                    ...Object.keys(modelList(entries)[input.providerID] ?? {}),
-                    ...Object.keys(customProviderDefinition(entries, input.providerID)?.models ?? {}),
-                  ],
+            added: [
+              ...protectedModels(input.providerID),
+              ...(props.account
+                ? [
+                    ...Object.keys(untrack(machine).savedList ?? {}),
+                    ...Object.keys(untrack(machine).original?.models ?? {}),
+                  ]
+                : untrack(machine).connectionOnly
+                  ? []
+                  : [
+                      ...Object.keys(modelList(entries)[input.providerID] ?? {}),
+                      ...Object.keys(customProviderDefinition(entries, input.providerID)?.models ?? {}),
+                    ]),
+            ],
           }),
         (error) =>
           dispatch({
@@ -297,7 +313,12 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
           { label: language.t("common.retry"), onClick: () => dispatch({ type: "models.fetch.opened" }) },
           // A subscription connection with expired credentials offers a fresh sign-in; a key connection asks for its key.
           ...(props.account && props.account.method !== "key" && reason === "authentication"
-            ? [{ label: language.t("settings.modelVerification.relogin"), onClick: () => dispatch({ type: "relogin.requested" }) }]
+            ? [
+                {
+                  label: language.t("settings.modelVerification.relogin"),
+                  onClick: () => dispatch({ type: "relogin.requested" }),
+                },
+              ]
             : []),
         ],
       })
@@ -412,10 +433,9 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
       credentialID = added[0].id
     }
 
-    const entries = await serverSdk.api.config.get(
-      location ? { location } : undefined,
-      { signal: AbortSignal.timeout(15_000) },
-    )
+    const entries = await serverSdk.api.config.get(location ? { location } : undefined, {
+      signal: AbortSignal.timeout(15_000),
+    })
 
     const branch = connectionTakeoverBranch(entries, account.id, providerID)
 
@@ -431,7 +451,10 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
         { signal: AbortSignal.timeout(15_000) },
       )
 
-    await serverSdk.api.credential.update({ credentialID, label: account.label }, { signal: AbortSignal.timeout(15_000) })
+    await serverSdk.api.credential.update(
+      { credentialID, label: account.label },
+      { signal: AbortSignal.timeout(15_000) },
+    )
 
     // A retry after a failed handover may find the old credential already gone; removing it again would only fail.
     const current = await serverSdk.api.integration.get(
@@ -920,6 +943,9 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
         class="settings-custom-provider-form"
         onSubmit={(event) => {
           event.preventDefault()
+
+          if (view().draft.models.some((row) => protectedModels(view().draft.id.trim()).includes(row.id.trim()))) return
+
           dispatch({ type: "submitted" })
         }}
       >
@@ -1243,7 +1269,13 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
           <Button
             type="submit"
             variant="contrast"
-            disabled={view().disabled || view().draft.models.some((row) => !isValidContext(row.context))}
+            disabled={
+              view().disabled ||
+              view().draft.models.some(
+                (row) =>
+                  !isValidContext(row.context) || protectedModels(view().draft.id.trim()).includes(row.id.trim()),
+              )
+            }
             aria-busy={view().busy}
           >
             {language.t(props.mode === "add" ? "settings.providerModels.submit" : "common.save")}

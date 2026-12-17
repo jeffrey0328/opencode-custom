@@ -16,7 +16,11 @@ import "@/settings/settings.css"
 
 type ModelProvider = { id: string; canonical?: string; name: string }
 
-type ModelItem = { provider: ModelProvider & { integrationID?: string }; cost?: { input: number } }
+type ModelItem = {
+  provider: ModelProvider & { integrationID?: string }
+  cost?: { input: number }
+  builtinFree?: boolean
+}
 
 type ModelGroup<T> = { category: string; items: T[] }
 
@@ -124,7 +128,13 @@ export function ProviderModelSections<T extends ModelItem>(
       : providerNames.label(provider.id, provider.name)
   }
 
-  const Header = (input: { id: string; icon: JSX.Element; title: JSX.Element; badge?: string; action?: JSX.Element }) => {
+  const Header = (input: {
+    id: string
+    icon: JSX.Element
+    title: JSX.Element
+    badge?: string
+    action?: JSX.Element
+  }) => {
     return (
       <h3 class="settings-models-group-header justify-between">
         <button
@@ -173,7 +183,10 @@ export function ProviderModelSections<T extends ModelItem>(
                           <Show
                             when={props.action}
                             fallback={
-                              <Show when={props.onSetVisibility} keyed>
+                              <Show
+                                when={group().items.some((item) => !item.builtinFree) && props.onSetVisibility}
+                                keyed
+                              >
                                 {(setVisibility) => (
                                   <ProviderVisibilityMenu
                                     onSelect={(visible) =>
@@ -199,7 +212,7 @@ export function ProviderModelSections<T extends ModelItem>(
                     expanded={props.expanded(group().category)}
                     disabled={props.disabled}
                     onSetVisibility={
-                      props.onSetVisibility
+                      props.onSetVisibility && group().items.some((item) => !item.builtinFree)
                         ? (visible) => props.onSetVisibility?.(group().items[0].provider.id, visible, !!section.free)
                         : undefined
                     }

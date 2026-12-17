@@ -5,13 +5,13 @@ import { mockWorkspace } from "../utils/workspace"
 
 type Discovery = { models: { id: string }[] | undefined }
 
-test("manages an entirely free provider before and after hiding every model", async ({ page }) => {
+test("manages a configurable OpenCode model before and after hiding it", async ({ page }) => {
   await mockWorkspace(page, {
     name: "FreeProvider",
     provider: provider({
       id: "free-one",
       name: "Free One",
-      cost: { input: 0, output: 0 },
+      cost: { input: 1, output: 1 },
       experimental: { listed: true },
     }),
     configEntries: [
@@ -51,6 +51,85 @@ test("manages an entirely free provider before and after hiding every model", as
   await page.keyboard.press("Escape")
   await expect(models).toBeHidden()
   await settings.getByRole("button", { name: "Manage models", exact: true }).click()
+  await expect(models.getByRole("switch", { name: "Free One", exact: true })).toBeChecked()
+})
+
+test("keeps built-in free models visible and read-only despite an old hidden setting", async ({ page }) => {
+  await mockWorkspace(page, {
+    name: "BuiltinFreeModel",
+    provider: provider({
+      id: "free-one",
+      name: "Free One",
+      cost: { input: 0, output: 0 },
+      experimental: { listed: true, builtinFree: true },
+    }),
+    configEntries: [
+      {
+        type: "document",
+        path: "/home/test/.blackbean/opencode.jsonc",
+        info: { experimental: { model_list: { opencode: { "free-one": { visible: false } } } } },
+      },
+      { type: "directory", path: "/home/test/.blackbean", experimental: { global: true } },
+    ],
+    seed: { tabs: [], settings: { appearance: { conversationSidebar: true } } },
+  })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+  await expect(page.locator('[data-action="composer-model"]')).toContainText("Free One", { timeout: APP_READY_TIMEOUT })
+  await page.keyboard.press("Control+,")
+  const settings = page.getByTestId("settings-screen")
+  await settings.getByRole("tab", { name: "Providers and models", exact: true }).click()
+  await settings.getByRole("button", { name: /OpenCode/ }).click()
+  await settings.getByRole("button", { name: "Manage models", exact: true }).click()
+  const models = page.getByRole("dialog", { name: "OpenCode", exact: true })
+  const row = models.locator(".settings-provider-row").filter({ hasText: "Free One" })
+  await expect(row).toBeVisible()
+  await expect(row.getByRole("button")).toHaveCount(0)
+  await expect(row.getByRole("switch")).toHaveCount(0)
+  await models.getByRole("button", { name: "Add model", exact: true }).click()
+  await models.getByPlaceholder("Model ID", { exact: true }).fill("free-one")
+  await expect(models.getByRole("button", { name: "Save", exact: true })).toBeDisabled()
+  await page.keyboard.press("Escape")
+  await page.keyboard.press("Escape")
+  await page.locator('[data-action="composer-model"]').click()
+  await page.getByRole("dialog", { name: "Select model" }).getByRole("option", { name: /OpenCode 1 model/ }).click()
+  await expect(
+    page.getByRole("dialog", { name: "Select model" }).getByRole("option", { name: /Free One/ }),
+  ).toBeVisible()
+})
+
+test("adds and deletes a personal OpenCode model in two rounds", async ({ page }) => {
+  await mockWorkspace(page, {
+    name: "PersonalOpenCodeModel",
+    provider: provider({
+      id: "free-one",
+      name: "Free One",
+      cost: { input: 1, output: 1 },
+      experimental: { listed: true },
+    }),
+    seed: { tabs: [], settings: { appearance: { conversationSidebar: true } } },
+  })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+  await expect(page.locator('[data-component="composer-editor"]')).toBeEditable({ timeout: APP_READY_TIMEOUT })
+  await page.keyboard.press("Control+,")
+  const settings = page.getByTestId("settings-screen")
+  await settings.getByRole("tab", { name: "Providers and models", exact: true }).click()
+  await settings.getByRole("button", { name: /OpenCode/ }).click()
+  await settings.getByRole("button", { name: "Manage models", exact: true }).click()
+  const models = page.getByRole("dialog", { name: "OpenCode", exact: true })
+
+  for (let round = 0; round < 2; round++) {
+    await models.getByRole("button", { name: "Add model", exact: true }).click()
+    await models.getByPlaceholder("Model ID", { exact: true }).fill("personal-model")
+    await models.getByRole("button", { name: "Save", exact: true }).click()
+    const row = models.locator(".settings-provider-row").filter({ hasText: "personal-model" })
+    await expect(row).toBeVisible()
+    await row.getByRole("button", { name: "Delete", exact: true }).click()
+    const confirm = page.getByRole("dialog", { name: "Delete personal-model?", exact: true })
+    await expect(confirm).toBeVisible()
+    await confirm.getByRole("button", { name: "Delete", exact: true }).click()
+    await expect(row).toHaveCount(0)
+  }
+
   await expect(models.getByRole("switch", { name: "Free One", exact: true })).toBeChecked()
 })
 
@@ -2057,9 +2136,10 @@ test("subscription connection re-login replaces the credential and keeps its mod
   await expect(group.locator(".settings-provider-account-row")).toHaveCount(1)
   await row().getByRole("button", { name: "Edit", exact: true }).click()
   await expect(settings.getByLabel("Model ID", { exact: true })).toHaveValue("work-model")
-  await expect(
-    settings.getByRole("slider", { name: "Max context for model work-model", exact: true }),
-  ).toHaveAttribute("aria-valuetext", "32768")
+  await expect(settings.getByRole("slider", { name: "Max context for model work-model", exact: true })).toHaveAttribute(
+    "aria-valuetext",
+    "32768",
+  )
   await settings.getByRole("button", { name: "Cancel", exact: true }).click()
 })
 

@@ -13,6 +13,7 @@ import { SessionMessageTable, SessionTable } from "./session/sql.js"
 import { Config } from "./config.js"
 import { freeze } from "immer"
 import { AISDKNative } from "./aisdk-native.js"
+import { ModelsDev } from "./models-dev.js"
 
 export const ID = Model.ID
 export type ID = typeof ID.Type
@@ -85,6 +86,7 @@ export interface Interface extends State.Transformable<Editor> {
   readonly all: () => Effect.Effect<readonly Info[]>
   /** Enabled models of the given types, chat when none are given. Only chat models are offered for sessions. */
   readonly available: (types?: readonly Model.Type[]) => Effect.Effect<readonly Info[]>
+  readonly builtinFree: () => Effect.Effect<ReadonlySet<ID>>
   readonly default: () => Effect.Effect<Info | undefined>
   readonly small: (providerID: Provider.ID) => Effect.Effect<Info | undefined>
 }
@@ -96,13 +98,21 @@ export class Service extends Context.Service<Service, Interface>()("@opencode/Mo
 export const listed = Effect.fn("Model.listed")(function* (models: Interface, types?: readonly Type[]) {
   const available = yield* models.available(types)
   if (types?.length && !types.includes("chat")) return available
+  const builtin = yield* models.builtinFree()
+  const builtinFree = (model: Info) =>
+    model.providerID === Provider.ID.opencode && builtin.has(model.id) && !model.cost.some((cost) => cost.input > 0)
   const config = yield* Config.Service
   const entries = yield* config.entries()
   const saved = Config.modelList(entries)
   const database = yield* Database.Service
   const speeds = available.flatMap((model) => {
     const base = model.experimental?.speed?.base
-    if (!base || base === model.id || !available.some((item) => item.providerID === model.providerID && item.id === base)) return []
+    if (
+      !base ||
+      base === model.id ||
+      !available.some((item) => item.providerID === model.providerID && item.id === base)
+    )
+      return []
     return [{ provider: model.providerID, id: model.id, base }]
   })
   const history = Effect.fnUntraced(function* () {
@@ -149,16 +159,23 @@ export const listed = Effect.fn("Model.listed")(function* (models: Interface, ty
     return Config.modelList(yield* config.entries()) ?? list
   })
   let list: ConfigProvider.ModelList | undefined = saved ?? (yield* initialize())
-  if (!list) return available
+  if (!list)
+    return available.map((model) =>
+      builtinFree(model) ? { ...model, experimental: { ...model.experimental, builtinFree: true } } : model,
+    )
   const pending = speeds.filter((speed) => {
     const entry = list?.[speed.provider]?.[speed.id]
     return entry && entry.parameters === undefined
   })
   if (pending.length && database.persistent && config.groupModelSpeeds) {
     const used = yield* history()
-    const historical = pending.filter((speed) => used.some((row) => row.provider === speed.provider && row.id === speed.id))
+    const historical = pending.filter((speed) =>
+      used.some((row) => row.provider === speed.provider && row.id === speed.id),
+    )
     if (historical.length) {
-      yield* config.groupModelSpeeds(historical).pipe(Effect.catch(() => Effect.logWarning("Could not group model speeds")))
+      yield* config
+        .groupModelSpeeds(historical)
+        .pipe(Effect.catch(() => Effect.logWarning("Could not group model speeds")))
       list = Config.modelList(yield* config.entries()) ?? list
     }
   }
@@ -168,7 +185,7 @@ export const listed = Effect.fn("Model.listed")(function* (models: Interface, ty
     const entries = list[model.providerID]
     const base = model.experimental?.speed?.base ?? model.id
     const free = model.providerID === Provider.ID.opencode && !model.cost.some((cost) => cost.input > 0)
-    if (!(entries?.[base]?.visible ?? entries?.[model.id]?.visible ?? free)) continue
+    if (!builtinFree(model) && !(entries?.[base]?.visible ?? entries?.[model.id]?.visible ?? free)) continue
     const ids = bases.get(model.providerID) ?? new Set<string>()
     ids.add(base)
     bases.set(model.providerID, ids)
@@ -176,7 +193,7 @@ export const listed = Effect.fn("Model.listed")(function* (models: Interface, ty
   return available.flatMap((model) => {
     if (model.type && model.type !== "chat") return [model]
     if (!bases.get(model.providerID)?.has(model.experimental?.speed?.base ?? model.id)) return []
-    return [{ ...model, experimental: { ...model.experimental, listed: true } }]
+    return [{ ...model, experimental: { ...model.experimental, listed: true, builtinFree: builtinFree(model) } }]
   })
 })
 
@@ -198,6 +215,7 @@ const layer = Layer.effect(
   Service,
   Effect.gen(function* () {
     const providers = yield* Provider.Service
+    const catalog = yield* ModelsDev.Service
     const bus = yield* Bus.Service
     const location = yield* Location.Service
     const { db } = yield* Database.Service
@@ -411,6 +429,19 @@ const layer = Layer.effect(
           ),
         ),
       ),
+      builtinFree: Effect.fn("Model.builtinFree")(() =>
+        catalog.get().pipe(
+          Effect.map(
+            (providers) =>
+              new Set(
+                providers
+                  .find((provider) => provider.info.id === Provider.ID.opencode)
+                  ?.models.filter((model) => !model.cost.some((cost) => cost.input > 0))
+                  .map((model) => model.id) ?? [],
+              ),
+          ),
+        ),
+      ),
       default: Effect.fn("Model.default")(function* () {
         const value = yield* read()
         const enabled = (selected: { providerID: string; modelID: string } | undefined) => {
@@ -454,7 +485,7 @@ const layer = Layer.effect(
 export const node = makeLocationNode({
   service: Service,
   layer,
-  deps: [Provider.node, Bus.node, Location.node, Database.node],
+  deps: [Provider.node, ModelsDev.node, Bus.node, Location.node, Database.node],
 })
 
 // Signed out, only free OpenCode models are enabled. Clients default to the first available model, so keep

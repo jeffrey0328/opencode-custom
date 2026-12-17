@@ -150,13 +150,15 @@ export const SettingsModels: Component<{
             return (
               <SettingsRow title={item.name} description="">
                 <div data-model-paint-key={modelPaintKey(key)}>
-                  <Switch
-                    checked={models.visible(key)}
-                    onChange={(checked) => models.setVisibility(key, checked)}
-                    hideLabel
-                  >
-                    {item.name}
-                  </Switch>
+                  <Show when={!item.builtinFree}>
+                    <Switch
+                      checked={models.visible(key)}
+                      onChange={(checked) => models.setVisibility(key, checked)}
+                      hideLabel
+                    >
+                      {item.name}
+                    </Switch>
+                  </Show>
                 </div>
               </SettingsRow>
             )

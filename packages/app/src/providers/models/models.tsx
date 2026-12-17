@@ -27,8 +27,12 @@ function modelKey(model: ModelKey) {
   return `${model.providerID}:${model.modelID}`
 }
 
-export const isFreeModel = (model: { provider: { id: string }; cost?: { input: number } }) =>
-  model.provider.id === "opencode" && (!model.cost || model.cost.input === 0)
+export const isFreeModel = (model: {
+  provider: { id: string }
+  cost?: { input: number; tiers?: readonly { input: number }[] }
+}) =>
+  model.provider.id === "opencode" &&
+  (!model.cost || (model.cost.input === 0 && !model.cost.tiers?.some((tier) => tier.input > 0)))
 
 // The newest release of each family per provider. A free model shares its family and release date with its paid twin,
 // so the two are grouped apart. A tie keeps the first model listed.
@@ -237,6 +241,8 @@ const createModelsController = (directory: Accessor<string | undefined>) => {
   }
 
   const visible = (model: ModelKey) => {
+    if (find(model)?.builtinFree) return true
+
     if (find(model)?.listed) return !queue.pending(visibilityKey(model))
     const key = modelKey(model)
     const state = visibility().get(key)
@@ -252,6 +258,8 @@ const createModelsController = (directory: Accessor<string | undefined>) => {
   }
 
   const setVisibility = (model: ModelKey, state: boolean) => {
+    if (find(model)?.builtinFree) return
+
     if (find(model)?.listed) {
       if (!state) queue.hide(visibilityKey(model))
 
@@ -276,6 +284,8 @@ const createModelsController = (directory: Accessor<string | undefined>) => {
       providers.connected().some((provider) => provider.id === selected.providerID) &&
       entries !== undefined &&
       hiddenOrRemoved(entries, selected)
+
+    if (item?.builtinFree) return selected
 
     if (!hidden) {
       if (!item || !settings.appearance.conversationSidebar()) return selected
