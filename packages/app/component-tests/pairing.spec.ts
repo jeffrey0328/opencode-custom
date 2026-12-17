@@ -143,6 +143,15 @@ test("a decision the relay never answers shows the error, and the retry sends it
 })
 
 test("a request without a name shows the fallback label", async ({ mount, page }) => {
-  await mount("app-dialog-pair-request--anonymous")
-  await expect(page.getByText("Unknown device")).toBeVisible()
+  await mount("app-dialog-pair-request--anonymous", { globals: { locale: "zh" } })
+  await expect(page.getByText("未知设备")).toBeVisible()
+})
+
+test("the pairing request and decision failure are in Chinese", async ({ mount, page }) => {
+  await mount("app-dialog-pair-request--approval-fails", { globals: { locale: "zh" } })
+  const dialog = page.getByRole("dialog", { name: "配对请求" })
+  await expect(dialog.getByText("有设备想要连接这台电脑。请仅在确认是自己发起时同意。")).toBeVisible()
+  await expect(dialog.getByRole("button", { name: "拒绝" })).toBeVisible()
+  await dialog.getByRole("button", { name: "同意" }).click()
+  await expect(dialog.getByRole("alert")).toHaveText("无法将决定发送给中继服务器，请重试。")
 })
