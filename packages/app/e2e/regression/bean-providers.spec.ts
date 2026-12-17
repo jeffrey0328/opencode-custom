@@ -311,7 +311,7 @@ test("editing custom provider contexts removes older model-list overrides withou
   })
 })
 
-test("searches fetched models and keeps selections across pages", async ({ page }) => {
+test("searches fetched models and keeps selections across the list", async ({ page }) => {
   await mockWorkspace(page, {
     name: "ModelSearch",
     configEntries: [
@@ -337,11 +337,9 @@ test("searches fetched models and keeps selections across pages", async ({ page 
   await settings.getByLabel("Model ID", { exact: true }).fill("model-01")
   await settings.getByRole("button", { name: "Fetch models", exact: true }).click()
   const fetched = page.getByRole("dialog", { name: "Fetched models", exact: true })
-  await expect(fetched.getByRole("checkbox")).toHaveCount(10)
+  await expect(fetched.getByRole("checkbox")).toHaveCount(23)
   await expect(fetched.getByRole("checkbox", { name: /model-01/ })).toBeDisabled()
   await fetched.getByRole("checkbox", { name: /model-02/ }).check()
-  await fetched.getByRole("button", { name: "Next page" }).click()
-  await expect(fetched.getByRole("checkbox")).toHaveCount(10)
   await fetched.getByRole("checkbox", { name: /model-12/ }).check()
   const search = fetched.getByRole("searchbox", { name: "Search models" })
   await search.fill("EXAMPLE 23")
@@ -351,7 +349,7 @@ test("searches fetched models and keeps selections across pages", async ({ page 
   await search.fill("no-such-model")
   await expect(fetched.getByText("No model results")).toBeVisible()
   await search.clear()
-  await expect(fetched.getByRole("checkbox")).toHaveCount(10)
+  await expect(fetched.getByRole("checkbox")).toHaveCount(23)
   await fetched.getByRole("button", { name: "Add selected", exact: true }).click()
   await expect(settings.getByLabel("Model ID", { exact: true })).toHaveCount(3)
   await expect(settings.getByLabel("Model ID", { exact: true }).nth(1)).toHaveValue("model-02")

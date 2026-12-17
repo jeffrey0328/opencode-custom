@@ -1,96 +1,55 @@
 import { expect, test } from "../../lab/playwright/test"
 
-test("keeps the beginning of each page reachable in a short window", async ({ page, mount }) => {
+test("scrolls the entire list and preserves selections when searching", async ({ page, mount }) => {
   await page.setViewportSize({ width: 390, height: 560 })
   await mount("app-settings-fetched-models--default")
   const dialog = page.getByRole("dialog", { name: "Fetched models" })
   const list = dialog.locator('[data-slot="menu-scroll-viewport"]')
   const search = dialog.getByRole("searchbox", { name: "Search models" })
-  const next = dialog.getByRole("button", { name: "Next page" })
 
+  await expect(dialog.getByRole("checkbox")).toHaveCount(23)
+  await expect(dialog.getByRole("button", { name: /page/i })).toHaveCount(0)
   await expect(dialog.getByRole("checkbox", { name: /model-01/ })).toBeDisabled()
   await dialog.getByRole("checkbox", { name: /model-02/ }).check()
+  const tags = dialog.locator('[data-component="tag"]')
+  await expect(tags).toHaveText(["Example 02"])
   await list.hover()
-  await page.mouse.wheel(0, 2000)
-  await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
-  await next.focus()
-  await page.keyboard.press("Enter")
-  await expect(next).toBeFocused()
-  await expect(dialog.getByRole("checkbox", { name: /model-11/ })).toBeInViewport()
-  await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBe(0)
-  await list.hover()
-  await page.mouse.wheel(0, 2000)
-  await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
-  await search.fill("example")
+  await page.mouse.wheel(0, 5000)
+  await expect(dialog.getByRole("checkbox", { name: /model-23/ })).toBeInViewport()
+  await dialog.getByRole("checkbox", { name: /model-23/ }).check()
+  await expect(tags).toHaveText(["Example 02", "Example 23"])
+  await search.fill("EXAMPLE")
   await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBe(0)
   await expect(dialog.getByRole("checkbox", { name: /model-02/ })).toBeChecked()
+  await search.fill("MODEL-23")
+  await expect(dialog.getByRole("checkbox", { name: /model-23/ })).toBeChecked()
+  await expect(tags).toHaveText(["Example 02", "Example 23"])
+  await dialog.getByRole("checkbox", { name: /model-23/ }).uncheck()
+  await expect(tags).toHaveText(["Example 02"])
+  await search.fill("not-found")
+  await expect(dialog.getByText("No model results")).toBeVisible()
+  await search.clear()
+  await expect(dialog.getByRole("checkbox")).toHaveCount(23)
   await dialog.getByRole("button", { name: "Add selected" }).click()
   await expect(dialog).toBeHidden()
 })
 
-test("keyboard paging keeps focus and leaves boundary pages unchanged", async ({ page, mount }) => {
+test("keyboard reaches the last model in a short desktop window", async ({ page, mount }) => {
   await page.setViewportSize({ width: 1280, height: 400 })
   await mount("app-settings-fetched-models--default")
   const dialog = page.getByRole("dialog", { name: "Fetched models" })
   const search = dialog.getByRole("searchbox", { name: "Search models" })
-  const previous = dialog.getByRole("button", { name: "Previous page" })
-  const next = dialog.getByRole("button", { name: "Next page" })
-  const list = dialog.locator('[data-slot="menu-scroll-viewport"]')
-
   await search.focus()
-  await page.keyboard.press("Tab")
-  await expect(dialog.getByRole("checkbox", { name: /model-02/ })).toBeFocused()
-  await page.keyboard.press("Space")
-  await expect(dialog.getByRole("checkbox", { name: /model-02/ })).toBeChecked()
 
-  for (let index = 0; index < 9; index++) await page.keyboard.press("Tab")
-  await expect(previous).toBeFocused()
-  await expect(previous).toHaveAttribute("aria-disabled", "true")
-  await expect(previous).toHaveCSS("opacity", "0.5")
-  await page.keyboard.press("Enter")
-  await expect(dialog.getByText("1 / 3")).toBeVisible()
-  await page.keyboard.press("Tab")
-  await expect(next).toBeFocused()
-  await page.keyboard.press("Enter")
-  await expect(next).toBeFocused()
-  await expect(dialog.getByText("2 / 3")).toBeVisible()
-  await page.keyboard.press("Enter")
-  await expect(next).toBeFocused()
-  await expect(next).toHaveAttribute("aria-disabled", "true")
-  await expect(next).toHaveCSS("opacity", "0.5")
-  await list.hover()
-  await page.mouse.wheel(0, 2000)
-  await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
-  const offset = await list.evaluate((el) => el.scrollTop)
-  await page.keyboard.press("Enter")
-  await expect(dialog.getByText("3 / 3")).toBeVisible()
-  expect(await list.evaluate((el) => el.scrollTop)).toBe(offset)
-  await page.keyboard.press("Shift+Tab")
-  await expect(previous).toBeFocused()
+  for (let index = 0; index < 22; index++) await page.keyboard.press("Tab")
+
+  await expect(dialog.getByRole("checkbox", { name: /model-23/ })).toBeFocused()
+  await expect(dialog.getByRole("checkbox", { name: /model-23/ })).toBeInViewport()
+  await page.keyboard.press("Space")
   await search.focus()
   await page.keyboard.press("Shift+Tab")
   await expect(dialog.getByRole("button", { name: "Add selected" })).toBeFocused()
   await page.keyboard.press("Enter")
-  await expect(dialog).toBeHidden()
-})
-
-test("Chinese pagination remains usable in a right-to-left short window", async ({ page, mount }) => {
-  await page.setViewportSize({ width: 390, height: 560 })
-  await mount("app-settings-fetched-models--default", { globals: { locale: "zh", direction: "rtl" } })
-  const dialog = page.getByRole("dialog", { name: "获取的模型" })
-  const previous = dialog.getByRole("button", { name: "上一页" })
-  const next = dialog.getByRole("button", { name: "下一页" })
-
-  await expect(dialog.getByRole("searchbox", { name: "搜索模型" })).toBeVisible()
-  await expect(dialog.getByRole("checkbox", { name: /model-01/ })).toBeDisabled()
-  await dialog.getByRole("checkbox", { name: /model-02/ }).check()
-  await expect(dialog.getByRole("button", { name: "填入选中" })).toBeEnabled()
-  expect((await previous.boundingBox())!.x).toBeGreaterThan((await next.boundingBox())!.x)
-  await next.click()
-  await expect(dialog.getByRole("checkbox", { name: /model-11/ })).toBeInViewport()
-  await dialog.getByRole("searchbox", { name: "搜索模型" }).fill("MODEL-02")
-  await expect(dialog.getByRole("checkbox", { name: /model-02/ })).toBeChecked()
-  await dialog.getByRole("button", { name: "填入选中" }).click()
   await expect(dialog).toBeHidden()
 })
 
@@ -104,4 +63,49 @@ test("searches mixed-direction model names and identifiers in Arabic", async ({ 
   await search.fill("MODEL-22")
   await dialog.getByRole("checkbox", { name: /model-22/ }).check()
   await expect(dialog.getByRole("button", { name: "Add selected" })).toBeEnabled()
+})
+
+test("many selected labels keep the search and list usable in a short window", async ({ page, mount }) => {
+  await page.setViewportSize({ width: 390, height: 560 })
+  await mount("app-settings-fetched-models--default")
+  const dialog = page.getByRole("dialog", { name: "Fetched models" })
+  const boxes = dialog.getByRole("checkbox")
+
+  for (let index = 1; index < 23; index++) await boxes.nth(index).check()
+
+  await expect(dialog.locator('[data-component="tag"]')).toHaveCount(22)
+  await expect(dialog.getByRole("searchbox", { name: "Search models" })).toBeInViewport()
+  await expect(dialog.getByRole("button", { name: "Add selected" })).toBeInViewport()
+  await expect(boxes.nth(22)).toBeInViewport()
+  const tags = dialog.locator('[data-component="tag"]').nth(0).locator("..")
+  expect(await tags.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true)
+})
+
+test.describe("touch scrolling", () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 560 } })
+
+  test("reaches the final model by swiping", async ({ page, mount }) => {
+    await mount("app-settings-fetched-models--default")
+    const dialog = page.getByRole("dialog", { name: "Fetched models" })
+    const list = dialog.locator('[data-slot="menu-scroll-viewport"]')
+    const box = await list.boundingBox()
+
+    if (!box) throw new Error("List is not visible")
+
+    const cdp = await page.context().newCDPSession(page)
+
+    for (let index = 0; index < 8; index++) {
+      const x = box.x + box.width / 2
+      await cdp.send("Input.dispatchTouchEvent", {
+        type: "touchStart",
+        touchPoints: [{ x, y: box.y + box.height - 30 }],
+      })
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: box.y + 30 }] })
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+    }
+
+    await expect(dialog.getByRole("checkbox", { name: /model-23/ })).toBeInViewport()
+    await dialog.getByRole("checkbox", { name: /model-23/ }).tap()
+    await expect(dialog.getByRole("button", { name: "Add selected" })).toBeEnabled()
+  })
 })

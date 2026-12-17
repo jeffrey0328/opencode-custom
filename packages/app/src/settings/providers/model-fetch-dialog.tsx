@@ -1,4 +1,5 @@
 import { Button } from "@opencode/ui/button"
+import { Badge } from "@opencode/ui/badge"
 import { useDialog } from "@opencode/ui/context/dialog"
 import { Dialog, DialogBody, DialogHeader, DialogTitleGroup } from "@opencode/ui/dialog"
 import { MenuScroll } from "@opencode/ui/menu-scroll"
@@ -6,8 +7,7 @@ import { Loader } from "@opencode/ui/loader"
 import { Icon } from "@opencode/ui/icon"
 import { TextInput } from "@opencode/ui/text-input"
 import type { ConfigProvider } from "@opencode/schema/config/provider"
-import { createEffect, createMemo, For, Show } from "solid-js"
-import { createStore } from "solid-js/store"
+import { createEffect, createMemo, createSignal, For, Show } from "solid-js"
 import { useLanguage } from "@/runtime/i18n/language"
 import { ModelVerification, type ModelVerificationStatus } from "./model-verification"
 
@@ -27,40 +27,28 @@ export function ModelFetchDialog(props: {
 }) {
   const dialog = useDialog()
   const language = useLanguage()
-  const [view, setView] = createStore({ query: "", page: 0 })
+  const [query, setQuery] = createSignal("")
   let viewport: HTMLDivElement | undefined
 
   const filtered = createMemo(() => {
-    const query = view.query.trim().toLowerCase()
+    const term = query().trim().toLowerCase()
 
     return props.models.filter(
-      (model) => model.id.toLowerCase().includes(query) || model.name?.toLowerCase().includes(query),
+      (model) => model.id.toLowerCase().includes(term) || model.name?.toLowerCase().includes(term),
     )
   })
 
-  const pages = () => Math.max(1, Math.ceil(filtered().length / 10))
-  const page = () => Math.min(view.page, pages() - 1)
-  const visible = () => filtered().slice(page() * 10, (page() + 1) * 10)
+  const selected = createMemo(() =>
+    props.models.filter((model) => props.selected.includes(model.id) && !props.added(model.id)),
+  )
 
-  const search = (query: string) => {
-    if (query === view.query) return
+  const search = (value: string) => {
+    if (value === query()) return
 
-    setView({ query, page: 0 })
-
-    if (viewport) viewport.scrollTop = 0
-  }
-
-  const turnPage = (next: number) => {
-    if (next < 0 || next >= pages() || next === page()) return
-
-    setView("page", next)
+    setQuery(value)
 
     if (viewport) viewport.scrollTop = 0
   }
-
-  createEffect(() => {
-    if (view.page >= pages()) setView("page", pages() - 1)
-  })
 
   createEffect(() => {
     if (!props.open && !dialog.closing) dialog.close()
@@ -92,17 +80,30 @@ export function ModelFetchDialog(props: {
           appearance="base"
           class="!h-8 !w-full"
           leadingIcon={<Icon name="magnifying-glass" />}
-          value={view.query}
+          value={query()}
           onInput={(event) => search(event.currentTarget.value)}
           placeholder={language.t("dialog.model.search.placeholder")}
           aria-label={language.t("dialog.model.search.placeholder")}
-          showClearButton={!!view.query}
+          showClearButton={!!query()}
           clearIcon="close"
           clearLabel={language.t("common.clear")}
           onClearClick={() => search("")}
         />
       </div>
-      <DialogBody class="!min-h-0">
+      <Show when={selected().length}>
+        <div data-scrollable class="flex max-h-[72px] w-full shrink-0 flex-wrap gap-1 overflow-y-auto px-4 pb-3">
+          <For each={selected()}>
+            {(model) => (
+              <Badge class="max-w-full">
+                <span class="truncate" title={model.name ?? model.id}>
+                  {model.name ?? model.id}
+                </span>
+              </Badge>
+            )}
+          </For>
+        </div>
+      </Show>
+      <DialogBody class="!min-h-0 max-h-[400px]">
         <MenuScroll class="min-h-0 w-full" viewportClass="px-4 pb-4" viewportRef={(element) => (viewport = element)}>
           <Show when={props.loading}>
             <div role="status" class="flex items-center gap-2">
@@ -119,7 +120,7 @@ export function ModelFetchDialog(props: {
           <Show when={!props.loading && !props.error && !filtered().length}>
             <p>{language.t("dialog.model.empty")}</p>
           </Show>
-          <For each={visible()}>
+          <For each={filtered()}>
             {(model) => (
               <label class="settings-custom-provider-model model-library-choice cursor-pointer rounded px-1 py-1.5">
                 <input
@@ -146,33 +147,6 @@ export function ModelFetchDialog(props: {
           </For>
         </MenuScroll>
       </DialogBody>
-      <Show when={props.models.length > 10}>
-        <div class="flex w-full shrink-0 items-center justify-end gap-2 px-4 py-3">
-          <Button
-            type="button"
-            variant="neutral"
-            size="small"
-            aria-disabled={page() === 0}
-            data-state={page() === 0 ? "disabled" : undefined}
-            onClick={() => turnPage(page() - 1)}
-          >
-            {language.t("settings.providers.custom.models.fetch.previous")}
-          </Button>
-          <span class="text-13-regular" aria-live="polite">
-            {page() + 1} / {pages()}
-          </span>
-          <Button
-            type="button"
-            variant="neutral"
-            size="small"
-            aria-disabled={page() >= pages() - 1}
-            data-state={page() >= pages() - 1 ? "disabled" : undefined}
-            onClick={() => turnPage(page() + 1)}
-          >
-            {language.t("settings.providers.custom.models.fetch.next")}
-          </Button>
-        </div>
-      </Show>
     </Dialog>
   )
 }
