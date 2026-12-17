@@ -560,7 +560,7 @@ A built-in always runs, whatever setting is saved under its id, so Extensions �
 
 Pairing connects a phone to this computer through a self-hosted relay. The main entry owns the outgoing connection and the display sleep blocker. The window adds a settings page and a command. It asks main for a single-use invitation, which it shows as a QR code or copies as a link. Each block below is its shipping source.
 
-1. **Define the contract.** `contract.ts` holds the tokens other code may import, here the Ipc between pairing's main and window entries. It exposes phone access, invitations and the display sleep blocker. Turning remote access on can register the computer with the relay's open enrollment, so its result and invitations also carry the reason a failure happened, and main reports a credential the relay revoked as an event. The schemas type both sides and encode every value.
+1. **Define the contract.** `contract.ts` holds the tokens other code may import, here the Ipc between pairing's main and window entries. It exposes phone access, invitations and the display sleep blocker. Turning remote access on can fail because the computer has no working credential — open self-registration is off, so an administrator issues device codes — so its result carries the reason, and main reports a credential the relay revoked as an event. A redemption no longer grants at once either: main tells the windows about each pairing request (`pairRequest`) and how it ended (`pairEnded`), and the windows answer through `approvePairing` and `rejectPairing`. The schemas type both sides and encode every value.
 
 <!-- source: src/pairing/contract.ts -->
 
@@ -572,8 +572,9 @@ import { Ipc } from "@opencode/plugin/gui"
  * Why turning phone access on could not complete. Each reason has its own retry or guidance copy in the page:
  * - `network`: the relay could not be reached at all.
  * - `rate-limited`: the relay's open enrollment is throttled for this computer; trying again later works.
- * - `enroll-disabled`: the relay's open enrollment is turned off; an administrator must issue a device code.
- * - `revoked`: the relay no longer accepts this computer's device credential; the next attempt registers a new one.
+ * - `enroll-disabled`: open self-registration is off and this computer has no working credential; an administrator
+ *   must issue a device code. This is the normal path for a fresh installation.
+ * - `revoked`: the relay no longer accepts this computer's device credential; an administrator must issue a new one.
  * - `relay-unavailable`: the relay is reachable but did not serve the computer.
  */
 export const RemoteFailure = Schema.Union([
@@ -596,6 +597,16 @@ export const Invitation = Schema.Union([
   Schema.Struct({ failed: RemoteFailure }),
 ])
 
+/** How a pending pairing request ended once the computer decided it. */
+export const PairOutcome = Schema.Union([
+  Schema.Literal("approved"),
+  Schema.Literal("rejected"),
+  Schema.Literal("expired"),
+])
+
+/** The outcome itself; see `PairOutcome`. */
+export type PairOutcome = typeof PairOutcome.Type
+
 /** The window receives one-time phone invitations. Only main holds the device key and calls the local server. */
 export const Pairing = Ipc.define({
   id: "pairing",
@@ -603,15 +614,19 @@ export const Pairing = Ipc.define({
     /** Whether this computer is configured to connect to the phone relay. */
     remote: { output: Schema.Boolean },
     /**
-     * Starts or stops this desktop's outbound relay connection. Turning it on registers the computer with the
-     * relay's open enrollment when it has no working credential yet, then waits for the connection; the result
-     * names the failure when it could not turn on.
+     * Starts or stops this desktop's outbound relay connection, then waits for it. A computer without a working
+     * credential cannot register itself: the result names the failure, and an administrator must issue a device
+     * code for it.
      */
     setRemote: { input: Schema.Boolean, output: RemoteResult },
     /** The phone site's base URL while this computer is online, otherwise an empty string. */
     address: { output: Schema.String },
-    /** One short-lived invitation for this computer, registering it first when its credential is gone. */
+    /** One short-lived invitation for this computer, which its owner confirms from the phone side. */
     invite: { output: Invitation },
+    /** Approve one pending pairing request; answers with how the relay settled it. */
+    approvePairing: { input: Schema.Struct({ id: Schema.String }), output: PairOutcome },
+    /** Refuse one pending pairing request; answers with how the relay settled it. */
+    rejectPairing: { input: Schema.Struct({ id: Schema.String }), output: PairOutcome },
     /** The individual relay grants that can access this computer. */
     visitors: {
       output: Schema.Array(
@@ -631,10 +646,19 @@ export const Pairing = Ipc.define({
   },
   events: {
     /**
-     * The relay rejected this computer's device credential and dropped the connection. Main registers a new one
-     * on the next setRemote or invite; windows show the revoked guidance meanwhile.
+     * The relay rejected this computer's device credential and dropped the connection. Windows show the revoked
+     * guidance; a new credential comes from the relay administrator, not from another attempt.
      */
     revoked: Schema.Null,
+    /** A visitor redeemed an invitation and waits for this computer to approve or refuse the pairing. */
+    pairRequest: Schema.Struct({
+      id: Schema.String,
+      name: Schema.optional(Schema.String),
+      kind: Schema.optional(Schema.String),
+      expiresIn: Schema.Number,
+    }),
+    /** A pending pairing request ended without this window deciding it: its approval window or invitation ran out. */
+    pairEnded: Schema.Struct({ id: Schema.String, outcome: PairOutcome }),
   },
 })
 
@@ -668,14 +692,14 @@ import pair from "./icons/pair.svg?raw"
 export default Plugin.define({ icons: { pair }, i18n: builtinCatalog({ en, zh: () => import("./i18n/zh") }) })
 ```
 
-3. **Provide it from main.** Main reads the display preference synchronously and imports its previous value once through `builtinMainContext`. The relay connector resolves the current local endpoint through `ctx.serverEndpoints` for each request. The enrollment key stays on this computer: when the key file is missing, malformed or revoked, main registers the computer through the relay's open enrollment endpoint before connecting, and answering the failure reason is what `setRemote` returns. A credential the relay revoked is reported to the windows as an event. `ctx.onCleanup` disconnects the relay and releases the display blocker.
+3. **Provide it from main.** Main reads the display preference synchronously and imports its previous value once through `builtinMainContext`. The relay connector resolves the current local endpoint through `ctx.serverEndpoints` for each request. The enrollment key stays on this computer, and open self-registration is off: when the key file is missing, malformed or revoked, main does not register anything — `setRemote` answers with the failure reason and an administrator must issue a device code. Pairing requests queue here, one confirmation at a time: main emits each to the windows, settles it on the window's decision or when the hub ends it, and ends them all when the connection drops or the credential is revoked. `ctx.onCleanup` disconnects the relay and releases the display blocker.
 
 <!-- source: src/pairing/main.ts -->
 
 ```ts
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
 import { homedir, hostname } from "node:os"
-import { dirname, join } from "node:path"
+import { join } from "node:path"
 import { powerSaveBlocker, safeStorage } from "electron"
 import { Schema } from "effect"
 import { builtinMainContext } from "@opencode/plugin/gui/builtin"
@@ -683,8 +707,7 @@ import type { Plugin } from "@opencode/plugin/gui/main"
 import type { RemoteFailure } from "./contract"
 import { Computer, Computers, Pairing } from "./contract"
 import { computerConnections } from "./computers"
-import { enrollDevice } from "./enroll"
-import { phoneRelay } from "./phone-relay"
+import { phoneRelay, type PairOutcome, type PairRequest } from "./phone-relay"
 
 const KEY_FILE = join(homedir(), ".local", "share", "opencode-phone", "device.key")
 
@@ -704,8 +727,46 @@ const setup: Plugin.MainSetup = (ctx) => {
 
   const entry = "https://agent.jeffrey-hub-private.com/opencode/"
 
-  // The hub turned this credential away; register a new one before the next connection attempt.
+  // The hub turned this credential away; a replacement comes from the relay administrator, not from registering again.
   let revoked = false
+
+  // Pairing requests wait here until this computer decides them: one confirmation shows at a time, the rest queue.
+  let open: PairRequest | undefined
+  const waiting: PairRequest[] = []
+
+  /** Shows the next queued request, once none is open. */
+  function askNext() {
+    if (open || waiting.length === 0) return
+
+    open = waiting.shift()!
+    pairingProvider.emit("pairRequest", open)
+  }
+
+  /** Ends the tracked request everywhere it shows: the windows close on the event, and the next one may ask. */
+  function settle(id: string, outcome: PairOutcome) {
+    if (open?.id !== id) return
+
+    open = undefined
+    pairingProvider.emit("pairEnded", { id, outcome })
+    askNext()
+  }
+
+  /** A connection loss or a revoked credential ends every request; its visitor reads the expiry and may ask again. */
+  function endAll(outcome: PairOutcome) {
+    waiting.splice(0)
+
+    if (open) settle(open.id, outcome)
+  }
+
+  /** One decision on the open request: the hub settles it through this device's socket, and the relay answers. */
+  async function decide(id: string, approve: boolean): Promise<PairOutcome> {
+    if (open?.id !== id) return "expired"
+
+    const outcome = approve ? await relay.approvePair(id) : await relay.rejectPair(id)
+    settle(id, outcome)
+
+    return outcome
+  }
 
   const relay = phoneRelay({
     entry,
@@ -714,6 +775,21 @@ const setup: Plugin.MainSetup = (ctx) => {
     onRevoked: () => {
       revoked = true
       pairingProvider.emit("revoked", null)
+      endAll("expired")
+    },
+    onPairRequest(request) {
+      waiting.push(request)
+      askNext()
+    },
+    onPairEnded(id, outcome) {
+      // The hub ended a request this computer never decided: drop a queued one, or settle the open one.
+      const at = waiting.findIndex((request) => request.id === id)
+
+      if (at >= 0) waiting.splice(at, 1)
+      else settle(id, outcome)
+    },
+    onOffline() {
+      endAll("expired")
     },
   })
 
@@ -749,23 +825,18 @@ const setup: Plugin.MainSetup = (ctx) => {
   }
 
   /**
-   * The relay needs a credential this installation can use. Registers one through the open endpoint when the key
-   * file is missing, malformed or revoked, then starts the connection and waits for it, so turning remote access
-   * on answers with the reason it failed instead of leaving the page to poll a socket that will never connect.
+   * The relay needs a credential this installation can use. Open self-registration is off, so a missing or
+   * malformed key file ends the attempt with the governed-registration guidance instead of registering one; a key
+   * the hub rejected fails as revoked until an administrator issues a new one. The connection still starts and
+   * waits, so turning remote access on answers with the reason it failed instead of leaving the page to poll a
+   * socket that will never connect.
    */
   async function connect(signal: AbortSignal): Promise<RemoteFailure | undefined> {
     signal.throwIfAborted()
 
-    if (revoked || storedKey() === undefined) {
-      const enrolled = await enrollDevice(entry, hostname(), signal)
-
-      if (!enrolled.ok) return enrolled.reason
-      mkdirSync(dirname(KEY_FILE), { recursive: true })
-      writeFileSync(KEY_FILE, enrolled.code)
-      // The key belongs to this installation; keep it owner-only.
-      chmodSync(KEY_FILE, 0o600)
-      revoked = false
-    }
+    if (storedKey() === undefined) return "enroll-disabled"
+    // A rejected key may have been replaced by hand since; the connection tries it and reports the truth.
+    revoked = false
 
     if (!relay.start()) return "relay-unavailable"
 
@@ -835,6 +906,8 @@ const setup: Plugin.MainSetup = (ctx) => {
 
       return relay.invite(caller.signal)
     },
+    approvePairing: ({ id }) => decide(id, true),
+    rejectPairing: ({ id }) => decide(id, false),
     visitors: relay.visitors,
     revokeVisitor: relay.revokeVisitor,
     screenActive,
@@ -848,7 +921,7 @@ const setup: Plugin.MainSetup = (ctx) => {
 export default setup
 ```
 
-4. **Write the window entry.** Pairing exists only on desktop, so setup returns at once on the web. The settings page is heavy, so it loads behind `lazy()` and compiles while the app idles; its search entries are indexed without mounting it. Its nav icon is pairing's own, by its name in `ctx.icons`. The page receives the desktop's own server, found through `ctx.servers` by `builtin`, and `ctx.use(Pairing)`. The search entries for remote access and the display setting, like the settings themselves, exist only while main answers (see `main` under [Live and failure handling](#live-and-failure-handling)).
+4. **Write the window entry.** Pairing exists only on desktop, so setup returns at once on the web. The settings page is heavy, so it loads behind `lazy()` and compiles while the app idles; its search entries are indexed without mounting it. Its nav icon is pairing's own, by its name in `ctx.icons`. The page receives the desktop's own server, found through `ctx.servers` by `builtin`, and `ctx.use(Pairing)`. The same client's `pairRequest` events open the confirmation dialog through `ctx.dialogs`, one per request, so a redemption waits for the user instead of granting at once. The search entries for remote access and the display setting, like the settings themselves, exist only while main answers (see `main` under [Live and failure handling](#live-and-failure-handling)).
 
 <!-- source: src/pairing/renderer.tsx -->
 
@@ -883,6 +956,7 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
 
   const Page = lazy(() => import("./page"))
   const Join = lazy(() => import("./join"))
+  const Approve = lazy(() => import("./approve"))
   // Settings rows are small; load them while idle so settings opens without a blank row.
   onCleanup(onIdle(() => void Page.preload()))
 
@@ -947,6 +1021,27 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
           },
         }),
       )
+    },
+  )
+
+  // A visitor redeemed an invitation and waits for this computer: confirm it in a dialog, one request at a time.
+  // The listener leaves with the pairing generation's run, so a restarted main re-subscribes to its events.
+  const pairingClient = () => {
+    const live = pairing()
+
+    return live.status === "active" ? live.value : undefined
+  }
+
+  createKeyed(
+    () => pairingClient(),
+    (api) => {
+      api.on("pairRequest", (request) => {
+        const dialog = ctx.dialogs.open(() => (
+          <Suspense>
+            <Approve request={request} client={api} close={() => dialog.close()} />
+          </Suspense>
+        ))
+      })
     },
   )
 

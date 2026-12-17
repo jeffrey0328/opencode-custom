@@ -322,6 +322,26 @@
   color: var(--phone-muted);
   font-size: 0.87em;
 }
+.phone-hub-waiting {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  align-self: center;
+  gap: 12px;
+  width: min(240px, 70%);
+  padding: 24px 16px;
+  border: 1px solid var(--phone-line);
+  border-radius: 20px;
+  background: var(--phone-primary);
+  color: var(--phone-fg);
+  text-align: center;
+}
+.phone-hub-error-actions {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
 .phone-hub-overlay {
   position: fixed;
   inset: 0;

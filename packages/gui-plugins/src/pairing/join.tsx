@@ -35,7 +35,8 @@ export default function Join(props: { client: IpcClient<typeof Computers.spec>; 
 
     const controller = new AbortController()
     const attempt = effect.attempt
-    requests.set(attempt, { controller, timer: setTimeout(() => dispatch({ type: "timeout", attempt }), 30_000) })
+    // The join waits for the other computer's confirmation, so it outlives the ordinary operations' bound.
+    requests.set(attempt, { controller, timer: setTimeout(() => dispatch({ type: "timeout", attempt }), 90_000) })
     const signal = AbortSignal.any([ctx.signal, controller.signal])
 
     try {

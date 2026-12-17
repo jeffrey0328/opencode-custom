@@ -1,6 +1,6 @@
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
 import { homedir, hostname } from "node:os"
-import { dirname, join } from "node:path"
+import { join } from "node:path"
 import { powerSaveBlocker, safeStorage } from "electron"
 import { Schema } from "effect"
 import { builtinMainContext } from "@opencode/plugin/gui/builtin"
@@ -8,8 +8,7 @@ import type { Plugin } from "@opencode/plugin/gui/main"
 import type { RemoteFailure } from "./contract"
 import { Computer, Computers, Pairing } from "./contract"
 import { computerConnections } from "./computers"
-import { enrollDevice } from "./enroll"
-import { phoneRelay } from "./phone-relay"
+import { phoneRelay, type PairOutcome, type PairRequest } from "./phone-relay"
 
 const KEY_FILE = join(homedir(), ".local", "share", "opencode-phone", "device.key")
 
@@ -29,8 +28,46 @@ const setup: Plugin.MainSetup = (ctx) => {
 
   const entry = "https://agent.jeffrey-hub-private.com/opencode/"
 
-  // The hub turned this credential away; register a new one before the next connection attempt.
+  // The hub turned this credential away; a replacement comes from the relay administrator, not from registering again.
   let revoked = false
+
+  // Pairing requests wait here until this computer decides them: one confirmation shows at a time, the rest queue.
+  let open: PairRequest | undefined
+  const waiting: PairRequest[] = []
+
+  /** Shows the next queued request, once none is open. */
+  function askNext() {
+    if (open || waiting.length === 0) return
+
+    open = waiting.shift()!
+    pairingProvider.emit("pairRequest", open)
+  }
+
+  /** Ends the tracked request everywhere it shows: the windows close on the event, and the next one may ask. */
+  function settle(id: string, outcome: PairOutcome) {
+    if (open?.id !== id) return
+
+    open = undefined
+    pairingProvider.emit("pairEnded", { id, outcome })
+    askNext()
+  }
+
+  /** A connection loss or a revoked credential ends every request; its visitor reads the expiry and may ask again. */
+  function endAll(outcome: PairOutcome) {
+    waiting.splice(0)
+
+    if (open) settle(open.id, outcome)
+  }
+
+  /** One decision on the open request: the hub settles it through this device's socket, and the relay answers. */
+  async function decide(id: string, approve: boolean): Promise<PairOutcome> {
+    if (open?.id !== id) return "expired"
+
+    const outcome = approve ? await relay.approvePair(id) : await relay.rejectPair(id)
+    settle(id, outcome)
+
+    return outcome
+  }
 
   const relay = phoneRelay({
     entry,
@@ -39,6 +76,21 @@ const setup: Plugin.MainSetup = (ctx) => {
     onRevoked: () => {
       revoked = true
       pairingProvider.emit("revoked", null)
+      endAll("expired")
+    },
+    onPairRequest(request) {
+      waiting.push(request)
+      askNext()
+    },
+    onPairEnded(id, outcome) {
+      // The hub ended a request this computer never decided: drop a queued one, or settle the open one.
+      const at = waiting.findIndex((request) => request.id === id)
+
+      if (at >= 0) waiting.splice(at, 1)
+      else settle(id, outcome)
+    },
+    onOffline() {
+      endAll("expired")
     },
   })
 
@@ -74,23 +126,18 @@ const setup: Plugin.MainSetup = (ctx) => {
   }
 
   /**
-   * The relay needs a credential this installation can use. Registers one through the open endpoint when the key
-   * file is missing, malformed or revoked, then starts the connection and waits for it, so turning remote access
-   * on answers with the reason it failed instead of leaving the page to poll a socket that will never connect.
+   * The relay needs a credential this installation can use. Open self-registration is off, so a missing or
+   * malformed key file ends the attempt with the governed-registration guidance instead of registering one; a key
+   * the hub rejected fails as revoked until an administrator issues a new one. The connection still starts and
+   * waits, so turning remote access on answers with the reason it failed instead of leaving the page to poll a
+   * socket that will never connect.
    */
   async function connect(signal: AbortSignal): Promise<RemoteFailure | undefined> {
     signal.throwIfAborted()
 
-    if (revoked || storedKey() === undefined) {
-      const enrolled = await enrollDevice(entry, hostname(), signal)
-
-      if (!enrolled.ok) return enrolled.reason
-      mkdirSync(dirname(KEY_FILE), { recursive: true })
-      writeFileSync(KEY_FILE, enrolled.code)
-      // The key belongs to this installation; keep it owner-only.
-      chmodSync(KEY_FILE, 0o600)
-      revoked = false
-    }
+    if (storedKey() === undefined) return "enroll-disabled"
+    // A rejected key may have been replaced by hand since; the connection tries it and reports the truth.
+    revoked = false
 
     if (!relay.start()) return "relay-unavailable"
 
@@ -160,6 +207,8 @@ const setup: Plugin.MainSetup = (ctx) => {
 
       return relay.invite(caller.signal)
     },
+    approvePairing: ({ id }) => decide(id, true),
+    rejectPairing: ({ id }) => decide(id, false),
     visitors: relay.visitors,
     revokeVisitor: relay.revokeVisitor,
     screenActive,

@@ -62,11 +62,16 @@ test("connects through the real hub, waits for phone approval, forwards safely, 
     })
     expect(beforeApproval.status).toBe(403)
 
-    const approved = await fetch(new URL("/hub/pair", relay.url), {
+    const asked = await fetch(new URL("/hub/pair", relay.url), {
       method: "POST",
       headers: { origin: "http://localhost", "content-type": "application/json" },
       body: JSON.stringify({ code }),
     })
+    expect(asked.status).toBe(202)
+    const requestId = (await asked.json()).id as string
+    // This connection is the device: its approval settles the request and hands the phone its credential.
+    expect(await connection.approvePair(requestId)).toBe("approved")
+    const approved = await fetch(new URL(`/hub/pair/${requestId}`, relay.url))
     expect(approved.status).toBe(204)
     const cookie = approved.headers.get("set-cookie")!.split(";")[0]
 
@@ -148,11 +153,15 @@ test("replaces an open socket that stops answering, keeping the phone paired", a
     await first.promise
     connection.pair()
     const code = new URLSearchParams(new URL(await invite.promise).hash.slice(1)).get("pair")
-    const paired = await fetch(new URL("/hub/pair", relay.url), {
+    const asked = await fetch(new URL("/hub/pair", relay.url), {
       method: "POST",
       headers: { origin: "http://localhost" },
       body: JSON.stringify({ code }),
     })
+    expect(asked.status).toBe(202)
+    const requestId = (await asked.json()).id as string
+    expect(await connection.approvePair(requestId)).toBe("approved")
+    const paired = await fetch(new URL(`/hub/pair/${requestId}`, relay.url))
     const cookie = paired.headers.get("set-cookie")!.split(";")[0]
     const url = new URL(`/hub/d/${db.identify(accessCode)}/api/status`, relay.url)
     const read = () => fetch(url, { headers: { cookie } }).then((response) => response.text())

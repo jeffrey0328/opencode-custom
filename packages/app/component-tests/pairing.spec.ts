@@ -64,14 +64,15 @@ test("a rate-limited registration shows its own retry guidance, and the retry co
   await expect(page.getByRole("img", { name: "Pairing QR code" })).toBeVisible()
 })
 
-test("a revoked credential ends the dialog in its guidance, and Try again registers anew", async ({ mount, page }) => {
+test("a revoked credential ends the dialog in its guidance, and Try again meets it again", async ({ mount, page }) => {
   await mount("app-dialog-pair-device--credential-revoked")
-  await expect(page.getByRole("alert")).toHaveText(
-    "This computer’s device credential was revoked. Try again to register it anew.",
-  )
+  const guidance = "This computer’s device credential was revoked. Ask the relay administrator for a new device code."
+  await expect(page.getByRole("alert")).toHaveText(guidance)
 
+  // Only an administrator can replace a revoked credential: the retry runs again and meets the same guidance.
   await page.getByRole("button", { name: "Try again", exact: true }).click()
-  await expect(page.getByRole("img", { name: "Pairing QR code" })).toBeVisible()
+  await expect(page.getByRole("alert")).toHaveCount(0)
+  await expect(page.getByRole("alert")).toHaveText(guidance)
 })
 
 test("a relay with open enrollment turned off points at the administrator", async ({ mount, page }) => {
@@ -94,4 +95,54 @@ test("the settings page names the registration failure beside the remote switch"
   await toggle.press("Space")
   await expect(component.getByRole("alert")).toHaveText("Registration is rate-limited right now. Try again later.")
   await expect(toggle).not.toBeChecked()
+})
+
+// The pairing confirmation dialog portals outside the mount root, so these locate it from the page.
+
+test("a pairing request shows the visitor and Approve finishes it", async ({ mount, page }) => {
+  await page.clock.install()
+  await mount("app-dialog-pair-request--request")
+  const dialog = page.getByRole("dialog", { name: "Pairing request", exact: true })
+  await expect(dialog).toBeVisible()
+  await expect(dialog.getByText("iPhone")).toBeVisible()
+  await expect(dialog.getByText("Expires in 1:00")).toBeVisible()
+
+  await dialog.getByRole("button", { name: "Approve" }).click()
+  await expect(page.getByRole("dialog", { name: "Pairing request" })).toHaveCount(0)
+})
+
+test("Rejecting ends a pairing request without granting access", async ({ mount, page }) => {
+  await page.clock.install()
+  await mount("app-dialog-pair-request--request")
+  const dialog = page.getByRole("dialog", { name: "Pairing request", exact: true })
+
+  await dialog.getByRole("button", { name: "Reject" }).click()
+  await expect(page.getByRole("dialog", { name: "Pairing request" })).toHaveCount(0)
+})
+
+test("a pairing request nobody answers ends when its approval window runs out", async ({ mount, page }) => {
+  await page.clock.install()
+  await mount("app-dialog-pair-request--approval-never-answers")
+  const dialog = page.getByRole("dialog", { name: "Pairing request", exact: true })
+  await expect(dialog).toBeVisible()
+
+  await page.clock.runFor(60_000)
+  await expect(page.getByRole("dialog", { name: "Pairing request" })).toHaveCount(0)
+})
+
+test("a decision the relay never answers shows the error, and the retry sends it", async ({ mount, page }) => {
+  await page.clock.install()
+  await mount("app-dialog-pair-request--approval-fails")
+  const dialog = page.getByRole("dialog", { name: "Pairing request", exact: true })
+
+  await dialog.getByRole("button", { name: "Approve" }).click()
+  await expect(dialog.getByRole("alert")).toHaveText("Could not send the decision to the relay. Try again.")
+
+  await dialog.getByRole("button", { name: "Approve" }).click()
+  await expect(page.getByRole("dialog", { name: "Pairing request" })).toHaveCount(0)
+})
+
+test("a request without a name shows the fallback label", async ({ mount, page }) => {
+  await mount("app-dialog-pair-request--anonymous")
+  await expect(page.getByText("Unknown device")).toBeVisible()
 })

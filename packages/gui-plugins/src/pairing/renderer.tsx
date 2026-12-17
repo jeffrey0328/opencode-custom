@@ -28,6 +28,7 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
 
   const Page = lazy(() => import("./page"))
   const Join = lazy(() => import("./join"))
+  const Approve = lazy(() => import("./approve"))
   // Settings rows are small; load them while idle so settings opens without a blank row.
   onCleanup(onIdle(() => void Page.preload()))
 
@@ -92,6 +93,27 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
           },
         }),
       )
+    },
+  )
+
+  // A visitor redeemed an invitation and waits for this computer: confirm it in a dialog, one request at a time.
+  // The listener leaves with the pairing generation's run, so a restarted main re-subscribes to its events.
+  const pairingClient = () => {
+    const live = pairing()
+
+    return live.status === "active" ? live.value : undefined
+  }
+
+  createKeyed(
+    () => pairingClient(),
+    (api) => {
+      api.on("pairRequest", (request) => {
+        const dialog = ctx.dialogs.open(() => (
+          <Suspense>
+            <Approve request={request} client={api} close={() => dialog.close()} />
+          </Suspense>
+        ))
+      })
     },
   )
 

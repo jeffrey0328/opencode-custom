@@ -7,7 +7,8 @@ export default {
     "A paired phone can read conversations, send messages and respond to permission requests on this computer.",
   "pair.open": "Show QR code",
   "pair.unavailable": "Pairing is unavailable right now.",
-  "dialog.description": "On the phone website, open Settings → Add device and scan this single-use code.",
+  "dialog.description":
+    "On the phone website, open Settings → Add device and scan this single-use code. Confirm the request when it appears on this computer.",
   "remote.title": "Allow phone access",
   "remote.description":
     "Connect to your self-hosted relay. Turning this off disconnects all phones until you turn it back on.",
@@ -18,7 +19,7 @@ export default {
   "enroll.network": "Could not reach the relay. Check this computer’s network and try again.",
   "enroll.rateLimited": "Registration is rate-limited right now. Try again later.",
   "enroll.disabled": "Self-registration is turned off. Ask the relay administrator for a device code.",
-  "enroll.revoked": "This computer’s device credential was revoked. Try again to register it anew.",
+  "enroll.revoked": "This computer’s device credential was revoked. Ask the relay administrator for a new device code.",
   "relay.unavailable": "The relay is unavailable right now. Try again later.",
   retry: "Try again",
   "screenActive.title": "Keep screen active",
@@ -45,7 +46,8 @@ export default {
   "visitors.confirm": "This device will no longer be able to access this computer. Other devices are unaffected.",
   "visitors.cancel": "Cancel",
   "join.title": "Add device",
-  "join.description": "On the other computer, open Settings → Devices and connections → Invite device, then paste the one-time link here.",
+  "join.description":
+    "On the other computer, open Settings → Devices and connections → Invite device, then paste the one-time link here. The other computer confirms the request while you wait.",
   "join.link": "Pairing link",
   "join.placeholder": "Paste the pairing link",
   "join.connect": "Connect device",
@@ -53,6 +55,13 @@ export default {
   "join.cancel": "Cancel",
   "join.failed": "Could not connect the device. Check the link and try again.",
   "join.timeout": "Connection timed out. Try again.",
-  "invite.description": "On another computer or phone, open Add device and paste this link. Each link works once.",
+  "approve.title": "Pairing request",
+  "approve.description": "A device wants to connect to this computer. Approve only if you started it.",
+  "approve.unknown": "Unknown device",
+  "approve.approve": "Approve",
+  "approve.reject": "Reject",
+  "approve.failed": "Could not send the decision to the relay. Try again.",
+  "invite.description":
+    "On another computer or phone, open Add device and paste this link. Each link works once, and this computer confirms the request.",
   "invite.back": "Back to devices & connections",
 }

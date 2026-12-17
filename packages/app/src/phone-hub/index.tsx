@@ -10,20 +10,26 @@ import {
   useContext,
   type JSX,
 } from "solid-js"
-import { Schema } from "effect"
+import { Option, Schema } from "effect"
 import { Button } from "@opencode/ui/button"
 import { Icon } from "@opencode/ui/icon"
+import { Loader } from "@opencode/ui/loader"
 import { useLanguage } from "@/runtime/i18n/language"
 import { appName } from "@/runtime/platform/brand"
 import { BrandSplash } from "@/runtime/platform/brand-splash"
 import icon from "../../../desktop/icons/prod/64x64.png"
 import type { ServerConnection } from "@/runtime/server/registry"
 import { transition, type Mode } from "./machine"
-import { pairCode, relayBase } from "./paths"
+import { deviceName, pairCode, relayBase } from "./paths"
 import "@/shell/mobile-theme.css"
 import "@/settings/phone-settings.css"
 
 const Devices = Schema.Array(Schema.Struct({ id: Schema.String, name: Schema.String, online: Schema.Boolean }))
+
+// The hub's 202 names the held request and its approval window; a 410 names why the request ended.
+const Accepted = Schema.Struct({ id: Schema.String, expires_in: Schema.Number })
+
+const Ended = Schema.Struct({ error: Schema.String })
 
 const base = () => new URL(import.meta.env.BASE_URL, document.baseURI)
 
@@ -31,12 +37,15 @@ const endpoint = (path: string) => new URL(`${relayBase(import.meta.env.BASE_URL
 
 const Hub = createContext<ReturnType<typeof createHub>>()
 
+type HubValue = ReturnType<typeof createHub>
+
 function createHub() {
   const [devices, setDevices] = createSignal<typeof Devices.Type>([])
   const [mode, setMode] = createSignal<Mode>({ type: "idle" })
   const [offline, setOffline] = createSignal(false)
   const dispatch = (event: Parameters<typeof transition>[1]) => setMode((state) => transition(state, event))
   let request: AbortController | undefined
+  let waiting: AbortController | undefined
 
   async function refresh() {
     request?.abort()
@@ -59,7 +68,7 @@ function createHub() {
   async function save(input: { code: string; onPaired?: () => void } | { id: string }) {
     if (mode().type === "saving") return
 
-    const next = dispatch("code" in input ? { type: "pair" } : { type: "remove", id: input.id })
+    const next = dispatch("code" in input ? { type: "pair", code: input.code } : { type: "remove", id: input.id })
 
     if (next.type !== "saving") return
 
@@ -71,11 +80,33 @@ function createHub() {
         ? fetch(endpoint("pair"), {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ code: input.code }),
+            body: JSON.stringify({ code: input.code, name: deviceName(navigator.userAgent), kind: "phone" }),
             signal,
           })
         : fetch(endpoint(`devices/${encodeURIComponent(input.id)}`), { method: "DELETE", signal })
     ).catch(() => undefined)
+
+    if ("code" in input) {
+      // An older relay grants the code at once; the current one holds it until the computer confirms.
+      if (result?.status === 202) {
+        const accepted = Schema.decodeUnknownOption(Accepted)(await result.json().catch(() => null))
+
+        if (Option.isNone(accepted)) return dispatch({ type: "failed" })
+
+        // A grace past the relay's window lets a decision made at the deadline still land.
+        dispatch({
+          type: "waiting",
+          id: accepted.value.id,
+          code: input.code,
+          expiresAt: Date.now() + accepted.value.expires_in * 1000 + 15_000,
+        })
+        void wait(accepted.value.id, input.code, input.onPaired)
+
+        return
+      }
+
+      if (result?.status === 403) return dispatch({ type: "invalid" })
+    }
 
     if (result?.status !== 204) return dispatch({ type: "failed" })
 
@@ -86,6 +117,59 @@ function createHub() {
 
     await refresh()
     dispatch({ type: "saved" })
+  }
+
+  // The computer confirms the request while this polls: a bounded wait that ends in every outcome, never a spinner.
+  async function wait(id: string, code: string, onPaired?: () => void) {
+    const controller = new AbortController()
+    waiting = controller
+    let misses = 0
+
+    while (mode().type === "waiting" && !controller.signal.aborted) {
+      await new Promise<void>((resolve) => setTimeout(resolve, 1500))
+
+      const current = mode()
+
+      if (current.type !== "waiting" || controller.signal.aborted) return
+
+      if (Date.now() >= current.expiresAt) return dispatch({ type: "lapsed" })
+
+      const poll = await fetch(endpoint(`pair/${id}`), {
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]),
+      }).catch(() => undefined)
+
+      if (controller.signal.aborted || mode().type !== "waiting") return
+
+      if (!poll) {
+        // One dropped request does not end the wait, but a network that stays lost does.
+        if (++misses >= 3) return dispatch({ type: "failed" })
+
+        continue
+      }
+
+      misses = 0
+
+      if (poll.status === 204) {
+        dispatch({ type: "approved" })
+
+        if (mode().type !== "saving") return
+
+        onPaired?.()
+        await refresh()
+        dispatch({ type: "saved" })
+
+        return
+      }
+
+      if (poll.status === 410) {
+        const ended = Schema.decodeUnknownOption(Ended)(await poll.json().catch(() => null))
+
+        return dispatch(Option.isSome(ended) && ended.value.error === "rejected" ? { type: "declined" } : { type: "lapsed" })
+      }
+
+      if (poll.status === 404) return dispatch({ type: "lapsed" })
+      // Anything else means the request still waits for the computer.
+    }
   }
 
   function pair(value: string, onPaired?: () => void) {
@@ -106,7 +190,7 @@ function createHub() {
 
   onMount(() => {
     const update = () => {
-      if (mode().type !== "saving" && !document.hidden) void refresh()
+      if (mode().type !== "saving" && mode().type !== "waiting" && !document.hidden) void refresh()
     }
 
     const link = () => {
@@ -126,6 +210,7 @@ function createHub() {
     document.addEventListener("visibilitychange", update)
     onCleanup(() => {
       request?.abort()
+      waiting?.abort()
       clearInterval(timer)
       window.removeEventListener("hashchange", link)
       window.removeEventListener("online", update)
@@ -225,6 +310,12 @@ export function HubPairing(props: { onPaired?: () => void }) {
   const [link, setLink] = createSignal("")
   const busy = () => hub.mode().type === "saving"
 
+  const waiting = () => {
+    const mode = hub.mode()
+
+    return mode.type === "waiting" ? mode : undefined
+  }
+
   onCleanup(() => hub.dispatch({ type: "cancel" }))
 
   const scan = (video: HTMLVideoElement) => {
@@ -253,60 +344,99 @@ export function HubPairing(props: { onPaired?: () => void }) {
   return (
     <section class="phone-hub-pairing" data-scrollable aria-label={language.t("phoneHub.pair")}>
       <Show
-        when={hub.mode().type === "scanning"}
+        when={waiting()}
         fallback={
-          <button
-            class="phone-hub-scan"
-            type="button"
-            aria-label={language.t("phoneHub.scan")}
-            disabled={busy()}
-            onClick={() => hub.dispatch({ type: "scan" })}
-          >
-            <Icon name="phone-scan" class="size-11" />
-            <ScanFrame />
-          </button>
+          <>
+            <Show
+              when={hub.mode().type === "scanning"}
+              fallback={
+                <button
+                  class="phone-hub-scan"
+                  type="button"
+                  aria-label={language.t("phoneHub.scan")}
+                  disabled={busy()}
+                  onClick={() => hub.dispatch({ type: "scan" })}
+                >
+                  <Icon name="phone-scan" class="size-11" />
+                  <ScanFrame />
+                </button>
+              }
+            >
+              <div class="phone-hub-scan">
+                <video
+                  ref={scan}
+                  muted
+                  playsinline
+                  aria-label={language.t("phoneHub.scan")}
+                  class="absolute inset-0 size-full object-cover"
+                />
+                <ScanFrame />
+              </div>
+              <Button class="self-center" onClick={() => hub.dispatch({ type: "cancel" })}>
+                {language.t("common.cancel")}
+              </Button>
+            </Show>
+            <form
+              class="phone-hub-link"
+              onSubmit={(event) => {
+                event.preventDefault()
+                hub.pair(link(), props.onPaired)
+                setLink("")
+              }}
+            >
+              <Icon name="phone-link" class="size-5" />
+              <input
+                type="url"
+                required
+                autocomplete="off"
+                aria-label={language.t("phoneHub.code")}
+                placeholder={language.t("server.connect.link")}
+                value={link()}
+                onInput={(event) => setLink(event.currentTarget.value)}
+              />
+              <button type="submit" disabled={busy() || !link().trim()} aria-label={language.t("phoneHub.pair")}>
+                <Icon name="phone-check" class="size-[22px]" />
+              </button>
+            </form>
+          </>
         }
       >
-        <div class="phone-hub-scan">
-          <video
-            ref={scan}
-            muted
-            playsinline
-            aria-label={language.t("phoneHub.scan")}
-            class="absolute inset-0 size-full object-cover"
-          />
-          <ScanFrame />
-        </div>
-        <Button class="self-center" onClick={() => hub.dispatch({ type: "cancel" })}>
-          {language.t("common.cancel")}
-        </Button>
+        {(current) => <HubWaiting hub={hub} expiresAt={current().expiresAt} />}
       </Show>
-      <form
-        class="phone-hub-link"
-        onSubmit={(event) => {
-          event.preventDefault()
-          hub.pair(link(), props.onPaired)
-          setLink("")
-        }}
-      >
-        <Icon name="phone-link" class="size-5" />
-        <input
-          type="url"
-          required
-          autocomplete="off"
-          aria-label={language.t("phoneHub.code")}
-          placeholder={language.t("server.connect.link")}
-          value={link()}
-          onInput={(event) => setLink(event.currentTarget.value)}
-        />
-        <button type="submit" disabled={busy() || !link().trim()} aria-label={language.t("phoneHub.pair")}>
-          <Icon name="phone-check" class="size-[22px]" />
-        </button>
-      </form>
       <HubError />
-      <p class="phone-hub-hint">{language.t("server.connect.description.pairing")}</p>
+      <Show when={waiting() === undefined}>
+        <p class="phone-hub-hint">{language.t("server.connect.description.pairing")}</p>
+      </Show>
     </section>
   )
+}
+
+// The redemption waits for the computer's confirmation: a bounded countdown and a way out, never a lone spinner.
+function HubWaiting(props: { hub: HubValue; expiresAt: number }) {
+  const language = useLanguage()
+  const [now, setNow] = createSignal(Date.now())
+  const clock = setInterval(() => setNow(Date.now()), 1000)
+
+  onCleanup(() => clearInterval(clock))
+
+  return (
+    <div class="phone-hub-waiting" role="status">
+      <Loader class="size-6" />
+      <p>{language.t("phoneHub.waiting")}</p>
+      <p class="phone-hub-hint" role="timer" aria-live="off">
+        {language.t("phoneHub.expiresIn", {
+          time: countdown(Math.max(0, Math.ceil((props.expiresAt - now()) / 1000))),
+        })}
+      </p>
+      <Button class="self-center" onClick={() => props.hub.dispatch({ type: "cancel" })}>
+        {language.t("common.cancel")}
+      </Button>
+    </div>
+  )
+}
+
+function countdown(seconds: number) {
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`
 }
 
 function ScanFrame() {
@@ -327,10 +457,29 @@ function HubError() {
   const error = () => {
     const mode = hub?.mode()
 
-    return mode?.type === "error" && language.t(mode.key)
+    return mode?.type === "error" ? mode : undefined
   }
 
-  return <Show when={error()}>{(message) => <p role="alert">{message()}</p>}</Show>
+  return (
+    <Show when={error()}>
+      {(current) => (
+        <>
+          <p role="alert">{language.t(current().key)}</p>
+          {/* A pairing failure keeps its code: retry asks the computer again inside the invitation's lifetime. */}
+          <Show when={current().code}>
+            {(code) => (
+              <div class="phone-hub-error-actions">
+                <Button onClick={() => void hub?.save({ code: code() })}>{language.t("common.retry")}</Button>
+                <Button variant="ghost" onClick={() => hub?.dispatch({ type: "cancel" })}>
+                  {language.t("common.cancel")}
+                </Button>
+              </div>
+            )}
+          </Show>
+        </>
+      )}
+    </Show>
+  )
 }
 
 export function HubDevices(props: { onAdd: () => void }) {

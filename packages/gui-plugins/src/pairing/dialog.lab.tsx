@@ -54,7 +54,7 @@ export const FirstPairing = state({ enabled: false, response: "Tunnel connects s
 /** Try again turns remote access on after the first attempt fails. */
 export const Failed = state({ enabled: false, response: "Remote change fails" })
 
-/** The first turn-on hits a revoked credential; Try again registers a new one and the code arrives. */
+/** The first turn-on hits a revoked credential; only an administrator can replace it, so Try again meets the same guidance. */
 export const CredentialRevoked = state({ enabled: false, response: "Credential revoked" })
 
 /** The relay throttles registration; the failure shows its own retry guidance. */

@@ -1,5 +1,6 @@
 import { GlobalRegistrator } from "@happy-dom/global-registrator"
 import { afterAll, beforeAll, expect, test } from "bun:test"
+import { Schema } from "effect"
 import type { ServerEndpoint } from "@opencode/plugin/gui/main"
 import { hub } from "../../../../services/relay/hub"
 import { directory } from "../../../../services/relay/store"
@@ -17,7 +18,19 @@ function endpoint(): ServerEndpoint {
   return { id: "sidecar", url: "http://127.0.0.1:1", headers: {}, sameMachine: true }
 }
 
-test("invite resolves with the relay's single-use code", async () => {
+async function waitFor(check: () => boolean, timeout = 10_000) {
+  const deadline = performance.now() + timeout
+
+  while (performance.now() < deadline) {
+    if (check()) return
+
+    await Bun.sleep(20)
+  }
+
+  throw new Error("Timed out waiting for relay state")
+}
+
+test("invite resolves with the relay's single-use code, and the redemption waits for this device", async () => {
   const db = directory(":memory:")
   const accessCode = db.enroll("desktop")
   let relay = hub({ db, base: new URL("http://127.0.0.1/"), port: 0 })
@@ -26,7 +39,16 @@ test("invite resolves with the relay's single-use code", async () => {
   await relay.stop(true)
   relay = hub({ db, base: new URL(entry), port: Number(new URL(entry).port) })
 
-  const pairing = phoneRelay({ entry, key: () => accessCode, endpoint })
+  const requests: { id: string }[] = []
+
+  const pairing = phoneRelay({
+    entry,
+    key: () => accessCode,
+    endpoint,
+    onPairRequest(request) {
+      requests.push(request)
+    },
+  })
 
   try {
     expect(pairing.start()).toBe(true)
@@ -36,11 +58,21 @@ test("invite resolves with the relay's single-use code", async () => {
     expect(CODE.test(invitation.code)).toBe(true)
     expect(invitation.expires_in).toBe(120)
 
-    const redeemed = await fetch(new URL("/hub/pair", relay.url), {
+    // The redemption no longer grants at once: it holds as a request this device settles.
+    const asked = await fetch(new URL("/hub/pair", relay.url), {
       method: "POST",
       headers: { origin: relay.url.origin, "content-type": "application/json" },
       body: JSON.stringify({ code: invitation.code }),
     })
+
+    expect(asked.status).toBe(202)
+
+    const id = Schema.decodeUnknownSync(Schema.Struct({ id: Schema.String }))(await asked.json()).id
+    // The hub told this device about the request.
+    await waitFor(() => requests.some((request) => request.id === id))
+    expect(await pairing.approvePair(id)).toBe("approved")
+
+    const redeemed = await fetch(new URL(`/hub/pair/${id}`, relay.url))
 
     expect(redeemed.status).toBe(204)
   } finally {

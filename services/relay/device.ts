@@ -13,11 +13,19 @@ type RequestMessage = {
   body: string
 }
 
+/** How a pairing request ended: the device approved it, refused it, or the hub's window and invitation ran out. */
+export type PairOutcome = "approved" | "rejected" | "expired"
+
+/** One redemption the hub holds until this device decides it. */
+export type PairRequest = { id: string; name?: string; kind?: string; expiresIn: number }
+
 type DeviceMessage =
   | RequestMessage
   | { type: "cancel"; id: string }
   | { type: "pair"; url: string }
   | { type: "pair" }
+  | { type: "pair-request"; id: string; name?: string; kind?: string; expiresIn: number }
+  | { type: "pair-ended"; id: string; outcome: PairOutcome }
   | { type: "visitors"; id: string; visitors: readonly { id: string; name?: string; kind?: string }[] }
   | { type: "revoke-visitor"; id: string; removed: boolean }
 
@@ -30,6 +38,10 @@ export type ConnectOptions = {
   onPair?: (url: string) => void
   onStatus?: (online: boolean) => void
   onRequest?: () => void
+  /** A visitor redeemed an invitation; the device must approvePair or rejectPair before the request expires. */
+  onPairRequest?: (request: PairRequest) => void
+  /** A pairing request ended without this device deciding it: the approval window or the invitation ran out. */
+  onPairEnded?: (id: string, outcome: PairOutcome) => void
   /** The hub refused this credential (a revoked device key): reconnecting cannot fix it, so the connection ends. */
   onAuthFailed?: () => void
   endpoint?: () => { url: string; headers: Readonly<Record<string, string>> } | undefined
@@ -39,6 +51,10 @@ export type ConnectOptions = {
 export type DeviceConnection = {
   disconnect(): void
   pair(): void
+  /** Approve one pending pairing request; resolves with how the hub settled it, or rejects when the relay drops. */
+  approvePair(id: string): Promise<PairOutcome>
+  /** Refuse one pending pairing request; resolves with how the hub settled it, or rejects when the relay drops. */
+  rejectPair(id: string): Promise<PairOutcome>
   online(): boolean
   visitors(): Promise<readonly { id: string; name?: string; kind?: string }[]>
   revokeVisitor(id: string): Promise<boolean>
@@ -55,6 +71,11 @@ export function connect(options: ConnectOptions): DeviceConnection {
   socketUrl.protocol = socketUrl.protocol === "https:" ? "wss:" : "ws:"
   const controllers = new Map<string, AbortController>()
   const management = new Map<string, { resolve: (value: DeviceMessage) => void; reject: (error: Error) => void }>()
+  // One waiter per pairing decision: the hub answers approve/reject with the request's outcome.
+  const pairings = new Map<
+    string,
+    { resolve: (value: PairOutcome) => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> }
+  >()
   let stopped = false
   let socket: WebSocket | undefined
   let retry = 0
@@ -97,6 +118,8 @@ export function connect(options: ConnectOptions): DeviceConnection {
   return {
     disconnect,
     pair: () => send({ type: "pair" }),
+    approvePair: (id) => decide(id, "pair-approve"),
+    rejectPair: (id) => decide(id, "pair-reject"),
     online: () => socket?.readyState === WebSocket.OPEN,
     visitors: async () => {
       const result = await manage({ type: "visitors" })
@@ -109,6 +132,31 @@ export function connect(options: ConnectOptions): DeviceConnection {
       return result.removed
     },
     done,
+  }
+
+  /** Sends one pairing decision and waits for the hub to settle the request with it; a bounded wait, like `manage`. */
+  function decide(id: string, type: "pair-approve" | "pair-reject"): Promise<PairOutcome> {
+    if (socket?.readyState !== WebSocket.OPEN) return Promise.reject(new Error("Relay disconnected"))
+    const outcome = Promise.withResolvers<PairOutcome>()
+    const timer = setTimeout(() => {
+      pairings.delete(id)
+      outcome.reject(new Error("Pairing decision timed out"))
+    }, 10_000)
+    pairings.set(id, {
+      resolve: (value) => {
+        clearTimeout(timer)
+        pairings.delete(id)
+        outcome.resolve(value)
+      },
+      reject: (error) => {
+        clearTimeout(timer)
+        pairings.delete(id)
+        outcome.reject(error)
+      },
+      timer,
+    })
+    send({ type, id })
+    return outcome.promise
   }
 
   function open() {
@@ -180,6 +228,16 @@ export function connect(options: ConnectOptions): DeviceConnection {
       return
     }
     if (message.type === "pair") return
+    if (message.type === "pair-request" && typeof message.id === "string") {
+      options.onPairRequest?.({ id: message.id, name: message.name, kind: message.kind, expiresIn: message.expiresIn })
+      return
+    }
+    if (message.type === "pair-ended" && typeof message.id === "string") {
+      const waiting = pairings.get(message.id)
+      if (waiting) return waiting.resolve(message.outcome)
+      options.onPairEnded?.(message.id, message.outcome)
+      return
+    }
     if (message.type === "visitors" || message.type === "revoke-visitor") {
       management.get(message.id)?.resolve(message)
       return
@@ -265,6 +323,11 @@ export function connect(options: ConnectOptions): DeviceConnection {
   function failManagement() {
     for (const request of management.values()) request.reject(new Error("Relay disconnected"))
     management.clear()
+    for (const waiting of pairings.values()) {
+      clearTimeout(waiting.timer)
+      waiting.reject(new Error("Relay disconnected"))
+    }
+    pairings.clear()
   }
 
   function manage(message: object): Promise<DeviceMessage> {

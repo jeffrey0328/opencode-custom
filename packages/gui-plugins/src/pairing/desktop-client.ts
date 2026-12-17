@@ -1,4 +1,4 @@
-import { Schema } from "effect"
+import { Option, Schema } from "effect"
 
 const Devices = Schema.Array(
   Schema.Struct({
@@ -7,6 +7,12 @@ const Devices = Schema.Array(
     online: Schema.Boolean,
   }),
 )
+
+// The relay's 202 names the held pairing request and the approval window it waits out.
+const Accepted = Schema.Struct({
+  id: Schema.String.check(Schema.isPattern(/^[a-f0-9-]+$/)),
+  expires_in: Schema.Number,
+})
 
 /** A desktop visitor uses the same relay grants as the phone hub. Its cookie stays in main. */
 export function desktopClient(options: {
@@ -50,6 +56,14 @@ export function desktopClient(options: {
     return fetch(new URL(path, base), { ...init, headers, redirect: "manual", signal })
   }
 
+  const grant = (response: Response, signal: AbortSignal) => {
+    const value = response.headers.get("set-cookie")?.split(";", 1)[0]
+
+    if (!value || !cookiePattern.test(value)) throw new Error("Invalid relay cookie")
+    signal.throwIfAborted()
+    options.write(value)
+  }
+
   return {
     async pair(link: string, signal: AbortSignal) {
       const url = URL.parse(link.trim())
@@ -79,12 +93,40 @@ export function desktopClient(options: {
         signal,
       )
 
-      if (response.status !== 204) throw new Error("Pairing failed")
-      const value = response.headers.get("set-cookie")?.split(";", 1)[0]
+      // An older relay grants the code at once; the current one holds it until the other computer confirms.
+      if (response.status === 204) return grant(response, signal)
 
-      if (!value || !cookiePattern.test(value)) throw new Error("Invalid relay cookie")
-      signal.throwIfAborted()
-      options.write(value)
+      if (response.status !== 202) throw new Error("Pairing failed")
+
+      const accepted = Schema.decodeUnknownOption(Accepted)(await response.json().catch(() => null))
+
+      if (Option.isNone(accepted)) throw new Error("Pairing failed")
+
+      // The other computer's confirmation is what hands out the credential: poll until it settles, bounded
+      // by the approval window the relay named plus a grace for a slow decision.
+      const deadline = Date.now() + accepted.value.expires_in * 1000 + 15_000
+
+      while (Date.now() < deadline) {
+        // A bounded pause between polls; aborting ends the wait without an error to catch.
+        await new Promise<void>((resolve) => {
+          const timer = setTimeout(resolve, 1500)
+          signal.addEventListener("abort", () => clearTimeout(timer), { once: true })
+        })
+
+        signal.throwIfAborted()
+
+        const poll = await request(
+          `pair/${accepted.value.id}`,
+          { method: "GET" },
+          AbortSignal.any([signal, AbortSignal.timeout(8_000)]),
+        )
+
+        if (poll.status === 204) return grant(poll, signal)
+
+        if (poll.status === 404 || poll.status === 410) throw new Error("Pairing failed")
+      }
+
+      throw new Error("Pairing failed")
     },
     async list(signal: AbortSignal) {
       const response = await request("devices", { method: "GET" }, signal)
