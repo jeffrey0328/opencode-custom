@@ -65,7 +65,7 @@ export function ModelFetchDialog(props: {
       <DialogHeader>
         <DialogTitleGroup title={language.t("settings.providers.custom.models.fetch.title")} />
       </DialogHeader>
-      <div class="flex w-full shrink-0 justify-end gap-2 px-5 pb-3">
+      <div class="flex w-full shrink-0 justify-end gap-2 pb-3">
         <Show when={props.retry}>
           {(retry) => (
             <Button type="button" variant="ghost-muted" size="small" onClick={() => retry()()}>
@@ -80,11 +80,11 @@ export function ModelFetchDialog(props: {
           {language.t("settings.providers.custom.models.fetch.apply")}
         </Button>
       </div>
-      <div class="w-full shrink-0 px-5 pb-3">
+      <div class="w-full shrink-0 pb-3">
         <TextInput
           type="search"
           appearance="base"
-          class="!h-10 !w-full"
+          class="!w-full"
           leadingIcon={<Icon name="magnifying-glass" />}
           value={query()}
           onInput={(event) => search(event.currentTarget.value)}
@@ -97,7 +97,7 @@ export function ModelFetchDialog(props: {
         />
       </div>
       <Show when={selected().length}>
-        <div data-scrollable class="flex max-h-[72px] w-full shrink-0 flex-wrap gap-1 overflow-y-auto px-5 pb-3">
+        <div data-scrollable class="flex max-h-[72px] w-full shrink-0 flex-wrap gap-1 overflow-y-auto pb-3">
           <For each={selected()}>
             {(model) => (
               <Badge class="settings-model-fetch-tag">
@@ -110,7 +110,7 @@ export function ModelFetchDialog(props: {
         </div>
       </Show>
       <DialogBody class="!min-h-0 max-h-[400px]">
-        <MenuScroll class="min-h-0 w-full" viewportClass="px-5 pb-4" viewportRef={(element) => (viewport = element)}>
+        <MenuScroll class="min-h-0 w-full" viewportClass="px-1 pb-1" viewportRef={(element) => (viewport = element)}>
           <Show when={props.loading}>
             <div role="status" class="flex items-center gap-2">
               <Loader class="size-4 shrink-0" /> {language.t("common.loading")}
