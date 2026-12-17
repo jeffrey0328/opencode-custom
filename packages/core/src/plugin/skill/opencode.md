@@ -151,10 +151,35 @@ project:
 
 - Check `opencode service status` and `opencode api get /api/info`.
 - Run `opencode --standalone` (private server) to isolate shared-service issues.
-- Inspect `~/.local/share/opencode/log/opencode.log` (`role=cli` for client
-  startup, `role=server` for sessions, providers, plugins, permissions, tools).
+- Print the log directory with `opencode debug paths log` and inspect
+  `opencode.log` in it (`role=cli` for client startup, `role=server` for
+  sessions, providers, plugins, permissions, tools). BlackBean keeps its data in
+  `~/.blackbean/data`; `opencode debug paths data` and `opencode debug paths db`
+  print the exact data directory and database path.
 - Reproduce once with `OPENCODE_LOG_LEVEL=DEBUG` when normal logs aren't enough.
 - Do not delete or edit the database, service registration, or service config
   while diagnosing; back up persistent data before inspecting externally.
 - Redact API keys, auth headers, prompts, file contents, and other sensitive
   data before sharing diagnostics.
+
+### Read another session
+
+Read another session through the session tools, not by opening `opencode.db`.
+
+- With `tools.opencode.session.search` and `tools.opencode.session.read` (Code
+  Mode), search for the session, then read around a returned `messageID`. These
+  tools exist only while the `sqlite_fts` flag is on.
+- Otherwise use the HTTP API, with the session ID from the user or a log line:
+
+```sh
+opencode api session.get --param sessionID=<sessionID>
+opencode api session.message.list --param sessionID=<sessionID> --param order=desc --param limit=20
+```
+
+- Page older messages with `cursor.previous` from the response. Pass `cursor`
+  alone, not with `order`, and repeat the same `type` filter. Messages still in
+  the inbox are not listed.
+
+```sh
+opencode api session.message.list --param sessionID=<sessionID> --param cursor=<cursor>
+```
