@@ -505,8 +505,9 @@ export function ActiveSessionComposerRegion(props: {
   // The server resolves `todo` for every build; a server that does not report it keeps the card hidden.
   const todoEnabled = () => data.location.flag("todo", { directory: props.session.workspace.directory() })
 
-  // The card shows the newest list the conversation's model wrote. It stays once the turn ends and across later user
-  // messages until a newer list replaces it, so the user can keep seeing what is done.
+  // The card shows the newest list the conversation's model wrote. An unfinished list stays once the turn ends and
+  // across later user messages, so the user keeps seeing what is done; a finished list hides when the user's next
+  // message lands, until a newer list replaces it.
   const todos = sessionTodos(props.session.history.messages, props.session.data.revertMessageID)
 
   const todosVisible = () => todoEnabled() && todos().length > 0
