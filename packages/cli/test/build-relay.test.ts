@@ -64,6 +64,8 @@ async function runBuildRelay(root: string, env: Record<string, string> = {}) {
 }
 
 describe("build-relay stdout contract", () => {
+  // Each case spawns two bun processes (build-relay.ts, which itself runs the stub `bun run build`),
+  // and cold Windows process start blows past Bun's 5000ms default, so each gets a 30s budget.
   test("keeps stdout pure JSON and forwards the build log to stderr", async () => {
     const root = await sandbox()
     const { stdout, stderr, exitCode } = await runBuildRelay(root)
@@ -80,7 +82,7 @@ describe("build-relay stdout contract", () => {
     const manifest = await Bun.file(web.manifest).json()
     expect(manifest).toMatchObject({ version: "0.0.0", bundle: "web-0.0.0.bin" })
     expect(manifest.sha256).toMatch(/^[0-9a-f]{64}$/)
-  })
+  }, 30_000)
 
   test("fails with the build log on stderr when the build exits non-zero", async () => {
     const root = await sandbox()
@@ -89,5 +91,5 @@ describe("build-relay stdout contract", () => {
     expect(stderr).toContain("STUB_BUILD_STDOUT_LINE")
     expect(exitCode).not.toBe(0)
     expect(stdout).toBe("")
-  })
+  }, 30_000)
 })
