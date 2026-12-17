@@ -6,7 +6,7 @@ import "../settings.css"
 
 const models = Array.from({ length: 23 }, (_, index) => ({
   id: `model-${String(index + 1).padStart(2, "0")}`,
-  name: `Example ${String(index + 1).padStart(2, "0")}`,
+  name: index === 21 ? "نموذج Example 22" : `Example ${String(index + 1).padStart(2, "0")}`,
 }))
 
 function Example() {

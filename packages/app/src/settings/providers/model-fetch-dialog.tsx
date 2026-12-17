@@ -28,6 +28,7 @@ export function ModelFetchDialog(props: {
   const dialog = useDialog()
   const language = useLanguage()
   const [view, setView] = createStore({ query: "", page: 0 })
+  let viewport: HTMLDivElement | undefined
 
   const filtered = createMemo(() => {
     const query = view.query.trim().toLowerCase()
@@ -40,7 +41,22 @@ export function ModelFetchDialog(props: {
   const pages = () => Math.max(1, Math.ceil(filtered().length / 10))
   const page = () => Math.min(view.page, pages() - 1)
   const visible = () => filtered().slice(page() * 10, (page() + 1) * 10)
-  const search = (query: string) => setView({ query, page: 0 })
+
+  const search = (query: string) => {
+    if (query === view.query) return
+
+    setView({ query, page: 0 })
+
+    if (viewport) viewport.scrollTop = 0
+  }
+
+  const turnPage = (next: number) => {
+    if (next < 0 || next >= pages() || next === page()) return
+
+    setView("page", next)
+
+    if (viewport) viewport.scrollTop = 0
+  }
 
   createEffect(() => {
     if (view.page >= pages()) setView("page", pages() - 1)
@@ -87,7 +103,7 @@ export function ModelFetchDialog(props: {
         />
       </div>
       <DialogBody class="!min-h-0">
-        <MenuScroll class="min-h-0 w-full" viewportClass="px-4 pb-4">
+        <MenuScroll class="min-h-0 w-full" viewportClass="px-4 pb-4" viewportRef={(element) => (viewport = element)}>
           <Show when={props.loading}>
             <div role="status" class="flex items-center gap-2">
               <Loader class="size-4 shrink-0" /> {language.t("common.loading")}
@@ -137,7 +153,8 @@ export function ModelFetchDialog(props: {
             variant="neutral"
             size="small"
             aria-disabled={page() === 0}
-            onClick={() => setView("page", Math.max(0, page() - 1))}
+            data-state={page() === 0 ? "disabled" : undefined}
+            onClick={() => turnPage(page() - 1)}
           >
             {language.t("settings.providers.custom.models.fetch.previous")}
           </Button>
@@ -149,7 +166,8 @@ export function ModelFetchDialog(props: {
             variant="neutral"
             size="small"
             aria-disabled={page() >= pages() - 1}
-            onClick={() => setView("page", Math.min(pages() - 1, page() + 1))}
+            data-state={page() >= pages() - 1 ? "disabled" : undefined}
+            onClick={() => turnPage(page() + 1)}
           >
             {language.t("settings.providers.custom.models.fetch.next")}
           </Button>

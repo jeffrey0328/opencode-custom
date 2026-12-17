@@ -1791,6 +1791,9 @@ test("fetching models marks saved models including hidden ones without selecting
 
   await expect(fetched.getByRole("checkbox", { name: "catalog", exact: true })).not.toBeChecked()
   await expect(fetched.getByRole("checkbox", { name: "new", exact: true })).not.toBeChecked()
+  await fetched.getByRole("checkbox", { name: "new", exact: true }).check()
+  await fetched.getByRole("button", { name: "Add selected", exact: true }).click()
+  await expect(fetched).toBeHidden()
 })
 
 test("edits an inactive connection in place and confirms removal through the last connection", async ({ page }) => {
