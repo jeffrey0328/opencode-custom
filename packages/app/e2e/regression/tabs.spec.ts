@@ -3062,6 +3062,116 @@ test("a project lists its newest five conversations until Show more reveals the 
   await expect(rows).toHaveCount(5)
 })
 
+test("sidebar sections slide their content open and shut, and Reduce Motion shows it at once", async ({ page }) => {
+  // Six read conversations plus one unread finished one: the newest five fill the project, the two oldest wait
+  // behind Show more, and the finished one also joins the Completed status group.
+  const sessions = Array.from({ length: 7 }, (_, index) => {
+    const id = `ses_slide_${String(index).padStart(2, "0")}`
+
+    return {
+      id,
+      title: `Sliding conversation ${String(index).padStart(2, "0")}`,
+      time:
+        index === 6
+          ? { created: T0, updated: T0 + index, idle: T0 + index }
+          : { created: T0, updated: T0 + index, idle: T0 + index, viewed: T0 + index },
+    }
+  })
+
+  await mockWorkspace(page, {
+    name: "SlideMotion",
+    sessions,
+    seed: { tabs: [], settings: { appearance: { conversationSidebar: true, sidebarOpen: true } } },
+  })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+
+  const sidebar = page.locator("#vertical-tabs-sidebar")
+
+  const project = sidebar
+    .getByRole("group", { name: "SlideMotion", exact: true })
+    .locator("xpath=ancestor::section[1]")
+
+  // Every collapsible region is a grid row that slides between its content's height and zero, so the fold
+  // follows the content in the direction it opens or closes.
+  const section = page
+    .locator(".conversation-collapse")
+    .filter({ has: page.getByRole("button", { name: "SlideMotion", exact: true }) })
+
+  // The slide runs on both the grid row and the fade, so the duration lists twice.
+  const slideDuration = /^0\.2s(, 0\.2s)?$/
+  await expect(section).toHaveCount(1)
+  await expect(section).toHaveCSS("transition-property", /grid-template-rows/)
+  await expect(section).toHaveCSS("transition-duration", slideDuration)
+
+  // The status group folds its rows away and brings them back.
+  const status = sidebar.getByRole("group", { name: "Completed", exact: true })
+  const finished = status.getByRole("button", { name: "Sliding conversation 06", exact: true })
+  await expect(status.locator(".conversation-collapse")).toHaveCSS("transition-duration", slideDuration)
+  await expect(finished).toBeVisible()
+  await status.getByRole("button", { name: "Completed", exact: true }).click()
+  await expect(finished).toHaveCount(0)
+  await status.getByRole("button", { name: "Completed", exact: true }).click()
+  await expect(finished).toBeVisible()
+
+  // Show more slides the two oldest rows in without mounting them at once; Show less slides them back out.
+  const rest = project.locator(".conversation-project-list .conversation-collapse")
+  const oldest = project.getByRole("button", { name: "Sliding conversation 00", exact: true })
+  await expect(rest).toHaveCSS("transition-duration", slideDuration)
+  await expect(oldest).toHaveCount(0)
+  await project.getByRole("button", { name: "Show more", exact: true }).click()
+  await expect(oldest).toBeVisible()
+  await project.getByRole("button", { name: "Show less", exact: true }).click()
+  await expect(oldest).toHaveCount(0)
+
+  // The whole Projects section folds and reopens with the same slide.
+  const projectsHeading = sidebar.getByRole("button", { name: "Projects", exact: true })
+  const projectHeader = sidebar.getByRole("button", { name: "SlideMotion", exact: true })
+  await projectsHeading.click()
+  await expect(projectsHeading).toHaveAttribute("aria-expanded", "false")
+  await expect(projectHeader).toHaveCount(0)
+  await projectsHeading.click()
+  await expect(projectsHeading).toHaveAttribute("aria-expanded", "true")
+  await expect(projectHeader).toBeVisible()
+
+  // Reduce Motion drops the slide: the region shows and hides at once.
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await expect(section).toHaveCSS("transition-duration", /^0s(, 0s)?$/)
+  await projectsHeading.click()
+  await expect(projectHeader).toHaveCount(0)
+  await projectsHeading.click()
+  await expect(projectHeader).toBeVisible()
+})
+
+test("a menu slides in from its anchor, and Reduce Motion opens it without animation", async ({ page }) => {
+  await mockWorkspace(page, {
+    name: "MenuSlide",
+    sessions: [{ id: "ses_menu_slide", title: "Sliding conversation", time: { created: T0, updated: T0 } }],
+    seed: { tabs: [], settings: { appearance: { conversationSidebar: true, sidebarOpen: true } } },
+  })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+
+  const sidebar = page.locator("#vertical-tabs-sidebar")
+
+  // The footer's More menu opens above its trigger, so it is marked with the side it sits on and enters from there.
+  await sidebar.getByRole("button", { name: "More", exact: true }).click()
+  const menu = page.locator('[data-component="menu-v2-content"]')
+  await expect(menu).toBeVisible()
+  await expect(menu).toHaveAttribute("data-flyout-side", "top")
+  await expect(menu).toHaveCSS("animation-name", "menu-v2-enter")
+
+  // The close is instant: no held menu lingers over the page after it.
+  await page.keyboard.press("Escape")
+  await expect(menu).toHaveCount(0)
+
+  // Reduce Motion opens the menu without animating it.
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await sidebar.getByRole("button", { name: "More", exact: true }).click()
+  await expect(menu).toBeVisible()
+  await expect(menu).toHaveCSS("animation-name", "none")
+  await page.keyboard.press("Escape")
+  await expect(menu).toHaveCount(0)
+})
+
 test("a conversation opens from both its status group and its project", async ({ page }) => {
   await mockWorkspace(page, {
     name: "DualEntry",

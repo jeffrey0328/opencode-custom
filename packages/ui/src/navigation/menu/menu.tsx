@@ -45,6 +45,7 @@ import {
   type SubmenuState,
 } from "./submenu-machine"
 import { createOverlayFocus, openGesture, releaseOpenGesture, retainOpenGesture } from "../../context/overlay-focus"
+import { flyoutSide } from "../../overlays/flyout"
 import "./menu.css"
 
 const ChevronRight: Component = () => (
@@ -397,6 +398,9 @@ function MenuSubContent(props: ComponentProps<typeof DropdownMenu.SubContent>) {
   return (
     <DropdownMenu.SubContent
       {...r}
+      ref={(element) => {
+        if (element) flyoutSide(element)
+      }}
       data-kb-top-layer=""
       data-component="menu-v2-content"
       data-appearance={ctx.appearance()}
@@ -475,6 +479,9 @@ function MenuContent(props: ComponentProps<typeof DropdownMenu.Content>) {
   return (
     <DropdownMenu.Content
       {...r}
+      ref={(element) => {
+        if (element) flyoutSide(element)
+      }}
       onCloseAutoFocus={onCloseAutoFocus}
       onInteractOutside={onInteractOutside}
       // A modal dialog hides what's outside it from assistive tech, and a non-modal menu is portaled outside it.
@@ -567,6 +574,9 @@ function MenuContextContent(props: ComponentProps<typeof ContextMenu.Content>) {
   return (
     <ContextMenu.Content
       {...r}
+      ref={(element) => {
+        if (element) flyoutSide(element)
+      }}
       onCloseAutoFocus={(event) => {
         s.onCloseAutoFocus?.(event)
         ctx.restoreFocus?.(event)

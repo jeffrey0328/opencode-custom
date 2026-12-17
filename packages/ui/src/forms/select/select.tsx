@@ -25,6 +25,7 @@ import {
 } from "solid-js"
 import { MenuScroll } from "../../components/menu-scroll"
 import { createOverlayFocus } from "../../context/overlay-focus"
+import { flyoutSide } from "../../overlays/flyout"
 import { createSelectHighlightState, transitionSelectHighlight, type SelectHighlightEvent } from "./machine"
 import "./select.css"
 
@@ -272,6 +273,9 @@ export function Select<T>(props: SelectProps<T>) {
       <Portal>
         {/* A modal dialog hides what's outside it from assistive tech, and this list is portaled outside it. */}
         <Content
+          ref={(element) => {
+            if (element) flyoutSide(element)
+          }}
           class={[contentClass, local.contentClass].filter(Boolean).join(" ")}
           data-kb-top-layer=""
           data-component="menu-v2-content"

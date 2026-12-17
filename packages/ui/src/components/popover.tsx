@@ -17,6 +17,7 @@ import {
 import { useI18n } from "../context/i18n"
 import { Icon } from "@opencode/ui/icon"
 import { IconButton } from "@opencode/ui/icon-button"
+import { flyoutSide } from "../overlays/flyout"
 import {
   createPopoverState,
   EMPTY_POPOVER_STACK,
@@ -162,6 +163,8 @@ export function Popover<T extends ValidComponent = "div">(props: PopoverProps<T>
     <Content
       ref={(el: HTMLElement | undefined) => {
         contentRef = el
+
+        if (el) flyoutSide(el)
       }}
       data-component="popover-content"
       data-owns-escape={selectPopoverOpen(popover()) ? "" : undefined}
