@@ -18,13 +18,18 @@ export async function buildAppArchive(channel: string, version: string, options?
 }
 
 // Builds the phone relay bundle (base /blackbean/) the update site serves for the computer to pull.
+// Its caller build-relay.ts prints a pure-JSON result on stdout that the release build parses, so the
+// vite build log is captured and forwarded to stderr instead of inheriting into stdout.
 export async function buildRelayBundle(version: string) {
   const root = path.resolve(import.meta.dirname, "../../app")
-  await $`bun run build`.cwd(root).env({
+  const build = await $`bun run build`.cwd(root).env({
     ...process.env,
     VITE_OPENCODE_SERVER_MODE: "relay",
     VITE_OPENCODE_VERSION: version,
-  })
+  }).nothrow().quiet()
+  process.stderr.write(build.stdout)
+  process.stderr.write(build.stderr)
+  if (build.exitCode !== 0) throw new Error(`Web build failed with exit code ${build.exitCode}`)
   return { archive: await encodeAppDist(root, "latest"), dist: path.join(root, "dist") }
 }
 
