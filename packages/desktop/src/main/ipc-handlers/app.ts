@@ -15,6 +15,7 @@ import { BackgroundService } from "../service/background-service"
 import { getKeepServiceRunning, setKeepServiceRunning } from "../service/keep-running"
 import { SidecarCredentials } from "../service/sidecar-credentials"
 import { getWindowID, setBackgroundColor } from "../windows"
+import { OperationLog } from "../native/oplog"
 import { sender } from "./context"
 
 export const appHandlers = AppRpcs.toLayer(
@@ -23,6 +24,7 @@ export const appHandlers = AppRpcs.toLayer(
     const lifecycle = yield* ApplicationLifecycle.Service
     const background = yield* BackgroundService.Service
     const logging = yield* DesktopLogging.Service
+    const operationLog = yield* OperationLog.Service
 
     return AppRpcs.of({
       AppAwaitInitialization: () => background.connection.pipe(Effect.map(SidecarCredentials.ready)),
@@ -53,6 +55,7 @@ export const appHandlers = AppRpcs.toLayer(
       AppSetForceFocus: ({ enabled }, context) => promise(() => setForceFocus(sender(handoff, context), enabled)),
       AppRecordFatalRendererError: ({ error }) =>
         scoped("renderer", Effect.logError("fatal renderer error", { ...error })),
+      AppRecordOperationLog: ({ entries }) => operationLog.append(entries),
       AppSetNativeTranslations: ({ value }, context) =>
         Effect.sync(() => {
           const contents = sender(handoff, context)

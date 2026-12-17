@@ -1,5 +1,6 @@
 import type { DesktopMenuAction, DesktopZoomLevel } from "@opencode/app/desktop-menu"
 import type { DesktopNativeBundle } from "@opencode/app/i18n/desktop-native"
+import type { OperationLogEntry } from "@opencode/util/oplog"
 import type { StorageSnapshot } from "../shared/ipc-transport"
 import type { WindowBootstrap } from "../shared/window-bootstrap"
 import type {
@@ -94,5 +95,6 @@ export type ElectronAPI = {
   getKeepServiceRunning(): Promise<boolean>
   setKeepServiceRunning(enabled: boolean): Promise<void>
   recordFatalRendererError(error: FatalRendererError): Promise<void>
+  recordOperationLog(entries: OperationLogEntry[]): Promise<void>
   setNativeTranslations(bundle: DesktopNativeBundle): Promise<void>
 }
