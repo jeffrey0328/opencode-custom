@@ -851,6 +851,9 @@ html[data-desk][data-color-scheme="light"] [data-conversations] {
   margin-inline-start: -4px;
 }
 
+/* Directional collapse: a grid row that slides between its content's height and zero while it fades. Every shared
+   Collapse container and every project row uses it, so a fold slides down open and up shut wherever it happens. */
+.conversation-collapse,
 .conversation-project-row {
   display: grid;
   grid-template-rows: 1fr;
@@ -868,7 +871,9 @@ html[data-desk][data-color-scheme="light"] [data-conversations] {
   }
 }
 
+/* A region or row that mounts after the user has toggled one slides open instead of appearing; the first render does not. */
 @starting-style {
+  .conversation-collapse[data-animated]:not([data-collapsed]),
   .conversation-project-list[data-animated] .conversation-project-row:not([data-collapsed]) {
     grid-template-rows: 0fr;
     opacity: 0;
@@ -876,11 +881,13 @@ html[data-desk][data-color-scheme="light"] [data-conversations] {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .conversation-collapse,
   .conversation-project-row {
     transition: none;
   }
 }
 
+html[data-motion="reduce"] .conversation-collapse,
 html[data-motion="reduce"] .conversation-project-row {
   transition: none;
 }

@@ -18,6 +18,7 @@ import { ServerConnection } from "@/runtime/server/registry"
 import { useGlobal } from "@/runtime/server/runtime"
 import { useSettingsCommand, useSettingsDialog } from "@/settings/command"
 import { useCommand } from "@/shell/commands/command"
+import { Collapse } from "@/shell/collapse"
 import { compareConversations } from "@/shell/conversation-order"
 import { ConversationDeviceMenu } from "@/shell/conversation-device"
 import { SidebarToggle } from "@/shell/sidebar-toggle"
@@ -772,11 +773,11 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
                       class="shrink-0"
                     />
                   </button>
-                  <Show when={!pinnedClosed()}>
+                  <Collapse class="conversation-collapse" collapsed={pinnedClosed}>
                     <For each={pinnedConversationKeys()}>
                       {(entryKey) => <ConversationRow entryKey={entryKey} pinned />}
                     </For>
-                  </Show>
+                  </Collapse>
                 </section>
               </Show>
               <For each={statusGroups()}>
@@ -790,9 +791,9 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
                         <bdi class="truncate">{language.t(statusKindLabels[group.kind])}</bdi>
                         <Icon name={closed() ? "phone-chevron-down" : "phone-chevron-up"} class="shrink-0" />
                       </button>
-                      <Show when={!closed()}>
+                      <Collapse class="conversation-collapse" collapsed={closed}>
                         <For each={group.entries}>{(entry) => <ConversationRow entryKey={entry.key} />}</For>
-                      </Show>
+                      </Collapse>
                     </section>
                   )
                 }}
@@ -873,7 +874,7 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
                 </Menu.Portal>
               </Menu>
             </div>
-            <Show when={!projectsClosed()}>
+            <Collapse class="conversation-collapse" collapsed={projectsClosed}>
             <Show when={state.selectedProjects !== undefined}>
               <div class="flex items-center gap-1 px-1 pb-1">
                 <button
@@ -906,18 +907,26 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
 
                   const shownKeys = createMemo(() => {
                     // A collapsed project hides all of its rows; the exit animation keeps them mounted until it ends.
-                    const keys = closed() && !presence.present() ? [] : group().keys
+                    if (closed() && !presence.present()) return []
 
-                    // Searching lists every match and an expanded project lists all of its conversations; a
-                    // limited project shows its newest few, and a collapsed one hides them all.
-                    if (closed() || term() || expanded()) return keys
+                    // Searching lists every match; a limited project shows its newest few and the rest wait behind
+                    // "Show more". A collapsed one hides them all.
+                    if (term()) return group().keys
 
-                    return keys.slice(0, PROJECT_LIMIT)
+                    return group().keys.slice(0, PROJECT_LIMIT)
                   })
 
                   const overflowing = createMemo(
                     () => !closed() && !term() && group().keys.length > PROJECT_LIMIT,
                   )
+
+                  // The rows behind "Show more" live in their own collapsing container, so the button slides them in
+                  // and out instead of mounting them at once.
+                  const restKeys = createMemo(() =>
+                    term() || group().keys.length <= PROJECT_LIMIT ? [] : group().keys.slice(PROJECT_LIMIT),
+                  )
+
+                  const restCollapsed = createMemo(() => closed() || !expanded())
 
                   return (
                     <section class="mb-2">
@@ -1029,6 +1038,11 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
                             )
                           }}
                         </For>
+                        <Collapse class="conversation-collapse" collapsed={restCollapsed}>
+                          <For each={restKeys()}>
+                            {(entryKey) => <ConversationRow entryKey={entryKey} />}
+                          </For>
+                        </Collapse>
                         <Show when={overflowing()}>
                           <button
                             type="button"
@@ -1045,7 +1059,7 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
                   )
                 }}
               </For>
-            </Show>
+            </Collapse>
             <Show when={state.searching}>
                 <p role="status" class="p-2 text-13-regular text-v2-text-text-muted">
                   {language.t("common.loading")}
