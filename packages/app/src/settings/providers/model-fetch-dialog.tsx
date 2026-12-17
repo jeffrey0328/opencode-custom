@@ -3,8 +3,11 @@ import { useDialog } from "@opencode/ui/context/dialog"
 import { Dialog, DialogBody, DialogHeader, DialogTitleGroup } from "@opencode/ui/dialog"
 import { MenuScroll } from "@opencode/ui/menu-scroll"
 import { Loader } from "@opencode/ui/loader"
+import { Icon } from "@opencode/ui/icon"
+import { TextInput } from "@opencode/ui/text-input"
 import type { ConfigProvider } from "@opencode/schema/config/provider"
-import { createEffect, For, Show } from "solid-js"
+import { createEffect, createMemo, For, Show } from "solid-js"
+import { createStore } from "solid-js/store"
 import { useLanguage } from "@/runtime/i18n/language"
 import { ModelVerification, type ModelVerificationStatus } from "./model-verification"
 
@@ -24,6 +27,24 @@ export function ModelFetchDialog(props: {
 }) {
   const dialog = useDialog()
   const language = useLanguage()
+  const [view, setView] = createStore({ query: "", page: 0 })
+
+  const filtered = createMemo(() => {
+    const query = view.query.trim().toLowerCase()
+
+    return props.models.filter(
+      (model) => model.id.toLowerCase().includes(query) || model.name?.toLowerCase().includes(query),
+    )
+  })
+
+  const pages = () => Math.max(1, Math.ceil(filtered().length / 10))
+  const page = () => Math.min(view.page, pages() - 1)
+  const visible = () => filtered().slice(page() * 10, (page() + 1) * 10)
+  const search = (query: string) => setView({ query, page: 0 })
+
+  createEffect(() => {
+    if (view.page >= pages()) setView("page", pages() - 1)
+  })
 
   createEffect(() => {
     if (!props.open && !dialog.closing) dialog.close()
@@ -49,6 +70,22 @@ export function ModelFetchDialog(props: {
           {language.t("settings.providers.custom.models.fetch.apply")}
         </Button>
       </div>
+      <div class="w-full shrink-0 px-4 pb-3">
+        <TextInput
+          type="search"
+          appearance="base"
+          class="!h-8 !w-full"
+          leadingIcon={<Icon name="magnifying-glass" />}
+          value={view.query}
+          onInput={(event) => search(event.currentTarget.value)}
+          placeholder={language.t("dialog.model.search.placeholder")}
+          aria-label={language.t("dialog.model.search.placeholder")}
+          showClearButton={!!view.query}
+          clearIcon="close"
+          clearLabel={language.t("common.clear")}
+          onClearClick={() => search("")}
+        />
+      </div>
       <DialogBody class="!min-h-0">
         <MenuScroll class="min-h-0 w-full" viewportClass="px-4 pb-4">
           <Show when={props.loading}>
@@ -63,10 +100,10 @@ export function ModelFetchDialog(props: {
               </div>
             )}
           </Show>
-          <Show when={!props.loading && !props.error && !props.models.length}>
+          <Show when={!props.loading && !props.error && !filtered().length}>
             <p>{language.t("dialog.model.empty")}</p>
           </Show>
-          <For each={props.models}>
+          <For each={visible()}>
             {(model) => (
               <label class="settings-custom-provider-model model-library-choice cursor-pointer rounded px-1 py-1.5">
                 <input
@@ -93,6 +130,31 @@ export function ModelFetchDialog(props: {
           </For>
         </MenuScroll>
       </DialogBody>
+      <Show when={props.models.length > 10}>
+        <div class="flex w-full shrink-0 items-center justify-end gap-2 px-4 py-3">
+          <Button
+            type="button"
+            variant="neutral"
+            size="small"
+            aria-disabled={page() === 0}
+            onClick={() => setView("page", Math.max(0, page() - 1))}
+          >
+            {language.t("settings.providers.custom.models.fetch.previous")}
+          </Button>
+          <span class="text-13-regular" aria-live="polite">
+            {page() + 1} / {pages()}
+          </span>
+          <Button
+            type="button"
+            variant="neutral"
+            size="small"
+            aria-disabled={page() >= pages() - 1}
+            onClick={() => setView("page", Math.min(pages() - 1, page() + 1))}
+          >
+            {language.t("settings.providers.custom.models.fetch.next")}
+          </Button>
+        </div>
+      </Show>
     </Dialog>
   )
 }

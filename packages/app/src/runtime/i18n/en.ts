@@ -288,6 +288,8 @@ export const dict = {
   "dialog.model.provider.count.other": "{{count}} models",
   "dialog.model.backToProviders": "Back to providers",
   "dialog.model.empty": "No model results",
+  "settings.providers.custom.models.fetch.previous": "Previous page",
+  "settings.providers.custom.models.fetch.next": "Next page",
   "dialog.model.unavailable": "{{model}} (unavailable)",
   "dialog.model.manage": "Manage models",
   "dialog.model.manage.description": "Customize which models appear in the model selector.",
