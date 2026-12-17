@@ -37,11 +37,16 @@ test("owner manages legacy grants without affecting other visitors or devices", 
   })
   try {
     await ready.promise
-    const paired = await fetch(new URL("/hub/pair", relay.url), {
+    const asked = await fetch(new URL("/hub/pair", relay.url), {
       method: "POST",
       headers: { origin: "http://localhost", "content-type": "application/json" },
       body: JSON.stringify({ code: db.invite(owner), name: "工作电脑", kind: "desktop" }),
     })
+    expect(asked.status).toBe(202)
+    const requestId = (await asked.json()).id as string
+    // The owner's computer confirms the request; its approval is what hands the joining device its credential.
+    expect(await connection.approvePair(requestId)).toBe("approved")
+    const paired = await fetch(new URL(`/hub/pair/${requestId}`, relay.url))
     expect(paired.status).toBe(204)
     const desktop = paired.headers.get("set-cookie")!.split(";")[0].split("=")[1]
     const visitors = await connection.visitors()

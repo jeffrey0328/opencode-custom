@@ -23,9 +23,11 @@ export const pairingResponses = [
   "Code request fails",
   "Code refresh fails",
   "Copy fails",
+  "Approval fails",
+  "Approval never answers",
 ] as const
 
-type Response = (typeof pairingResponses)[number]
+export type Response = (typeof pairingResponses)[number]
 
 async function slowResponse(signal?: AbortSignal) {
   await new Promise<void>((resolve) => setTimeout(resolve, 2000))
@@ -85,16 +87,14 @@ export function pairingRemote(input: {
     setRemote: async (enabled, options) => {
       await slowResponse(options?.signal)
       // A named registration failure answers with the reason; the retry can then succeed once the named
-      // condition clears. Only the relay's open enrollment staying off fails every time.
+      // condition clears. Self-registration staying off fails every time, and so does a revoked credential:
+      // only an administrator issuing a new device code can replace it.
       if (input.response === "Remote change rate-limited" && state.failures > 0) {
         state.failures -= 1
         return { failed: "rate-limited" }
       }
       if (input.response === "Self-registration disabled") return { failed: "enroll-disabled" }
-      if (input.response === "Credential revoked" && state.failures > 0) {
-        state.failures -= 1
-        return { failed: "revoked" }
-      }
+      if (input.response === "Credential revoked") return { failed: "revoked" }
       fail("Remote change fails")
       state.enabled = enabled
       return "ok"
@@ -108,6 +108,14 @@ export function pairingRemote(input: {
       fail("Screen change fails")
       state.screen = enabled
     },
+    // The confirmation dialog's decisions: the fixture answers instantly unless a scenario says otherwise.
+    approvePairing: async () => {
+      if (input.response === "Approval never answers") await new Promise<never>(() => {})
+      if (input.response === "Approval fails") fail("Approval fails")
+
+      return "approved"
+    },
+    rejectPairing: async () => "rejected",
     state: () => undefined,
     on: () => () => undefined,
   }

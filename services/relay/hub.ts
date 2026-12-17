@@ -8,6 +8,24 @@ type Pending = {
   receive: (frame: Frame) => void
   stop: (status: number) => void
 }
+/** How a pairing request ends: the device approved it, refused it, or the approval window and the invitation ran out. */
+type PairOutcome = "approved" | "rejected" | "expired"
+/** A redemption held until the owning device confirms it: the phone polls the id, the device answers over its socket. */
+type PairRequest = {
+  id: string
+  device: string
+  /** The raw invitation code; approval consumes it, the store itself keeps only digests. */
+  code: string
+  /** The visitor's cookie when it asked, empty for a visitor the hub has never granted. */
+  phone: string
+  name?: string
+  kind?: string
+  expiresAt: number
+  outcome: "pending" | PairOutcome
+  /** The phone credential an approval granted, served to the phone's poll. */
+  key?: string
+  timer: ReturnType<typeof setTimeout>
+}
 type Frame =
   | { type: "head"; id: string; status: number; headers: Record<string, string> }
   | { type: "chunk"; id: string; data: string }
@@ -35,7 +53,7 @@ export function hub(options: {
   base: URL
   db: ReturnType<typeof directory>
   port: number
-  /** Open self-registration is on unless RELAY_OPEN_ENROLL turns it off; manual CLI enrollment always stays. */
+  /** Open self-registration stays off unless a deployment turns it on; manual CLI enrollment always stays. */
   openEnroll?: boolean
   /** Enrollment attempts one source IP may make per hour. */
   enrollPerHour?: number
@@ -45,16 +63,19 @@ export function hub(options: {
   maxForwardsPerDevice?: number
   /** How often the hub re-reads the device table so a governance revoke drops the live connection. */
   reconcileMs?: number
+  /** How long one pairing request waits for the device's decision, independent of the invitation's own lifetime. */
+  pairApprovalMs?: number
 }) {
   const sockets = new Map<string, Device>()
   const pending = new Map<string, Pending>()
   const db = options.db
   const base = options.base
-  const openEnroll = options.openEnroll ?? true
+  const openEnroll = options.openEnroll ?? false
   const enrollPerHour = options.enrollPerHour ?? 5
   const maxDevicesPerIp = options.maxDevicesPerIp ?? 5
   const maxForwardsPerDevice = options.maxForwardsPerDevice ?? 16
   const reconcileMs = options.reconcileMs ?? 5_000
+  const pairApprovalMs = options.pairApprovalMs ?? 60_000
   const secure = base.protocol === "https:"
   const cookie = secure ? "__Secure-oc_phone" : "oc_phone"
   if (!base.pathname.endsWith("/") || (!secure && !["127.0.0.1", "localhost"].includes(base.hostname))) {
@@ -64,6 +85,43 @@ export function hub(options: {
   // Enrollment limiting lives in this process: a restart clears the windows, which still blunts one-IP abuse.
   const enrolls = new Map<string, number[]>()
   const forwards = new Map<string, number>()
+
+  // Pairing requests wait in this process too: a restart ends them, and the phone's next poll reads the loss.
+  const pairRequests = new Map<string, PairRequest>()
+  const pairByCode = new Map<string, string>()
+
+  /** The phone credential a paired response hands out, under the same cookie the immediate pairing used. */
+  function paired(key: string) {
+    return new Response(null, {
+      status: 204,
+      headers: {
+        "set-cookie": `${cookie}=${key}; Path=${base.pathname}hub/; Max-Age=31536000; HttpOnly; SameSite=Strict${
+          secure ? "; Secure" : ""
+        }`,
+      },
+    })
+  }
+
+  /** Ends one pairing request: the phone's poll reads the outcome, and the owning device closes its confirmation. */
+  function endPair(request: PairRequest, outcome: PairOutcome, key?: string) {
+    request.outcome = outcome
+    if (key) request.key = key
+    if (pairByCode.get(request.code) === request.id) pairByCode.delete(request.code)
+    sockets.get(request.device)?.send(JSON.stringify({ type: "pair-ended", id: request.id, outcome }))
+    // Keep the settled request pollable, so a phone that was slow to see the outcome still reads it.
+    setTimeout(() => pairRequests.delete(request.id), pairApprovalMs).unref()
+  }
+
+  /** Drops requests whose grace passed; a code whose request ended starts a fresh one when the phone retries. */
+  function sweepPairings() {
+    const now = Date.now()
+    for (const [id, request] of pairRequests) {
+      if (now - request.expiresAt <= pairApprovalMs) continue
+      clearTimeout(request.timer)
+      pairRequests.delete(id)
+      if (pairByCode.get(request.code) === id) pairByCode.delete(request.code)
+    }
+  }
 
   /** Drop a revoked device: its forwarded requests fail and its live socket closes with a code the device treats as final. */
   function drop(device: string) {
@@ -203,21 +261,57 @@ export function hub(options: {
         return forward(socket, "", req, url.pathname + url.search, "", true)
       }
       const phone = new Bun.CookieMap(req.headers.get("cookie") ?? "").get(cookie) ?? ""
+      // A redemption no longer grants anything by itself: it holds as a pairing request until the device confirms it.
       if (url.pathname === "/hub/pair" && req.method === "POST") {
         const input = await req.json().catch(() => null)
         if (!input || typeof input !== "object" || !("code" in input) || typeof input.code !== "string")
           return failure(403)
-        const key = db.redeem(input.code, phone, {
-          name: "name" in input && typeof input.name === "string" ? input.name : undefined,
-          kind: "kind" in input && typeof input.kind === "string" ? input.kind : undefined,
-        })
-        if (!key) return failure(403)
-        return new Response(null, {
-          status: 204,
-          headers: {
-            "set-cookie": `${cookie}=${key}; Path=${base.pathname}hub/; Max-Age=31536000; HttpOnly; SameSite=Strict${secure ? "; Secure" : ""}`,
-          },
-        })
+        sweepPairings()
+        const code = input.code
+        const held = pairByCode.get(code)
+        if (held !== undefined) {
+          const existing = pairRequests.get(held)
+          // One request per code: a retry while it waits reads the same pending request instead of stacking
+          // confirmations on the device.
+          if (existing && existing.outcome === "pending")
+            return Response.json(
+              { id: existing.id, expires_in: Math.max(1, Math.ceil((existing.expiresAt - Date.now()) / 1000)) },
+              { status: 202 },
+            )
+          pairByCode.delete(code)
+        }
+        const device = db.peek(code)
+        if (!device) return failure(403)
+        // Without a live connection there is no computer to confirm; the visitor retries once it is back online.
+        if (!sockets.has(device)) return refusal(503, "device-offline")
+        const id = crypto.randomUUID()
+        const expiresAt = Date.now() + pairApprovalMs
+        const request: PairRequest = {
+          id,
+          device,
+          code,
+          phone,
+          name: "name" in input && typeof input.name === "string" ? input.name.slice(0, 120) : undefined,
+          kind: "kind" in input && typeof input.kind === "string" ? input.kind.slice(0, 120) : undefined,
+          expiresAt,
+          outcome: "pending",
+          timer: setTimeout(() => {
+            if (request.outcome === "pending") endPair(request, "expired")
+          }, pairApprovalMs),
+        }
+        request.timer.unref()
+        pairRequests.set(id, request)
+        pairByCode.set(code, id)
+        sockets.get(device)?.send(
+          JSON.stringify({
+            type: "pair-request",
+            id,
+            name: request.name,
+            kind: request.kind,
+            expiresIn: Math.ceil(pairApprovalMs / 1000),
+          }),
+        )
+        return Response.json({ id, expires_in: Math.ceil(pairApprovalMs / 1000) }, { status: 202 })
       }
       if (url.pathname === "/hub/devices" && req.method === "GET") {
         return Response.json(
@@ -226,6 +320,19 @@ export function hub(options: {
             headers: { "cache-control": "no-store" },
           },
         )
+      }
+      // The visitor polls this to learn the request's outcome; the id is the unguessable capability.
+      const pairStatus = /^\/hub\/pair\/([a-f0-9-]+)$/.exec(url.pathname)
+      if (pairStatus && ["GET", "HEAD"].includes(req.method)) {
+        sweepPairings()
+        const request = pairRequests.get(pairStatus[1])
+        if (!request) return refusal(404, "unknown")
+        if (request.outcome === "pending")
+          return request.expiresAt > Date.now()
+            ? Response.json({ status: "pending" })
+            : refusal(410, "expired")
+        if (request.outcome === "approved" && request.key) return paired(request.key)
+        return refusal(410, request.outcome)
       }
       const route = /^\/hub\/(devices|d)\/([a-f0-9-]+)(\/(?:api|blackbean)\/.*)?$/.exec(url.pathname)
       if (!route || !phone) return failure(403)
@@ -265,6 +372,20 @@ export function hub(options: {
             socket.send(JSON.stringify({ type: "pair", url: url.href }))
             return
           }
+          if (frame.type === "pair-approve" || frame.type === "pair-reject") {
+            if (typeof frame.id !== "string") return
+            const request = pairRequests.get(frame.id)
+            // Answer every decision with the request's outcome, so the device never waits on one that already ended.
+            if (!request || request.device !== socket.data.device || request.outcome !== "pending") {
+              const outcome = request && request.outcome !== "pending" ? request.outcome : "expired"
+              socket.send(JSON.stringify({ type: "pair-ended", id: frame.id, outcome }))
+              return
+            }
+            clearTimeout(request.timer)
+            if (frame.type === "pair-reject") return endPair(request, "rejected")
+            const key = db.redeem(request.code, request.phone, { name: request.name, kind: request.kind })
+            return endPair(request, key ? "approved" : "expired", key)
+          }
           if (frame.type === "visitors" && typeof frame.id === "string") {
             socket.send(JSON.stringify({ type: "visitors", id: frame.id, visitors: db.visitors(socket.data.device) }))
             return
@@ -289,6 +410,9 @@ export function hub(options: {
       close(socket) {
         if (sockets.get(socket.data.device) === socket) sockets.delete(socket.data.device)
         for (const job of pending.values()) if (job.socket === socket) job.stop(503)
+        // A request this device can no longer answer ends at once; the phone reads the expiry and may ask again.
+        for (const request of pairRequests.values())
+          if (request.device === socket.data.device && request.outcome === "pending") endPair(request, "expired")
       },
     },
   })
@@ -315,7 +439,8 @@ if (import.meta.main) {
       db,
       base: new URL(process.env.RELAY_BASE ?? "http://localhost:4088/"),
       port: Number(process.env.PORT ?? 4088),
-      openEnroll: process.env.RELAY_OPEN_ENROLL !== "false",
+      // Open self-registration is opt-in now: without RELAY_OPEN_ENROLL=true the deployment stays closed by default.
+      openEnroll: process.env.RELAY_OPEN_ENROLL === "true",
       enrollPerHour: limit(process.env.RELAY_ENROLL_PER_HOUR, 5),
       maxDevicesPerIp: limit(process.env.RELAY_MAX_DEVICES_PER_IP, 5),
       maxForwardsPerDevice: limit(process.env.RELAY_MAX_FORWARDS_PER_DEVICE, 16),

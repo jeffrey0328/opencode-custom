@@ -31,13 +31,16 @@ test("two computers use the relay, reopen with the same grant and remove only th
   })
   const entry = new URL("/opencode/", proxy.url)
   const relay = hub({ db, base: entry, port: 0 })
-  const owner = connect({
+  // The owner computer confirms each joining request, as its user would.
+  let owner: ReturnType<typeof connect>
+  owner = connect({
     entry: relay.url.href,
     accessCode: key,
     server: local.url.origin,
     onStatus: (active) => {
       if (active) online.resolve()
     },
+    onPairRequest: (request) => void owner.approvePair(request.id).catch(() => undefined),
   })
   const saved: { grant: string; devices: readonly { id: string; name: string }[] } = { grant: "", devices: [] }
 

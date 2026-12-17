@@ -12,3 +12,14 @@ export function pairCode(value: string, page: URL) {
 
   return new URLSearchParams(url.hash.slice(1)).get("pair")
 }
+
+// The name this phone asks under, so the computer's confirmation can tell whose request it is.
+export function deviceName(userAgent: string) {
+  if (/iPad/i.test(userAgent)) return "iPad"
+
+  if (/iPhone/i.test(userAgent)) return "iPhone"
+
+  if (/Android/i.test(userAgent)) return "Android"
+
+  return "Phone"
+}

@@ -5,6 +5,22 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { directory } from "./store"
 
+test("peek reads a valid invitation's device without consuming it, and redemption still spends it once", () => {
+  const db = directory(":memory:")
+  try {
+    const owner = db.identify(db.enroll("owner"))!
+    const code = db.invite(owner)
+    expect(db.peek(code)).toBe(owner)
+    // Reading it twice leaves it redeemable exactly once, as the approval flow needs.
+    expect(db.peek(code)).toBe(owner)
+    expect(db.redeem(code, "")).toBeTruthy()
+    expect(db.peek(code)).toBeUndefined()
+    expect(db.redeem(code, "")).toBeUndefined()
+  } finally {
+    db.close()
+  }
+})
+
 test("upgrades a legacy database and preserves old and desktop grants", async () => {
   const folder = await mkdtemp(join(tmpdir(), "relay-store-"))
   const file = join(folder, "relay.sqlite")

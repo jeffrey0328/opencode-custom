@@ -45,6 +45,12 @@ export function directory(file: string) {
       db.run("INSERT INTO invitations VALUES(?,?,?)", [digest(code), device, Date.now() + 120_000])
       return code
     },
+    /** The device a valid, unexpired invitation belongs to, without consuming it; approval is what consumes it. */
+    peek(code: string) {
+      return db
+        .query<{ device: string }, [string, number]>("SELECT device FROM invitations WHERE code=? AND expires>?")
+        .get(digest(code), Date.now())?.device
+    },
     redeem: db.transaction((code: string, current: string, visitor?: { name?: string; kind?: string }) => {
       const row = db
         .query<
@@ -55,7 +61,8 @@ export function directory(file: string) {
       if (!row) return
       const phone = current && known.get(digest(current)) ? current : token()
       db.run("INSERT OR IGNORE INTO grants VALUES(?,?)", [digest(phone), row.device])
-      if (visitor?.kind === "desktop") {
+      // Every visitor kind names itself when it asks: the device's confirmation shows it, and the visitors list keeps it.
+      if (visitor?.kind) {
         db.run("INSERT OR REPLACE INTO visitor_metadata VALUES(?,?,?,?)", [
           digest(phone),
           row.device,

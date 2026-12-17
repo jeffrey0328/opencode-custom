@@ -37,8 +37,18 @@ const enroll = (relay: Bun.Server, name = "test-desktop") =>
 
 const CODE = /^[a-zA-Z0-9_-]{43}$/
 
-test("self-enrollment returns a one-time code and keeps each device's credential apart", async () => {
-  await relayTest({}, async (relay, db) => {
+test("open self-registration is off unless a deployment turns it on", async () => {
+  // An empty option set leaves openEnroll unset: the deployment default must be the closed path,
+  // with no environment change needed.
+  await relayTest({}, async (relay) => {
+    const closed = await enroll(relay)
+    expect(closed.status).toBe(403)
+    expect(await closed.json()).toEqual({ error: "enroll-disabled" })
+  })
+})
+
+test("a deployment that opts in returns one-time codes and keeps each device's credential apart", async () => {
+  await relayTest({ openEnroll: true }, async (relay, db) => {
     const first = await enroll(relay, "living-room")
     expect(first.status).toBe(200)
     const firstCode = (await first.json()).code as string
@@ -61,7 +71,7 @@ test("self-enrollment returns a one-time code and keeps each device's credential
 })
 
 test("enrollment is rate limited per source IP with a distinguishable reason", async () => {
-  await relayTest({ enrollPerHour: 2 }, async (relay) => {
+  await relayTest({ openEnroll: true, enrollPerHour: 2 }, async (relay) => {
     expect((await enroll(relay)).status).toBe(200)
     expect((await enroll(relay)).status).toBe(200)
 
@@ -73,7 +83,7 @@ test("enrollment is rate limited per source IP with a distinguishable reason", a
 })
 
 test("one source IP cannot enroll past its device cap", async () => {
-  await relayTest({ enrollPerHour: 10, maxDevicesPerIp: 1 }, async (relay) => {
+  await relayTest({ openEnroll: true, enrollPerHour: 10, maxDevicesPerIp: 1 }, async (relay) => {
     expect((await enroll(relay)).status).toBe(200)
 
     const capped = await enroll(relay)

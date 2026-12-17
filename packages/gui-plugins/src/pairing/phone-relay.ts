@@ -1,5 +1,7 @@
-import { connect, type DeviceConnection } from "../../../../services/relay/device"
+import { connect, type DeviceConnection, type PairOutcome, type PairRequest } from "../../../../services/relay/device"
 import type { ServerEndpoint } from "@opencode/plugin/gui/main"
+
+export type { PairOutcome, PairRequest }
 
 type Invitation = { code: string; expires_in: number }
 
@@ -15,6 +17,12 @@ export function phoneRelay(options: {
   endpoint: () => ServerEndpoint | undefined
   /** The hub rejected this device's credential; no reconnect can fix it until a new key is enrolled. */
   onRevoked?: () => void
+  /** A visitor redeemed an invitation and waits for this device to approve or refuse it. */
+  onPairRequest?: (request: PairRequest) => void
+  /** A pairing request ended without this device deciding it: its window ran out, or the device dropped. */
+  onPairEnded?: (id: string, outcome: PairOutcome) => void
+  /** The connection went offline; requests it carried can no longer be confirmed. */
+  onOffline?: () => void
 }) {
   // Only the public link moved. The desktop still connects to the original relay and validates its invitations.
   const page = new URL(options.entry)
@@ -63,6 +71,13 @@ export function phoneRelay(options: {
 
           pending.splice(0).forEach((request) => request.reject(new Error("Offline")))
           waiting.splice(0).forEach((request) => request.reject(new Error("Offline")))
+          options.onOffline?.()
+        },
+        onPairRequest(request) {
+          options.onPairRequest?.(request)
+        },
+        onPairEnded(id, outcome) {
+          options.onPairEnded?.(id, outcome)
         },
         onPair(url) {
           // The hub answers a `pair` frame with the invitation URL. Resolve the oldest pending request, keeping its
@@ -122,6 +137,17 @@ export function phoneRelay(options: {
     disconnect,
     waitConnected,
     address: () => (current?.device.online() && endpoint() ? page.href : ""),
+    /** This device's decision on one pending pairing request; rejects when the relay is gone before it settles. */
+    approvePair(id: string): Promise<PairOutcome> {
+      if (!current?.device.online()) return Promise.reject(new Error("Offline"))
+
+      return current.device.approvePair(id)
+    },
+    rejectPair(id: string): Promise<PairOutcome> {
+      if (!current?.device.online()) return Promise.reject(new Error("Offline"))
+
+      return current.device.rejectPair(id)
+    },
     visitors() {
       if (!current?.device.online()) throw new Error("Offline")
 

@@ -20,8 +20,8 @@ export function computerConnections(options: {
   let queue = Promise.resolve()
 
   // A pair can rotate the grant. No other window may read or change that grant mid-operation.
-  const run = (caller: AbortSignal, operation: (signal: AbortSignal) => Promise<void>) => {
-    const signal = AbortSignal.any([options.signal, caller, AbortSignal.timeout(25_000)])
+  const run = (caller: AbortSignal, operation: (signal: AbortSignal) => Promise<void>, timeoutMs = 25_000) => {
+    const signal = AbortSignal.any([options.signal, caller, AbortSignal.timeout(timeoutMs)])
 
     const request = queue.then(async () => {
       signal.throwIfAborted()
@@ -57,12 +57,17 @@ export function computerConnections(options: {
   return {
     state: () => ({ devices: options.devices(), endpoint }),
     refresh: (signal: AbortSignal) => run(signal, sync),
+    // A join waits for the other computer's confirmation, which takes as long as its approval window.
     join: (link: string, caller: AbortSignal) =>
-      run(caller, async (signal) => {
-        await client.pair(link, signal)
-        // The invitation was consumed. Finish reconciling the inventory even if the dialog just closed.
-        await sync(AbortSignal.any([options.signal, AbortSignal.timeout(10_000)]))
-      }),
+      run(
+        caller,
+        async (signal) => {
+          await client.pair(link, signal)
+          // The invitation was consumed. Finish reconciling the inventory even if the dialog just closed.
+          await sync(AbortSignal.any([options.signal, AbortSignal.timeout(10_000)]))
+        },
+        90_000,
+      ),
     remove: (id: string, caller: AbortSignal) =>
       run(caller, async (signal) => {
         if (!options.devices().some((device) => device.id === id)) return
