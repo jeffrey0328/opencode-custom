@@ -675,6 +675,7 @@ html[data-desk][data-color-scheme="light"] [data-conversations] {
 }
 
 .conversation-row {
+  position: relative;
   height: 38px;
   min-height: 36px;
   width: 100%;
@@ -707,6 +708,27 @@ html[data-desk][data-color-scheme="light"] [data-conversations] {
     font-weight: 400;
     line-height: 16.5px;
   }
+}
+
+/* The status dot holds the row's leading slot and never moves the title. Inside a project it starts on the
+   header folder icon's x, leaving the flow so the title keeps the dotless rows' 37px indent; a pinned row keeps
+   its pin leading with the dot after it; a status group gives the dot the group title's text position below. */
+.conversation-project-list .conversation-row .conversation-row-dot {
+  position: absolute;
+  inset-inline-start: 9px;
+  inset-block-start: 50%;
+  translate: 0 -50%;
+}
+
+.conversation-status .conversation-row:not([data-pinned]) {
+  padding-inline-start: 9px;
+}
+
+.conversation-row[data-pinned] .conversation-row-dot {
+  position: absolute;
+  inset-inline-start: 26px;
+  inset-block-start: 50%;
+  translate: 0 -50%;
 }
 
 .conversation-row-more {

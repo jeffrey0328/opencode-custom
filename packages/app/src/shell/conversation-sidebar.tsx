@@ -587,7 +587,7 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
             <Show when={dot() === "ready" ? undefined : dot()}>
               {(visible) => (
                 <span
-                  class="size-2 shrink-0 rounded-full"
+                  class="conversation-row-dot size-2 shrink-0 rounded-full"
                   role="img"
                   aria-label={language.t(noticeLabels[visible()])}
                   classList={{

@@ -3106,6 +3106,30 @@ test("a conversation opens from both its status group and its project", async ({
   await expect(completed.getByRole("button", { name: "Read conversation", exact: true })).toHaveCount(0)
   await expect(project.locator(".conversation-row")).toHaveCount(4)
 
+  // The status dot holds the row's leading slot instead of pushing the title: in the project it starts on the
+  // folder icon's x, a dotted row's title starts where a dotless row's starts, and in a status group the dot
+  // takes the group title's text position.
+  const projectHeader = sidebar.getByRole("button", { name: "DualEntry", exact: true })
+
+  const aligned = (first: Locator, second: Locator) =>
+    expect
+      .poll(async () => {
+        const [a, b] = await Promise.all([first.boundingBox(), second.boundingBox()])
+
+        return a && b ? Math.round(a.x - b.x) : undefined
+      })
+      .toBe(0)
+
+  await aligned(project.getByRole("img", { name: "Working", exact: true }), projectHeader.locator("svg"))
+  await aligned(
+    project.getByRole("button", { name: "Finished conversation", exact: true }).locator("bdi"),
+    project.getByRole("button", { name: "Read conversation", exact: true }).locator("bdi"),
+  )
+  await aligned(
+    working.getByRole("img", { name: "Working", exact: true }),
+    working.getByRole("button", { name: "In progress", exact: true }).locator("bdi"),
+  )
+
   // The status group entry opens the conversation, and it stays listed in the project.
   await attention.getByRole("button", { name: "Failed conversation", exact: true }).click()
   await expectSessionTitle(page, "Failed conversation")
