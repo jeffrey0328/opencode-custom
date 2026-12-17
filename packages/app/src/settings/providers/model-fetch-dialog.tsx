@@ -10,6 +10,7 @@ import type { ConfigProvider } from "@opencode/schema/config/provider"
 import { createEffect, createMemo, createSignal, For, Show } from "solid-js"
 import { useLanguage } from "@/runtime/i18n/language"
 import { ModelVerification, type ModelVerificationStatus } from "./model-verification"
+import "./model-fetch-dialog.css"
 
 export function ModelFetchDialog(props: {
   open: boolean
@@ -55,30 +56,35 @@ export function ModelFetchDialog(props: {
   })
 
   return (
-    <Dialog fit size="picker" containerClass="!w-[min(calc(100vw-32px),560px)] !max-h-[calc(100dvh-32px)]">
+    <Dialog
+      fit
+      size="picker"
+      class="settings-model-fetch-dialog"
+      containerClass="!w-[min(calc(100vw-32px),560px)] !max-h-[calc(100dvh-32px)]"
+    >
       <DialogHeader>
         <DialogTitleGroup title={language.t("settings.providers.custom.models.fetch.title")} />
       </DialogHeader>
-      <div class="flex w-full shrink-0 justify-end gap-2 px-4 pb-3">
+      <div class="flex w-full shrink-0 justify-end gap-2 px-5 pb-3">
         <Show when={props.retry}>
           {(retry) => (
-            <Button type="button" variant="neutral" size="small" onClick={() => retry()()}>
+            <Button type="button" variant="ghost-muted" size="small" onClick={() => retry()()}>
               {language.t("settings.providers.custom.models.fetch")}
             </Button>
           )}
         </Show>
-        <Button type="button" variant="neutral" size="small" onClick={() => dialog.close()}>
+        <Button type="button" variant="ghost-muted" size="small" onClick={() => dialog.close()}>
           {language.t("common.cancel")}
         </Button>
         <Button type="button" variant="contrast" size="small" disabled={props.disabled} onClick={props.apply}>
           {language.t("settings.providers.custom.models.fetch.apply")}
         </Button>
       </div>
-      <div class="w-full shrink-0 px-4 pb-3">
+      <div class="w-full shrink-0 px-5 pb-3">
         <TextInput
           type="search"
           appearance="base"
-          class="!h-8 !w-full"
+          class="!h-10 !w-full"
           leadingIcon={<Icon name="magnifying-glass" />}
           value={query()}
           onInput={(event) => search(event.currentTarget.value)}
@@ -91,10 +97,10 @@ export function ModelFetchDialog(props: {
         />
       </div>
       <Show when={selected().length}>
-        <div data-scrollable class="flex max-h-[72px] w-full shrink-0 flex-wrap gap-1 overflow-y-auto px-4 pb-3">
+        <div data-scrollable class="flex max-h-[72px] w-full shrink-0 flex-wrap gap-1 overflow-y-auto px-5 pb-3">
           <For each={selected()}>
             {(model) => (
-              <Badge class="max-w-full">
+              <Badge class="settings-model-fetch-tag">
                 <span class="truncate" title={model.name ?? model.id}>
                   {model.name ?? model.id}
                 </span>
@@ -104,7 +110,7 @@ export function ModelFetchDialog(props: {
         </div>
       </Show>
       <DialogBody class="!min-h-0 max-h-[400px]">
-        <MenuScroll class="min-h-0 w-full" viewportClass="px-4 pb-4" viewportRef={(element) => (viewport = element)}>
+        <MenuScroll class="min-h-0 w-full" viewportClass="px-5 pb-4" viewportRef={(element) => (viewport = element)}>
           <Show when={props.loading}>
             <div role="status" class="flex items-center gap-2">
               <Loader class="size-4 shrink-0" /> {language.t("common.loading")}
@@ -122,10 +128,9 @@ export function ModelFetchDialog(props: {
           </Show>
           <For each={filtered()}>
             {(model) => (
-              <label class="settings-custom-provider-model model-library-choice cursor-pointer rounded px-1 py-1.5">
+              <label class="settings-custom-provider-model model-library-choice settings-model-fetch-choice">
                 <input
                   type="checkbox"
-                  class="size-3.5 shrink-0"
                   disabled={props.loading || props.added(model.id)}
                   checked={props.added(model.id) || props.selected.includes(model.id)}
                   onChange={() => props.toggle(model.id)}

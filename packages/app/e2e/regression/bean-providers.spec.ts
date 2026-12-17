@@ -340,6 +340,20 @@ test("searches fetched models and keeps selections across the list", async ({ pa
   await expect(fetched.getByRole("checkbox")).toHaveCount(23)
   await expect(fetched.getByRole("checkbox", { name: /model-01/ })).toBeDisabled()
   await fetched.getByRole("checkbox", { name: /model-02/ }).check()
+  await expect(fetched.locator('[data-component="tag"]')).toHaveCSS("border-radius", "9999px")
+  await page.emulateMedia({ colorScheme: "light" })
+
+  const light = await fetched
+    .locator('[data-component="tag"]')
+    .evaluate((element) => getComputedStyle(element).backgroundColor)
+
+  await page.emulateMedia({ colorScheme: "dark" })
+  await expect
+    .poll(() =>
+      fetched.locator('[data-component="tag"]').evaluate((element) => getComputedStyle(element).backgroundColor),
+    )
+    .not.toBe(light)
+  await expect(fetched.getByRole("checkbox", { name: /model-02/ })).toHaveCSS("border-radius", "4px")
   await fetched.getByRole("checkbox", { name: /model-12/ }).check()
   const search = fetched.getByRole("searchbox", { name: "Search models" })
   await search.fill("EXAMPLE 23")

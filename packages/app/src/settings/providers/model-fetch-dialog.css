@@ -1,0 +1,82 @@
+.settings-model-fetch-dialog {
+  [data-slot="dialog-header"] {
+    padding-inline: 20px;
+  }
+
+  .settings-model-fetch-tag[data-component="tag"] {
+    max-width: 100%;
+    height: 24px;
+    padding-inline: 10px;
+    border-radius: 9999px;
+    font-size: 12px;
+    line-height: var(--line-height-compact);
+    font-weight: 500;
+    letter-spacing: normal;
+    color: var(--v2-text-text-base);
+    background: var(--v2-background-bg-layer-02);
+  }
+
+  .settings-model-fetch-choice {
+    width: 100%;
+    padding: 6px 4px;
+    border-radius: 9px;
+  }
+
+  .settings-model-fetch-choice input {
+    appearance: none;
+    display: grid;
+    place-content: center;
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    border: 1px solid var(--v2-border-border-strong);
+    border-radius: 4px;
+    background: var(--v2-background-bg-base);
+  }
+
+  .settings-model-fetch-choice input:checked {
+    background: var(--v2-text-text-base);
+    border-color: var(--v2-text-text-base);
+  }
+
+  .settings-model-fetch-choice input:checked::after {
+    content: "";
+    width: 8px;
+    height: 5px;
+    border-inline-start: 1.5px solid var(--v2-background-bg-base);
+    border-block-end: 1.5px solid var(--v2-background-bg-base);
+    transform: rotate(-45deg);
+  }
+
+  .settings-model-fetch-choice input:disabled {
+    opacity: 0.5;
+  }
+
+  .settings-model-fetch-choice input:focus-visible {
+    outline: 2px solid var(--v2-border-border-focus);
+    outline-offset: 2px;
+  }
+
+  > div > [data-component="button-v2"] {
+    min-height: 36px;
+    padding-inline: 10px;
+    border-radius: 10px;
+    font-size: 14px;
+    box-shadow: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .settings-model-fetch-dialog .settings-model-fetch-choice input {
+    border-color: ButtonText;
+  }
+
+  .settings-model-fetch-dialog .settings-model-fetch-choice input:checked {
+    background: Highlight;
+    border-color: Highlight;
+  }
+
+  .settings-model-fetch-dialog .settings-model-fetch-choice input:checked::after {
+    border-color: HighlightText;
+  }
+}
