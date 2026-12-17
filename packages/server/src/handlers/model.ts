@@ -1,5 +1,6 @@
 import { Model } from "@opencode/core/model"
 import { ModelDiscovery } from "@opencode/core/model-discovery"
+import { OpenAISubscriptionCatalog } from "@opencode/core/openai-subscription-catalog"
 import { ModelsDev } from "@opencode/core/models-dev"
 import { Provider } from "@opencode/core/provider"
 import { Integration } from "@opencode/core/integration"
@@ -68,7 +69,7 @@ export const ModelHandler = HttpApiBuilder.group(Api, "server.model", (handlers)
         model?.settings?.baseURL ??
         catalog?.info.settings?.baseURL ??
         (input.providerID === "openai"
-          ? "https://api.openai.com/v1"
+          ? OpenAISubscriptionCatalog.baseURL
           : input.providerID === "anthropic"
             ? "https://api.anthropic.com/v1"
             : input.providerID === "google"
@@ -98,7 +99,10 @@ export const ModelHandler = HttpApiBuilder.group(Api, "server.model", (handlers)
                 packageName === "@opencode/ai/providers/openai" ||
                 (packageName?.includes("openai") && packageName.includes("responses"))
               ? "openai-responses"
-              : packageName?.includes("openai") || packageName === "@opencode/ai/providers/openrouter"
+              : packageName?.includes("openai") ||
+                  packageName === "@opencode/ai/providers/openrouter" ||
+                  packageName === "@opencode/ai/providers/deepseek" ||
+                  packageName === "@opencode/ai/providers/xai"
                 ? "openai"
                 : entrypoint === "messages"
                   ? "anthropic"
@@ -110,7 +114,7 @@ export const ModelHandler = HttpApiBuilder.group(Api, "server.model", (handlers)
       // An OAuth credential carries its bearer in the resolved token: resolving refreshes an expiring token the way
       // runtime model resolution does, and a failed or revoked refresh is an authentication failure.
       const oauthOption =
-        credential?.value.type === "oauth"
+        credential?.value.type === "oauth" && credential.integrationID === integrationID
           ? yield* integrations.connection
               .resolve({ type: "credential", id: credential.id, label: credential.label, method: credential.value.type })
               .pipe(Effect.option)
@@ -122,7 +126,19 @@ export const ModelHandler = HttpApiBuilder.group(Api, "server.model", (handlers)
             : undefined
           : credential?.value
       const boundURL = credential?.value.type === "key" ? credential.value.metadata?.modelBaseURL : undefined
-      const endpointMismatch = typeof boundURL === "string" && boundURL !== baseURL
+      const tokenSharing =
+        input.apiKey === undefined &&
+        input.providerID === "openai" &&
+        credential?.integrationID === integrationID &&
+        credential.value.type === "oauth" &&
+        credential.value.methodID === OpenAISubscriptionCatalog.tokenSharingMethod &&
+        resolved?.type === "oauth" &&
+        resolved.methodID === OpenAISubscriptionCatalog.tokenSharingMethod
+      const endpointMismatch =
+        (typeof boundURL === "string" && boundURL !== baseURL) ||
+        (tokenSharing &&
+          (baseURL !== OpenAISubscriptionCatalog.baseURL ||
+            (!!input.baseURL && input.baseURL !== OpenAISubscriptionCatalog.baseURL)))
       const bearer =
         credential?.value.type === "key"
           ? credential.value.key
@@ -149,7 +165,7 @@ export const ModelHandler = HttpApiBuilder.group(Api, "server.model", (handlers)
                     !baseURL ||
                     (!!input.baseURL && input.baseURL !== baseURL))) ||
                 (credential.value.type !== "key" && credential.value.type !== "oauth")))),
-        saved: baseURL ? { baseURL, apiKey: endpointAllowed ? bearer : undefined } : undefined,
+        saved: baseURL ? { baseURL, apiKey: endpointAllowed ? bearer : undefined, tokenSharing } : undefined,
       }
     })
     return handlers
