@@ -15,13 +15,18 @@ export const load = Effect.fn("cli.app-assets.load")(function* () {
     Effect.option,
   )
   if (Option.isSome(embedded) && (Object.keys(embedded.value).length > 0 || !OPENCODE_LOCAL))
-    return {
-      files: lazy(embedded.value, (key) => brotliDecompressSync(embedded.value[key]!)),
-      brotli: embedded.value,
-    }
+    return fromArchive(embedded.value)
   if (!OPENCODE_LOCAL) return yield* Effect.fail(new Error("Web UI assets are missing from the CLI build"))
   return { files: yield* sourceAssets(), brotli: undefined }
 })
+
+/** Decodes one AppArchive (the origin shell's and the relay phone bundle's shared format) for serving. */
+export function fromArchive(archive: Readonly<Record<string, Uint8Array>>) {
+  return {
+    files: lazy(archive, (key) => brotliDecompressSync(archive[key]!)),
+    brotli: archive,
+  }
+}
 
 const sourceAssets = Effect.fnUntraced(function* () {
   const fs = yield* FileSystem.FileSystem

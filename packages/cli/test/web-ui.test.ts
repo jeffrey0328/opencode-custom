@@ -1,18 +1,25 @@
 import { NodeFileSystem, NodeHttpServer } from "@effect/platform-node"
 import { ServerProcess } from "@opencode/server/process"
 import { afterAll, describe, expect, test } from "bun:test"
-import { Effect } from "effect"
+import { Effect, Layer, Option } from "effect"
 import { HttpServer, HttpServerError, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { createServer } from "node:http"
 import { mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { brotliCompressSync } from "node:zlib"
+import { WebBundle } from "@opencode/core/web-bundle"
 import { WebUi } from "../src/services/web-ui"
 import { it } from "../../core/test/lib/effect"
 
 const root = await mkdtemp(path.join(tmpdir(), "opencode-web-ui-"))
 afterAll(() => rm(root, { recursive: true, force: true }))
+
+// These tests pass explicit assets and never request /blackbean/, so the bundle service is a stub.
+const webBundle = Layer.succeed(WebBundle.Service, {
+  current: () => Effect.succeed(Option.none()),
+  refresh: () => Effect.void,
+})
 
 describe("web UI", () => {
   it.live("serves the web shell and assets before server authentication", () =>
@@ -87,7 +94,7 @@ describe("web UI", () => {
       const authorized = yield* Effect.promise(() => fetch(new URL("/api/info", origin), { headers: { cookie } }))
       expect(authorized.status).toBe(200)
       yield* Effect.promise(() => authorized.arrayBuffer())
-    }).pipe(Effect.provide(NodeFileSystem.layer)),
+    }).pipe(Effect.provide(Layer.mergeAll(NodeFileSystem.layer, webBundle))),
   )
 
   test("sends embedded brotli bytes as they are to browsers that accept them", async () => {
@@ -130,7 +137,7 @@ describe("web UI", () => {
           expect(page.headers.get("content-encoding")).toBeNull()
           expect(new TextDecoder().decode(page.body)).toBe(html)
         }),
-      ).pipe(Effect.provide(NodeFileSystem.layer)),
+      ).pipe(Effect.provide(Layer.mergeAll(NodeFileSystem.layer, webBundle))),
     )
   })
 
@@ -231,7 +238,7 @@ describe("web UI", () => {
           expect(legacy.status).toBe(200)
           expect(yield* Effect.promise(() => legacy.text())).toContain("embedded")
         }),
-      ).pipe(Effect.provide(NodeFileSystem.layer)),
+      ).pipe(Effect.provide(Layer.mergeAll(NodeFileSystem.layer, webBundle))),
     )
   })
 })

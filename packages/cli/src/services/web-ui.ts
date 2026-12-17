@@ -1,17 +1,38 @@
 import { FSUtil } from "@opencode/util/fs-util"
-import { Effect, FileSystem } from "effect"
+import { Effect, FileSystem, Option } from "effect"
 import { HttpServerError, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { createHash } from "node:crypto"
-import { load, type AssetMap, type BrotliMap } from "../app-assets"
+import { WebBundle } from "@opencode/core/web-bundle"
+import { AppArchive } from "../app-archive"
+import { fromArchive, load, type AssetMap, type BrotliMap } from "../app-assets"
 
 export const handler = Effect.fn("cli.web-ui.handler")(function* (options?: {
   readonly assets?: AssetMap
   readonly brotli?: BrotliMap
 }) {
   const fileSystem = yield* FileSystem.FileSystem
+  const webBundle = yield* WebBundle.Service
   const assets = options?.assets
     ? Effect.succeed({ files: options.assets, brotli: options.brotli })
     : yield* Effect.cached(load().pipe(Effect.provideService(FileSystem.FileSystem, fileSystem)))
+  // The phone relay bundle is decoded once per version and reused until a newer bundle is cached.
+  let decoded: { version: string; files: AssetMap; brotli: BrotliMap } | undefined
+  const blackbean = Effect.gen(function* () {
+    const current = yield* webBundle.current()
+    if (Option.isNone(current)) {
+      decoded = undefined
+      return Option.none()
+    }
+    if (decoded && decoded.version === current.value.version) return Option.some({ files: decoded.files, brotli: decoded.brotli })
+    const bytes = yield* fileSystem.readFile(current.value.bundle).pipe(Effect.orElseSucceed(() => undefined))
+    if (bytes === undefined) {
+      decoded = undefined
+      return Option.none()
+    }
+    const next = fromArchive(AppArchive.decode(bytes))
+    decoded = { version: current.value.version, files: next.files, brotli: next.brotli }
+    return Option.some(next)
+  })
   return <E, R>(api: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>) =>
     Effect.gen(function* () {
       const request = yield* HttpServerRequest.HttpServerRequest
@@ -26,6 +47,13 @@ export const handler = Effect.fn("cli.web-ui.handler")(function* (options?: {
         return yield* api.pipe(
           Effect.catchIf(isRouteNotFound, () => Effect.succeed(HttpServerResponse.empty({ status: 404 }))),
         )
+      // The phone relay serves its own bundle (base /blackbean/). With none cached the computer
+      // reports 503 so the relay's nginx falls back to its static copy.
+      if (url.pathname === "/blackbean" || url.pathname.startsWith("/blackbean/")) {
+        const bundle = yield* blackbean
+        if (Option.isNone(bundle)) return HttpServerResponse.empty({ status: 503 })
+        return yield* serveUI(request, url, bundle.value.files, bundle.value.brotli, "/blackbean")
+      }
       return yield* assets.pipe(Effect.flatMap((loaded) => serveUI(request, url, loaded.files, loaded.brotli)))
     })
 })
@@ -35,8 +63,9 @@ function serveUI(
   url: URL,
   assets: AssetMap,
   brotli: BrotliMap | undefined,
+  base = "",
 ) {
-  const key = url.pathname.replace(/^\//, "")
+  const key = assetKey(url.pathname, base)
   // A browser that takes brotli gets the embedded bytes as they are, so the server decompresses nothing. The HTML stays
   // decoded, because its CSP hashes the inline theme script.
   const encoded = key !== "index.html" && acceptsBrotli(request.headers["accept-encoding"]) ? brotli?.[key] : undefined
@@ -65,6 +94,13 @@ function serveUI(
       ? HttpServerResponse.empty({ status: 200, headers })
       : HttpServerResponse.raw(file, { headers, contentType: headers["content-type"] }),
   )
+}
+
+// The path's key inside the asset map, with the serving base ("" for the origin shell, "/blackbean"
+// for the relay bundle) stripped. A bare base path falls back to index.html.
+function assetKey(pathname: string, base: string) {
+  const rest = base && (pathname === base || pathname.startsWith(`${base}/`)) ? pathname.slice(base.length) : pathname
+  return rest.replace(/^\/+/, "")
 }
 
 function acceptsBrotli(header: string | undefined) {

@@ -78,7 +78,7 @@ export function hub(options: {
   }, reconcileMs)
   reconcile.unref()
 
-  function forward(socket: Device, phone: string, req: Request, path: string, body: string) {
+  function forward(socket: Device, phone: string, req: Request, path: string, body: string, web = false) {
     const device = socket.data.device
     const active = forwards.get(device) ?? 0
     if (active >= maxForwardsPerDevice) return Promise.resolve(refusal(429, "forward-limit"))
@@ -111,11 +111,22 @@ export function hub(options: {
             if (frame.type === "head" && !head) {
               if (!Number.isInteger(frame.status) || frame.status < 200 || frame.status > 599) return stop(502)
               const headers = new Headers(
-                filter(new Headers(frame.headers), ["content-type", "retry-after", "etag", "x-next-cursor"]),
+                filter(
+                  new Headers(frame.headers),
+                  // The web bundle keeps its cache-control and the device's non-sandbox CSP so the SPA
+                  // can run scripts; API responses stay no-store and sandboxed so they cannot be embedded.
+                  web
+                    ? ["content-type", "cache-control", "etag", "content-security-policy", "x-content-type-options"]
+                    : ["content-type", "retry-after", "etag", "x-next-cursor"],
+                ),
               )
-              headers.set("cache-control", "no-store")
               headers.set("x-content-type-options", "nosniff")
-              headers.set("content-security-policy", "default-src 'none'; sandbox")
+              if (web) {
+                headers.set("cache-control", headers.get("cache-control") ?? "no-cache")
+              } else {
+                headers.set("cache-control", "no-store")
+                headers.set("content-security-policy", "default-src 'none'; sandbox")
+              }
               const empty = [204, 205, 304].includes(frame.status) || req.method === "HEAD"
               response.resolve(new Response(empty ? null : stream, { status: frame.status, headers }))
               head = true
@@ -182,6 +193,15 @@ export function hub(options: {
         return Response.json({ code: db.enroll(input.name.slice(0, 120) || "device", ip) })
       }
       if (!["GET", "HEAD"].includes(req.method) && origin !== base.origin) return failure(403)
+      // The phone web UI (base /blackbean/) is a static SPA, so any online device can serve its cached
+      // bundle. With no device online the hub reports 503 and nginx falls back to its static copy.
+      if (url.pathname === "/blackbean" || url.pathname.startsWith("/blackbean/")) {
+        const device = [...sockets.keys()][0]
+        const socket = device === undefined ? undefined : sockets.get(device)
+        if (!socket) return failure(503)
+        server.timeout(req, 0)
+        return forward(socket, "", req, url.pathname + url.search, "", true)
+      }
       const phone = new Bun.CookieMap(req.headers.get("cookie") ?? "").get(cookie) ?? ""
       if (url.pathname === "/hub/pair" && req.method === "POST") {
         const input = await req.json().catch(() => null)
@@ -207,7 +227,7 @@ export function hub(options: {
           },
         )
       }
-      const route = /^\/hub\/(devices|d)\/([a-f0-9-]+)(\/api\/.*)?$/.exec(url.pathname)
+      const route = /^\/hub\/(devices|d)\/([a-f0-9-]+)(\/(?:api|blackbean)\/.*)?$/.exec(url.pathname)
       if (!route || !phone) return failure(403)
       const device = route[2]
       if (!db.allowed(phone, device)) return failure(403)
@@ -224,7 +244,7 @@ export function hub(options: {
       const socket = sockets.get(device)
       if (!socket) return failure(503)
       server.timeout(req, 0)
-      return forward(socket, phone, req, route[3] + url.search, body)
+      return forward(socket, phone, req, route[3] + url.search, body, route[3].startsWith("/blackbean/"))
     },
     websocket: {
       data: {} as { device: string },

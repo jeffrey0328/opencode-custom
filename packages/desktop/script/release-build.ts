@@ -52,6 +52,7 @@ export async function buildRelease(source: { feed: string } | { previousBuild: n
     await $`bun run build ${`--outdir=${cliDist}`}`
       .cwd(resolve(cwd, "../cli"))
       .env({ ...env, OPENCODE_TARGET: `${env.OPENCODE_TARGET}-baseline` })
+    const web = await buildWebBundle(version, output, env)
     await $`bun run build`.cwd(cwd).env(env)
 
     const bundledVersion = (await Bun.file(join(cwd, "resources", "opencode-cli.version")).text()).trim()
@@ -86,11 +87,39 @@ export async function buildRelease(source: { feed: string } | { previousBuild: n
       installerName: installer,
       installer: join(output, installer),
       manifest: join(output, name),
+      web,
     }
   } catch (error) {
     await rm(output, { recursive: true, force: true })
     throw error
   }
+}
+
+// Builds the relay phone web bundle (archive + version manifest + static copy) into `<output>/web`
+// and returns their paths, verified against the release version.
+const webOutput = Schema.fromJsonString(
+  Schema.Struct({ bundle: Schema.String, manifest: Schema.String, static: Schema.String }),
+)
+
+const webManifest = Schema.fromJsonString(
+  Schema.Struct({ version: Schema.String, bundle: Schema.String, sha256: Schema.String }),
+)
+
+async function buildWebBundle(version: string, output: string, env: Record<string, string | undefined>) {
+  const dir = join(output, "web")
+
+  const printed = await $`bun run script/build-relay.ts ${`--outdir=${dir}`}`
+    .cwd(resolve(import.meta.dir, "../../cli"))
+    .env(env)
+    .text()
+
+  const web = Schema.decodeUnknownSync(webOutput)(printed)
+  const manifest = Schema.decodeUnknownSync(webManifest)(await Bun.file(web.manifest).text())
+
+  if (manifest.version !== version)
+    throw new Error(`Web bundle manifest version ${manifest.version} does not match ${version}`)
+
+  return web
 }
 
 async function assertUnpackedOpens(unpacked: string, version: string) {
