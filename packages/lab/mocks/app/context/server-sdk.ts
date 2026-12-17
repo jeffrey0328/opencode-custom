@@ -73,7 +73,7 @@ export function useServerSDK() {
     api,
     client,
     connection: {
-      status: () => "disconnected" as const,
+      status: () => "connected" as const,
       attempt: () => 0,
       error: () => undefined,
     },

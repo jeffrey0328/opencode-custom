@@ -1,6 +1,6 @@
 import { $ } from "bun"
 import { mkdir, mkdtemp, open, rm } from "node:fs/promises"
-import { join } from "node:path"
+import { basename, join } from "node:path"
 import desktop from "../package.json"
 import { buildRelease } from "./release-build"
 
@@ -43,6 +43,10 @@ try {
 
       // The site keeps only the newest package; GitHub releases below keep the history.
       await $`ssh ${ssh} ${config.host} ${`find ${config.dir} -maxdepth 1 -name 'opencode-*.exe' ! -name ${release.installerName} -delete`}`
+
+      // The relay web bundle (archive + version manifest) lands under web/, latest only, and the
+      // relay's nginx static copy is replaced in place as the offline fallback.
+      await publishWebBundle(config, release.web)
 
       await $`gh release create ${`v${release.version}`} ${release.installer} --repo ${repo} --title ${`v${release.version}`} --notes ${await releaseNotes(release.version)}`
 
@@ -103,7 +107,49 @@ async function readConfig() {
   if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash)
     throw new Error("The packaged update feed must be an HTTPS directory without credentials, query or fragment.")
 
-  return { host, key, dir, feed: url.href.endsWith("/") ? url.href : `${url.href}/` }
+  // The relay's nginx static fallback lives on the update-site host unless RELAY_* overrides point elsewhere.
+  const relayHost = entries.RELAY_SSH_HOST ?? host
+  const relayKey = entries.RELAY_SSH_KEY ?? key
+  const relayWww = entries.RELAY_WWW_DIR
+
+  return {
+    host,
+    key,
+    dir,
+    feed: url.href.endsWith("/") ? url.href : `${url.href}/`,
+    relayHost,
+    relayKey,
+    relayWww,
+  }
+}
+
+// Uploads the web bundle archive and its version manifest (latest only), then replaces the relay's
+// nginx static copy in place: stage, atomic switch, drop the old build.
+async function publishWebBundle(
+  config: Awaited<ReturnType<typeof readConfig>>,
+  web: { bundle: string; manifest: string; static: string },
+) {
+  const ssh = ["-i", config.key, "-o", "BatchMode=yes"]
+
+  await $`ssh ${ssh} ${config.host} ${`mkdir -p ${config.dir}/web`}`
+  await $`scp ${ssh} ${web.bundle} ${`${config.host}:${config.dir}/web/${basename(web.bundle)}`}`
+  await $`scp ${ssh} ${web.manifest} ${`${config.host}:${config.dir}/web/web.json.tmp`}`
+  await $`ssh ${ssh} ${config.host} ${`mv -f ${config.dir}/web/web.json.tmp ${config.dir}/web/web.json`}`
+  await $`ssh ${ssh} ${config.host} ${`find ${config.dir}/web -maxdepth 1 -name 'web-*.bin' ! -name ${basename(web.bundle)} -delete`}`
+
+  if (!config.relayWww) {
+    console.log("RELAY_WWW_DIR is unset; the relay nginx static copy was not replaced.")
+
+    return
+  }
+
+  const relay = ["-i", config.relayKey, "-o", "BatchMode=yes"]
+  const www = config.relayWww
+  const stage = `${www}.stage`
+
+  await $`ssh ${relay} ${config.relayHost} ${`rm -rf ${stage} && mkdir -p ${stage}`}`
+  await $`scp ${relay} -r ${web.static}/ ${`${config.relayHost}:${stage}/`}`
+  await $`ssh ${relay} ${config.relayHost} ${`rm -rf ${www}.old; mv ${www} ${www}.old 2>/dev/null || true; mv ${stage} ${www}; rm -rf ${www}.old`}`
 }
 
 async function releaseNotes(version: string) {

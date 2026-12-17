@@ -1,7 +1,7 @@
 import { Button } from "@opencode/ui/button"
 import { Badge } from "@opencode/ui/badge"
 import { useDialog } from "@opencode/ui/context/dialog"
-import { Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitleGroup } from "@opencode/ui/dialog"
+import { Dialog, DialogBody, DialogHeader, DialogTitleGroup } from "@opencode/ui/dialog"
 import { Icon } from "@opencode/ui/icon"
 import { IconButton } from "@opencode/ui/icon-button"
 import { Loader } from "@opencode/ui/loader"
@@ -50,6 +50,7 @@ import { customProviderDefinition, customProviderIDs, projectProviderIDs } from 
 import { CustomProviderForm, DialogCustomProvider } from "./custom-form"
 import { ModelLibrary } from "./model-library"
 import { ConnectionForm, EditConnectionForm } from "./connection-form"
+import { DialogConfirmProviderRemoval } from "./confirm-removal"
 import { connectionModels, modelList } from "./model-parameters"
 import {
   availableProviders,
@@ -1458,35 +1459,3 @@ export const SettingsProviders: Component<{
   )
 }
 
-// The row leaves the list as soon as the removal starts, so the dialog closes before the request settles.
-function DialogConfirmProviderRemoval(props: {
-  title: string
-  description: string
-  action: string
-  onConfirm: () => void
-}) {
-  const dialog = useDialog()
-  const language = useLanguage()
-
-  const confirm = () => {
-    if (dialog.closing) return
-    dialog.close()
-    props.onConfirm()
-  }
-
-  return (
-    <Dialog fit>
-      <DialogHeader hideClose>
-        <DialogTitleGroup title={props.title} description={props.description} />
-      </DialogHeader>
-      <DialogFooter>
-        <Button variant="ghost" autofocus disabled={dialog.closing} onClick={() => dialog.close()}>
-          {language.t("common.cancel")}
-        </Button>
-        <Button variant="danger" disabled={dialog.closing} onClick={confirm}>
-          {props.action}
-        </Button>
-      </DialogFooter>
-    </Dialog>
-  )
-}

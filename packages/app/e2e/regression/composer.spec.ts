@@ -1515,6 +1515,93 @@ test("keeps focus in a dialog that replaces the model dialog and returns it to t
   await expect(editor).toHaveText("keep, me")
 })
 
+test("edits and deletes a connection from the manage added providers dialog", async ({ page }) => {
+  const accounts = [
+    { type: "credential", id: "cred_work", label: "Work", method: "key" },
+    { type: "credential", id: "cred_personal", label: "Personal", method: "key" },
+  ]
+
+  // The active connection lists first, as the server orders it, so the checked radio follows a switch.
+  const state = { order: ["cred_work", "cred_personal"] }
+  const removed: string[] = []
+
+  await openSession(page, {
+    name: "ManageConnections",
+    // A paid catalog opens the desktop picker; a free one opens the unpaid sheet instead.
+    provider: provider({ id: "paid", name: "Paid", cost: { input: 1, output: 1 } }),
+    integrations: () => [
+      {
+        id: "openai",
+        name: "OpenAI",
+        methods: [{ type: "key", label: "API key" }],
+        connections: [...accounts]
+          .toSorted((a, b) => state.order.indexOf(a.id) - state.order.indexOf(b.id))
+          .filter((account) => !removed.includes(account.id)),
+      },
+    ],
+    onCredentialActivate: (credentialID) => {
+      state.order = [credentialID, ...state.order.filter((id) => id !== credentialID)]
+    },
+  })
+
+  page.on("request", (request) => {
+    const path = new URL(request.url()).pathname
+
+    if (request.method() === "DELETE" && path.startsWith("/api/credential/")) removed.push(path.split("/").at(-1)!)
+  })
+
+  await page.locator('[data-component="composer"] [data-action="composer-model"]').click()
+  const models = page.getByRole("dialog", { name: "Select model", exact: true })
+  await models.locator('[data-slot="model-dialog-manage-connections"]').click()
+
+  const manage = page.getByRole("dialog", { name: "Manage added providers", exact: true })
+  await manage.getByRole("button", { name: "OpenAI", exact: true }).click()
+
+  // Every connection row carries its own options button, visible without hovering.
+  const workOptions = manage.getByRole("button", { name: "Work options", exact: true })
+  const personalOptions = manage.getByRole("button", { name: "Personal options", exact: true })
+  await expect(workOptions).toBeVisible()
+  await expect(personalOptions).toBeVisible()
+
+  // The options button opens its menu without picking the connection.
+  await personalOptions.click()
+  const menu = page.getByRole("menu")
+  await expect(menu.getByRole("menuitem", { name: "Edit", exact: true })).toBeVisible()
+  await expect(menu.getByRole("menuitem", { name: "Delete", exact: true })).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(menu).toBeHidden()
+  await expect(manage.getByRole("radio", { name: "Personal", exact: true })).not.toBeChecked()
+  await expect(manage.getByRole("radio", { name: "Work", exact: true })).toBeChecked()
+
+  // The radio still switches the connection.
+  await manage.getByRole("radio", { name: "Personal", exact: true }).click()
+  await expect(manage.getByRole("radio", { name: "Personal", exact: true })).toBeChecked()
+
+  // Edit opens the Settings edit-connection form over the manage dialog, over the clicked connection.
+  await workOptions.click()
+  await page.getByRole("menuitem", { name: "Edit", exact: true }).click()
+  await expect(page.getByRole("heading", { name: "Edit", exact: true })).toBeVisible()
+  await expect(page.getByRole("textbox", { name: "Name", exact: true })).toHaveValue("Work")
+  await page.getByRole("button", { name: "Cancel", exact: true }).click()
+  await expect(page.getByRole("heading", { name: "Edit", exact: true })).toBeHidden()
+
+  // Delete asks first; only the confirmation removes the connection, and the list refreshes without it.
+  await workOptions.click()
+  await page.getByRole("menuitem", { name: "Delete", exact: true }).click()
+  const confirm = page.getByRole("dialog", { name: "Remove Work?", exact: true })
+  await expect(confirm).toBeVisible()
+  await confirm.getByRole("button", { name: "Cancel", exact: true }).click()
+  await expect(confirm).toBeHidden()
+  expect(removed).toEqual([])
+
+  await workOptions.click()
+  await page.getByRole("menuitem", { name: "Delete", exact: true }).click()
+  await confirm.getByRole("button", { name: "Delete", exact: true }).click()
+  await expect.poll(() => removed).toEqual(["cred_work"])
+  await expect(manage.getByRole("radio", { name: "Work", exact: true })).toHaveCount(0)
+  await expect(manage.getByRole("radio", { name: "Personal", exact: true })).toBeChecked()
+})
+
 test("lists OpenCode's free models in the model picker however old they are", async ({ page }) => {
   await page.clock.setFixedTime(T0)
   const year = { released: T0 - 365 * 24 * 60 * 60 * 1000 }
@@ -2081,8 +2168,9 @@ function todoTranscript(
   statuses: readonly string[],
   next?: string,
   replanned?: { content: string; status: string }[],
+  contents?: readonly string[],
 ): SessionMessageInfo[] {
-  const todos = todoPlan.map((content, index) => ({ content, status: statuses[index] ?? "pending" }))
+  const todos = (contents ?? todoPlan).map((content, index) => ({ content, status: statuses[index] ?? "pending" }))
 
   const messages: SessionMessageInfo[] = [
     { id: `msg_${id}_user`, type: "user", text: "Plan the work above the composer.", time: { created: 1 } },
@@ -2225,8 +2313,8 @@ test("the task list ignores messages at and after the revert point", async ({ pa
 })
 
 test("the task list card hides without a list and when todo is off", async ({ page }) => {
-  // A newer user message no longer hides the list: "the task list stays after a new request and a newer list
-  // replaces it" proves that contract instead.
+  // Message retention is owned elsewhere: "the task list stays after a new request and a newer list replaces it"
+  // keeps an unfinished list, and "a finished task list hides once the user sends a new message" hides a finished one.
   const none = "ses_todo_none"
   await openSession(page, {
     name: "TodoHidden",
@@ -2309,4 +2397,79 @@ test("the task list stays after a new request and a newer list replaces it", asy
   await expect(newer).toBeVisible()
   await expect(newer).toHaveAccessibleName("0 of 2 todos done")
   await expect(newer).toContainText("Write the replacement list")
+})
+
+test("a finished task list hides once the user sends a new message", async ({ page }) => {
+  const cleared = "ses_todo_cleared"
+  const replanned = "ses_todo_cleared_replanned"
+  await openSession(page, {
+    name: "TodoCleared",
+    sessionID: cleared,
+    sessions: [
+      { id: cleared, title: "Plan the work" },
+      { id: replanned, title: "Plan again" },
+    ],
+    flags: { todo: true },
+    pageMessages: (sessionID) =>
+      sessionID === cleared
+        ? {
+            items: todoTranscript(
+              cleared,
+              ["completed", "completed", "completed", "completed", "completed"],
+              "Now also add a test.",
+            ),
+          }
+        : {
+            items: todoTranscript(
+              replanned,
+              ["completed", "completed", "completed", "completed", "completed"],
+              "Now also add a test.",
+              [
+                { content: "Write the replacement list", status: "in_progress" },
+                { content: "Ship it", status: "pending" },
+              ],
+            ),
+          },
+  })
+
+  // The finished list hid when the user's message landed, and stays hidden until a newer list arrives.
+  await expect(page.locator('[data-slot="session-todo-pill"]')).toHaveCount(0)
+
+  await page.goto(sessionHref(replanned))
+  await expect(page.locator('[data-component="composer-editor"]')).toBeEditable()
+  const newer = page.locator('[data-slot="session-todo-pill"]')
+  await expect(newer).toBeVisible()
+  await expect(newer).toHaveAccessibleName("0 of 2 todos done")
+  await expect(newer).toContainText("Write the replacement list")
+})
+
+test("a long task shows one truncated line and its full text on hover", async ({ page }) => {
+  const id = "ses_todo_long"
+
+  const long =
+    "Derive the newest task list by folding one memo per message backwards through the whole conversation transcript until the first completed todowrite call is found"
+
+  await openSession(page, {
+    name: "TodoLongText",
+    sessionID: id,
+    sessions: [{ id, title: "Plan the work" }],
+    sessionStatus: { [id]: { type: "idle" } },
+    flags: { todo: true },
+    pageMessages: () => ({
+      items: todoTranscript(id, ["in_progress", "pending"], undefined, undefined, [long, "Ship it"]),
+    }),
+  })
+
+  await page.locator('[data-slot="session-todo-pill"]').click()
+
+  // The long task is the in-progress item; the panel holds one row per todo.
+  const text = page.locator('[data-slot="session-todo-row"][data-status="in_progress"] [data-slot="session-todo-text"]')
+  await expect(text).toHaveCSS("white-space", "nowrap")
+  // The panel caps at 400px, so the long task cannot fit its line: it clips instead of wrapping.
+  expect(await text.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true)
+
+  await text.hover()
+  const tooltip = page.locator('[data-component="tooltip-v2"]')
+  await expect(tooltip).toBeVisible()
+  await expect(tooltip).toContainText(long)
 })
