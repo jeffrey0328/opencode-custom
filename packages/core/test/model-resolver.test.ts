@@ -1705,6 +1705,57 @@ describe("ModelResolver", () => {
     }),
   )
 
+  it.effect("refuses an explicit model whose provider is not connected instead of sending it keyless", () =>
+    Effect.gen(function* () {
+      const requested = { providerID: Provider.ID.make("rout"), id: ID.make("claude") }
+      const layer = ModelResolver.layer.pipe(
+        Layer.provide(Layer.mock(Config.Service, { entries: () => Effect.succeed([]) })),
+        Layer.provide(
+          Layer.mock(Provider.Service, {
+            get: () => Effect.succeed(Provider.Info.empty(requested.providerID)),
+            available: () => Effect.succeed([]),
+          }),
+        ),
+        Layer.provide(Layer.mock(Model.Service, { get: () => Effect.succeed(undefined) })),
+        Layer.provide(
+          Layer.mock(Integration.Service, {
+            revision: () => 0,
+            connection: {
+              active: () => Effect.succeed(undefined),
+              resolve: () => Effect.die("unused"),
+              key: () => Effect.die("unused"),
+              external: () => Effect.die("unused"),
+              activate: () => Effect.die("unused"),
+              remove: () => Effect.die("unused"),
+              status: () => Effect.die("unused"),
+            },
+            oauth: {
+              connect: () => Effect.die("unused"),
+              status: () => Effect.die("unused"),
+              complete: () => Effect.die("unused"),
+              cancel: () => Effect.die("unused"),
+            },
+            command: {
+              connect: () => Effect.die("unused"),
+              status: () => Effect.die("unused"),
+              cancel: () => Effect.die("unused"),
+            },
+          }),
+        ),
+        Layer.provide(
+          Layer.mock(AISDK.Service, {
+            hook: { sdk: () => Effect.die("unused"), language: () => Effect.die("unused") },
+          }),
+        ),
+        Layer.provide(Layer.mock(Npm.Service, {})),
+      )
+      const resolver = yield* ModelResolver.Service.pipe(Effect.provide(layer))
+      const failure = yield* resolver.resolve(requested).pipe(Effect.flip)
+      expect(failure).toBeInstanceOf(ModelResolver.ModelConfigurationError)
+      expect(failure.message).toContain("The provider is not connected")
+    }),
+  )
+
   it.effect("applies provider timeouts to resolved image, video, and decision models", () =>
     Effect.gen(function* () {
       const settings = { apiKey: "secret", timeout: 12_000, headerTimeout: 3_000, chunkTimeout: 4_000 }

@@ -1,4 +1,4 @@
-import { describe, expect } from "bun:test"
+﻿import { describe, expect } from "bun:test"
 import { Money } from "@opencode/schema/money"
 import { Document, Info, type Entry } from "@opencode/schema/config"
 import { Effect, Schema } from "effect"
@@ -27,6 +27,22 @@ const addPlugin = Effect.fn(function* (entries: Entry[]) {
   yield* ConfigProviderPlugin.Plugin.effect(host).pipe(Effect.provide(Config.testLayer(entries)))
 })
 
+// Configured providers are offered only with a connection. Fixtures that exercise model settings connect each one with
+// a plain key; a key method with a form (Azure's resource name) is validated against its endpoint, so it stays unconnected.
+const addConnectedPlugin = Effect.fn(function* (entries: Entry[]) {
+  const integrations = yield* Integration.Service
+  yield* addPlugin(entries)
+  for (const entry of entries) {
+    if (entry.type !== "document") continue
+    for (const providerID of Object.keys(entry.info.providers ?? {})) {
+      const integration = yield* integrations.get(Integration.ID.make(providerID))
+      const [method] = integration?.methods.flatMap((item) => (item.type === "key" ? [item] : [])) ?? []
+      if (!integration || !method || method.form) continue
+      yield* integrations.connection.key({ integrationID: integration.id, key: "sk-test" })
+    }
+  }
+})
+
 function required<T>(value: T | undefined): T {
   if (value === undefined) throw new Error("Expected value")
   return value
@@ -39,7 +55,7 @@ describe("ConfigProviderPlugin.Plugin", () => {
     Effect.gen(function* () {
       const models = yield* Model.Service
       const providers = yield* Provider.Service
-      yield* addPlugin([
+      yield* addConnectedPlugin([
         new Document({
           type: "document",
           info: decode({
@@ -90,7 +106,7 @@ describe("ConfigProviderPlugin.Plugin", () => {
         })
         editor.models.update(providerID, Model.ID.make("catalog"), () => {})
       })
-      yield* addPlugin([
+      yield* addConnectedPlugin([
         new Document({
           type: "document",
           info: decode({
@@ -151,7 +167,7 @@ describe("ConfigProviderPlugin.Plugin", () => {
         supportsPromptCacheKey: true,
       })
 
-      yield* addPlugin([
+      yield* addConnectedPlugin([
         new Document({
           type: "document",
           info: decode({
@@ -176,7 +192,7 @@ describe("ConfigProviderPlugin.Plugin", () => {
   it.effect("carries a configured provider cache format to the runtime model", () =>
     Effect.gen(function* () {
       const models = yield* Model.Service
-      yield* addPlugin([
+      yield* addConnectedPlugin([
         new Document({
           type: "document",
           info: decode({
@@ -211,7 +227,7 @@ describe("ConfigProviderPlugin.Plugin", () => {
           model.compatibility = { maxTokensField: "max_tokens" }
         })
       })
-      yield* addPlugin([
+      yield* addConnectedPlugin([
         new Document({
           type: "document",
           info: decode({
@@ -253,7 +269,7 @@ describe("ConfigProviderPlugin.Plugin", () => {
         })
         editor.models.update(providerID, Model.ID.make("catalog"), () => {})
       })
-      yield* addPlugin([
+      yield* addConnectedPlugin([
         new Document({
           type: "document",
           info: decode({ providers: { strict: { compatibility: { streamUsage: false } } } }),
@@ -270,7 +286,7 @@ describe("ConfigProviderPlugin.Plugin", () => {
     Effect.gen(function* () {
       const providers = yield* Provider.Service
       const models = yield* Model.Service
-      yield* addPlugin([
+      yield* addConnectedPlugin([
         new Document({
           type: "document",
           info: decode({
@@ -322,7 +338,7 @@ describe("ConfigProviderPlugin.Plugin", () => {
         expect((yield* providers.get(providerID))?.settings?.transport).toBe("websocket")
         expect((yield* models.get(providerID, modelID))?.settings?.transport).toBeUndefined()
 
-        yield* addPlugin([
+        yield* addConnectedPlugin([
           new Document({
             type: "document",
             info: decode({
@@ -360,13 +376,66 @@ describe("ConfigProviderPlugin.Plugin", () => {
         }),
       ]
 
-      yield* addPlugin(entries)
+      yield* addConnectedPlugin(entries)
 
       expect(yield* integrations.get(Integration.ID.make("litellm"))).toMatchObject({
         id: "litellm",
         name: "litellm",
         methods: [{ type: "key", label: "Manually enter API Key" }],
       })
+    }),
+  )
+
+  it.effect("offers a configured provider only while it has a connection, across add and remove rounds", () =>
+    Effect.gen(function* () {
+      const integrations = yield* Integration.Service
+      const models = yield* Model.Service
+      const routID = Provider.ID.make("rout")
+      const steadyID = Provider.ID.make("steady")
+      yield* addPlugin([
+        new Document({
+          type: "document",
+          info: decode({
+            providers: {
+              rout: {
+                package: "aisdk:@ai-sdk/openai-compatible",
+                settings: { baseURL: "https://rout.test/v1" },
+                models: { chat: {} },
+              },
+              steady: {
+                package: "aisdk:@ai-sdk/openai-compatible",
+                settings: { apiKey: "sk-steady", baseURL: "https://steady.test/v1" },
+                models: { chat: {} },
+              },
+            },
+          }),
+        }),
+      ])
+      const offered = (providerID: Provider.ID) =>
+        models.available().pipe(Effect.map((list) => list.some((model) => model.providerID === providerID)))
+
+      for (const round of [1, 2]) {
+        expect(yield* offered(routID)).toBe(false)
+        expect((yield* models.default())?.providerID).toBe(steadyID)
+
+        yield* integrations.connection.key({
+          integrationID: Integration.ID.make("rout"),
+          key: `sk-rout-${round}`,
+          label: "Work",
+        })
+        expect(yield* offered(routID)).toBe(true)
+        expect(yield* offered(steadyID)).toBe(true)
+
+        const [credentialID] = (yield* integrations.get(Integration.ID.make("rout")))?.connections.flatMap((item) =>
+          item.type === "credential" ? [item.id] : [],
+        ) ?? []
+        yield* integrations.connection.remove(required(credentialID))
+
+        expect(yield* offered(routID)).toBe(false)
+        expect(yield* models.get(routID, Model.ID.make("chat"))).toBeUndefined()
+        expect((yield* models.default())?.providerID).toBe(steadyID)
+        expect(yield* offered(steadyID)).toBe(true)
+      }
     }),
   )
 
@@ -389,7 +458,7 @@ describe("ConfigProviderPlugin.Plugin", () => {
         }),
       ]
 
-      yield* addPlugin(entries)
+      yield* addConnectedPlugin(entries)
 
       const model = required(yield* models.get(providerID, modelID))
       expect(model.capabilities).toEqual({ tools: true, input: ["text", "image"], output: ["text"] })
@@ -414,7 +483,7 @@ describe("ConfigProviderPlugin.Plugin", () => {
         }),
       ]
 
-      yield* addPlugin(entries)
+      yield* addConnectedPlugin(entries)
 
       expect((yield* models.available()).map((model) => model.id)).toEqual([Model.ID.make("chat")])
       expect((yield* models.available(["image"])).map((model) => model.id)).toEqual([Model.ID.make("painter")])
@@ -449,7 +518,7 @@ describe("ConfigProviderPlugin.Plugin", () => {
         }),
       ]
 
-      yield* addPlugin(entries)
+      yield* addConnectedPlugin(entries)
 
       expect(yield* models.available()).toEqual([])
       expect((yield* models.available(["image"])).map((model) => model.id)).toEqual([retypedID])
@@ -491,7 +560,7 @@ describe("ConfigProviderPlugin.Plugin", () => {
         }),
       ]
 
-      yield* addPlugin(entries)
+      yield* addConnectedPlugin(entries)
 
       expect((yield* models.get(providerID, inheritedID))?.capabilities).toEqual({
         tools: false,
@@ -531,7 +600,7 @@ describe("ConfigProviderPlugin.Plugin", () => {
         }),
       ]
 
-      yield* addPlugin(entries)
+      yield* addConnectedPlugin(entries)
 
       expect((yield* models.get(providerID, modelID))?.capabilities).toEqual({
         tools: false,
@@ -560,7 +629,7 @@ describe("ConfigProviderPlugin.Plugin", () => {
         }),
       ]
 
-      yield* addPlugin(entries)
+      yield* addConnectedPlugin(entries)
 
       expect((yield* models.get(providerID, modelID))?.capabilities).toEqual({
         tools: true,
@@ -597,7 +666,7 @@ describe("ConfigProviderPlugin.Plugin", () => {
         if (result.type !== "normalized") throw new Error("Expected normalized config")
         expect(result.diagnostics).toEqual([])
 
-        yield* addPlugin([
+        yield* addConnectedPlugin([
           new Document({
             type: "document",
             info: decode({ providers: { custom: { models: { native: {} } } } }),
@@ -711,7 +780,7 @@ describe("ConfigProviderPlugin.Plugin", () => {
         if (result.type !== "normalized") throw new Error("Expected normalized config")
         expect(result.diagnostics).toEqual([])
 
-        yield* addPlugin([
+        yield* addConnectedPlugin([
           new Document({ type: "document", info: decode({ providers: { native: scenario.native } }) }),
           new Document({ type: "document", info: decode(result.encoded) }),
         ])
@@ -754,7 +823,7 @@ describe("ConfigProviderPlugin.Plugin", () => {
       const result = ConfigNormalize.normalize({ provider: { custom: { models: { chat: {} } } } })
       if (result.type !== "normalized") throw new Error("Expected normalized config")
       expect(result.diagnostics).toEqual([])
-      yield* addPlugin([new Document({ type: "document", info: decode(result.encoded) })])
+      yield* addConnectedPlugin([new Document({ type: "document", info: decode(result.encoded) })])
       expect(yield* models.get(providerID, modelID)).toEqual(before)
     }),
   )
@@ -772,7 +841,7 @@ describe("ConfigProviderPlugin.Plugin", () => {
       })
       const result = ConfigNormalize.normalize({ provider: { custom: { models: { chat: { tool_call: true } } } } })
       if (result.type !== "normalized") throw new Error("Expected normalized config")
-      yield* addPlugin([new Document({ type: "document", info: decode(result.encoded) })])
+      yield* addConnectedPlugin([new Document({ type: "document", info: decode(result.encoded) })])
       expect((yield* models.get(providerID, modelID))?.capabilities).toEqual({
         tools: true,
         input: ["audio"],
@@ -792,7 +861,7 @@ describe("ConfigProviderPlugin.Plugin", () => {
             model.settings = { baseURL: "https://catalog.example/v1" }
           })
       })
-      yield* addPlugin([
+      yield* addConnectedPlugin([
         new Document({
           type: "document",
           info: decode({
@@ -816,7 +885,7 @@ describe("ConfigProviderPlugin.Plugin", () => {
   it.effect("generates variants after rewriting a configured model package", () =>
     Effect.gen(function* () {
       const models = yield* Model.Service
-      yield* addPlugin([
+      yield* addConnectedPlugin([
         new Document({
           type: "document",
           info: decode({
@@ -865,7 +934,7 @@ describe("ConfigProviderPlugin.Plugin", () => {
           model.variants = structuredClone(customTiers)
         })
       })
-      yield* addPlugin([
+      yield* addConnectedPlugin([
         new Document({
           type: "document",
           info: decode({
@@ -915,7 +984,7 @@ describe("ConfigProviderPlugin.Plugin", () => {
           ]
         })
       })
-      yield* addPlugin([
+      yield* addConnectedPlugin([
         new Document({
           type: "document",
           info: decode({
@@ -946,7 +1015,7 @@ describe("ConfigProviderPlugin.Plugin", () => {
           model.package = "@opencode/ai/providers/amazon-bedrock"
         })
       })
-      yield* addPlugin([
+      yield* addConnectedPlugin([
         new Document({
           type: "document",
           info: decode({
@@ -965,7 +1034,7 @@ describe("ConfigProviderPlugin.Plugin", () => {
     Effect.gen(function* () {
       const models = yield* Model.Service
       const providerID = Provider.ID.make("custom")
-      yield* addPlugin([
+      yield* addConnectedPlugin([
         new Document({
           type: "document",
           info: decode({
@@ -1051,7 +1120,7 @@ describe("ConfigProviderPlugin.Plugin", () => {
   it.effect("applies configured release date, temperature support, and reasoning field", () =>
     Effect.gen(function* () {
       const models = yield* Model.Service
-      yield* addPlugin([
+      yield* addConnectedPlugin([
         new Document({
           type: "document",
           info: decode({
@@ -1112,7 +1181,7 @@ describe("ConfigProviderPlugin.Plugin", () => {
         }),
       ]
 
-      yield* addPlugin(entries)
+      yield* addConnectedPlugin(entries)
 
       const model = required(yield* models.get(providerID, modelID))
       expect(model.variants).toMatchObject([
@@ -1161,7 +1230,7 @@ describe("ConfigProviderPlugin.Plugin", () => {
         }),
       ]
 
-      yield* addPlugin(entries)
+      yield* addConnectedPlugin(entries)
 
       const model = required(yield* models.get(providerID, modelID))
       expect(model.variants?.[0]).toMatchObject({
@@ -1279,7 +1348,7 @@ describe("ConfigProviderPlugin.Plugin", () => {
           transformed = { ...model.limit }
           model.limit = { context: 10, output: 1 }
         })
-        yield* addPlugin(entries)
+        yield* addConnectedPlugin(entries)
         expect(transformed).toEqual({ context: 100, output: 75 })
 
         const provider = required(yield* providers.get(providerID))

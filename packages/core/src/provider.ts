@@ -292,6 +292,13 @@ export function tls(settings: Readonly<Record<string, unknown>>) {
   return value?.cert && value.key ? value : undefined
 }
 
+/** Whether settings carry a key, token or gateway secret that authenticates requests without a connection. */
+export function hasConfiguredAuth(settings: Settings | undefined) {
+  return [settings?.apiKey, settings?.gatewayApiKey, settings?.authToken, settings?.accessToken].some(
+    (value) => typeof value === "string" && value !== "",
+  )
+}
+
 export const Request = Provider.Request
 export type Request = Provider.Request
 
@@ -493,8 +500,10 @@ const layer = Layer.effect(
               IntegrationConnection.key(integration?.connections[0])
           )
             return false
-          if (record.provider.activation === "enabled") return true
           if (integration?.connections.length) return true
+          // A configured provider keeps its key-method integration after its last credential is removed.
+          if (record.provider.activation === "enabled")
+            return !integration || integration.methods.length === 0 || hasConfiguredAuth(record.provider.settings)
           return record.provider.integrationID === undefined && !integration
         })
         // A credential change that leaves the same definitions available is not a catalog change.

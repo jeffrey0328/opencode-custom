@@ -583,7 +583,7 @@ export const layer = Layer.effect(
       const runtime =
         provider?.activation === "enabled" &&
         credential === undefined &&
-        !hasConfiguredAuth(runtimeInfo) &&
+        !Provider.hasConfiguredAuth(runtimeInfo.settings) &&
         usesAPIKeyAuth(runtimeInfo.package)
           ? LanguageModel.update(model, { route: model.route.with({ auth: Auth.none }) })
           : model
@@ -619,7 +619,7 @@ export const layer = Layer.effect(
       const keyless =
         provider?.activation === "enabled" &&
         credential === undefined &&
-        !hasConfiguredAuth(runtimeInfo) &&
+        !Provider.hasConfiguredAuth(runtimeInfo.settings) &&
         usesAPIKeyAuth(runtimeInfo.package)
       return yield* fromCatalogMedia(
         keyless ? { ...runtimeInfo, settings: { ...runtimeInfo.settings, apiKey: false } } : runtimeInfo,
@@ -636,7 +636,22 @@ export const layer = Layer.effect(
     return Service.of({
       resolve: Effect.fn("ModelResolver.resolve")(function* (requested) {
         const selected = requested ? yield* models.get(requested.providerID, requested.id) : yield* fallback()
-        if (!selected) return undefined
+        if (!selected) {
+          const provider = requested && (yield* providers.get(requested.providerID))
+          if (
+            requested &&
+            provider &&
+            provider.activation !== "disabled" &&
+            !(yield* providers.available()).some((item) => item.id === provider.id)
+          )
+            return yield* new ModelConfigurationError({
+              providerID: requested.providerID,
+              modelID: requested.id,
+              package: provider.package ?? "unknown",
+              detail: "The provider is not connected. Connect it again or choose another model.",
+            })
+          return undefined
+        }
         return yield* load(selected, requested?.variant)
       }),
       fallback,
@@ -653,15 +668,6 @@ export const layer = Layer.effect(
     })
   }),
 )
-
-function hasConfiguredAuth(model: RuntimeInfo) {
-  return [
-    model.settings?.apiKey,
-    model.settings?.gatewayApiKey,
-    model.settings?.authToken,
-    model.settings?.accessToken,
-  ].some((value) => typeof value === "string" && value !== "")
-}
 
 const API_KEY_AUTH_PACKAGES: ReadonlySet<string> = new Set([
   "@ai-sdk/openai",
