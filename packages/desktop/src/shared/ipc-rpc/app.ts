@@ -54,6 +54,18 @@ export const AppRecordFatalRendererError = Rpc.make("AppRecordFatalRendererError
   },
 })
 
+// One entry of the local operation log the renderer streams to main for writing. `data` carries JSON-native values;
+// the main process redacts sensitive keys before it appends the line.
+export const OperationLogEntry = Schema.Struct({
+  category: Schema.Literals(["api", "ui"]),
+  action: Schema.String,
+  data: Schema.optionalKey(Schema.Record(Schema.String, Schema.Unknown)),
+})
+
+export const AppRecordOperationLog = Rpc.make("AppRecordOperationLog", {
+  payload: { entries: Schema.Array(OperationLogEntry) },
+})
+
 export const AppGetSpellcheckEnabled = Rpc.make("AppGetSpellcheckEnabled", { success: Schema.Boolean })
 
 export const AppSetSpellcheckEnabled = Rpc.make("AppSetSpellcheckEnabled", {
@@ -96,6 +108,7 @@ export const AppRpcs = RpcGroup.make(
   AppGetKeepServiceRunning,
   AppSetKeepServiceRunning,
   AppRecordFatalRendererError,
+  AppRecordOperationLog,
   AppSetNativeTranslations,
   AppRelaunch,
 )

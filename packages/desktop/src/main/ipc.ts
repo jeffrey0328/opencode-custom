@@ -26,8 +26,9 @@ import { setStorageSnapshotObserver } from "./storage/snapshot"
 import { getLastFocusedWindow, getRendererWindows } from "./windows"
 import { isRendererUrl } from "./windows/scheme"
 import { receivesPluginPort } from "./windows/security"
+import { OperationLog } from "./native/oplog"
 
-const services = Layer.mergeAll(DesktopFiles.layer, Plugins.layer)
+const services = Layer.mergeAll(DesktopFiles.layer, Plugins.layer, OperationLog.layer)
 
 const handlers = Layer.mergeAll(
   appHandlers,

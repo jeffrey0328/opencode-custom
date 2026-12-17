@@ -19,6 +19,7 @@ import {
 } from "solid-js"
 import { useLanguage } from "@/runtime/i18n/language"
 import { usePlatform } from "@/runtime/platform/platform"
+import { reportOperation } from "@opencode/util/oplog"
 import { useServers } from "@/runtime/server/registry"
 import { ErrorPage } from "@/shell/errors/error"
 import { CollapsedSidebarToggleSpace } from "@/shell/sidebar-toggle"
@@ -116,7 +117,10 @@ export function SettingsNavigation(props: {
         data-action="settings-pop-out"
         icon={<Icon name="square-arrow-top-right" />}
         aria-label={language.t("settings.openInNewWindow")}
-        onClick={() => void surface.popOut()}
+        onClick={() => {
+          reportOperation({ category: "ui", action: "click", data: { target: "settings-pop-out" } })
+          void surface.popOut()
+        }}
       />
     </Tooltip>
   )

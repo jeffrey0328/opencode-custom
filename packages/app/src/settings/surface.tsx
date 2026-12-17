@@ -9,6 +9,7 @@ import { useProjectNavigation } from "@/shell/project-navigation"
 import { useServers } from "@/runtime/server/registry"
 import { useCommand } from "@/shell/commands/command"
 import { usePlatform } from "@/runtime/platform/platform"
+import { reportOperation } from "@opencode/util/oplog"
 import { phoneHub } from "@/runtime/platform/phone-hub"
 import { flushPersisted } from "@/runtime/persistence/persist"
 import { createSettingsPages } from "@/runtime/plugin/settings-pages"
@@ -128,6 +129,8 @@ export const { use: useSettingsSurface, provider: SettingsSurfaceProvider } = cr
     let revealTimer: ReturnType<typeof setTimeout> | undefined
 
     const show = (view: SettingsView) => {
+      const data = view.subtab ? { page: view.tab, subtab: view.subtab } : { page: view.tab }
+      reportOperation({ category: "ui", action: "navigate", data })
       const route = layout.route()
 
       if (desktop() && !platform.settingsWindow && route.type !== "settings") {

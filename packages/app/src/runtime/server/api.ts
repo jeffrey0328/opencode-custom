@@ -1,4 +1,5 @@
 import { OpenCode, withMediaRefs, type MediaRequestOptions } from "@opencode/client/promise"
+import { reportOperation } from "@opencode/util/oplog"
 import type { ServerConnection } from "@/runtime/server/registry"
 import { decode64 } from "@/runtime/persistence/base64"
 
@@ -26,7 +27,7 @@ export function createApiForServer(input: { server: ServerConnection.HttpBase; f
   return withMediaRefs(
     OpenCode.make({
       baseUrl: input.server.url,
-      fetch: input.fetch,
+      fetch: observeFetch(input.fetch ?? globalThis.fetch),
       headers: input.server.password
         ? {
             Authorization: `Basic ${authTokenFromCredentials({
@@ -56,3 +57,37 @@ export function fileStreamUrl(server: ServerConnection.HttpBase, input: { path: 
 }
 
 export type ServerApi = ReturnType<typeof createApiForServer>
+
+// Records every API call the interface makes, with its status and duration, or the error it failed with. Only the
+// method and path are kept — headers and bodies never enter the log, so no credential rides along. The desktop
+// renderer installs the sink that writes these; elsewhere `reportOperation` is a no-op.
+function observeFetch(fetchImpl: typeof globalThis.fetch): typeof globalThis.fetch {
+  const observed = async (resource: URL | RequestInfo, init?: RequestInit) => {
+    const url = resource instanceof Request ? resource.url : resource.toString()
+    const method = resource instanceof Request ? resource.method : (init?.method ?? "GET")
+    const path = new URL(url).pathname
+    const started = Date.now()
+
+    try {
+      const response = await fetchImpl(resource, init)
+      reportOperation({
+        category: "api",
+        action: "call",
+        data: { method, path, status: response.status, durationMs: Date.now() - started },
+      })
+
+      return response
+    } catch (error) {
+      reportOperation({
+        category: "api",
+        action: "error",
+        data: { method, path, error: error instanceof Error ? error.message : String(error) },
+      })
+
+      throw error
+    }
+  }
+
+  // Bun's fetch type carries preconnect; the browser never calls it.
+  return Object.assign(observed, { preconnect: () => {} })
+}
