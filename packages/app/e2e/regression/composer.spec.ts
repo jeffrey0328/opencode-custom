@@ -1515,6 +1515,93 @@ test("keeps focus in a dialog that replaces the model dialog and returns it to t
   await expect(editor).toHaveText("keep, me")
 })
 
+test("edits and deletes a connection from the manage added providers dialog", async ({ page }) => {
+  const accounts = [
+    { type: "credential", id: "cred_work", label: "Work", method: "key" },
+    { type: "credential", id: "cred_personal", label: "Personal", method: "key" },
+  ]
+
+  // The active connection lists first, as the server orders it, so the checked radio follows a switch.
+  const state = { order: ["cred_work", "cred_personal"] }
+  const removed: string[] = []
+
+  await openSession(page, {
+    name: "ManageConnections",
+    // A paid catalog opens the desktop picker; a free one opens the unpaid sheet instead.
+    provider: provider({ id: "paid", name: "Paid", cost: { input: 1, output: 1 } }),
+    integrations: () => [
+      {
+        id: "openai",
+        name: "OpenAI",
+        methods: [{ type: "key", label: "API key" }],
+        connections: [...accounts]
+          .toSorted((a, b) => state.order.indexOf(a.id) - state.order.indexOf(b.id))
+          .filter((account) => !removed.includes(account.id)),
+      },
+    ],
+    onCredentialActivate: (credentialID) => {
+      state.order = [credentialID, ...state.order.filter((id) => id !== credentialID)]
+    },
+  })
+
+  page.on("request", (request) => {
+    const path = new URL(request.url()).pathname
+
+    if (request.method() === "DELETE" && path.startsWith("/api/credential/")) removed.push(path.split("/").at(-1)!)
+  })
+
+  await page.locator('[data-component="composer"] [data-action="composer-model"]').click()
+  const models = page.getByRole("dialog", { name: "Select model", exact: true })
+  await models.locator('[data-slot="model-dialog-manage-connections"]').click()
+
+  const manage = page.getByRole("dialog", { name: "Manage added providers", exact: true })
+  await manage.getByRole("button", { name: "OpenAI", exact: true }).click()
+
+  // Every connection row carries its own options button, visible without hovering.
+  const workOptions = manage.getByRole("button", { name: "Work options", exact: true })
+  const personalOptions = manage.getByRole("button", { name: "Personal options", exact: true })
+  await expect(workOptions).toBeVisible()
+  await expect(personalOptions).toBeVisible()
+
+  // The options button opens its menu without picking the connection.
+  await personalOptions.click()
+  const menu = page.getByRole("menu")
+  await expect(menu.getByRole("menuitem", { name: "Edit", exact: true })).toBeVisible()
+  await expect(menu.getByRole("menuitem", { name: "Delete", exact: true })).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(menu).toBeHidden()
+  await expect(manage.getByRole("radio", { name: "Personal", exact: true })).not.toBeChecked()
+  await expect(manage.getByRole("radio", { name: "Work", exact: true })).toBeChecked()
+
+  // The radio still switches the connection.
+  await manage.getByRole("radio", { name: "Personal", exact: true }).click()
+  await expect(manage.getByRole("radio", { name: "Personal", exact: true })).toBeChecked()
+
+  // Edit opens the Settings edit-connection form over the manage dialog, over the clicked connection.
+  await workOptions.click()
+  await page.getByRole("menuitem", { name: "Edit", exact: true }).click()
+  await expect(page.getByRole("heading", { name: "Edit", exact: true })).toBeVisible()
+  await expect(page.getByRole("textbox", { name: "Name", exact: true })).toHaveValue("Work")
+  await page.getByRole("button", { name: "Cancel", exact: true }).click()
+  await expect(page.getByRole("heading", { name: "Edit", exact: true })).toBeHidden()
+
+  // Delete asks first; only the confirmation removes the connection, and the list refreshes without it.
+  await workOptions.click()
+  await page.getByRole("menuitem", { name: "Delete", exact: true }).click()
+  const confirm = page.getByRole("dialog", { name: "Remove Work?", exact: true })
+  await expect(confirm).toBeVisible()
+  await confirm.getByRole("button", { name: "Cancel", exact: true }).click()
+  await expect(confirm).toBeHidden()
+  expect(removed).toEqual([])
+
+  await workOptions.click()
+  await page.getByRole("menuitem", { name: "Delete", exact: true }).click()
+  await confirm.getByRole("button", { name: "Delete", exact: true }).click()
+  await expect.poll(() => removed).toEqual(["cred_work"])
+  await expect(manage.getByRole("radio", { name: "Work", exact: true })).toHaveCount(0)
+  await expect(manage.getByRole("radio", { name: "Personal", exact: true })).toBeChecked()
+})
+
 test("lists OpenCode's free models in the model picker however old they are", async ({ page }) => {
   await page.clock.setFixedTime(T0)
   const year = { released: T0 - 365 * 24 * 60 * 60 * 1000 }
