@@ -17,7 +17,7 @@ import {
 import { useI18n } from "../context/i18n"
 import { Icon } from "@opencode/ui/icon"
 import { IconButton } from "@opencode/ui/icon-button"
-import { flyoutSide } from "../overlays/flyout"
+import { flyoutExit, flyoutSide, trackFlyout } from "../overlays/flyout"
 import {
   createPopoverState,
   EMPTY_POPOVER_STACK,
@@ -164,7 +164,10 @@ export function Popover<T extends ValidComponent = "div">(props: PopoverProps<T>
       ref={(el: HTMLElement | undefined) => {
         contentRef = el
 
-        if (el) flyoutSide(el)
+        if (el) {
+          flyoutSide(el)
+          trackFlyout(el)
+        }
       }}
       data-component="popover-content"
       data-owns-escape={selectPopoverOpen(popover()) ? "" : undefined}
@@ -177,6 +180,8 @@ export function Popover<T extends ValidComponent = "div">(props: PopoverProps<T>
       onPointerDownOutside={preventDismiss}
       onFocusOutside={preventDismiss}
       onCloseAutoFocus={(event: Event) => {
+        flyoutExit(event.target)
+
         if (selectPreventCloseAutoFocus(untrack(popover))) event.preventDefault()
         dispatch({ type: "close-auto-focus.handled" })
       }}

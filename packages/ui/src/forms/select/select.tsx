@@ -25,7 +25,7 @@ import {
 } from "solid-js"
 import { MenuScroll } from "../../components/menu-scroll"
 import { createOverlayFocus } from "../../context/overlay-focus"
-import { flyoutSide } from "../../overlays/flyout"
+import { flyoutExit, flyoutSide, trackFlyout } from "../../overlays/flyout"
 import { createSelectHighlightState, transitionSelectHighlight, type SelectHighlightEvent } from "./machine"
 import "./select.css"
 
@@ -274,14 +274,20 @@ export function Select<T>(props: SelectProps<T>) {
         {/* A modal dialog hides what's outside it from assistive tech, and this list is portaled outside it. */}
         <Content
           ref={(element) => {
-            if (element) flyoutSide(element)
+            if (element) {
+              flyoutSide(element)
+              trackFlyout(element)
+            }
           }}
           class={[contentClass, local.contentClass].filter(Boolean).join(" ")}
           data-kb-top-layer=""
           data-component="menu-v2-content"
           data-slot="select-v2-content"
           data-owns-escape=""
-          onCloseAutoFocus={(event) => overlayFocus.restore(event, trigger)}
+          onCloseAutoFocus={(event) => {
+            flyoutExit(event.target)
+            overlayFocus.restore(event, trigger)
+          }}
         >
           <MenuScroll viewportRef={(element) => (scroller = element)}>
             <Listbox data-slot="select-v2-listbox" scrollRef={() => scroller} />

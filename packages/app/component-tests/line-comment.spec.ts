@@ -88,7 +88,8 @@ test(
   "Escape in a popover's comment field cancels the comment, and on its buttons closes the popover",
   async ({ mount, page }) => {
     const component = await mount("ui-line-comment--editor-in-popover")
-    const popover = component.locator('[data-component="popover-content"]')
+    // The close replays through an inert exit layer; the live popover is the one without the exit marker.
+    const popover = component.locator('[data-component="popover-content"]:not([data-flyout-exit])')
     const textarea = popover.getByRole("textbox")
 
     await component.getByRole("button", { name: "Open editor", exact: true }).click()

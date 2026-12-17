@@ -45,7 +45,7 @@ import {
   type SubmenuState,
 } from "./submenu-machine"
 import { createOverlayFocus, openGesture, releaseOpenGesture, retainOpenGesture } from "../../context/overlay-focus"
-import { flyoutSide } from "../../overlays/flyout"
+import { flyoutExit, flyoutSide, trackFlyout } from "../../overlays/flyout"
 import "./menu.css"
 
 const ChevronRight: Component = () => (
@@ -393,13 +393,22 @@ function MenuSubTrigger(props: ParentProps<MenuSubTriggerProps>) {
 
 function MenuSubContent(props: ComponentProps<typeof DropdownMenu.SubContent>) {
   const ctx = useMenuContext()
-  const [s, r] = splitProps(props, ["class", "classList", "children"])
+  const [s, r] = splitProps(props, ["class", "classList", "children", "onCloseAutoFocus"])
 
   return (
     <DropdownMenu.SubContent
       {...r}
       ref={(element) => {
-        if (element) flyoutSide(element)
+        if (element) {
+          flyoutSide(element)
+          trackFlyout(element)
+        }
+      }}
+      onCloseAutoFocus={(event: Event) => {
+        s.onCloseAutoFocus?.(event)
+        flyoutExit(event.target)
+        // Kobalte's own sub-content close only stops the focus scope restoring focus to the trigger; keep that.
+        event.preventDefault()
       }}
       data-kb-top-layer=""
       data-component="menu-v2-content"
@@ -461,6 +470,7 @@ function MenuContent(props: ComponentProps<typeof DropdownMenu.Content>) {
   // A menu returns focus to its trigger when it closes. Restore it without the ring after a pointer open and keep the
   // ring for keyboard and programmatic opens.
   const onCloseAutoFocus = (event: Event) => {
+    flyoutExit(event.target)
     const restore = selectMenuRestoreTriggerWithoutRing(ctx.state())
     ctx.onCloseAutoFocus()
     s.onCloseAutoFocus?.(event)
@@ -480,7 +490,10 @@ function MenuContent(props: ComponentProps<typeof DropdownMenu.Content>) {
     <DropdownMenu.Content
       {...r}
       ref={(element) => {
-        if (element) flyoutSide(element)
+        if (element) {
+          flyoutSide(element)
+          trackFlyout(element)
+        }
       }}
       onCloseAutoFocus={onCloseAutoFocus}
       onInteractOutside={onInteractOutside}
@@ -575,9 +588,13 @@ function MenuContextContent(props: ComponentProps<typeof ContextMenu.Content>) {
     <ContextMenu.Content
       {...r}
       ref={(element) => {
-        if (element) flyoutSide(element)
+        if (element) {
+          flyoutSide(element)
+          trackFlyout(element)
+        }
       }}
       onCloseAutoFocus={(event) => {
+        flyoutExit(event.target)
         s.onCloseAutoFocus?.(event)
         ctx.restoreFocus?.(event)
       }}

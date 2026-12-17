@@ -510,7 +510,8 @@ test("the session context menu renames, exports, and deletes a Home session", as
     "Export…",
     "Delete…",
   ])
-  const menu = await page.locator('[data-component="menu-v2-content"]').boundingBox()
+  // The menu reopened while the earlier close's exit layer may still be fading; measure the live menu.
+  const menu = await page.locator('[data-component="menu-v2-content"]:not([data-flyout-exit])').boundingBox()
   expect(Math.abs((menu?.x ?? 0) - (box?.x ?? 0) - 48)).toBeLessThan(4)
 
   await page.getByRole("menuitem", { name: "Rename" }).click()
