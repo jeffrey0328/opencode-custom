@@ -14,6 +14,21 @@ export async function buildAppArchive(channel: string, version: string, options?
     VITE_OPENCODE_SERVER_MODE: "origin",
     VITE_OPENCODE_VERSION: version,
   })
+  return encodeAppDist(root, channel)
+}
+
+// Builds the phone relay bundle (base /blackbean/) the update site serves for the computer to pull.
+export async function buildRelayBundle(version: string) {
+  const root = path.resolve(import.meta.dirname, "../../app")
+  await $`bun run build`.cwd(root).env({
+    ...process.env,
+    VITE_OPENCODE_SERVER_MODE: "relay",
+    VITE_OPENCODE_VERSION: version,
+  })
+  return { archive: await encodeAppDist(root, "latest"), dist: path.join(root, "dist") }
+}
+
+async function encodeAppDist(root: string, channel: string) {
   return AppArchive.encode(
     await Promise.all(
       (await collectFiles(path.join(root, "dist")))

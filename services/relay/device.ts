@@ -45,7 +45,7 @@ export type DeviceConnection = {
   done: Promise<void>
 }
 
-/** Connects this device to the hub and proxies only /api/ requests to one explicit loopback server. */
+/** Connects this device to the hub and proxies only /api/ and /blackbean/ requests to one explicit loopback server. */
 export function connect(options: ConnectOptions): DeviceConnection {
   const entry = parseEntry(options.entry)
   const server = parseLoopbackServer(options.server)
@@ -196,7 +196,11 @@ export function connect(options: ConnectOptions): DeviceConnection {
       if (options.endpoint && !endpoint) throw new Error("local server unavailable")
       const target = endpoint ? parseLoopbackServer(endpoint.url) : server
       const url = new URL(message.path, target)
-      if (url.origin !== target.origin || !url.pathname.startsWith("/api/")) throw new Error("request path rejected")
+      if (
+        url.origin !== target.origin ||
+        (!url.pathname.startsWith("/api/") && !url.pathname.startsWith("/blackbean/"))
+      )
+        throw new Error("request path rejected")
 
       const headers = new Headers()
       for (const [name, value] of Object.entries(message.headers)) {

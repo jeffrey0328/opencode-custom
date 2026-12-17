@@ -1,6 +1,7 @@
 import { $ } from "bun"
 import { readdir, rm } from "node:fs/promises"
 import { join, resolve } from "node:path"
+import { Schema } from "effect"
 
 // Ships the checked-out commit to the self-hosted update site (latest package only) and to GitHub releases (every
 // version kept), reads both back, and leaves the checkout as it found it. Committing, merging and carrying the
@@ -95,6 +96,17 @@ async function verify(version: string) {
 
   if (!(await fetch(`${feed}${installer}`, { method: "HEAD" })).ok) {
     throw new Error(`The update site does not serve ${installer}.`)
+  }
+
+  const web = Schema.decodeUnknownSync(
+    Schema.fromJsonString(Schema.Struct({ version: Schema.String, bundle: Schema.String })),
+  )(await (await fetch(`${feed}web/web.json`)).text())
+
+  if (web.version !== version)
+    throw new Error(`The update site web manifest reports ${web.version}, expected ${version}.`)
+
+  if (!(await fetch(`${feed}web/${web.bundle}`, { method: "HEAD" })).ok) {
+    throw new Error(`The update site does not serve ${web.bundle}.`)
   }
 
   const assets = (
