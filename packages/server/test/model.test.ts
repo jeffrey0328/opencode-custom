@@ -1,8 +1,9 @@
 import fs from "node:fs/promises"
 import net from "node:net"
 import path from "node:path"
-import { expect } from "bun:test"
+import { expect, spyOn } from "bun:test"
 import { Context, Effect, Option } from "effect"
+import { FetchHttpClient } from "effect/http"
 import { LocationServiceMap } from "@opencode/core/location-service-map"
 import { Credential } from "@opencode/core/credential"
 import { Integration } from "@opencode/core/integration"
@@ -761,6 +762,178 @@ it.live("discovers and verifies with an OAuth connection's resolved token, and f
     expect(mismatched.status).toBe(400)
     expect((yield* Effect.promise(() => mismatched.json()))).toMatchObject({ kind: "model_discovery", field: "configuration" })
     expect(seen).toHaveLength(2)
+  }),
+)
+
+it.live("discovers the selected ChatGPT token-sharing account without sending it to another endpoint", () =>
+  Effect.gen(function* () {
+    const tmp = yield* Effect.acquireDisposable(Effect.promise(() => tmpdir("model-chatgpt-")))
+    const requests: { url: string; bearer: string | null; redirect: RequestRedirect | undefined }[] = []
+    const original = globalThis.fetch
+    // The production endpoint is fixed; intercept that address without sending fixture credentials over the network.
+    const intercepted = spyOn(globalThis, "fetch").mockImplementation(Object.assign((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = input instanceof Request ? input.url : String(input)
+      if (!url.startsWith("https://api.openai.com/v1/models")) return original(input, init)
+      requests.push({ url, bearer: new Headers(init?.headers).get("authorization"), redirect: init?.redirect })
+      if (requests.length === 2) return Promise.resolve(new Response(null, { status: 401 }))
+      if (requests.length === 3) return Promise.resolve(Response.redirect("https://example.invalid/models"))
+      return Promise.resolve(Response.json({ models: [
+        { slug: "modern-model", visibility: "list", supported_in_api: true },
+        { slug: "hidden-model", visibility: "hide", supported_in_api: true },
+        { slug: "unsupported-model", visibility: "list", supported_in_api: false },
+      ] }))
+    }, { preconnect: original.preconnect }))
+    yield* Effect.addFinalizer(() => Effect.sync(() => intercepted.mockRestore()))
+    const server = yield* serveRoutes({
+      database: { path: ":memory:" },
+      config: { directory: tmp.path },
+      fs: { filewatcher: false },
+      models: { fetch: false },
+    })
+    yield* server.pluginsLoaded(tmp.path)
+    const post = (route: string, payload: object) =>
+      server.fetch(
+        new URL(`${route}?location%5Bdirectory%5D=${encodeURIComponent(tmp.path)}`, "http://opencode.local"),
+        { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) },
+      )
+    for (const [id, access, activate] of [
+      ["cred_selected", "selected-fixture", false],
+      ["cred_active", "active-fixture", true],
+    ] as const) {
+      const created = yield* Effect.promise(() => post("/api/credential", {
+        id,
+        integrationID: "openai",
+        value: { type: "oauth", methodID: "chatgpt-token-sharing", access, refresh: "fixture", expires: Number.MAX_SAFE_INTEGER },
+        activate,
+      }))
+      expect(created.status).toBe(200)
+    }
+    const discover = (extra = {}) =>
+      post("/api/experimental/model/discover", { providerID: "openai", credentialID: "cred_selected", ...extra })
+    const result = yield* Effect.promise(() => discover())
+    expect(result.status).toBe(200)
+    expect((yield* Effect.promise(() => result.json())).data).toEqual([{ id: "modern-model" }])
+    expect(requests[0]).toEqual({
+      url: "https://api.openai.com/v1/models",
+      bearer: "Bearer selected-fixture",
+      redirect: "manual",
+    })
+    const rejected = yield* Effect.promise(() => discover({ baseURL: "https://example.invalid/v1" }))
+    expect(rejected.status).toBe(400)
+    expect((yield* Effect.promise(() => rejected.json())).field).toBe("configuration")
+    expect(requests).toHaveLength(1)
+    const auth = yield* Effect.promise(() => discover())
+    expect((yield* Effect.promise(() => auth.json())).field).toBe("authentication")
+    const redirect = yield* Effect.promise(() => discover())
+    expect(redirect.status).toBe(400)
+    expect(requests).toHaveLength(3)
+  }).pipe(
+    Effect.provideService(
+      FetchHttpClient.Fetch,
+      Object.assign(() => Promise.resolve(new Response(null, { status: 503 })), { preconnect: fetch.preconnect }),
+    ),
+  ),
+)
+
+it.live("rejects a configured non-OpenAI endpoint for ChatGPT token-sharing discovery", () =>
+  Effect.gen(function* () {
+    const tmp = yield* Effect.acquireDisposable(Effect.promise(() => tmpdir("model-chatgpt-address-")))
+    const requests: string[] = []
+    const remote = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      fetch(request) {
+        requests.push(request.url)
+        return Response.json({ models: [] })
+      },
+    })
+    yield* Effect.addFinalizer(() => Effect.sync(() => remote.stop(true)))
+    yield* Effect.promise(() => fs.writeFile(path.join(tmp.path, "opencode.json"), JSON.stringify({
+      providers: { openai: { settings: { baseURL: `http://127.0.0.1:${remote.port}/v1` } } },
+    })))
+    const server = yield* serveRoutes({
+      database: { path: ":memory:" },
+      config: { directory: tmp.path },
+      fs: { filewatcher: false },
+      models: { fetch: false },
+    })
+    yield* server.pluginsLoaded(tmp.path)
+    const post = (route: string, payload: object) =>
+      server.fetch(new URL(`${route}?location%5Bdirectory%5D=${encodeURIComponent(tmp.path)}`, "http://opencode.local"), {
+        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload),
+      })
+    const created = yield* Effect.promise(() => post("/api/credential", {
+      id: "cred_selected", integrationID: "openai",
+      value: { type: "oauth", methodID: "chatgpt-token-sharing", access: "fixture", refresh: "fixture", expires: Number.MAX_SAFE_INTEGER },
+      activate: false,
+    }))
+    expect(created.status).toBe(200)
+    const result = yield* Effect.promise(() =>
+      post("/api/experimental/model/discover", { providerID: "openai", credentialID: "cred_selected" }),
+    )
+    expect((yield* Effect.promise(() => result.json())).field).toBe("configuration")
+    expect(requests).toEqual([])
+  }).pipe(
+    Effect.provideService(
+      FetchHttpClient.Fetch,
+      Object.assign(() => Promise.resolve(new Response(null, { status: 503 })), { preconnect: fetch.preconnect }),
+    ),
+  ),
+)
+
+it.live("infers native DeepSeek and xAI discovery and uses the selected OAuth connection", () =>
+  Effect.gen(function* () {
+    const tmp = yield* Effect.acquireDisposable(Effect.promise(() => tmpdir("model-native-provider-")))
+    const seen: string[] = []
+    const remote = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      fetch(request) {
+        seen.push(`${new URL(request.url).pathname} ${request.headers.get("authorization")}`)
+        return Response.json({ data: [{ id: "native-model" }] })
+      },
+    })
+    yield* Effect.addFinalizer(() => Effect.sync(() => remote.stop(true)))
+    const address = `http://127.0.0.1:${remote.port}`
+    yield* Effect.promise(() =>
+      fs.writeFile(
+        path.join(tmp.path, "opencode.json"),
+        JSON.stringify({
+          providers: {
+            deepseek: { settings: { baseURL: `${address}/deepseek` } },
+            xai: { settings: { baseURL: `${address}/xai` } },
+          },
+        }),
+      ),
+    )
+    const server = yield* serveRoutes({
+      database: { path: ":memory:" },
+      config: { directory: tmp.path },
+      fs: { filewatcher: false },
+      models: { fetch: false },
+    })
+    yield* server.pluginsLoaded(tmp.path)
+    const post = (route: string, payload: object) =>
+      server.fetch(
+        new URL(`${route}?location%5Bdirectory%5D=${encodeURIComponent(tmp.path)}`, "http://opencode.local"),
+        { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) },
+      )
+    for (const credential of [
+      { id: "cred_deep", integrationID: "deepseek", value: { type: "key", key: "deep-key" }, activate: true },
+      { id: "cred_xai_selected", integrationID: "xai", value: { type: "oauth", methodID: "device", access: "selected", refresh: "refresh", expires: Number.MAX_SAFE_INTEGER }, activate: false },
+      { id: "cred_xai_active", integrationID: "xai", value: { type: "oauth", methodID: "device", access: "active", refresh: "refresh", expires: Number.MAX_SAFE_INTEGER }, activate: true },
+    ]) {
+      const created = yield* Effect.promise(() => post("/api/credential", credential))
+      expect(created.status).toBe(200)
+    }
+    for (const [providerID, credentialID] of [["deepseek", "cred_deep"], ["xai", "cred_xai_selected"]]) {
+      const discovered = yield* Effect.promise(() =>
+        post("/api/experimental/model/discover", { providerID, credentialID }),
+      )
+      expect(discovered.status).toBe(200)
+      expect((yield* Effect.promise(() => discovered.json())).data).toEqual([{ id: "native-model" }])
+    }
+    expect(seen).toEqual(["/deepseek/models Bearer deep-key", "/xai/models Bearer selected"])
   }),
 )
 

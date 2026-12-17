@@ -3,6 +3,7 @@ export * as ModelDiscovery from "./model-discovery.js"
 import { Effect, Option, Schema } from "effect"
 import { ConfigProvider } from "@opencode/schema/config/provider"
 import { ModelsDev } from "./models-dev.js"
+import { OpenAISubscriptionCatalog } from "./openai-subscription-catalog.js"
 
 export type Input = {
   readonly providerID: string
@@ -35,6 +36,9 @@ const unsupported = () =>
   })
 const List = Schema.Struct({ data: Schema.Array(Schema.Unknown) })
 const decode = Schema.decodeUnknownOption(List)
+const decodeUnpaginated = Schema.decodeUnknownOption(
+  Schema.Struct({ ...List.fields, has_more: Schema.optional(Schema.Never), last_id: Schema.optional(Schema.Never) }),
+)
 const decodeAnthropic = Schema.decodeUnknownOption(
   Schema.Struct({
     data: Schema.Array(Schema.Unknown),
@@ -70,7 +74,10 @@ const reasoning = Schema.decodeUnknownOption(
   ),
 )
 
-export const discover = Effect.fnUntraced(function* (input: Input, saved?: { baseURL: string; apiKey?: string }) {
+export const discover = Effect.fnUntraced(function* (
+  input: Input,
+  saved?: { baseURL: string; apiKey?: string; tokenSharing?: boolean },
+) {
   if (input.protocol === "google") return yield* unsupported()
   const baseURL = input.baseURL || saved?.baseURL
   if (!baseURL || !URL.canParse(baseURL)) return yield* failure("connection")
@@ -93,13 +100,25 @@ export const discover = Effect.fnUntraced(function* (input: Input, saved?: { bas
         const body: unknown = await response.json().catch(() => undefined)
         const reason = classify(response.status, body)
         if (reason) throw failure(reason)
+        if (saved?.tokenSharing) {
+          const parsed = Schema.decodeUnknownOption(OpenAISubscriptionCatalog.Listed)(body)
+          if (Option.isNone(parsed)) throw failure()
+          const models = OpenAISubscriptionCatalog.eligible(parsed.value.models)
+          if (!models.length) throw failure()
+          return models.map((model) => ({ id: model.slug }))
+        }
         if (input.protocol !== "anthropic") {
           const parsed = decode(body)
           if (Option.isNone(parsed)) throw failure()
           return parsed.value.data
         }
         const parsed = decodeAnthropic(body)
-        if (Option.isNone(parsed)) throw failure()
+        if (Option.isNone(parsed)) {
+          // A Messages-compatible gateway can serve a plain model list at the same endpoint.
+          const unpaginated = decodeUnpaginated(body)
+          if (page === 0 && Option.isSome(unpaginated)) return unpaginated.value.data
+          throw failure()
+        }
         data.push(...parsed.value.data)
         if (!parsed.value.has_more) return data
         const cursor = parsed.value.last_id

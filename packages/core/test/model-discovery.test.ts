@@ -121,6 +121,7 @@ it.live("discovers Anthropic pages without leaking credentials or following redi
           return Response.json({ data: [{ id: "same" }], has_more: true, last_id: "same" })
         if (url.pathname === "/bounded/models")
           return Response.json({ data: [], has_more: true, last_id: String(Number(cursor ?? "0") + 1) })
+        if (url.pathname === "/gateway/models") return Response.json({ object: "list", data: [{ id: "claude-gateway" }] })
         if (cursor)
           return Response.json({
             data: [{ id: "a" }, { id: "b", display_name: "secret" }, { id: "secret" }],
@@ -151,6 +152,9 @@ it.live("discovers Anthropic pages without leaking credentials or following redi
     expect(requests[2]?.key).toBeNull()
     yield* ModelDiscovery.discover({ providerID: "custom", protocol: "anthropic" }, saved)
     expect(requests[4]?.key).toBe("saved-secret")
+    expect(
+      yield* ModelDiscovery.discover({ providerID: "custom", protocol: "anthropic", baseURL: `${origin}/gateway` }),
+    ).toEqual([{ id: "claude-gateway" }])
     yield* ModelDiscovery.discover(
       { providerID: "custom", protocol: "anthropic", baseURL: `${origin}/redirect` },
       saved,
