@@ -20,6 +20,7 @@ import {
 } from "solid-js"
 import { createStore } from "solid-js/store"
 import { useLocal, type ModelSelection } from "@/providers/models/selection"
+import type { IntegrationInfo } from "@opencode/client/promise"
 import { isFreeModel } from "@/providers/models/models"
 import { useDialog, useDialogLayer } from "@opencode/ui/context/dialog"
 import { popularProviders } from "@/providers/catalog/providers"
@@ -27,7 +28,10 @@ import { Button } from "@opencode/ui/button"
 import { Badge } from "@opencode/ui/badge"
 import { Dialog, DialogBody, DialogHeader, DialogTitle, DialogTitleGroup } from "@opencode/ui/dialog"
 import { Icon } from "@opencode/ui/icon"
+import { IconButton } from "@opencode/ui/icon-button"
 import { Keybind } from "@opencode/ui/keybind"
+import { Loader } from "@opencode/ui/loader"
+import { Menu } from "@opencode/ui/menu"
 import { MenuScroll } from "@opencode/ui/menu-scroll"
 import { SearchHighlight, SearchList, type SearchListHandle, type SearchListRow } from "@opencode/ui/search-list"
 import { TextInput } from "@opencode/ui/text-input"
@@ -35,6 +39,7 @@ import { ModelDetails } from "./details"
 import { useLanguage } from "@/runtime/i18n/language"
 import { ExternalLink } from "@/runtime/platform/external-link"
 import { useData } from "@/runtime/server/current"
+import { useServerSDK } from "@/runtime/server/client"
 import { useWorkspaceLocation } from "@/workspaces/location"
 import { createModelUsage, ModelUsageTag } from "@/usage/model"
 import { DialogUsage } from "@/usage/dialog"
@@ -77,8 +82,17 @@ import {
 import { consoleProviderName } from "@/providers/catalog/console"
 import { useIntegrations } from "@/providers/catalog/integrations"
 import { CONSOLE_INTEGRATION } from "@/providers/connect/dialog-machine"
-import { providerAccountLabels, providerAccounts, providerConnectionName } from "@/settings/providers/accounts"
+import {
+  providerAccountLabels,
+  providerAccounts,
+  providerConnectionName,
+  type ProviderAccount,
+} from "@/settings/providers/accounts"
 import { useProviderAccountActions } from "@/settings/providers/account-actions"
+import { DialogConfirmProviderRemoval } from "@/settings/providers/confirm-removal"
+import { customProviderDefinition } from "@/settings/providers/custom"
+import { connectionModels } from "@/settings/providers/model-parameters"
+import { createExtensionLoad } from "@/settings/extension-load"
 import { signInAccounts, type PickerSection } from "./picker-sections"
 import { ProviderAccountMenu, WorkspaceHeader } from "./picker-header"
 import { defaultThinkingVariant, thinkingLevelLabelKey, thinkingMenu } from "./thinking-menu"
@@ -645,16 +659,125 @@ function DialogManageProviderConnections() {
   const integrations = useIntegrations(() => location().directory)
   const actions = useProviderAccountActions(() => location().directory)
   const names = useProviderNames()
+  const serverSdk = useServerSDK()
   const [providerID, setProviderID] = createSignal<string>()
   const providers = () => integrations.list().filter((item) => providerAccounts(item).length > 0)
   const provider = () => providers().find((item) => item.id === providerID())
   const providerButtons = new Map<string, HTMLButtonElement>()
+
+  // A custom provider's editable definition comes from the configuration documents, as on the Settings page, so the
+  // edit dialog reads them once for the whole manage view instead of per account.
+  const configEntries = createExtensionLoad({
+    key: () => `${serverSdk.scope}\0${location().directory ?? ""}`,
+    task: (_, signal) =>
+      serverSdk.api.config.get(
+        location().directory ? { location: { directory: location().directory } } : undefined,
+        { signal },
+      ),
+  })
+
+  const entries = () => {
+    const view = configEntries.view()
+
+    return view.status === "ready" ? view.value : []
+  }
 
   const back = () => {
     const id = providerID()
 
     setProviderID(undefined)
     queueMicrotask(() => id && providerButtons.get(id)?.focus({ preventScroll: true }))
+  }
+
+  // The Settings page's edit-connection page: the same form over the same credential, pushed as its own dialog.
+  const editConnection = async (item: IntegrationInfo, account: ProviderAccount) => {
+    const { EditConnectionForm } = await import("@/settings/providers/connection-form")
+
+    // The pushed dialog hears its own close: useDialog() inside it targets this layer, not the manage view's.
+    const EditDialog = () => {
+      const pushed = useDialog()
+
+      return (
+        <Dialog fit>
+          <Show
+            when={configEntries.view().status === "ready"}
+            fallback={
+              <div class="flex flex-col items-start gap-3 p-4">
+                <Button variant="ghost-muted" icon="chevron-left" onClick={() => pushed.close()}>
+                  {names.label(item.id, item.name)}
+                </Button>
+                <Show
+                  when={configEntries.view().status !== "error"}
+                  fallback={
+                    <Button variant="neutral" onClick={() => configEntries.retry()}>
+                      {language.t("common.retry")}
+                    </Button>
+                  }
+                >
+                  <div role="status" class="flex items-center gap-2 text-13-regular text-v2-text-text-muted">
+                    <Loader class="size-4 shrink-0" />
+                    {language.t("common.loading")}
+                  </div>
+                </Show>
+              </div>
+            }
+          >
+            <EditConnectionForm
+              directory={location().directory}
+              providerID={item.id}
+              integrationID={item.id}
+              account={account}
+              definition={connectionDefinition(item, account)}
+              name={names.label(item.id, item.name)}
+              onCancel={() => pushed.close()}
+              onSaved={() => pushed.close()}
+            />
+          </Show>
+        </Dialog>
+      )
+    }
+
+    void dialog.push(() => <EditDialog />)
+  }
+
+  const removeConnection = (item: IntegrationInfo, account: ProviderAccount, label: string) => {
+    const current = () => providerAccounts(integrations.list().find((entry) => entry.id === item.id))
+
+    void dialog.push(() => (
+      <DialogConfirmProviderRemoval
+        title={language.t("settings.providers.account.remove.title", { account: label })}
+        description={language.t(
+          current().length === 1
+            ? "settings.providers.account.remove.finalDescription"
+            : "settings.providers.account.remove.description",
+          { provider: names.label(item.id, item.name) },
+        )}
+        action={language.t("common.delete")}
+        // The account list can change while the dialog is open, so whether this is the last one is read on confirm.
+        onConfirm={() =>
+          void actions.remove({
+            integrationID: item.id,
+            provider: names.label(item.id, item.name),
+            account,
+            final: current().length === 1,
+          })
+        }
+      />
+    ))
+  }
+
+  const connectionDefinition = (item: IntegrationInfo, account: ProviderAccount) => {
+    const definition = customProviderDefinition(entries(), item.id)
+    const scoped = connectionModels(entries(), account.id, item.id)
+
+    if (!definition || !scoped) return definition
+
+    const settings = { ...definition.settings }
+    delete settings.baseURL
+
+    if (scoped.base_url !== undefined) settings.baseURL = scoped.base_url
+
+    return { ...definition, models: scoped.models ?? {}, settings }
   }
 
   return (
@@ -668,6 +791,9 @@ function DialogManageProviderConnections() {
           data-owns-escape=""
           onKeyDown={(event) => {
             if (event.key !== "Escape") return
+
+            // Solid hands this handler an Escape a portalled menu holds focus on, as the picker's back key does; the menu closes on it first.
+            if (event.target instanceof Element && event.target.closest('[data-component="menu-v2-content"]')) return
             event.preventDefault()
             event.stopPropagation()
 
@@ -723,39 +849,78 @@ function DialogManageProviderConnections() {
                           .toSorted((a, b) => a.label.localeCompare(b.label) || a.id.localeCompare(b.id))
                           .map((account) => account.id)}
                       >
-                        {(id) => (
-                          <label class="flex min-h-10 cursor-pointer items-center gap-3 rounded-md px-3 hover:bg-v2-overlay-simple-overlay-hover">
-                            <input
-                              type="radio"
-                              name="provider-connection"
-                              value={id}
-                              checked={accounts()[0]?.id === id}
-                              onChange={(event) => {
-                                const account = accounts().find((account) => account.id === id)
+                        {(id) => {
+                          const account = () => accounts().find((entry) => entry.id === id)
+                          const label = () => labels().get(id) ?? account()?.label ?? id
 
-                                if (!account) return
-                                const group = event.currentTarget.closest('[role="radiogroup"]')
-                                const integrationID = item().id
-                                void actions
-                                  .activate({
-                                    integrationID,
-                                    provider: names.label(item().id, item().name),
-                                    account,
-                                  })
-                                  .then(() => {
-                                    const active = providerAccounts(
-                                      integrations.list().find((entry) => entry.id === integrationID),
-                                    )[0]?.id
+                          return (
+                            <div class="flex min-h-10 items-center rounded-md pe-1 hover:bg-v2-overlay-simple-overlay-hover focus-within:bg-v2-overlay-simple-overlay-hover has-[[data-expanded]]:bg-v2-overlay-simple-overlay-hover">
+                              <label class="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-md ps-3 pe-2">
+                                <input
+                                  type="radio"
+                                  name="provider-connection"
+                                  value={id}
+                                  checked={accounts()[0]?.id === id}
+                                  onChange={(event) => {
+                                    const selected = account()
 
-                                    group?.querySelectorAll("input").forEach((input) => {
-                                      input.checked = input.value === active
-                                    })
-                                  })
-                              }}
-                            />
-                            <span class="min-w-0 flex-1 truncate">{labels().get(id)}</span>
-                          </label>
-                        )}
+                                    if (!selected) return
+                                    const group = event.currentTarget.closest('[role="radiogroup"]')
+                                    const integrationID = item().id
+                                    void actions
+                                      .activate({
+                                        integrationID,
+                                        provider: names.label(item().id, item().name),
+                                        account: selected,
+                                      })
+                                      .then(() => {
+                                        const active = providerAccounts(
+                                          integrations.list().find((entry) => entry.id === integrationID),
+                                        )[0]?.id
+
+                                        group?.querySelectorAll("input").forEach((input) => {
+                                          input.checked = input.value === active
+                                        })
+                                      })
+                                  }}
+                                />
+                                <span class="min-w-0 flex-1 truncate">{label()}</span>
+                              </label>
+                              {/* Outside the label, so the dots never pick the connection. */}
+                              <Menu gutter={6} modal={false} placement="bottom-end">
+                                <Menu.Trigger
+                                  as={IconButton}
+                                  variant="ghost-muted"
+                                  size="large"
+                                  icon={<Icon name="outline-dots" />}
+                                  aria-label={language.t("dialog.provider.accounts.options", { account: label() })}
+                                />
+                                <Menu.Portal>
+                                  <Menu.Content data-owns-escape="">
+                                    <Menu.Item
+                                      onSelect={() => {
+                                        const current = account()
+
+                                        if (current) void editConnection(item(), current)
+                                      }}
+                                    >
+                                      {language.t("common.edit")}
+                                    </Menu.Item>
+                                    <Menu.Item
+                                      onSelect={() => {
+                                        const current = account()
+
+                                        if (current) removeConnection(item(), current, label())
+                                      }}
+                                    >
+                                      {language.t("common.delete")}
+                                    </Menu.Item>
+                                  </Menu.Content>
+                                </Menu.Portal>
+                              </Menu>
+                            </div>
+                          )
+                        }}
                       </For>
                     </div>
                   </MenuScroll>
