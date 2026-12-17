@@ -127,6 +127,11 @@ test.describe("message actions menu", () => {
     await more.click()
     const menu = page.locator('[data-component="menu-v2-content"]')
     await expect(menu).toBeVisible()
+    // The menu slides in from its anchor, so its edges move while the entry plays; the resting place is what the
+    // geometry asserts, measured once the entry has settled.
+    await expect
+      .poll(() => menu.evaluate((element) => element.getAnimations().length))
+      .toBe(0)
     const box = await menu.boundingBox()
 
     if (!trigger || !box) throw new Error("Menu geometry is unavailable")

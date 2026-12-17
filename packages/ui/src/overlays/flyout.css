@@ -1,0 +1,34 @@
+/* The shared directional slide for popper flyouts: each side starts shifted toward its anchor and slides out of it.
+   `data-flyout-side` is set by flyout.ts from Kobalte's --kb-popper-content-transform-origin; a flyout without the
+   mark shifts by nothing and keeps a plain fade. The close is instant, so there is no exit slide to play back. */
+
+:root {
+  --flyout-shift: 10px;
+}
+
+[data-flyout-side="bottom"] {
+  --flyout-shift-x: 0px;
+  --flyout-shift-y: calc(var(--flyout-shift) * -1);
+}
+
+[data-flyout-side="top"] {
+  --flyout-shift-x: 0px;
+  --flyout-shift-y: var(--flyout-shift);
+}
+
+[data-flyout-side="left"] {
+  --flyout-shift-x: var(--flyout-shift);
+  --flyout-shift-y: 0px;
+}
+
+[data-flyout-side="right"] {
+  --flyout-shift-x: calc(var(--flyout-shift) * -1);
+  --flyout-shift-y: 0px;
+}
+
+@keyframes flyout-slide-in {
+  from {
+    opacity: 0;
+    transform: translate(var(--flyout-shift-x, 0px), var(--flyout-shift-y, 0px));
+  }
+}

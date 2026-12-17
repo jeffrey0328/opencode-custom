@@ -3142,6 +3142,36 @@ test("sidebar sections slide their content open and shut, and Reduce Motion show
   await expect(projectHeader).toBeVisible()
 })
 
+test("a menu slides in from its anchor, and Reduce Motion opens it without animation", async ({ page }) => {
+  await mockWorkspace(page, {
+    name: "MenuSlide",
+    sessions: [{ id: "ses_menu_slide", title: "Sliding conversation", time: { created: T0, updated: T0 } }],
+    seed: { tabs: [], settings: { appearance: { conversationSidebar: true, sidebarOpen: true } } },
+  })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+
+  const sidebar = page.locator("#vertical-tabs-sidebar")
+
+  // The footer's More menu opens above its trigger, so it is marked with the side it sits on and enters from there.
+  await sidebar.getByRole("button", { name: "More", exact: true }).click()
+  const menu = page.locator('[data-component="menu-v2-content"]')
+  await expect(menu).toBeVisible()
+  await expect(menu).toHaveAttribute("data-flyout-side", "top")
+  await expect(menu).toHaveCSS("animation-name", "menu-v2-enter")
+
+  // The close is instant: no held menu lingers over the page after it.
+  await page.keyboard.press("Escape")
+  await expect(menu).toHaveCount(0)
+
+  // Reduce Motion opens the menu without animating it.
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await sidebar.getByRole("button", { name: "More", exact: true }).click()
+  await expect(menu).toBeVisible()
+  await expect(menu).toHaveCSS("animation-name", "none")
+  await page.keyboard.press("Escape")
+  await expect(menu).toHaveCount(0)
+})
+
 test("a conversation opens from both its status group and its project", async ({ page }) => {
   await mockWorkspace(page, {
     name: "DualEntry",
