@@ -74,3 +74,50 @@ test("the title model setting can still select an explicit thinking level", asyn
   await expect(component.getByRole("button", { name: "Claude Opus 5.5", exact: true })).toBeVisible()
   await expect(component.getByRole("status")).toHaveText("high")
 })
+
+test("provider management matches the picker rows and returns by keyboard", async ({ mount, page }) => {
+  await mount("app-dialog-model-selector--workspace")
+  const picker = page.getByRole("dialog", { name: "Select model", exact: true })
+  const row = picker.getByRole("option", { name: /OpenCode Personal/ })
+  const height = await row.evaluate((element) => element.getBoundingClientRect().height)
+  await picker.getByRole("button", { name: "Manage added providers", exact: true }).click()
+  const manage = page.getByRole("dialog", { name: "Manage added providers", exact: true })
+  const provider = manage.getByRole("button", { name: "OpenCode Console", exact: true })
+  await expect(provider).toHaveCSS("height", `${height}px`)
+  await provider.focus()
+  await expect(provider).toHaveCSS("outline-offset", "-2px")
+  await page.keyboard.press("Enter")
+  const back = manage.getByRole("button", { name: "Back to providers", exact: true })
+  await expect(back).toBeFocused()
+  await page.keyboard.press("Escape")
+  await expect(provider).toBeFocused()
+  await page.setViewportSize({ width: 390, height: 600 })
+  await expect(manage).toBeInViewport()
+  await expect(provider).toBeInViewport()
+  await page.keyboard.press("Escape")
+  await expect(manage).toBeHidden()
+  await expect(picker).toBeVisible()
+})
+
+test("the subscription footer follows the picker content column", async ({ mount, page }) => {
+  await mount("app-dialog-model-selector--chatgpt-plan")
+  const picker = page.getByRole("dialog", { name: "Select model", exact: true })
+  const plan = picker.locator('[data-slot="model-dialog-plan"]')
+  const keys = picker.locator('[data-slot="model-dialog-keys"]')
+  const manage = picker.getByRole("button", { name: "Manage added providers", exact: true })
+  await expect(plan.getByRole("link")).toBeVisible()
+
+  const positions = await Promise.all(
+    [plan, keys, manage].map((locator) =>
+      locator.evaluate((element) => {
+        const rect = element.getBoundingClientRect()
+        const style = getComputedStyle(element)
+
+        return rect.left + parseFloat(style.paddingInlineStart)
+      }),
+    ),
+  )
+
+  expect(positions[0]).toBe(positions[1])
+  expect(positions[1]).toBe(positions[2])
+})

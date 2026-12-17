@@ -26,7 +26,7 @@ import { useDialog, useDialogLayer } from "@opencode/ui/context/dialog"
 import { popularProviders } from "@/providers/catalog/providers"
 import { Button } from "@opencode/ui/button"
 import { Badge } from "@opencode/ui/badge"
-import { Dialog, DialogBody, DialogHeader, DialogTitle, DialogTitleGroup } from "@opencode/ui/dialog"
+import { Dialog, DialogBody, DialogTitle } from "@opencode/ui/dialog"
 import { Icon } from "@opencode/ui/icon"
 import { IconButton } from "@opencode/ui/icon-button"
 import { Keybind } from "@opencode/ui/keybind"
@@ -559,8 +559,10 @@ function ChatgptPlanFooter() {
 
   return (
     <>
-      <div class="h-px bg-v2-border-border-muted" />
-      <div class="flex min-h-10 items-center gap-2 px-3 py-2 text-[13px] leading-5 text-v2-text-text-base">
+      <div
+        data-slot="model-dialog-plan"
+        class="flex min-h-10 items-center gap-2 px-3 py-2 text-[13px] leading-5 text-v2-text-text-base"
+      >
         <ProviderModelIcon provider={{ id: "openai", name: "OpenAI" }} class="shrink-0" />
         <span class="min-w-0 flex-1 truncate">{language.t("dialog.model.chatgptPlan")}</span>
         <ExternalLink
@@ -704,11 +706,19 @@ function DialogManageProviderConnections() {
   }
 
   return (
-    <Dialog fit>
-      <DialogHeader>
-        <DialogTitleGroup title={language.t("dialog.model.account.manageProviders")} />
-      </DialogHeader>
-      <DialogBody class="px-2 pb-3">
+    <Dialog class="command-palette model-dialog provider-connections-dialog" size="picker" fit>
+      <div data-slot="model-dialog-head">
+        <DialogTitle>{language.t("dialog.model.account.manageProviders")}</DialogTitle>
+        <button
+          type="button"
+          data-slot="dialog-close-button"
+          aria-label={language.t("common.close")}
+          onClick={() => dialog.close()}
+        >
+          <Icon name="close" />
+        </button>
+      </div>
+      <DialogBody class="command-palette-body">
         <div
           data-focus-scope
           data-owns-escape=""
@@ -727,7 +737,7 @@ function DialogManageProviderConnections() {
           <Show
             when={provider()}
             fallback={
-              <MenuScroll viewportClass="max-h-80 p-2">
+              <MenuScroll viewportClass="max-h-80 provider-connections-list">
                 <For
                   each={providers().map((item) => item.id)}
                   fallback={<p class="p-3">{language.t("dialog.model.account.emptyProviders")}</p>}
@@ -735,7 +745,7 @@ function DialogManageProviderConnections() {
                   {(id) => (
                     <Button
                       variant="ghost"
-                      class="w-full !justify-start"
+                      class="provider-connections-row w-full !justify-start"
                       ref={(element: HTMLButtonElement) => providerButtons.set(id, element)}
                       onClick={() => setProviderID(id)}
                     >
@@ -755,7 +765,7 @@ function DialogManageProviderConnections() {
                 <>
                   <Button
                     variant="ghost"
-                    class="w-full !justify-start"
+                    class="provider-connections-row w-full !justify-start"
                     ref={(element: HTMLButtonElement) =>
                       queueMicrotask(() => element.isConnected && element.focus({ preventScroll: true }))
                     }
@@ -765,7 +775,7 @@ function DialogManageProviderConnections() {
                     {language.t("dialog.model.backToProviders")}
                   </Button>
                   <div class="px-3 py-2 text-v2-text-text-muted">{names.label(item().id, item().name)}</div>
-                  <MenuScroll viewportClass="max-h-80 p-2">
+                  <MenuScroll viewportClass="max-h-80 provider-connections-list">
                     <div role="radiogroup" aria-label={names.label(item().id, item().name)}>
                       <For
                         each={accounts()
@@ -1619,7 +1629,7 @@ function ModelPickerDialog(props: {
             }}
           </SearchList>
           <Show when={view().type === "providers" || view().type === "search"}>
-            <div data-slot="model-dialog-connect-wrap" class="shrink-0 p-1.5">
+            <div data-slot="model-dialog-connect-wrap" class="shrink-0">
               <Button
                 variant="ghost-muted"
                 data-slot="model-dialog-connect"
@@ -1632,7 +1642,7 @@ function ModelPickerDialog(props: {
               <Button
                 variant="ghost-muted"
                 data-slot="model-dialog-manage-connections"
-                class="mx-auto flex !h-8 px-2"
+                class="w-full !justify-start"
                 onClick={manageConnections}
               >
                 {language.t("dialog.model.account.manageProviders")}

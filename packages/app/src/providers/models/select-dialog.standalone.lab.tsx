@@ -189,13 +189,31 @@ function SelectorLab(props: {
   many?: boolean
   workspace?: boolean
   selectVariant?: boolean
+  chatgpt?: boolean
 }) {
-  const all = props.workspace ? workspaceModels : props.many ? manyModels : models
+  const all = props.chatgpt
+    ? [
+        ...models,
+        makeModel({
+          id: "gpt",
+          name: "GPT",
+          providerID: "openai",
+          providerName: "OpenAI",
+          family: "gpt",
+          inputCost: 1,
+          outputCost: 1,
+        }),
+      ]
+    : props.workspace
+      ? workspaceModels
+      : props.many
+        ? manyModels
+        : models
 
   const dialog = useDialog()
 
   const [store, setStore] = createStore<{ current: string; favorite: string[]; variant?: string }>({
-    current: props.empty ? "" : "opencode:claude-opus-5-5",
+    current: props.empty ? "" : props.chatgpt ? "openai:gpt" : "opencode:claude-opus-5-5",
     favorite: props.many
       ? ["anthropic:claude-sonnet-5", "zeta:zz-model-24"]
       : props.favorite
@@ -272,6 +290,23 @@ export const TitleModel = {
   render: () => (
     <DialogLabRuntime>
       <SelectorLab selectVariant />
+    </DialogLabRuntime>
+  ),
+}
+
+export const ChatgptPlan = {
+  render: () => (
+    <DialogLabRuntime
+      integrations={[
+        {
+          id: "openai",
+          name: "OpenAI",
+          methods: [{ type: "oauth", id: "chatgpt", label: "ChatGPT" }],
+          connections: [{ type: "credential", id: "cred_chatgpt", method: "oauth", label: "ChatGPT" }],
+        },
+      ]}
+    >
+      <SelectorLab chatgpt />
     </DialogLabRuntime>
   ),
 }
