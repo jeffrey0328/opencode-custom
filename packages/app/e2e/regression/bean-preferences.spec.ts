@@ -28,7 +28,9 @@ test("desktop preferences open from the shortcut and keep the workspace default"
   await expect(page.getByRole("option")).toHaveCount(2)
   await expect(page.getByRole("option", { name: "Focused", exact: true })).toHaveCount(0)
 
-  const menu = page.locator('[data-slot="select-v2-content"]')
+  // The closed list replays its exit as an inert layer that carries the list's markers; the live list is
+  // the one without the exit marker.
+  const menu = page.locator('[data-slot="select-v2-content"]:not([data-flyout-exit])')
 
   const entry = await menu.evaluate(async (element) => {
     const name = getComputedStyle(element).animationName
@@ -49,7 +51,10 @@ test("desktop preferences open from the shortcut and keep the workspace default"
   })
 
   await page.getByRole("option", { selected: true }).click()
+  // The list unmounts at once and replays its exit as an inert layer; the closing content itself animates
+  // nothing, so the exit slide plays on the layer and not on the list that is already gone.
   await expect(menu).toHaveCount(0)
+  await expect(page.locator("[data-flyout-exit]")).toHaveCount(1)
   expect(await closing.jsonValue()).toEqual([])
   await expect(settings.locator('[data-action="settings-shell"]')).toBeVisible()
 

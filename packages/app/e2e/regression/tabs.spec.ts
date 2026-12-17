@@ -314,6 +314,10 @@ for (const [tabLayout, direction, label] of [
     await expect(titles).toHaveText([a.title, "Session"])
     await expect(active).toHaveText(a.title)
 
+    // The closed menu replays its exit as an inert layer; it takes no pointer events, so the anchor's next
+    // right-click below lands straight away.
+    await expect(page.locator("[data-flyout-exit]")).toHaveCount(1)
+
     for (const expected of [
       [a.title, "Session", b.title],
       [a.title, "Session", b.title, c.title],
@@ -386,6 +390,9 @@ for (const tabLayout of ["horizontal", "vertical"] as const) {
 
     await title.click({ button: "right" })
     await page.getByRole("menuitem", { name: "Rename", exact: true }).click()
+    // The menu closed into its inert exit layer, and the rename the item opened keeps focus: the layer is
+    // out of the focus domain and takes no input.
+    await expect(page.locator("[data-flyout-exit]")).toHaveCount(1)
     await expect(editor).toBeFocused()
     await editor.fill("Third name")
     await editor.press("Enter")
@@ -3142,7 +3149,9 @@ test("sidebar sections slide their content open and shut, and Reduce Motion show
   await expect(projectHeader).toBeVisible()
 })
 
-test("a menu slides in from its anchor, and Reduce Motion opens it without animation", async ({ page }) => {
+test("a menu slides in from its anchor and back out toward it on close, and Reduce Motion skips both slides", async ({
+  page,
+}) => {
   await mockWorkspace(page, {
     name: "MenuSlide",
     sessions: [{ id: "ses_menu_slide", title: "Sliding conversation", time: { created: T0, updated: T0 } }],
@@ -3152,24 +3161,51 @@ test("a menu slides in from its anchor, and Reduce Motion opens it without anima
 
   const sidebar = page.locator("#vertical-tabs-sidebar")
 
+  // The exit layer replays the menu's shape, so it carries the menu's markers; the live menu is the one
+  // without the exit marker.
+  const menu = page.locator('[data-component="menu-v2-content"]:not([data-flyout-exit])')
+  const exitLayer = page.locator("[data-flyout-exit]")
+
   // The footer's More menu opens above its trigger, so it is marked with the side it sits on and enters from there.
   await sidebar.getByRole("button", { name: "More", exact: true }).click()
-  const menu = page.locator('[data-component="menu-v2-content"]')
   await expect(menu).toBeVisible()
   await expect(menu).toHaveAttribute("data-flyout-side", "top")
   await expect(menu).toHaveCSS("animation-name", "menu-v2-enter")
 
-  // The close is instant: no held menu lingers over the page after it.
+  // The entry slide moves the edges while it plays; the resting place is what the exit replays from.
+  await expect
+    .poll(() => menu.evaluate((element) => element.getAnimations().length))
+    .toBe(0)
+  const box = await menu.boundingBox()
+
+  // The close replays the menu's exit: the real menu unmounts at once and an inert layer takes its place,
+  // sliding it back toward the anchor while it fades.
   await page.keyboard.press("Escape")
   await expect(menu).toHaveCount(0)
+  await expect(exitLayer).toHaveCount(1)
+  await expect(exitLayer).toHaveAttribute("data-flyout-side", "top")
+  await expect(exitLayer).toHaveAttribute("aria-hidden", "true")
+  await expect(exitLayer).toHaveAttribute("data-floating-overlay", "")
+  await expect(exitLayer).toHaveCSS("pointer-events", "none")
+  await expect(exitLayer).toHaveCSS("animation-name", "flyout-slide-out")
 
-  // Reduce Motion opens the menu without animating it.
+  const exitBox = await exitLayer.boundingBox()
+  expect(exitBox?.x).toBeCloseTo(box?.x ?? 0, 0)
+  expect(exitBox?.y).toBeCloseTo(box?.y ?? 0, 0)
+  expect(exitBox?.width).toBeCloseTo(box?.width ?? 0, 0)
+  expect(exitBox?.height).toBeCloseTo(box?.height ?? 0, 0)
+
+  // The exit layer removes itself when its slide ends: no held menu lingers over the page after it.
+  await expect(exitLayer).toHaveCount(0)
+
+  // Reduce Motion skips both slides: the menu opens and closes at once, with no exit layer.
   await page.emulateMedia({ reducedMotion: "reduce" })
   await sidebar.getByRole("button", { name: "More", exact: true }).click()
   await expect(menu).toBeVisible()
   await expect(menu).toHaveCSS("animation-name", "none")
   await page.keyboard.press("Escape")
   await expect(menu).toHaveCount(0)
+  await expect(exitLayer).toHaveCount(0)
 })
 
 test("a conversation opens from both its status group and its project", async ({ page }) => {

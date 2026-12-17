@@ -65,9 +65,9 @@
   }
 }
 
-/* The popover slides in from its anchor, the shared flyout slide (overlays/flyout.css). The close stays instant:
-   holding the closed content mounted for an exit slide regressed interactions that reopen the anchor or focus a
-   control through an item (see overlays/flyout.ts). */
+/* The popover slides in from its anchor, the shared flyout slide (overlays/flyout.css). The close unmounts the
+   content at once and replays the exit slide through an inert exit layer, so interactions that reopen the anchor or
+   focus a control through an item keep working (see overlays/flyout.ts). */
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-motion="reduce"]) [data-component="popover-content"][data-expanded] {
     animation: flyout-slide-in 160ms ease-out;
