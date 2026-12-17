@@ -23,10 +23,9 @@ const decodeStatus = Schema.decodeUnknownOption(
 )
 
 /**
- * The conversation's current task list: the input of the newest completed `todowrite` call. An unfinished list stays
- * across later user messages, finished items included, so the plan survives the next request. A fully finished list
- * hides once a newer user message lands, until a newer list replaces it. The walk back stops only at a list, and
- * every message is read through its own memo, so a history page that lands or a tool that updates reads only what
+ * The conversation's current task list: the input of the newest completed `todowrite` call. The list stays across
+ * later user messages until a newer one replaces it, so the walk back stops only at a list, never at a user message.
+ * Every message is read through its own memo, so a history page that lands or a tool that updates reads only what
  * changed.
  */
 export function sessionTodos(
@@ -38,27 +37,22 @@ export function sessionTodos(
   return createMemo(() => {
     const list = entries()
     const end = boundary()
-    let userMessage = false
 
     for (let index = list.length - 1; index >= 0; index--) {
       const entry = list[index]!()
 
       if (end && entry.id >= end) continue
 
-      if (entry.type === "todos") return userMessage && entry.todos.every(todoFinished) ? [] : entry.todos
-
-      if (entry.type === "user") userMessage = true
+      if (entry.type === "todos") return entry.todos
     }
 
     return []
   })
 }
 
-type Entry = { id: string; type: "user" | "other" } | { id: string; type: "todos"; todos: Todo[] }
+type Entry = { id: string; type: "other" } | { id: string; type: "todos"; todos: Todo[] }
 
 function listed(message: SessionMessageInfo): Entry {
-  if (message.type === "user") return { id: message.id, type: "user" }
-
   const call =
     message.type === "assistant"
       ? message.content.findLast(

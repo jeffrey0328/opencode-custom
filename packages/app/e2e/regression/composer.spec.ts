@@ -2081,9 +2081,8 @@ function todoTranscript(
   statuses: readonly string[],
   next?: string,
   replanned?: { content: string; status: string }[],
-  contents?: readonly string[],
 ): SessionMessageInfo[] {
-  const todos = (contents ?? todoPlan).map((content, index) => ({ content, status: statuses[index] ?? "pending" }))
+  const todos = todoPlan.map((content, index) => ({ content, status: statuses[index] ?? "pending" }))
 
   const messages: SessionMessageInfo[] = [
     { id: `msg_${id}_user`, type: "user", text: "Plan the work above the composer.", time: { created: 1 } },
@@ -2226,8 +2225,8 @@ test("the task list ignores messages at and after the revert point", async ({ pa
 })
 
 test("the task list card hides without a list and when todo is off", async ({ page }) => {
-  // Message retention is owned elsewhere: "the task list stays after a new request and a newer list replaces it"
-  // keeps an unfinished list, and "a finished task list hides once the user sends a new message" hides a finished one.
+  // A newer user message no longer hides the list: "the task list stays after a new request and a newer list
+  // replaces it" proves that contract instead.
   const none = "ses_todo_none"
   await openSession(page, {
     name: "TodoHidden",
@@ -2310,79 +2309,4 @@ test("the task list stays after a new request and a newer list replaces it", asy
   await expect(newer).toBeVisible()
   await expect(newer).toHaveAccessibleName("0 of 2 todos done")
   await expect(newer).toContainText("Write the replacement list")
-})
-
-test("a finished task list hides once the user sends a new message", async ({ page }) => {
-  const cleared = "ses_todo_cleared"
-  const replanned = "ses_todo_cleared_replanned"
-  await openSession(page, {
-    name: "TodoCleared",
-    sessionID: cleared,
-    sessions: [
-      { id: cleared, title: "Plan the work" },
-      { id: replanned, title: "Plan again" },
-    ],
-    flags: { todo: true },
-    pageMessages: (sessionID) =>
-      sessionID === cleared
-        ? {
-            items: todoTranscript(
-              cleared,
-              ["completed", "completed", "completed", "completed", "completed"],
-              "Now also add a test.",
-            ),
-          }
-        : {
-            items: todoTranscript(
-              replanned,
-              ["completed", "completed", "completed", "completed", "completed"],
-              "Now also add a test.",
-              [
-                { content: "Write the replacement list", status: "in_progress" },
-                { content: "Ship it", status: "pending" },
-              ],
-            ),
-          },
-  })
-
-  // The finished list hid when the user's message landed, and stays hidden until a newer list arrives.
-  await expect(page.locator('[data-slot="session-todo-pill"]')).toHaveCount(0)
-
-  await page.goto(sessionHref(replanned))
-  await expect(page.locator('[data-component="composer-editor"]')).toBeEditable()
-  const newer = page.locator('[data-slot="session-todo-pill"]')
-  await expect(newer).toBeVisible()
-  await expect(newer).toHaveAccessibleName("0 of 2 todos done")
-  await expect(newer).toContainText("Write the replacement list")
-})
-
-test("a long task shows one truncated line and its full text on hover", async ({ page }) => {
-  const id = "ses_todo_long"
-
-  const long =
-    "Derive the newest task list by folding one memo per message backwards through the whole conversation transcript until the first completed todowrite call is found"
-
-  await openSession(page, {
-    name: "TodoLongText",
-    sessionID: id,
-    sessions: [{ id, title: "Plan the work" }],
-    sessionStatus: { [id]: { type: "idle" } },
-    flags: { todo: true },
-    pageMessages: () => ({
-      items: todoTranscript(id, ["in_progress", "pending"], undefined, undefined, [long, "Ship it"]),
-    }),
-  })
-
-  await page.locator('[data-slot="session-todo-pill"]').click()
-
-  // The long task is the in-progress item; the panel holds one row per todo.
-  const text = page.locator('[data-slot="session-todo-row"][data-status="in_progress"] [data-slot="session-todo-text"]')
-  await expect(text).toHaveCSS("white-space", "nowrap")
-  // The panel caps at 400px, so the long task cannot fit its line: it clips instead of wrapping.
-  expect(await text.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true)
-
-  await text.hover()
-  const tooltip = page.locator('[data-component="tooltip-v2"]')
-  await expect(tooltip).toBeVisible()
-  await expect(tooltip).toContainText(long)
 })

@@ -2,7 +2,6 @@ import { Popover } from "@kobalte/core/popover"
 import { Badge } from "@opencode/ui/badge"
 import { MenuScroll } from "@opencode/ui/menu-scroll"
 import { createOverlayFocus } from "@opencode/ui/context/overlay-focus"
-import { Tooltip } from "@opencode/ui/tooltip"
 import { createEffect, createMemo, For, Match, on, Show, Switch } from "solid-js"
 import { createStore } from "solid-js/store"
 import { useLanguage } from "@/runtime/i18n/language"
@@ -126,16 +125,13 @@ function TodoList(props: { todos: readonly Todo[] }) {
             <span class="flex h-5 shrink-0 items-center">
               <TodoGlyph status={todo.status} />
             </span>
-            {/* One line per item; a long task shows its whole text as the hover tooltip. */}
-            <Tooltip class="min-w-0 flex-1" placement="top" value={todo.content}>
-              <span
-                dir="auto"
-                data-slot="session-todo-text"
-                class="block truncate text-[13px] leading-[var(--line-height-compact)] tracking-[-0.04px]"
-              >
-                {todo.content}
-              </span>
-            </Tooltip>
+            <span
+              dir="auto"
+              data-slot="session-todo-text"
+              class="min-w-0 flex-1 text-[13px] leading-[var(--line-height-base)] tracking-[-0.04px]"
+            >
+              {todo.content}
+            </span>
           </div>
         )}
       </For>

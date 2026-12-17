@@ -41,10 +41,10 @@ export const summarize = (todos: ReadonlyArray<Info>) => {
 
 /**
  * Registers `todowrite`. The shipped description owns the task list's contract, so every agent follows it without
- * external memory: the list the user sees stays until a newer list replaces it — an unfinished list survives new
- * user messages, while a fully finished list hides once the user sends their next message. A request that continues
- * the same work updates the existing list; a new, unrelated request rebuilds it. The app's todo pill renders exactly
- * this newest list, so keep the description and the pill's fold in `packages/app` consistent.
+ * external memory: the list the user sees stays until a newer list replaces it — a new user message never clears it —
+ * and stays visible in its finished state once every item is completed. A request that continues the same work
+ * updates the existing list; a new, unrelated request rebuilds it. The app's todo pill renders exactly this newest
+ * list, so keep the description and the pill's fold in `packages/app` consistent.
  */
 export const Plugin = {
   id: "opencode.tool.todo",
