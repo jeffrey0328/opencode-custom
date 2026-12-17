@@ -1,4 +1,20 @@
-import { expect, test } from "../../lab/playwright/test"
+import { expect, sourceURL, test } from "../../lab/playwright/test"
+
+const phoneToast = sourceURL(new URL("../src/phone-hub/toast.fixture.ts", import.meta.url))
+
+test("the unpaired phone entry shows an actionable update offer", async ({ mount, page }) => {
+  await page.route("**/hub/devices", (route) => route.fulfill({ json: [] }))
+  await mount("app-phone-pair--pairing")
+  await page.evaluate(async (fixture) => {
+    const { offerUpdate } = await import(fixture)
+
+    offerUpdate()
+  }, phoneToast)
+
+  await expect(page.getByText("Update ready")).toBeVisible()
+  await page.getByRole("button", { name: "Reload", exact: true }).click()
+  await expect(page.getByText("Update ready")).toHaveCount(0)
+})
 
 test("the connect screen can retry a failed health check after scanning a one-time QR code", async ({ mount }) => {
   const component = await mount("app-connect-to-server--retry-after-scan")

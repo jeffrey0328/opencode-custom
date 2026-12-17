@@ -17,6 +17,7 @@ import { Loader } from "@opencode/ui/loader"
 import { useLanguage } from "@/runtime/i18n/language"
 import { appName } from "@/runtime/platform/brand"
 import { BrandSplash } from "@/runtime/platform/brand-splash"
+import { ToastRegion } from "@/shell/notifications/toast"
 import icon from "../../../desktop/icons/prod/64x64.png"
 import type { ServerConnection } from "@/runtime/server/registry"
 import { transition, type Mode } from "./machine"
@@ -261,6 +262,7 @@ export function HubGate(props: { children: (servers: ServerConnection.Http[]) =>
         when={servers().length}
         fallback={
           <main class="flex h-dvh flex-col bg-[var(--phone-bg)] text-[var(--phone-fg)]">
+            <ToastRegion />
             <h1 class="flex items-center gap-2 px-5 py-4 font-semibold">
               <img src={icon} width="28" height="28" alt="" />
               {appName}
