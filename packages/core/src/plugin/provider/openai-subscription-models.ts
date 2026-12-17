@@ -1,7 +1,7 @@
 export * as OpenAISubscriptionModels from "./openai-subscription-models.js"
 
 import type { Context } from "@opencode/plugin/effect/plugin"
-import { Effect, Schema, Stream } from "effect"
+import { Effect, Stream } from "effect"
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http"
 import { App } from "../../app.js"
 import { Bus } from "../../bus.js"
@@ -10,6 +10,7 @@ import { Flag } from "../../flag.js"
 import { IntegrationConnection } from "../../integration/connection.js"
 import { Provider } from "../../provider.js"
 import { ModelsDev } from "../../models-dev.js"
+import { OpenAISubscriptionCatalog } from "../../openai-subscription-catalog.js"
 import { SharedCache } from "../../shared-cache.js"
 import { activeCredential, storedCredential } from "./credential-settings.js"
 import { ProviderRefresh } from "./refresh.js"
@@ -67,17 +68,6 @@ function same(left: ReadonlySet<string> | undefined, right: ReadonlySet<string> 
   return left.size === right.size && [...left].every((id) => right.has(id))
 }
 
-const Listed = Schema.Struct({
-  models: Schema.Array(
-    Schema.Struct({
-      slug: Schema.String,
-      visibility: Schema.String,
-      supported_in_api: Schema.Boolean,
-      service_tiers: Schema.optional(Schema.Array(Schema.Struct({ id: Schema.String }))),
-    }),
-  ),
-})
-
 /**
  * The models the signed-in account itself can use, with the service tiers each one offers there, refreshed like GitHub
  * Copilot's list and shared across Locations. `current` maps each model ID to its tiers ("priority", "ultrafast", ...),
@@ -113,9 +103,9 @@ export const live = Effect.fnUntraced(function* (
           load: http
             .execute(input.request(credential).pipe(HttpClientRequest.setHeader("User-Agent", App.useragent(ctx.app))))
             .pipe(
-              Effect.flatMap(HttpClientResponse.schemaBodyJson(Listed)),
+              Effect.flatMap(HttpClientResponse.schemaBodyJson(OpenAISubscriptionCatalog.Listed)),
               Effect.flatMap((body) => {
-                const models = body.models.filter((model) => model.visibility === "list" && model.supported_in_api)
+                const models = OpenAISubscriptionCatalog.eligible(body.models)
                 if (models.length === 0) return Effect.fail(new Error("The account lists no models"))
                 return Effect.succeed(
                   Object.fromEntries(

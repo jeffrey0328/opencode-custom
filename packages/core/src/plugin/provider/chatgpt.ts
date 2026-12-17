@@ -10,6 +10,7 @@ import { Integration } from "../../integration.js"
 import { OauthCallbackPage } from "../../oauth/page.js"
 import { OauthRedirect } from "../../oauth/redirect.js"
 import { Provider } from "../../provider.js"
+import { OpenAISubscriptionCatalog } from "../../openai-subscription-catalog.js"
 import { SessionAffinity } from "../../session/affinity.js"
 import type { PluginInternal } from "../internal.js"
 import { configuredSettings } from "./configured.js"
@@ -23,11 +24,11 @@ const agentName = "OpenCode"
 const issuer = "https://auth.openai.com"
 const tokenURL = `${issuer}/api/accounts/oauth/token`
 const revokeURL = `${issuer}/api/accounts/oauth/revoke`
-const resource = "https://api.openai.com/v1"
+const resource = OpenAISubscriptionCatalog.baseURL
 const tokenSharingScope = "chatgpt.tokens.use.direct"
 const providerID = Provider.ID.openai
 const integrationID = Integration.ID.make("openai")
-const methodID = Integration.MethodID.make("chatgpt-token-sharing")
+const methodID = Integration.MethodID.make(OpenAISubscriptionCatalog.tokenSharingMethod)
 const modelCacheKey = (clientID: string) => `models:${clientID}`
 // Clients whose refresh token OpenAI rejected. Signing in while the active connection is one of these reconnects it.
 const expiredKey = "chatgpt-expired-clients"
