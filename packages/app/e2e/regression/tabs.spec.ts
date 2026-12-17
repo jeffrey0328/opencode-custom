@@ -3054,10 +3054,14 @@ test("a project lists its newest five conversations until Show more reveals the 
   await expect(row("Limited conversation 00")).toHaveCount(0)
 
   // Show more reveals the rest of the project; Show less folds them away again.
-  await project.getByRole("button", { name: "Show more", exact: true }).click()
+  const more = project.getByRole("button", { name: "Show more", exact: true })
+  await expect(more).toHaveAttribute("aria-expanded", "false")
+  await expect(more.locator("svg")).toHaveCount(0)
+  await more.click()
   await expect(rows).toHaveCount(7)
   await expect(row("Limited conversation 00")).toBeVisible()
   await expect(row("Limited conversation 01")).toBeVisible()
+  await expect(project.getByRole("button", { name: "Show less", exact: true })).toHaveAttribute("aria-expanded", "true")
   await project.getByRole("button", { name: "Show less", exact: true }).click()
   await expect(rows).toHaveCount(5)
 

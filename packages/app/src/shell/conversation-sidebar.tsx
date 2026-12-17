@@ -769,8 +769,8 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
                   >
                     <span class="truncate">{language.t("sidebar.recent.pin")}</span>
                     <Icon
-                      name={pinnedClosed() ? "phone-chevron-down" : "phone-chevron-up"}
-                      class="shrink-0"
+                      name={pinnedClosed() ? "phone-chevron-right" : "phone-chevron-down"}
+                      classList={{ "shrink-0": true, "rtl:rotate-180": pinnedClosed() }}
                     />
                   </button>
                   <Collapse class="conversation-collapse" collapsed={pinnedClosed}>
@@ -789,7 +789,7 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
                     <section class="conversation-status mb-2" role="group" aria-label={language.t(statusKindLabels[group.kind])}>
                       <button type="button" aria-expanded={!closed()} onClick={() => setPrefs("collapsed", key(), !closed())}>
                         <bdi class="truncate">{language.t(statusKindLabels[group.kind])}</bdi>
-                        <Icon name={closed() ? "phone-chevron-down" : "phone-chevron-up"} class="shrink-0" />
+                        <Icon name={closed() ? "phone-chevron-right" : "phone-chevron-down"} classList={{ "shrink-0": true, "rtl:rotate-180": closed() }} />
                       </button>
                       <Collapse class="conversation-collapse" collapsed={closed}>
                         <For each={group.entries}>{(entry) => <ConversationRow entryKey={entry.key} />}</For>
@@ -814,7 +814,7 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
                         : "home.projects",
                   )}
                 </span>
-                <Icon name={projectsClosed() ? "phone-chevron-down" : "phone-chevron-up"} class="shrink-0" />
+                <Icon name={projectsClosed() ? "phone-chevron-right" : "phone-chevron-down"} classList={{ "shrink-0": true, "rtl:rotate-180": projectsClosed() }} />
               </button>
               <IconButton type="button" variant="ghost-muted" icon={<Icon name="archive" />}
                 aria-label={language.t(state.archived ? "sidebar.conversations.active" : "sidebar.inbox.section.archived")}
@@ -1050,7 +1050,6 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
                             aria-expanded={expanded()}
                             onClick={() => setState("expandedProjects", groupKey, !expanded())}
                           >
-                            <Icon name={expanded() ? "phone-chevron-up" : "phone-chevron-down"} />
                             {language.t(expanded() ? "sidebar.conversations.showLess" : "sidebar.conversations.showMore")}
                           </button>
                         </Show>
