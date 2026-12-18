@@ -404,10 +404,6 @@ function RootSettings(props: { project?: LocalProject }) {
               <SettingsProviders
                 directory={undefined}
                 headerAction={<SettingsServerSwitcher />}
-                onSelectProvider={(providerID) => {
-                  setState("modelProvider", providerID)
-                  surface.select("models")
-                }}
               />
               </Show>
             </SettingsPanel>

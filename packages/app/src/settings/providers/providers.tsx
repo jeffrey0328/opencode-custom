@@ -7,10 +7,8 @@ import { IconButton } from "@opencode/ui/icon-button"
 import { Loader } from "@opencode/ui/loader"
 import { Menu } from "@opencode/ui/menu"
 import { useProviderNames } from "@/providers/names"
-import { OpenCodeLogo } from "@/providers/opencode-logo"
 import { showToast } from "@/shell/notifications/toast"
 import { popularProviders, useProviders } from "@/providers/catalog/providers"
-import { consoleProviderGroup, consoleProviderName } from "@/providers/catalog/console"
 import { useIntegrations } from "@/providers/catalog/integrations"
 import {
   createEffect,
@@ -51,7 +49,7 @@ import { CustomProviderForm, DialogCustomProvider } from "./custom-form"
 import { ModelLibrary } from "./model-library"
 import { ConnectionForm, EditConnectionForm } from "./connection-form"
 import { DialogConfirmProviderRemoval } from "./confirm-removal"
-import { connectionModels, modelList } from "./model-parameters"
+import { connectionModels } from "./model-parameters"
 import {
   availableProviders,
   connectedProviders,
@@ -87,7 +85,6 @@ const PROVIDER_NOTES = [
 
 export const SettingsProviders: Component<{
   directory: string | undefined
-  onSelectProvider?: (providerID: string) => void
   headerAction?: JSX.Element
   combined?: boolean
 }> = (props) => {
@@ -104,7 +101,6 @@ export const SettingsProviders: Component<{
   const [combinedPage, setCombinedPage] = createSignal<CombinedPage>({ type: "list" })
   const [pendingProvider, setPendingProvider] = createSignal<string>()
 
-  const [consoleExpanded, setConsoleExpanded] = createSignal(false)
   const [presetFilter, setPresetFilter] = createSignal("")
   const [pageState, setPageState] = createSignal(createSettingsProvidersState<ProviderItem>())
   const accountView = createMemo(() => providerAccountView(pageState()))
@@ -338,28 +334,15 @@ export const SettingsProviders: Component<{
   // Console workspace providers from the catalog can't flash rows behind the dialog.
   const connect = (provider?: string) => dispatch({ type: "dialog.opened", provider, catalog: untrack(available) })
 
-  const liveAvailable = createMemo(() => {
-    const connected = providers.connected()
-    const managedConsole = consoleProviderGroup(connected)
-
-    const consoleConnected = integrations
-      .list()
-      .find((item) => item.id === CONSOLE_INTEGRATION)
-      ?.connections.some((connection) => connection.type === "credential" || connection.type === "env")
-
-    return connected
-      .filter(
-        (provider) =>
-          provider.id !== "opencode" ||
-          managedConsole !== undefined ||
-          consoleConnected ||
-          (props.combined &&
-            (models.listed().some((model) => model.provider.id === provider.id) ||
-              Object.keys(modelList(entries()).opencode ?? {}).length > 0)) ||
-          Object.values(provider.models).some((model) => model.cost.input > 0),
-      )
-      .toSorted((a, b) => Number(b.id === "opencode-go") - Number(a.id === "opencode-go"))
-  })
+  // The built-in OpenCode catalog (exact id `opencode`, which is also the Console workspace root) is never a row here,
+  // with or without a Console connection. Its free models stay in the model picker, and Console workspace providers
+  // and OpenCode Go are listed on their own.
+  const liveAvailable = createMemo(() =>
+    providers
+      .connected()
+      .filter((provider) => provider.id !== "opencode")
+      .toSorted((a, b) => Number(b.id === "opencode-go") - Number(a.id === "opencode-go")),
+  )
 
   const available = createMemo(() => availableProviders(pageState(), liveAvailable()))
 
@@ -384,35 +367,20 @@ export const SettingsProviders: Component<{
     if (selectedProvider()) setPendingProvider(undefined)
   })
 
-  const consoleGroup = createMemo(() => consoleProviderGroup(available()))
+  // A Console workspace provider is listed on its own, so its name keeps the workspace prefix.
+  const consoleMember = (item: ProviderItem) => item.integrationID === CONSOLE_INTEGRATION && item.id !== CONSOLE_INTEGRATION
 
-  const displayed = createMemo(() => {
-    const group = consoleGroup()
-
-    if (!group) return connected()
-    const grouped = new Set(group.providers.filter((item) => item.id !== group.root.id).map((item) => item.id))
-
-    return connected().filter((item) => !grouped.has(item.id))
-  })
-
+  // OpenCode (integration `opencode`) is not recommended here; OpenCode Go connects through OpenCode, so it's only
+  // listed for people who already saved a Go key.
   const popular = createMemo(() => {
     const connectedIDs = new Set(connected().map((p) => p.id))
-    // The Console account (integration `opencode`) shares its id with the Zen provider. A stored API
-    // key, including one imported from a v1 auth.json, makes Zen "connected" without any account, so
-    // the Popular list keeps the sign-in row until the active credential is an OAuth grant. Until the
-    // integration list arrives the row is still the models.dev Zen provider, so dedupe it as before.
-    // OpenCode Go connects through OpenCode, so it's only listed for people who already saved a Go key.
-    const account = integrations.list().find((entry) => entry.id === CONSOLE_INTEGRATION)
     const go = integrations.list().find((entry) => entry.id === "opencode-go")
 
     const items = providers
       .popular()
+      .filter((p) => p.id !== CONSOLE_INTEGRATION)
       .filter((p) => p.id !== "opencode-go" || !!go?.connections.some((connection) => connection.type === "credential"))
-      .filter((p) => {
-        if (p.id !== CONSOLE_INTEGRATION || !account) return !connectedIDs.has(p.id)
-
-        return account.connections.find((connection) => connection.type === "credential")?.method !== "oauth"
-      })
+      .filter((p) => !connectedIDs.has(p.id))
       .slice()
 
     items.sort((a, b) => popularProviders.indexOf(a.id) - popularProviders.indexOf(b.id))
@@ -480,24 +448,15 @@ export const SettingsProviders: Component<{
     isProject(item) ? language.t("settings.providers.custom.project.tooltip") : undefined
 
   const disconnect = (item: ProviderItem, name: string) => {
-    const group = consoleGroup()?.root.id === item.id ? consoleGroup() : undefined
-
     void dialog.push(() => (
       <DialogConfirmProviderRemoval
         title={language.t("settings.providers.disconnect.title", { provider: name })}
-        description={
-          group && group.providers.length > 1
-            ? language.plural("settings.providers.disconnect.consoleDescription", group.providers.length, {
-                count: group.providers.length,
-                workspace: group.workspace,
-              })
-            : language.t("settings.providers.disconnect.description")
-        }
+        description={language.t("settings.providers.disconnect.description")}
         action={language.t("common.disconnect")}
         onConfirm={() =>
           dispatch({
             type: "disconnect.requested",
-            providerIDs: group ? group.providers.map((provider) => provider.id) : [item.id],
+            providerIDs: [item.id],
             integrationID: item.integrationID ?? item.id,
             providerName: name,
           })
@@ -1035,7 +994,7 @@ export const SettingsProviders: Component<{
                   fallback={
                     <SettingsList variant="catalog">
                       <PresetList
-                        integrations={integrations.list()}
+                        integrations={integrations.list().filter((item) => item.id !== CONSOLE_INTEGRATION)}
                         query={presetFilter()}
                         onQuery={setPresetFilter}
                         onConnect={(providerID) => setCombinedPage({ type: "add", tab: "preset", preset: providerID })}
@@ -1293,129 +1252,45 @@ export const SettingsProviders: Component<{
           </div>
           <SettingsList variant="catalog">
             <Show
-              when={displayed().length > 0}
+              when={connected().length > 0}
               fallback={<div class="settings-provider-empty">{language.t("settings.providers.connected.empty")}</div>}
             >
-              <For each={displayed()}>
-                {(item) => {
-                  const managedGroup = () => (consoleGroup()?.root.id === item.id ? consoleGroup() : undefined)
+              <For each={connected()}>
+                {(item) => (
+                  <div class="settings-provider-row group">
+                    <div class="settings-provider-lead">
+                      <ProviderModelIcon provider={item} class="settings-provider-icon shrink-0" />
 
-                  return (
-                    <Show
-                      when={managedGroup()}
-                      fallback={
-                        <div class="settings-provider-row group">
-                          <div class="settings-provider-lead">
-                            <ProviderModelIcon provider={item} class="settings-provider-icon shrink-0" />
-
-                            <Show
-                              when={isCustom(item)}
-                              fallback={
-                                <div class="settings-provider-main">
-                                  <span class="settings-provider-name truncate">{names.label(item.id, item.name)}</span>
-                                  <Badge title={projectHint(item)}>{type(item)}</Badge>
-                                </div>
-                              }
-                            >
-                              <div class="settings-provider-copy">
-                                <div class="settings-provider-main">
-                                  <span class="settings-provider-name truncate">{names.label(item.id, item.name)}</span>
-                                  <Badge>{type(item)}</Badge>
-                                </div>
-                                <Show when={customModels(item)}>
-                                  {(models) => <p class="settings-provider-description">{models()}</p>}
-                                </Show>
-                              </div>
-                            </Show>
+                      <Show
+                        when={isCustom(item)}
+                        fallback={
+                          <div class="settings-provider-main">
+                            <span class="settings-provider-name truncate">{names.label(item.id, item.name)}</span>
+                            <Badge title={projectHint(item)}>{type(item)}</Badge>
                           </div>
-                          <Show when={isCustom(item)} fallback={<RowControls provider={item} />}>
-                            <div class="settings-provider-actions">
-                              <RowControls provider={item} />
-                              <CustomProviderMenu provider={item} name={names.label(item.id, item.name)} />
-                            </div>
+                        }
+                      >
+                        <div class="settings-provider-copy">
+                          <div class="settings-provider-main">
+                            <span class="settings-provider-name truncate">{names.label(item.id, item.name)}</span>
+                            <Badge>{type(item)}</Badge>
+                          </div>
+                          <Show when={customModels(item)}>
+                            {(models) => <p class="settings-provider-description">{models()}</p>}
                           </Show>
                         </div>
-                      }
-                    >
-                      {(group) => (
-                        <div class="settings-provider-console group">
-                          <div class="settings-provider-console-header">
-                            <div class="settings-provider-lead">
-                              <OpenCodeLogo class="settings-provider-icon size-4 shrink-0" />
-                              <div class="settings-provider-console-summary">
-                                <div class="settings-provider-main">
-                                  <span class="settings-provider-name truncate">
-                                    {names.label(group().root.id, language.t("provider.connect.opencode.name"))}
-                                  </span>
-                                  <Badge>{group().workspace}</Badge>
-                                </div>
-                                <Show when={group().providers.length > 1}>
-                                  <button
-                                    type="button"
-                                    class="settings-provider-console-toggle"
-                                    aria-expanded={consoleExpanded()}
-                                    onClick={() => setConsoleExpanded((value) => !value)}
-                                  >
-                                    <span>
-                                      {language.plural(
-                                        "settings.providers.console.available",
-                                        group().providers.length,
-                                        { count: group().providers.length },
-                                      )}
-                                    </span>
-                                    <Icon
-                                      name="chevron-right"
-                                      classList={{
-                                        "settings-provider-console-chevron": true,
-                                        open: consoleExpanded(),
-                                      }}
-                                    />
-                                  </button>
-                                </Show>
-                              </div>
-                            </div>
-                            <Show
-                              when={canManageAccounts(item)}
-                              fallback={
-                                <Button
-                                  size="normal"
-                                  variant="ghost-muted"
-                                  onClick={() =>
-                                    disconnect(item, names.label(item.id, language.t("provider.connect.opencode.name")))
-                                  }
-                                >
-                                  {language.t("common.disconnect")}
-                                </Button>
-                              }
-                            >
-                              <AccountMenu
-                                provider={item}
-                                name={names.label(item.id, language.t("provider.connect.opencode.name"))}
-                              />
-                            </Show>
-                          </div>
-                          <Show when={consoleExpanded()}>
-                            <div class="settings-provider-console-list">
-                              <div class="settings-provider-console-separator" aria-hidden="true" />
-                              <For each={group().providers}>
-                                {(provider) => (
-                                  <button
-                                    type="button"
-                                    class="settings-provider-console-item"
-                                    onClick={() => props.onSelectProvider?.(provider.id)}
-                                  >
-                                    <span>{consoleProviderName(group(), names.label(provider.id, provider.name))}</span>
-                                    <Icon name="chevron-right" class="settings-provider-console-item-chevron" />
-                                  </button>
-                                )}
-                              </For>
-                            </div>
-                          </Show>
+                      </Show>
+                    </div>
+                    <Show when={!consoleMember(item)}>
+                      <Show when={isCustom(item)} fallback={<RowControls provider={item} />}>
+                        <div class="settings-provider-actions">
+                          <RowControls provider={item} />
+                          <CustomProviderMenu provider={item} name={names.label(item.id, item.name)} />
                         </div>
-                      )}
+                      </Show>
                     </Show>
-                  )
-                }}
+                  </div>
+                )}
               </For>
             </Show>
           </SettingsList>

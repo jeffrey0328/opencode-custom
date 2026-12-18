@@ -5,20 +5,30 @@ import { mockWorkspace } from "../utils/workspace"
 
 type Discovery = { models: { id: string }[] | undefined }
 
-test("manages a configurable OpenCode model before and after hiding it", async ({ page }) => {
+// A configurable provider that is not the built-in OpenCode catalog, so its model list stays manageable in Settings.
+function configurable(modelID: string, name: string) {
+  return {
+    all: [
+      {
+        id: "alpha",
+        name: "Alpha",
+        models: { [modelID]: { id: modelID, name, cost: { input: 1, output: 1 }, limit: { context: 200_000 } } },
+      },
+    ],
+    connected: ["alpha"],
+    default: { providerID: "alpha", modelID },
+  }
+}
+
+test("manages a configurable model before and after hiding it", async ({ page }) => {
   await mockWorkspace(page, {
     name: "FreeProvider",
-    provider: provider({
-      id: "free-one",
-      name: "Free One",
-      cost: { input: 1, output: 1 },
-      experimental: { listed: true },
-    }),
+    provider: configurable("free-one", "Free One"),
     configEntries: [
       {
         type: "document",
         path: "/home/test/.blackbean/opencode.jsonc",
-        info: { experimental: { model_list: { opencode: { "free-one": { visible: true } } } } },
+        info: { experimental: { model_list: { alpha: { "free-one": { visible: true } } } } },
       },
       { type: "directory", path: "/home/test/.blackbean", experimental: { global: true } },
     ],
@@ -30,10 +40,10 @@ test("manages a configurable OpenCode model before and after hiding it", async (
   const settings = page.getByTestId("settings-screen")
 
   await settings.getByRole("tab", { name: "Providers and models", exact: true }).click()
-  await settings.getByRole("button", { name: /OpenCode/ }).click()
+  await settings.getByRole("button", { name: /Alpha/ }).click()
   // The model list opens from the connection list's bottom entry instead of living on the detail page.
   await settings.getByRole("button", { name: "Manage models", exact: true }).click()
-  const models = page.getByRole("dialog", { name: "OpenCode", exact: true })
+  const models = page.getByRole("dialog", { name: "Alpha", exact: true })
   const visible = models.getByRole("switch", { name: "Free One", exact: true })
 
   await expect(visible).toBeChecked()
@@ -54,7 +64,9 @@ test("manages a configurable OpenCode model before and after hiding it", async (
   await expect(models.getByRole("switch", { name: "Free One", exact: true })).toBeChecked()
 })
 
-test("keeps built-in free models visible and read-only despite an old hidden setting", async ({ page }) => {
+test("keeps built-in free models in the picker and out of provider settings despite an old hidden setting", async ({
+  page,
+}) => {
   await mockWorkspace(page, {
     name: "BuiltinFreeModel",
     provider: provider({
@@ -78,17 +90,8 @@ test("keeps built-in free models visible and read-only despite an old hidden set
   await page.keyboard.press("Control+,")
   const settings = page.getByTestId("settings-screen")
   await settings.getByRole("tab", { name: "Providers and models", exact: true }).click()
-  await settings.getByRole("button", { name: /OpenCode/ }).click()
-  await settings.getByRole("button", { name: "Manage models", exact: true }).click()
-  const models = page.getByRole("dialog", { name: "OpenCode", exact: true })
-  const row = models.locator(".settings-provider-row").filter({ hasText: "Free One" })
-  await expect(row).toBeVisible()
-  await expect(row.getByRole("button")).toHaveCount(0)
-  await expect(row.getByRole("switch")).toHaveCount(0)
-  await models.getByRole("button", { name: "Add model", exact: true }).click()
-  await models.getByPlaceholder("Model ID", { exact: true }).fill("free-one")
-  await expect(models.getByRole("button", { name: "Save", exact: true })).toBeDisabled()
-  await page.keyboard.press("Escape")
+  await expect(settings.getByText("No connected providers", { exact: true })).toBeVisible()
+  await expect(settings.getByRole("button", { name: /OpenCode/ })).toHaveCount(0)
   await page.keyboard.press("Escape")
   await page.locator('[data-action="composer-model"]').click()
   await page.getByRole("dialog", { name: "Select model" }).getByRole("option", { name: /OpenCode 1 model/ }).click()
@@ -97,15 +100,10 @@ test("keeps built-in free models visible and read-only despite an old hidden set
   ).toBeVisible()
 })
 
-test("adds and deletes a personal OpenCode model in two rounds", async ({ page }) => {
+test("adds and deletes a personal model in two rounds", async ({ page }) => {
   await mockWorkspace(page, {
-    name: "PersonalOpenCodeModel",
-    provider: provider({
-      id: "free-one",
-      name: "Free One",
-      cost: { input: 1, output: 1 },
-      experimental: { listed: true },
-    }),
+    name: "PersonalModel",
+    provider: configurable("free-one", "Free One"),
     seed: { tabs: [], settings: { appearance: { conversationSidebar: true } } },
   })
   await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
@@ -113,9 +111,9 @@ test("adds and deletes a personal OpenCode model in two rounds", async ({ page }
   await page.keyboard.press("Control+,")
   const settings = page.getByTestId("settings-screen")
   await settings.getByRole("tab", { name: "Providers and models", exact: true }).click()
-  await settings.getByRole("button", { name: /OpenCode/ }).click()
+  await settings.getByRole("button", { name: /Alpha/ }).click()
   await settings.getByRole("button", { name: "Manage models", exact: true }).click()
-  const models = page.getByRole("dialog", { name: "OpenCode", exact: true })
+  const models = page.getByRole("dialog", { name: "Alpha", exact: true })
 
   for (let round = 0; round < 2; round++) {
     await models.getByRole("button", { name: "Add model", exact: true }).click()
@@ -136,17 +134,12 @@ test("adds and deletes a personal OpenCode model in two rounds", async ({ page }
 test("manage models rows keep the name above the id and every control inside the dialog", async ({ page }) => {
   await mockWorkspace(page, {
     name: "ManageModelLayout",
-    provider: provider({
-      id: "paid-one",
-      name: "Paid One",
-      cost: { input: 1, output: 1 },
-      experimental: { listed: true },
-    }),
+    provider: configurable("paid-one", "Paid One"),
     configEntries: [
       {
         type: "document",
         path: "/home/test/.blackbean/opencode.jsonc",
-        info: { experimental: { model_list: { opencode: { "paid-one": { visible: true } } } } },
+        info: { experimental: { model_list: { alpha: { "paid-one": { visible: true } } } } },
       },
       { type: "directory", path: "/home/test/.blackbean", experimental: { global: true } },
     ],
@@ -157,9 +150,9 @@ test("manage models rows keep the name above the id and every control inside the
   await page.keyboard.press("Control+,")
   const settings = page.getByTestId("settings-screen")
   await settings.getByRole("tab", { name: "Providers and models", exact: true }).click()
-  await settings.getByRole("button", { name: /OpenCode/ }).click()
+  await settings.getByRole("button", { name: /Alpha/ }).click()
   await settings.getByRole("button", { name: "Manage models", exact: true }).click()
-  const models = page.getByRole("dialog", { name: "OpenCode", exact: true })
+  const models = page.getByRole("dialog", { name: "Alpha", exact: true })
   const row = models.locator(".settings-provider-row").filter({ hasText: "Paid One" })
   const toggle = row.getByRole("switch", { name: "Paid One", exact: true })
 
@@ -1886,14 +1879,14 @@ test("provider detail shows the connection list for a free provider and switches
     name: "DetailConnections",
     provider: {
       all: [
-        { id: "opencode", name: "OpenCode", models: { free: { id: "free", name: "Free" } } },
+        { id: "freeprov", name: "FreeProv", models: { free: { id: "free", name: "Free" } } },
         { id: "openai", name: "OpenAI", models: { example: { id: "example", name: "Example" } } },
       ],
-      connected: ["opencode", "openai"],
+      connected: ["freeprov", "openai"],
       default: { providerID: "openai", modelID: "example" },
     },
     integrations: () => [
-      { id: "opencode", name: "OpenCode", methods: [{ type: "key", label: "API key" }], connections: [] },
+      { id: "freeprov", name: "FreeProv", methods: [{ type: "key", label: "API key" }], connections: [] },
       {
         id: "openai",
         name: "OpenAI",
@@ -1914,11 +1907,11 @@ test("provider detail shows the connection list for a free provider and switches
   await page.keyboard.press("Control+,")
   const settings = page.getByTestId("settings-screen")
   await settings.getByRole("tab", { name: "Providers and models", exact: true }).click()
-  await settings.getByRole("button", { name: /OpenCode/ }).click()
+  await settings.getByRole("button", { name: /FreeProv/ }).click()
 
   // A connectable provider shows the connection list even with no connections: the empty list and the add entry,
   // never the old default-connection dropdown or the per-provider model manager.
-  await expect(settings.getByRole("heading", { name: "OpenCode", exact: true })).toBeVisible()
+  await expect(settings.getByRole("heading", { name: "FreeProv", exact: true })).toBeVisible()
   await expect(settings.getByRole("button", { name: "Add connection", exact: true })).toBeVisible()
   await expect(settings.getByText("No connections yet", { exact: true })).toBeVisible()
   await expect(settings.getByRole("button", { name: "Current connection" })).toHaveCount(0)

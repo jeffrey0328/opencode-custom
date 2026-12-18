@@ -1833,18 +1833,16 @@ for (const row of ["configured", "disabled", "failure"] as const) {
 // Zen and the Console account share the id `opencode`: the provider comes from models.dev, the
 // integration carries the account sign-in.
 for (const row of [
-  { name: "a fresh install offers the Console sign-in", paid: false, connections: [], console: true },
+  { name: "a fresh install does not list OpenCode", paid: false, connections: [] },
   {
-    name: "a stored Zen API key keeps the Console sign-in",
+    name: "a stored Zen API key does not list OpenCode",
     paid: true,
     connections: [{ type: "credential", id: "cred_v1", label: "API key", method: "key" }],
-    console: true,
   },
   {
-    name: "a Console account hides the sign-in row",
+    name: "a Console account does not list OpenCode",
     paid: true,
     connections: [{ type: "credential", id: "cred_account", label: "Clara Team", method: "oauth" }],
-    console: false,
   },
 ]) {
   test(`providers: ${row.name}`, async ({ page }) => {
@@ -1885,12 +1883,13 @@ for (const row of [
     await expect(settings.getByRole("heading", { name: "Popular providers" })).toBeVisible()
     const connected = settings.locator('[data-component="connected-providers-section"]')
 
-    if (row.paid) await expect(connected.getByText("OpenCode Zen", { exact: true })).toBeVisible()
-
-    if (!row.paid) await expect(settings.getByText("No connected providers")).toBeVisible()
+    // The built-in OpenCode row is never listed, even with a stored key or Console connection.
+    await expect(connected.getByText("OpenCode Zen", { exact: true })).toHaveCount(0)
+    await expect(settings.getByText("No connected providers")).toBeVisible()
     // Anthropic only exists in the integration fixture, so its row proves the integration list has loaded.
     await expect(settings.getByText("Anthropic", { exact: true })).toBeVisible()
-    await expect(settings.getByText("OpenCode Console", { exact: true })).toHaveCount(row.console ? 1 : 0)
+    // The built-in OpenCode catalog is not offered in Settings, so its Console sign-in is not recommended here.
+    await expect(settings.getByText("OpenCode Console", { exact: true })).toHaveCount(0)
     // OpenCode Go connects through OpenCode, so it isn't offered without a saved Go key.
     await expect(settings.getByText("OpenCode Go", { exact: true })).toHaveCount(0)
   })
@@ -1911,31 +1910,6 @@ const consoleIntegrations = [
   },
   { id: "opencode-go", name: "OpenCode Go", methods: [{ type: "key" }], connections: [] },
 ]
-
-test("providers: OpenCode Console signs in from its method list", async ({ page, context }) => {
-  const url = "https://auth.example.test/device?user_code=ABCD-EFGH"
-  await context.route("https://auth.example.test/**", (route) => route.fulfill({ body: "Sign in" }))
-  const { settings } = await open(page, { integrations: consoleIntegrations, onIntegrationOAuth: () => ({ url }) })
-
-  await settings.getByRole("tab", { name: "Providers", exact: true }).click()
-  await settings
-    .locator(".settings-provider-row")
-    .filter({ has: page.locator(".settings-provider-name", { hasText: /^OpenCode$/ }) })
-    .getByRole("button", { name: "Connect", exact: true })
-    .click()
-  const methods = page.getByRole("dialog", { name: "Connect OpenCode", exact: true })
-  // The account sign-in leads, with the API key as the way out.
-  await expect(methods.locator('[data-action="console-sign-in"]')).toHaveText("Sign in with OpenCode")
-  await expect(methods.locator('[data-action="console-api-key"]')).toHaveText("Use an API key instead")
-
-  const popup = page.waitForEvent("popup")
-  await methods.getByRole("button", { name: "Sign in with OpenCode", exact: true }).click()
-  await expect(await popup).toHaveURL(url)
-
-  const signIn = page.getByRole("dialog", { name: "Connect OpenCode", exact: true })
-  await expect(signIn.getByRole("group", { name: "Device code: ABCD-EFGH", exact: true })).toBeVisible()
-  await expect(signIn.getByRole("button", { name: "Copy sign-in link", exact: true })).toBeVisible()
-})
 
 test("providers: OpenCode Go connects with its own methods, not the Console sign-in", async ({ page }) => {
   const attempts: string[] = []
@@ -2048,8 +2022,8 @@ test("providers: Back during a pending API key request does not report the provi
   await expect(dialog.getByPlaceholder("API key")).toHaveValue("")
 })
 
-test("providers: the free tier upsell opens OpenCode on its own, sized to its content", async ({ page }) => {
-  const view = await openSession(page, { name: "FreeTier", integrations: consoleIntegrations })
+// The free tier's usage limit opens OpenCode's connect dialog on its own, from its Subscribe button.
+async function subscribeToFreeLimit(page: Page, view: Awaited<ReturnType<typeof openSession>>) {
   await view.push([
     {
       id: "evt_free_tier_limit",
@@ -2068,6 +2042,11 @@ test("providers: the free tier upsell opens OpenCode on its own, sized to its co
     .getByRole("dialog", { name: "Free limit reached" })
     .getByRole("button", { name: "Subscribe", exact: true })
     .click()
+}
+
+test("providers: the free tier upsell opens OpenCode on its own, sized to its content", async ({ page }) => {
+  const view = await openSession(page, { name: "FreeTier", integrations: consoleIntegrations })
+  await subscribeToFreeLimit(page, view)
 
   // Go connects through the OpenCode connection, so the upsell opens its sign-in.
   const dialog = page.getByRole("dialog", { name: "Connect OpenCode", exact: true })
@@ -2297,7 +2276,8 @@ test("providers: Back from a Console connection without models returns to its si
   await context.route("https://auth.example.test/**", (route) => route.fulfill({ body: "Sign in" }))
   const state = { authorized: false }
 
-  const { settings } = await open(page, {
+  const view = await openSession(page, {
+    name: "ConsoleNoModels",
     // The workspace has loaded, but it offers no models.
     provider: () =>
       state.authorized
@@ -2319,12 +2299,7 @@ test("providers: Back from a Console connection without models returns to its si
     },
   })
 
-  await settings.getByRole("tab", { name: "Providers", exact: true }).click()
-  await settings
-    .locator(".settings-provider-row")
-    .filter({ has: page.locator(".settings-provider-name", { hasText: /^OpenCode$/ }) })
-    .getByRole("button", { name: "Connect", exact: true })
-    .click()
+  await subscribeToFreeLimit(page, view)
   const dialog = connectDialog(page)
   const popup = page.waitForEvent("popup")
   await dialog.getByRole("button", { name: "Sign in with OpenCode", exact: true }).click()
@@ -2412,6 +2387,89 @@ test("providers: the account options rename and remove the active account", asyn
   await expect.poll(() => removed).toEqual(["cred_work"])
 })
 
+test("providers: removing the last OpenCode account in the picker drops the workspace and keeps the other connections", async ({
+  page,
+}) => {
+  const removed: string[] = []
+  const state = { removed: new Set<string>() }
+  const consoleGone = () => state.removed.has("cred_console")
+
+  await openSession(page, {
+    name: "ConsoleLastAccount",
+    provider: () => ({
+      all: [
+        {
+          id: "opencode",
+          integrationID: "opencode",
+          name: consoleGone() ? "OpenCode" : "Anomaly / OpenCode",
+          models: { free: { id: "free", name: "Free Model", cost: { input: 0, output: 0 }, limit: { context: 200_000 } } },
+        },
+        ...(consoleGone()
+          ? []
+          : [
+              {
+                id: "console-google",
+                integrationID: "opencode",
+                name: "Anomaly / Google",
+                models: {
+                  gemini: { id: "gemini", name: "Paid Gemini", cost: { input: 3, output: 3 }, limit: { context: 200_000 } },
+                },
+              },
+            ]),
+        {
+          id: "openai",
+          name: "OpenAI",
+          models: { gpt: { id: "gpt", name: "GPT Example", cost: { input: 3, output: 3 }, limit: { context: 200_000 } } },
+        },
+      ],
+      connected: consoleGone() ? ["opencode", "openai"] : ["opencode", "console-google", "openai"],
+      default: { providerID: "opencode", modelID: "free" },
+    }),
+    integrations: () => [
+      {
+        id: "opencode",
+        name: "OpenCode Console",
+        methods: [{ id: "device", type: "oauth", label: "OpenCode account" }],
+        connections: consoleGone() ? [] : [{ type: "credential", id: "cred_console", label: "Anomaly", method: "oauth" }],
+      },
+      {
+        id: "openai",
+        name: "OpenAI",
+        methods: [{ type: "key", label: "API key" }],
+        connections: [{ type: "credential", id: "cred_openai", label: "Work", method: "key" }],
+      },
+    ],
+    onCredentialRemove: (credentialID) => {
+      state.removed.add(credentialID)
+      removed.push(credentialID)
+    },
+  })
+
+  await page.locator('[data-component="composer"] [data-action="composer-model"]').click()
+  const picker = page.getByRole("dialog", { name: "Select model", exact: true })
+  await picker.getByRole("option", { name: /^OpenCode Anomaly/ }).click()
+  await picker.locator('button[data-slot="model-dialog-account"]').click()
+  await page.getByRole("menuitem", { name: "Manage accounts", exact: true }).click()
+
+  const accounts = page.locator('[data-component="provider-accounts"]')
+  await accounts.getByRole("button", { name: "Anomaly options", exact: true }).click()
+  await page.getByRole("menuitem", { name: "Remove", exact: true }).click()
+  await accounts.getByRole("button", { name: "Remove", exact: true }).click()
+
+  await expect.poll(() => removed).toEqual(["cred_console"])
+  await expect(accounts).toHaveCount(0)
+  await picker.getByRole("button", { name: "Back to providers", exact: true }).click()
+  const search = picker.getByRole("combobox", { name: "Search models", exact: true })
+  // The workspace's paid models are gone, the other provider stays connected, and the free catalog stays selectable.
+  await search.fill("Paid Gemini")
+  await expect(picker.getByText("No model results", { exact: true })).toBeVisible()
+  await search.fill("GPT Example")
+  await expect(picker.getByRole("option", { name: /^GPT Example/ })).toBeVisible()
+  await search.fill("Free Model")
+  await picker.getByRole("option", { name: /^Free Model/ }).click()
+  await expect(page.locator('[data-component="composer"] [data-action="composer-model"]')).toContainText("Free Model")
+})
+
 test("providers: a disconnect that finds no stored credentials keeps the provider connected", async ({ page }) => {
   // No integration lists OpenRouter, so the server's integration lookup reports no credentials to remove.
   const { settings } = await open(page, {
@@ -2448,7 +2506,8 @@ for (const models of [
     await context.route("https://auth.example.test/**", (route) => route.fulfill({ body: "Sign in" }))
     const state = { authorized: false }
 
-    const { settings } = await open(page, {
+    const view = await openSession(page, {
+      name: "ConsoleSignInModels",
       // Only the workspace's own `opencode` provider, under a name that says nothing about the workspace.
       provider: () =>
         state.authorized
@@ -2474,12 +2533,7 @@ for (const models of [
       },
     })
 
-    await settings.getByRole("tab", { name: "Providers", exact: true }).click()
-    await settings
-      .locator(".settings-provider-row")
-      .filter({ has: page.locator(".settings-provider-name", { hasText: /^OpenCode$/ }) })
-      .getByRole("button", { name: "Connect", exact: true })
-      .click()
+    await subscribeToFreeLimit(page, view)
     const dialog = connectDialog(page)
     const popup = page.waitForEvent("popup")
     await dialog.getByRole("button", { name: "Sign in with OpenCode", exact: true }).click()
@@ -2499,13 +2553,24 @@ test("providers: switching to a Zen API key does not wait for a Console workspac
 
   const state = { active: "cred_console" }
 
-  const { settings } = await open(page, {
+  await openSession(page, {
+    name: "ZenSwitch",
     provider: () =>
       state.active === "cred_console"
         ? {
             all: [
-              { id: "opencode", integrationID: "opencode", name: "Anomaly / OpenCode", models: {} },
-              { id: "console-google", integrationID: "opencode", name: "Anomaly / Google", models: {} },
+              {
+                id: "opencode",
+                integrationID: "opencode",
+                name: "Anomaly / OpenCode",
+                models: { workspace: { id: "workspace", name: "Workspace Model", cost: { input: 3, output: 3 } } },
+              },
+              {
+                id: "console-google",
+                integrationID: "opencode",
+                name: "Anomaly / Google",
+                models: { gemini: { id: "gemini", name: "Workspace Gemini", cost: { input: 3, output: 3 } } },
+              },
             ],
             connected: ["opencode", "console-google"],
             default: {},
@@ -2534,9 +2599,17 @@ test("providers: switching to a Zen API key does not wait for a Console workspac
     },
   })
 
-  await settings.getByRole("tab", { name: "Providers", exact: true }).click()
-  const trigger = settings.getByRole("button", { name: "Manage OpenCode accounts", exact: true })
-  await expect(trigger).toHaveText("Anomaly")
+  await page.locator('[data-component="composer"] [data-action="composer-model"]').click()
+  const picker = page.getByRole("dialog", { name: "Select model", exact: true })
+  await picker.getByRole("option", { name: /^OpenCode Anomaly/ }).click()
+
+  // The account menu above the list is a direct child of the search list that is not one of its slots, so the list's
+  // own workspace header, which lists only sign-in accounts, is outside this scope.
+  const trigger = picker
+    .locator('[data-component="search-list"] > div:not([data-slot])')
+    .getByRole("button", { name: /· Anomaly$/ })
+
+  await expect(trigger).toContainText("Anomaly")
   await trigger.click()
 
   const catalogReads: string[] = []
@@ -2551,32 +2624,28 @@ test("providers: switching to a Zen API key does not wait for a Console workspac
   expect(catalogReads).toHaveLength(1)
 })
 
-test("providers: adding a Console account keeps the Console row in place", async ({ page, context }) => {
+test("providers: adding a Console account from the picker keeps the accounts already signed in", async ({
+  page,
+  context,
+}) => {
   await context.route("https://auth.example.test/**", (route) => route.fulfill({ body: "Sign in" }))
+  const state = { authorized: false }
 
-  // After the sign-in the server reloads the workspace, briefly serving only the free catalog.
-  const state = { authorized: false, pendingReads: 0 }
-
-  const workspace = {
+  const catalog = () => ({
     all: [
-      { id: "opencode", integrationID: "opencode", name: "Anomaly / OpenCode", models: {} },
-      { id: "console-google", integrationID: "opencode", name: "Anomaly / Google", models: {} },
+      {
+        id: "opencode",
+        integrationID: "opencode",
+        name: "Anomaly / OpenCode",
+        models: { workspace: { id: "workspace", name: "Workspace Model", cost: { input: 3, output: 3 } } },
+      },
     ],
-    connected: ["opencode", "console-google"],
+    connected: ["opencode"],
     default: {},
-  }
+  })
 
-  const catalog = () => {
-    if (state.pendingReads > 0) {
-      state.pendingReads--
-
-      return { all: [{ id: "opencode", name: "OpenCode", models: {} }], connected: ["opencode"], default: {} }
-    }
-
-    return workspace
-  }
-
-  const { settings } = await open(page, {
+  await openSession(page, {
+    name: "ConsoleAddAccount",
     provider: catalog,
     integrations: () => [
       {
@@ -2588,75 +2657,80 @@ test("providers: adding a Console account keeps the Console row in place", async
           ...(state.authorized ? [{ type: "credential", id: "cred_clara", label: "Clara", method: "oauth" }] : []),
         ],
       },
-      { id: "opencode-go", name: "OpenCode Go", methods: [{ type: "key" }], connections: [] },
     ],
     onIntegrationOAuth: () => ({ url: "https://auth.example.test/device?user_code=GOGO-1234" }),
     onIntegrationOAuthStatus: () => {
-      if (!state.authorized) {
-        state.authorized = true
-        state.pendingReads = 3
-      }
+      state.authorized = true
 
       return "complete"
     },
   })
 
-  await settings.getByRole("tab", { name: "Providers", exact: true }).click()
-  const connected = settings.locator('[data-component="connected-providers-section"]')
-  const consoleRow = connected.locator(".settings-provider-console")
-  await expect(consoleRow.getByText("OpenCode", { exact: true })).toBeVisible()
-  await connected.evaluate((element) => {
-    new MutationObserver(() => {
-      if (!element.querySelector(".settings-provider-console")) element.dataset.flashed = ""
-    }).observe(element, { childList: true, subtree: true, characterData: true })
-  })
-
-  await settings.getByRole("button", { name: "Show more providers", exact: true }).click()
-  const dialog = page.getByRole("dialog")
-  await dialog.locator('[data-provider-id="opencode"]').click()
+  await page.locator('[data-component="composer"] [data-action="composer-model"]').click()
+  const picker = page.getByRole("dialog", { name: "Select model", exact: true })
+  await picker.getByRole("option", { name: /^OpenCode Anomaly/ }).click()
+  await picker.locator('[data-slot="model-dialog-account"]').click()
   const popup = page.waitForEvent("popup")
-  await dialog.getByRole("button", { name: "Add account", exact: true }).click()
+  await page.getByRole("menuitem", { name: "Add account", exact: true }).click()
   await popup
   await expect(
     page.getByRole("region", { name: /^Notifications/ }).getByText("OpenCode connected", { exact: true }),
   ).toBeVisible()
 
-  await expect(consoleRow.getByText("OpenCode", { exact: true })).toBeVisible()
-  await expect(connected).not.toHaveAttribute("data-flashed")
+  // The sign-in result leaves its own dialog above the picker; closing it returns to the picker.
+  const connected = page.getByRole("dialog", { name: "Connected to OpenCode" })
+  await expect(connected).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(connected).toHaveCount(0)
+
+  // The account that was already signed in stays listed and its models stay usable.
+  await picker.locator('[data-slot="model-dialog-account"]').click()
+  await expect(page.getByRole("menuitemradio", { name: "Anomaly", exact: true })).toBeVisible()
+  await expect(page.getByRole("menuitemradio", { name: "Clara", exact: true })).toBeVisible()
+  await page.keyboard.press("Escape")
+  const search = picker.getByRole("combobox", { name: "Search models", exact: true })
+  await search.fill("Workspace Model")
+  await picker.getByRole("option", { name: /^Workspace Model/ }).click()
+  await expect(page.locator('[data-component="composer"] [data-action="composer-model"]')).toContainText(
+    "Workspace Model",
+  )
 })
 
-test("providers: switching Console accounts keeps the list until the new workspace loads", async ({ page }) => {
+test("providers: switching Console accounts replaces the picker's models with the new workspace's", async ({ page }) => {
   const accounts = [
     { type: "credential", id: "cred_clara", label: "Clara", method: "oauth" },
     { type: "credential", id: "cred_anomaly", label: "Anomaly", method: "oauth" },
   ]
 
-  // The server loads the new workspace's providers a few catalog reads after the switch.
-  const state = { active: "cred_clara", pendingReads: 0 }
+  const state = { active: "cred_clara" }
   const workspace = () => accounts.find((account) => account.id === state.active)!.label
 
+  // Each account's catalog names its own models, so a model from the previous account is recognisable after the switch.
   const catalog = () => {
-    if (state.pendingReads > 0) {
-      state.pendingReads--
-
-      return {
-        all: [{ id: "opencode", name: "OpenCode", models: { free: { id: "free", name: "Free", cost: { input: 0 } } } }],
-        connected: ["opencode"],
-        default: {},
-      }
-    }
+    const label = workspace()
 
     return {
       all: [
-        { id: "opencode", integrationID: "opencode", name: `${workspace()} / OpenCode`, models: {} },
-        { id: "console-google", integrationID: "opencode", name: `${workspace()} / Google`, models: {} },
+        {
+          id: "opencode",
+          integrationID: "opencode",
+          name: `${label} / OpenCode`,
+          models: { model: { id: `${label.toLowerCase()}-model`, name: `${label} Model`, cost: { input: 3, output: 3 } } },
+        },
+        {
+          id: "console-google",
+          integrationID: "opencode",
+          name: `${label} / Google`,
+          models: { gemini: { id: `${label.toLowerCase()}-gemini`, name: `${label} Gemini`, cost: { input: 3, output: 3 } } },
+        },
       ],
       connected: ["opencode", "console-google"],
       default: {},
     }
   }
 
-  const { settings } = await open(page, {
+  await openSession(page, {
+    name: "ConsoleSwitchKeepsList",
     provider: catalog,
     integrations: () => [
       {
@@ -2668,19 +2742,28 @@ test("providers: switching Console accounts keeps the list until the new workspa
     ],
     onCredentialActivate: (credentialID) => {
       state.active = credentialID
-      state.pendingReads = 2
     },
   })
 
-  await settings.getByRole("tab", { name: "Providers", exact: true }).click()
-  const connected = settings.locator('[data-component="connected-providers-section"]')
-  const trigger = connected.getByRole("button", { name: "Manage OpenCode accounts", exact: true })
-  await expect(trigger).toHaveText("Clara")
-  await connected.evaluate((element) => {
-    new MutationObserver(() => {
-      if (element.textContent?.includes("No connected providers")) element.dataset.flashed = ""
-    }).observe(element, { childList: true, subtree: true, characterData: true })
-  })
+  const composer = page.locator('[data-component="composer"] [data-action="composer-model"]')
+
+  const openPicker = async () => {
+    await composer.click()
+
+    return page.getByRole("dialog", { name: "Select model", exact: true })
+  }
+
+  // Before the switch, the Clara model is selected and usable.
+  const first = await openPicker()
+  await first.getByRole("option", { name: /^OpenCode Clara/ }).click()
+  await first.getByRole("option", { name: /^Clara Model/ }).click()
+  await expect(composer).toContainText("Clara Model")
+
+  const picker = await openPicker()
+  await picker.getByRole("option", { name: /^OpenCode Clara/ }).click()
+  // With two sign-in accounts the top account menu is hidden, so the workspace header in the list holds the switch.
+  const trigger = picker.locator('[data-slot="search-list-header"]').getByRole("button", { name: /· Clara$/ })
+  await expect(trigger).toContainText("Clara")
 
   const catalogReads: string[] = []
 
@@ -2691,10 +2774,19 @@ test("providers: switching Console accounts keeps the list until the new workspa
   await trigger.click()
   await page.getByRole("menuitemradio", { name: "Anomaly", exact: true }).click()
   await expect(page.getByText("OpenCode account switched")).toBeVisible()
-  await expect(trigger).toHaveText("Anomaly")
-  await expect(connected).not.toHaveAttribute("data-flashed")
   // Like the TUI, the switch reads the catalog once; the server's update events bring the new workspace's providers.
   expect(catalogReads).toHaveLength(1)
+
+  // The picker stays open on the switch and may leave its drilled list. Search reaches the new catalog either way:
+  // the Anomaly model is usable once it appears, and the Clara model is gone.
+  const search = picker.getByRole("combobox", { name: "Search models", exact: true })
+  await search.fill("Anomaly Model")
+  await expect(picker.getByRole("option", { name: /^Anomaly Model/ })).toBeVisible()
+  await search.fill("Clara Model")
+  await expect(picker.getByText("No model results", { exact: true })).toBeVisible()
+  await search.fill("Anomaly Model")
+  await picker.getByRole("option", { name: /^Anomaly Model/ }).click()
+  await expect(composer).toContainText("Anomaly Model")
 })
 
 // A custom provider the global configuration declares, above the directory entry that marks the global file's end.
@@ -2739,21 +2831,17 @@ test("providers: adding a custom provider lists it with its models", async ({ pa
 
   const patched = configPatch(page)
   await dialog.getByRole("button", { name: "Add", exact: true }).click()
+  // Context and reasoning stay unset until they are entered, so the saved model has no limit and no reasoning.
   expect((await patched).postDataJSON()).toEqual({
     providers: {
       acme: {
         name: "Acme",
         package: "@ai-sdk/openai-compatible",
         settings: { baseURL: "https://acme.test/v1" },
-        models: {
-          "acme-large": {
-            name: "Acme Large",
-            limit: { context: 128000 },
-            capabilities: { reasoning: { supported: false } },
-          },
-        },
+        models: { "acme-large": { name: "Acme Large", capabilities: {} } },
       },
     },
+    experimental: { model_list: { acme: { "acme-large": { visible: true } } } },
   })
   await expect(dialog).toHaveCount(0)
 
@@ -2888,8 +2976,9 @@ test("models: a Console provider picked on Providers opens its collapsed group, 
           name: "Anomaly / Google",
           models: model("managed-gemini", "Managed Gemini"),
         },
+        { id: "anthropic", name: "Anthropic", models: model("claude", "Claude") },
       ],
-      connected: ["opencode", "console-google"],
+      connected: ["opencode", "console-google", "anthropic"],
       default: {},
     },
     integrations: [
@@ -2910,15 +2999,18 @@ test("models: a Console provider picked on Providers opens its collapsed group, 
   await group.click()
   await expect(group).toHaveAttribute("aria-expanded", "false")
 
+  // The Console workspace's own providers are listed on their own, under their full names, and no OpenCode brand row
+  // sits above them. A third-party provider stays listed beside them.
   await settings.getByRole("tab", { name: "Providers", exact: true }).click()
   const connected = settings.locator('[data-component="connected-providers-section"]')
-  await connected.getByRole("button", { name: "2 providers available", exact: true }).click()
-  await connected.getByRole("button", { name: "Google", exact: true }).click()
+  await expect(connected.locator(".settings-provider-name", { hasText: "Anomaly / Google" })).toBeVisible()
+  await expect(connected.locator(".settings-provider-name", { hasText: "Anthropic" })).toBeVisible()
+  await expect(connected.locator(".settings-provider-console")).toHaveCount(0)
+  await expect(connected.getByText("OpenCode", { exact: true })).toHaveCount(0)
 
-  // The nested provider mounts only inside the expanded Console group, so the reveal opens the group first.
-  const google = settings.locator('[data-component="provider-model-group"][data-provider="console-google"]')
+  await settings.getByRole("tab", { name: "Models", exact: true }).click()
+  await group.click()
   await expect(group).toHaveAttribute("aria-expanded", "true")
-  await expect(google.locator(".provider-model-group-trigger")).toBeFocused()
 
   const search = settings.getByRole("searchbox", { name: "Search models", exact: true })
   await search.pressSequentially("gemini")
