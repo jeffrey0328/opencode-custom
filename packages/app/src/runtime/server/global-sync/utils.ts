@@ -113,6 +113,9 @@ export function normalizeProviderList(
           read: cost?.cache.read ?? 0,
           write: cost?.cache.write ?? 0,
         },
+        tiers: model.cost.flatMap((item) =>
+          item.tier ? [{ input: item.input, output: item.output, cache: item.cache, tier: item.tier }] : [],
+        ),
       },
       limit: model.limit,
       status: model.status,
@@ -122,6 +125,7 @@ export function normalizeProviderList(
       variants: Object.fromEntries(model.variants.map((variant) => [variant.id, variant.settings ?? {}])),
       speed: model.experimental?.speed,
       listed: model.experimental?.listed,
+      builtinFree: model.experimental?.builtinFree,
     }
   }
 

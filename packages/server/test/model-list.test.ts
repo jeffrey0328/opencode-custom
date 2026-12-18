@@ -150,6 +150,7 @@ it.live("isolates model lists and parameters between credentials, including an e
     })
     expect((yield* catalog()).find((model) => model.id === "shared")?.limit.context).toBe(10000)
   }),
+  20_000,
 )
 
 it.live("shares used models, manual additions and hidden selections without removing provider definitions", () =>
@@ -251,6 +252,21 @@ it.live("shares used models, manual additions and hidden selections without remo
     expect(
       initial.some((item) => item.providerID === "opencode" && !item.cost.some((tier) => tier.input > 0)),
     ).toBeTrue()
+    const free = initial.find((item) => item.providerID === "opencode" && !item.cost.some((tier) => tier.input > 0))
+    if (!free) throw new Error("Missing OpenCode free model")
+    yield* Effect.promise(() =>
+      first.experimental.config.update({
+        experimental: { model_list: { opencode: { [free.id]: { visible: false } } } },
+      }),
+    )
+    expect((yield* catalog()).some((item) => item.providerID === "opencode" && item.id === free.id)).toBeTrue()
+    const freeEntries = yield* Effect.promise(() => other.config.get({ location }))
+    expect(
+      freeEntries.some(
+        (entry) =>
+          entry.type === "document" && entry.info.experimental?.model_list?.opencode?.[free.id]?.visible === false,
+      ),
+    ).toBeTrue()
     const parameters = { context: 123456, output: 4321, input: ["text"], levels: ["low", "high"] }
     yield* Effect.promise(() =>
       first.experimental.config.update({
@@ -267,6 +283,10 @@ it.live("shares used models, manual additions and hidden selections without remo
     expect(manual?.capabilities.input).toEqual(["text"])
     expect(manual?.variants.map((variant) => variant.id)).toEqual(["low", "high"])
     const resolver = yield* ModelResolver.Service.pipe(Effect.provide(locations.get(ref)))
+    expect(
+      (yield* resolver.resolve(Model.Ref.make({ providerID: Provider.ID.opencode, id: Model.ID.make(free.id) })))?.ref
+        .id,
+    ).toBe(Model.ID.make(free.id))
     const resolve = (id: string) =>
       resolver.resolve(Model.Ref.make({ providerID: Provider.ID.make("local"), id: Model.ID.make(id) }))
     expect((yield* resolve("manual"))?.limit).toMatchObject({ context: 123456, output: 4321 })

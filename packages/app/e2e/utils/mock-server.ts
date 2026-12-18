@@ -898,7 +898,10 @@ function mockHandlers(
     return [...items.values()].filter((model) => {
       const entry = selected.get(model.providerID)?.[model.id]
 
-      return scoped.has(model.providerID) ? entry?.visible === true : entry?.visible !== false
+      return (
+        model.experimental?.builtinFree ||
+        (scoped.has(model.providerID) ? entry?.visible === true : entry?.visible !== false)
+      )
     })
   }
 
@@ -2341,7 +2344,7 @@ const decodeModel = Schema.decodeUnknownOption(
     limit: lenient(Schema.Struct({ context: lenient(Schema.Number), output: lenient(Schema.Number) })),
     cost: lenient(Schema.Struct({ input: lenient(Schema.Number), output: lenient(Schema.Number) })),
     capabilities: lenient(Model.Capabilities),
-    experimental: lenient(Schema.Struct({ listed: Schema.Boolean })),
+    experimental: lenient(Schema.Struct({ listed: Schema.Boolean, builtinFree: lenient(Schema.Boolean) })),
     variants: lenient(Schema.Record(Schema.String, Schema.Unknown)),
     time: lenient(Schema.Struct({ released: Schema.Number })),
   }),

@@ -93,7 +93,8 @@ export function ModelLibrary(props: {
       : undefined,
   )
 
-  const added = (id: string) => Object.hasOwn(list(), id) || Object.hasOwn(configuredModels() ?? {}, id)
+  const readonly = (id: string) => props.catalog?.some((item) => item.id === id && item.builtinFree) ?? false
+  const added = (id: string) => readonly(id) || Object.hasOwn(list(), id) || Object.hasOwn(configuredModels() ?? {}, id)
   const [machine, setMachine] = createSignal<LibraryState>({ status: "idle", next: 1 })
 
   const [form, setForm] = createStore<{
@@ -440,6 +441,7 @@ export function ModelLibrary(props: {
 
     if (
       !id ||
+      readonly(id) ||
       !isValidContext(form.value.context) ||
       (form.value.output && (!Number.isSafeInteger(Number(form.value.output)) || Number(form.value.output) <= 0))
     )
@@ -662,7 +664,9 @@ export function ModelLibrary(props: {
             <Button
               variant="contrast"
               size="small"
-              disabled={busy() || !form.value.id.trim() || !isValidContext(form.value.context)}
+              disabled={
+                busy() || !form.value.id.trim() || readonly(form.value.id.trim()) || !isValidContext(form.value.context)
+              }
               onClick={save}
             >
               {language.t("common.save")}
@@ -711,49 +715,51 @@ export function ModelLibrary(props: {
                     )}
                   </small>
                 </span>
-                <Button
-                  size="small"
-                  variant="ghost-muted"
-                  disabled={busy()}
-                  onClick={() =>
-                    open(row.id, modelParameters(row.entry?.parameters, configured(row.id), undefined, undefined))
-                  }
-                >
-                  {language.t("common.edit")}
-                </Button>
-                <Show when={added(row.id)}>
+                <Show when={!readonly(row.id)}>
                   <Button
                     size="small"
                     variant="ghost-muted"
                     disabled={busy()}
-                    onClick={() => {
-                      const providerID = props.providerID
-                      const target = { credentialID: props.credentialID }
-
-                      if (!providerID) return
-                      void dialog.push(() => (
-                        <ConfirmModelDelete
-                          name={row.name}
-                          onConfirm={() => start({ type: "models.delete", providerID, id: row.id }, target)}
-                        />
-                      ))
-                    }}
+                    onClick={() =>
+                      open(row.id, modelParameters(row.entry?.parameters, configured(row.id), undefined, undefined))
+                    }
                   >
-                    {language.t("common.delete")}
+                    {language.t("common.edit")}
                   </Button>
-                </Show>
-                <Switch
-                  checked={row.entry?.visible ?? true}
-                  disabled={busy()}
-                  onChange={(visible) => {
-                    const providerID = props.providerID
+                  <Show when={added(row.id)}>
+                    <Button
+                      size="small"
+                      variant="ghost-muted"
+                      disabled={busy()}
+                      onClick={() => {
+                        const providerID = props.providerID
+                        const target = { credentialID: props.credentialID }
 
-                    if (providerID) start({ type: "models.save", providerID, models: { [row.id]: { visible } } })
-                  }}
-                  hideLabel
-                >
-                  {row.name}
-                </Switch>
+                        if (!providerID) return
+                        void dialog.push(() => (
+                          <ConfirmModelDelete
+                            name={row.name}
+                            onConfirm={() => start({ type: "models.delete", providerID, id: row.id }, target)}
+                          />
+                        ))
+                      }}
+                    >
+                      {language.t("common.delete")}
+                    </Button>
+                  </Show>
+                  <Switch
+                    checked={row.entry?.visible ?? true}
+                    disabled={busy()}
+                    onChange={(visible) => {
+                      const providerID = props.providerID
+
+                      if (providerID) start({ type: "models.save", providerID, models: { [row.id]: { visible } } })
+                    }}
+                    hideLabel
+                  >
+                    {row.name}
+                  </Switch>
+                </Show>
               </div>
             )}
           </For>

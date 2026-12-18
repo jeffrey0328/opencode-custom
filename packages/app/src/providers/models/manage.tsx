@@ -90,15 +90,17 @@ export const DialogManageModels: Component = () => {
                 class="search-list-row"
                 data-model-paint-key={modelPaintKey(key)}
                 onMouseDown={(event) => event.preventDefault()}
-                onClick={() => setModelVisibility(item, !visible(item))}
+                onClick={() => !item.builtinFree && setModelVisibility(item, !visible(item))}
               >
                 <div class="search-list-row-text">
                   <span class="search-list-title">{item.name}</span>
                 </div>
                 <div class="search-list-trailing" onClick={(event) => event.stopPropagation()}>
-                  <Switch checked={visible(item)} onChange={(checked) => setModelVisibility(item, checked)} hideLabel>
-                    {item.name}
-                  </Switch>
+                  <Show when={!item.builtinFree}>
+                    <Switch checked={visible(item)} onChange={(checked) => setModelVisibility(item, checked)} hideLabel>
+                      {item.name}
+                    </Switch>
+                  </Show>
                 </div>
               </div>
             )
