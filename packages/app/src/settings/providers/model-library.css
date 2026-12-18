@@ -65,3 +65,39 @@
   flex: 1;
   min-width: 0;
 }
+
+/* The manage-models dialog: content aligned with its title, the name above its id, and actions kept inside the dialog. */
+.settings-provider-models-dialog [data-slot="dialog-body"] {
+  padding: 0 16px 16px;
+}
+
+.settings-provider-models-dialog .model-library-list .settings-provider-row {
+  flex-wrap: nowrap;
+  gap: 12px;
+  min-height: 52px;
+  padding-block: 8px;
+  padding-inline: 12px;
+  border-bottom: none;
+  border-radius: 11px;
+}
+
+@media (hover: hover) {
+  .settings-provider-models-dialog .model-library-list .settings-provider-row:hover {
+    background: var(--v2-overlay-simple-overlay-hover);
+  }
+}
+
+.settings-provider-models-dialog .model-library-list .settings-provider-name {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+
+.settings-provider-models-dialog .model-library-list .settings-provider-model-meta {
+  display: block;
+  font-size: 12px;
+  font-weight: 440;
+  line-height: 16px;
+  color: var(--v2-text-text-muted);
+}

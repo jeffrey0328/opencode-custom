@@ -54,6 +54,56 @@ test("manages an entirely free provider before and after hiding every model", as
   await expect(models.getByRole("switch", { name: "Free One", exact: true })).toBeChecked()
 })
 
+test("manage models rows keep the name above the id and every control inside the dialog", async ({ page }) => {
+  await mockWorkspace(page, {
+    name: "FreeProvider",
+    provider: provider({
+      id: "free-one",
+      name: "Free One",
+      cost: { input: 0, output: 0 },
+      experimental: { listed: true },
+    }),
+    configEntries: [
+      {
+        type: "document",
+        path: "/home/test/.blackbean/opencode.jsonc",
+        info: { experimental: { model_list: { opencode: { "free-one": { visible: true } } } } },
+      },
+      { type: "directory", path: "/home/test/.blackbean", experimental: { global: true } },
+    ],
+    seed: { tabs: [], settings: { appearance: { conversationSidebar: true } } },
+  })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+  await expect(page.locator('[data-component="composer-editor"]')).toBeEditable({ timeout: APP_READY_TIMEOUT })
+  await page.keyboard.press("Control+,")
+  const settings = page.getByTestId("settings-screen")
+
+  await settings.getByRole("tab", { name: "Providers and models", exact: true }).click()
+  await settings.getByRole("button", { name: /OpenCode/ }).click()
+  await settings.getByRole("button", { name: "Manage models", exact: true }).click()
+  const models = page.getByRole("dialog", { name: "OpenCode", exact: true })
+  const row = models.locator(".settings-provider-row").filter({ hasText: "Free One" })
+  const toggle = row.getByRole("switch", { name: "Free One", exact: true })
+
+  await expect(toggle).toBeVisible()
+
+  const [dialog, title, box, name, meta, control] = await Promise.all([
+    models.boundingBox(),
+    models.locator('[data-slot="dialog-title"]').boundingBox(),
+    row.boundingBox(),
+    row.locator(".settings-provider-name").boundingBox(),
+    row.locator(".settings-provider-model-meta").boundingBox(),
+    toggle.boundingBox(),
+  ])
+
+  if (!dialog || !title || !box || !name || !meta || !control) throw new Error("manage models layout is not measurable")
+  const inset = title.x - dialog.x
+  expect(box.x).toBe(dialog.x + inset)
+  expect(box.x + box.width).toBe(dialog.x + dialog.width - inset)
+  expect(meta.x).toBe(name.x)
+  expect(control.x + control.width).toBeLessThanOrEqual(dialog.x + dialog.width - inset)
+})
+
 test("keeps the provider empty state when OpenCode has no models or connection", async ({ page }) => {
   await mockWorkspace(page, {
     name: "EmptyFreeProvider",
