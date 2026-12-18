@@ -1,7 +1,7 @@
 export * as Variant from "./variant.js"
 
 import { ConfigProvider } from "@opencode/schema/config/provider"
-import { Model } from "@opencode/schema/model"
+import { Model } from "./model.js"
 import { Provider } from "./provider.js"
 
 export type Support =
