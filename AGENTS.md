@@ -29,9 +29,9 @@
 
 - The shipped version is exactly the `version` in `packages/desktop/package.json`, digits only (`2.4.5`, never `-local.*` or any suffix). It is the GitHub release tag (`v2.4.5`), the installer version and the update feed version. `bun run ship` refuses to run when it is not higher than the version the update site serves, so the version must move before every ship. (`bun run publish:local` dev builds still add a `-local.<stamp>` suffix; they are never shipped.)
 - Every user-visible change that will be shipped bumps the version in the same commit (or the last commit of its PR), before `bun run ship`. Docs-, test- and refactor-only changes that are not shipped do not bump.
-- Bump the root `package.json` and every `package.json` under `packages/`, `sdks/` and `services/` (including `packages/plugins/*` and `packages/data/*`) to the same new value. They move in lockstep; do not leave any at the old version.
+- Bump with `bun run bump patch|minor|<x.y.z>` from the repository root: it moves the root `package.json` and every `package.json` under `packages/`, `sdks/` and `services/` (including `packages/plugins/*` and `packages/data/*`) to the same new value, syncs `bun.lock` and reads every file back. They move in lockstep; do not edit them by hand, and do not leave any at the old version.
 - Patch (`2.4.4` → `2.4.5`) for fixes and small features. Minor (`2.4.x` → `2.5.0`) for a new feature area or a change to the public Protocol, SDK or plugin API. Major only when the user says so.
-- A version that was shipped is never reused. If the version was already bumped by an unshipped commit, do not bump it again.
+- A version that was shipped is never reused. If the version was already bumped by an unshipped commit, do not bump it again. `bun run bump` refuses when the current version is not the latest non-draft release of `origin`.
 - Before `bun run ship`, check that `packages/desktop/package.json` is higher than the latest release (`gh release list`). If it is not, bump first and say so.
 - Do not create `.changeset` files or git tags by hand for this; `ship` creates the release tag.
 - Every release needs hand-written notes. Before shipping, write a short Markdown file (outside the repo, for example in the temp directory) listing what changed for the user since the last release, in the user's language, grouped under new features and fixes, one line each. Do not paste commit titles or write "Local release". Ship with `bun run ship --notes-file <path>`; it refuses to run without notes and uses them for the GitHub release.
@@ -82,7 +82,7 @@ Examples: `fix(tui): simplify thinking toggle styling`, `docs: update contributi
 ## Pull Requests
 
 - Before opening or updating a PR, load the `pull-request` skill in `.opencode/skills/pull-request`.
-- Always use `.github/pull_request_template.md` verbatim, keeping all five required `###` headings (`### Issue for this PR`, `### Type of change`, `### What does this PR do?`, `### How did you verify your code works?`, `### Checklist`), checking at least one `Type of change` box and both `Checklist` boxes. Keep the write-up brief.
+- Always use `.github/pull_request_template.md` verbatim, keeping all five required `###` headings (`### Issue for this PR`, `### Type of change`, `### What does this PR do?`, `### How did you verify your code works?`, `### Checklist`), checking at least one `Type of change` box and both `Checklist` boxes. Keep the write-up brief. `bun run pr-body --type fix|feat|refactor|docs --what "..." --verify "..." [--issue "Closes #n"]` prints a body that already holds every section; pass it to `--body` of `jeffrey-agent-workflow-skill`'s `scripts/git_land.py`, which pushes, opens the PR, merges it and cleans up.
 - `fix`, `chore`, and `test` PRs must reference an existing issue (`Closes #<number>` or `Fixes #<number>`) under `### Issue for this PR`; `feat`, `docs`, and `refactor` PRs are exempt.
 - Keep each PR focused on one logical change. Split large or multi-feature diffs before opening; review automation closes oversized multi-feature PRs.
 - For UI changes, include before/after screenshots or a short recording when practical.
