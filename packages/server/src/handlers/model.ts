@@ -101,6 +101,7 @@ export const ModelHandler = HttpApiBuilder.group(Api, "server.model", (handlers)
               ? "openai-responses"
               : packageName?.includes("openai") ||
                   packageName === "@opencode/ai/providers/openrouter" ||
+                  packageName === "@aihubmix/ai-sdk-provider" ||
                   packageName === "@opencode/ai/providers/deepseek" ||
                   packageName === "@opencode/ai/providers/xai"
                 ? "openai"
