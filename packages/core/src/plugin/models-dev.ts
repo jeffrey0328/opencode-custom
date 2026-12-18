@@ -102,16 +102,23 @@ function snapshots(data: readonly ModelsDev.Snapshot[]) {
     )
     .map((provider) => ({
       ...provider,
-      models: provider.models.filter(
-        (model) =>
-          model.status !== "deprecated" &&
-          // Non-chat models are kept for lookups; the Model service never offers them for sessions.
-          ((model.type ?? "chat") !== "chat" || Model.supportsText(model)) &&
-          !(
-            provider.info.id === Provider.ID.amazonBedrock &&
-            BEDROCK_PROFILE_ONLY_IDS.includes(model.modelID ?? model.id)
-          ),
-      ),
+      models: provider.models
+        .filter(
+          (model) =>
+            model.status !== "deprecated" &&
+            // Non-chat models are kept for lookups; the Model service never offers them for sessions.
+            ((model.type ?? "chat") !== "chat" || Model.supportsText(model)) &&
+            !(
+              provider.info.id === Provider.ID.amazonBedrock &&
+              BEDROCK_PROFILE_ONLY_IDS.includes(model.modelID ?? model.id)
+            ),
+        )
+        // Marks the catalog's free OpenCode models so Model reads the flag from the model itself.
+        .map((model) =>
+          provider.info.id === Provider.ID.opencode && !model.cost.some((cost) => cost.input > 0)
+            ? { ...model, experimental: { ...model.experimental, builtinFree: true } }
+            : model,
+        ),
     }))
   prepared.set(data, result)
   return result

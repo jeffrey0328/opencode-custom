@@ -1,4 +1,6 @@
 import { Agent } from "@opencode/core/agent"
+import { Database } from "@opencode/core/database/database"
+import { Config } from "@opencode/core/config"
 import { expect } from "bun:test"
 import { DateTime, Effect, Layer } from "effect"
 import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
@@ -18,7 +20,7 @@ import { it } from "./lib/effect"
 
 const ref = location({ directory: AbsolutePath.make("test") })
 const layer = AppNodeBuilder.build(
-  LayerNode.group([Provider.node, Model.node, ModelResolver.node, SessionRunnerModel.node]),
+  LayerNode.group([Config.node, Database.node, Provider.node, Model.node, ModelResolver.node, SessionRunnerModel.node]),
   [Location.node.replace(Layer.succeed(Location.Service, Location.Service.of(ref)))],
 )
 const free = Model.ID.make("big-pickle")
@@ -116,5 +118,31 @@ it.effect("a model's speeds are offered only while the model is", () =>
     // Disabling the model, as a workspace's settings do by its ID, takes its speeds with it.
     yield* models.transform((editor) => editor.update(other, base, (model) => void (model.enabled = false)))
     expect(yield* available()).toEqual([])
+  }).pipe(Effect.provide(layer)),
+)
+
+it.effect("a built-in free flag counts only while the model is free", () =>
+  Effect.gen(function* () {
+    const providers = yield* Provider.Service
+    const models = yield* Model.Service
+    yield* providers.transform((editor) => {
+      editor.update(Provider.ID.opencode, () => {})
+      editor.models.update(Provider.ID.opencode, free, (model) => {
+        model.experimental = { builtinFree: true }
+      })
+      editor.models.update(Provider.ID.opencode, paid, (model) => {
+        model.experimental = { builtinFree: true }
+        model.cost = [
+          {
+            input: Money.USDPerMillionTokens.make(1),
+            output: Money.USDPerMillionTokens.zero,
+            cache: { read: Money.USDPerMillionTokens.zero, write: Money.USDPerMillionTokens.zero },
+          },
+        ]
+      })
+    })
+    const flags = (yield* Model.listed(models)).map((model) => [model.id, model.experimental?.builtinFree])
+    expect(flags).toContainEqual([free, true])
+    expect(flags).toContainEqual([paid, false])
   }).pipe(Effect.provide(layer)),
 )
