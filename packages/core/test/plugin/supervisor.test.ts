@@ -1,8 +1,10 @@
 import { describe, expect } from "bun:test"
+import path from "node:path"
 import { Clock, Deferred, Duration, Effect, Layer, Stream } from "effect"
 import { TestClock } from "effect/testing"
 import type { LanguageModelV3 } from "@ai-sdk/provider"
 import { define } from "@opencode/plugin/effect/plugin"
+import { ensurePluginRuntime } from "@opencode/plugin/runtime"
 import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
 import { LayerNode } from "@opencode/util/effect/layer-node"
 import { Global } from "@opencode/util/global"
@@ -29,6 +31,11 @@ import { testEffect } from "../lib/effect"
 import { makeLocationServiceMap } from "../fixture/location-service-map"
 
 const id = Plugin.ID.make("account-prompts")
+
+ensurePluginRuntime()
+
+const writeFiles = (root: string, files: Record<string, string>) =>
+  Promise.all(Object.entries(files).map(([file, text]) => Bun.write(path.join(root, file), text)))
 
 // Host and instance plugins share one ID; each registers a distinct command so the winner is observable.
 const greeter = (command: string, plugin: string = id) =>
@@ -481,6 +488,70 @@ describe("PluginSupervisor", () => {
         Effect.provide(locations.get(Location.Ref.make({ directory: AbsolutePath.make(directory.path) }))),
       )
       expect(language).toBe(fakeLanguageModel)
+    }),
+  )
+
+  it.effect("portable plugin: can be disabled by name", () =>
+    Effect.gen(function* () {
+      const directory = yield* tmpdirScoped()
+      yield* Effect.promise(() =>
+        writeFiles(directory.path, {
+          "plugins/acme-portable/.blackbean-plugin/plugin.json": JSON.stringify({
+            name: "acme-portable",
+            version: "1.0.0",
+          }),
+          "plugins/acme-code/index.ts": 'export default { id: "acme-code", async setup() {} }',
+        }),
+      )
+      const portable = path.join(directory.path, "plugins/acme-portable")
+      const code = path.join(directory.path, "plugins/acme-code")
+      const sdk = yield* SdkPlugins.Service
+      const locations = yield* LocationServiceMap.Service
+      const ref = Location.Ref.make({ directory: AbsolutePath.make(directory.path) })
+      // Each activation scans the operations once, so a reload is one `source.activations` step.
+      source.activations = 0
+      source.operations = [
+        { type: "add", target: code, options: {} },
+        { type: "add", target: portable, options: {} },
+      ]
+      yield* Effect.gen(function* () {
+        const plugins = yield* Plugin.Service
+        const local = () =>
+          Effect.map(plugins.list(), (inventory) =>
+            inventory.filter((plugin) => plugin.source.type === "local").map((plugin) => plugin.id),
+          )
+        yield* plugins.awaitActivation
+        expect(yield* local()).toEqual([Plugin.ID.make("acme-code"), Plugin.ID.make("acme-portable")])
+
+        source.operations = [
+          { type: "add", target: code, options: {} },
+          { type: "add", target: portable, options: {} },
+          { type: "remove", target: "acme-portable" },
+        ]
+        const disabled = source.activations
+        yield* sdk.register(greeter("portable-disable", "portable-disable"))
+        yield* advance(() => source.activations > disabled)
+        yield* plugins.awaitActivation
+        expect(yield* local()).toEqual([Plugin.ID.make("acme-code")])
+
+        source.operations = [
+          { type: "add", target: code, options: {} },
+          { type: "add", target: portable, options: {} },
+        ]
+        const enabled = source.activations
+        yield* sdk.register(greeter("portable-enable", "portable-enable"))
+        yield* advance(() => source.activations > enabled)
+        yield* plugins.awaitActivation
+        expect(yield* local()).toEqual([Plugin.ID.make("acme-code"), Plugin.ID.make("acme-portable")])
+      }).pipe(
+        Effect.scoped,
+        Effect.provide(locations.get(ref)),
+        Effect.ensuring(
+          Effect.sync(() => {
+            source.operations = []
+          }),
+        ),
+      )
     }),
   )
 })

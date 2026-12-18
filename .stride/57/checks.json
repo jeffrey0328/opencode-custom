@@ -1,0 +1,50 @@
+{
+  "task_id": 517,
+  "cwd": "../..",
+  "criteria_ids": [
+    1798,
+    1799,
+    1800
+  ],
+  "checks": [
+    {
+      "name": "四种清单位置都能识别，名称一致，按优先级取一个",
+      "type": "command",
+      "run": "cd packages/core && bun test test/plugin/portable.test.ts test/plugin/module.test.ts -t \"portable plugin: recognizes manifests\"",
+      "criteria": [
+        1798
+      ],
+      "stdout_regex": "(?m)^\\s*[1-9]\\d* pass"
+    },
+    {
+      "name": "不合格清单不装，减号加名称可关掉",
+      "type": "command",
+      "run": "cd packages/core && bun test test/plugin/portable.test.ts test/config/plugin-source.test.ts test/plugin/supervisor.test.ts -t \"portable plugin: (rejects invalid manifests|can be disabled by name)\"",
+      "criteria": [
+        1799
+      ],
+      "stdout_regex": "(?m)^\\s*[1-9]\\d* pass"
+    },
+    {
+      "name": "与代码插件并存",
+      "type": "command",
+      "run": "cd packages/core && bun test test/config/plugin-source.test.ts test/plugin/module.test.ts -t \"portable plugin: coexists with code plugins\"",
+      "criteria": [
+        1800
+      ],
+      "stdout_regex": "(?m)^\\s*[1-9]\\d* pass"
+    },
+    {
+      "name": "插件相关全部测试通过",
+      "type": "command",
+      "run": "cd packages/core && bun test test/plugin/portable.test.ts test/config/plugin-source.test.ts test/plugin/module.test.ts test/plugin/supervisor.test.ts",
+      "criteria": []
+    },
+    {
+      "name": "类型检查通过",
+      "type": "command",
+      "run": "cd packages/core && bun typecheck",
+      "criteria": []
+    }
+  ]
+}
