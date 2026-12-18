@@ -11,6 +11,7 @@ import { fileURLToPath, pathToFileURL } from "url"
 import { Config } from "../../config.js"
 import { Watcher } from "../../filesystem/watcher.js"
 import { Location } from "../../location.js"
+import { PluginPortable } from "../../plugin/portable.js"
 import { PluginSourceDirectory } from "../../plugin/source-directory.js"
 import { ConfigEntryObserver } from "./entry-observer.js"
 
@@ -123,9 +124,9 @@ function parse(input: ConfigPlugin.Plugin): Operation {
   return { type: "remove", target: input.slice(1) }
 }
 
-const scan = Effect.fn("ConfigPluginSource.scan")(function* (
+export const scan = Effect.fn("ConfigPluginSource.scan")(function* (
   fs: FSUtil.Interface,
-  location: Location.Interface,
+  location: Pick<Location.Interface, "directory">,
   entries: readonly Entry[],
 ) {
   const discovered = yield* Effect.forEach(
@@ -170,7 +171,17 @@ const scan = Effect.fn("ConfigPluginSource.scan")(function* (
         : { server: pathToFileURL(operation.target).href }
       // A directory without a server part still lists for its GUI part. A TUI-only directory stays the TUI's own.
       const entrypoint = entrypoints.server ?? entrypoints.gui
-      if (!entrypoint) return []
+      // A directory with no code entry lists for a recognized plugin manifest instead; its id and version come
+      // from the manifest, and its mtime is the manifest file's.
+      if (!entrypoint) {
+        const portable = yield* Effect.promise(() => PluginPortable.manifest(operation.target))
+        if (!portable) return []
+        const mtime = yield* fs.stat(portable.file).pipe(
+          Effect.map((info) => Option.getOrElse(info.mtime, () => new Date(0)).getTime()),
+          Effect.orElseSucceed(() => 0),
+        )
+        return [{ ...operation, mtime }]
+      }
       if (directory) {
         const root = yield* fs.resolve(operation.target)
         const resolved = yield* fs.resolve(fileURLToPath(entrypoint))

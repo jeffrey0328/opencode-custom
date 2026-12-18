@@ -13,6 +13,7 @@ import { fileURLToPath, pathToFileURL } from "url"
 import type { ConfigPluginSource } from "../config/plugin/source.js"
 import type { Generation } from "../plugin.js"
 import { PluginPromise } from "./promise.js"
+import { PluginPortable } from "./portable.js"
 import { Config } from "../config.js"
 import { ManagedPolicy } from "../managed-policy.js"
 import { Watcher } from "../filesystem/watcher.js"
@@ -121,7 +122,20 @@ const load = Effect.fn("PluginModule.load")(function* (
   // A TUI-only package is not the server's to list; the TUI loads it from its own config.
   const found = entrypoint || entrypoints.gui
   if (!local && options?.install === false && !found) return { pending: true as const }
-  if (!found) return yield* new LoadError({ message: `Plugin entrypoint not found: ${operation.target}` })
+  if (!found) {
+    // A local directory without a code entry still lists for a recognized plugin manifest. Its id is the
+    // manifest's name, it declares no features, and there is nothing to run here.
+    const portable = local ? yield* Effect.promise(() => PluginPortable.manifest(operation.target)) : undefined
+    if (!portable) return yield* new LoadError({ message: `Plugin entrypoint not found: ${operation.target}` })
+    yield* watch(portable.file)
+    return {
+      id: portable.name,
+      features: {},
+      revision: JSON.stringify([operation, portable]),
+      source: source(operation.target),
+      effect: () => Effect.void,
+    } satisfies Generation
+  }
   yield* Effect.log({ msg: "loading plugin", id: operation.target, entrypoint: found })
   // A package with only a GUI part (and maybe a TUI part) has nothing to run here: its id is its package name, and its
   // other parts load from this listing.

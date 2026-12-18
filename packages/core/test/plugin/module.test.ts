@@ -481,6 +481,111 @@ it.live("loads a GUI-only package under its package name without running it, and
   }),
 )
 
+it.live("portable plugin: recognizes manifests", () =>
+  Effect.gen(function* () {
+    const directory = yield* tmpdirScoped()
+    const acme = path.join(directory.path, "acme-portable")
+    yield* Effect.promise(() =>
+      writeFiles(directory.path, {
+        "acme-portable/.blackbean-plugin/plugin.json": JSON.stringify({ name: "acme-portable", version: "1.0.0" }),
+      }),
+    )
+    const modules = yield* PluginModule.make()
+    const plugins = yield* Plugin.Service
+
+    const loaded = yield* modules.load({ type: "add", target: acme, options: {} })
+    if ("pending" in loaded || "blocked" in loaded) return yield* Effect.die(new Error("The plugin was not loaded"))
+    expect(loaded.id).toBe("acme-portable")
+    expect(loaded.features).toEqual({})
+    expect(loaded.source).toEqual({ type: "local", path: acme })
+
+    yield* plugins.activate([loaded])
+    yield* plugins.awaitActivation
+    expect((yield* plugins.list()).filter((plugin) => plugin.source.type === "local")).toEqual([
+      {
+        id: Plugin.ID.make("acme-portable"),
+        source: { type: "local", path: acme },
+        state: { status: "active" },
+        features: {},
+      },
+    ])
+  }),
+)
+
+it.live("portable plugin: rejects invalid manifests", () =>
+  Effect.gen(function* () {
+    const directory = yield* tmpdirScoped()
+    const root = path.join(directory.path, "plugins")
+    yield* Effect.promise(() =>
+      writeFiles(directory.path, {
+        "plugins/acme-no-schema/plugin.json": JSON.stringify({ name: "acme-no-schema", version: "1.0.0" }),
+        "plugins/acme-no-name/plugin.json": JSON.stringify({
+          $schema: "https://agent-plugins.org/schemas/plugin.json",
+          version: "1.0.0",
+        }),
+        "plugins/acme-blackbean-no-version/.blackbean-plugin/plugin.json": JSON.stringify({ name: "acme-blackbean" }),
+        "plugins/acme-claude-broken/.claude-plugin/plugin.json": "not json",
+        "plugins/acme-code/index.ts": 'export default { id: "acme-code", async setup() {} }',
+      }),
+    )
+    const modules = yield* PluginModule.make()
+
+    for (const name of [
+      "acme-no-schema",
+      "acme-no-name",
+      "acme-blackbean-no-version",
+      "acme-claude-broken",
+    ]) {
+      const target = path.join(root, name)
+      const error = yield* modules.load({ type: "add", target, options: {} }).pipe(Effect.flip)
+      expect(error.message).toBe(`Plugin entrypoint not found: ${target}`)
+    }
+    // The qualified code plugin beside the broken ones is unaffected.
+    expect(yield* modules.load({ type: "add", target: path.join(root, "acme-code"), options: {} })).toMatchObject({
+      id: "acme-code",
+    })
+  }),
+)
+
+it.live("portable plugin: coexists with code plugins", () =>
+  Effect.gen(function* () {
+    const directory = yield* tmpdirScoped()
+    const code = path.join(directory.path, "acme-code")
+    const portable = path.join(directory.path, "acme-portable")
+    const both = path.join(directory.path, "acme-both")
+    yield* Effect.promise(() =>
+      writeFiles(directory.path, {
+        "acme-code/index.ts": 'export default { id: "acme-code", async setup() {} }',
+        "acme-portable/.codex-plugin/plugin.json": JSON.stringify({ name: "acme-portable", version: "1.0.0" }),
+        "acme-both/index.ts": 'export default { id: "acme-both-code", async setup() {} }',
+        "acme-both/.codex-plugin/plugin.json": JSON.stringify({ name: "acme-both-portable", version: "1.0.0" }),
+      }),
+    )
+    const modules = yield* PluginModule.make()
+    const plugins = yield* Plugin.Service
+
+    const loadedCode = yield* modules.load({ type: "add", target: code, options: {} })
+    const loadedPortable = yield* modules.load({ type: "add", target: portable, options: {} })
+    const loadedBoth = yield* modules.load({ type: "add", target: both, options: {} })
+    if ("pending" in loadedCode || "blocked" in loadedCode)
+      return yield* Effect.die(new Error("The code plugin was not loaded"))
+    if ("pending" in loadedPortable || "blocked" in loadedPortable)
+      return yield* Effect.die(new Error("The portable plugin was not loaded"))
+    if ("pending" in loadedBoth || "blocked" in loadedBoth)
+      return yield* Effect.die(new Error("The combined plugin was not loaded"))
+    expect(loadedCode.id).toBe("acme-code")
+    expect(loadedPortable.id).toBe("acme-portable")
+    // A directory with both a code entry and a manifest loads as its code plugin; the manifest is ignored.
+    expect(loadedBoth.id).toBe("acme-both-code")
+
+    yield* plugins.activate([loadedCode, loadedPortable, loadedBoth])
+    yield* plugins.awaitActivation
+    expect((yield* plugins.list()).filter((plugin) => plugin.source.type === "local").map((plugin) => plugin.id)).toEqual(
+      [Plugin.ID.make("acme-code"), Plugin.ID.make("acme-portable"), Plugin.ID.make("acme-both-code")],
+    )
+  }),
+)
+
 for (const target of ["policy-fixture@1.2.3", "@scope/policy-fixture@1.2.3"]) {
   it.live(`blocks versioned package ${target} before npm resolution or installation`, () =>
     Effect.gen(function* () {
