@@ -2213,6 +2213,7 @@ test("editing a connection shows no model visibility switch and keeps each model
   await settings.getByRole("tab", { name: "Providers and models", exact: true }).click()
   await settings.getByRole("button", { name: /Acme/ }).click()
   const group = settings.getByRole("radiogroup", { name: "Acme", exact: true })
+
   const work = group.locator(".settings-provider-account-row").filter({
     has: page.getByRole("radio", { name: "Work", exact: true }),
   })
@@ -2227,6 +2228,7 @@ test("editing a connection shows no model visibility switch and keeps each model
   )
 
   const context = settings.getByRole("textbox", { name: "Max context for model work-model", exact: true })
+
   const saved = page.waitForRequest(
     (request) => request.method() === "PATCH" && new URL(request.url()).pathname === "/api/experimental/config",
   )
