@@ -1,0 +1,33 @@
+{
+  "task_id": 521,
+  "cwd": "../..",
+  "criteria_ids": [1807, 1808],
+  "checks": [
+    {
+      "name": "关掉该包后技能不在列表、协议服务断开、钩子不再跑",
+      "type": "command",
+      "run": "cd packages/core && bun test test/plugin/portable-disable.test.ts -t \"portable plugin: disable stops skills, mcp and hooks\"",
+      "criteria": [1807],
+      "stdout_regex": "(?m)^\\s*[1-9]\\d* pass"
+    },
+    {
+      "name": "再打开后技能、协议服务、钩子都恢复，其他插件不受影响",
+      "type": "command",
+      "run": "cd packages/core && bun test test/plugin/portable-disable.test.ts -t \"portable plugin: enable restores skills, mcp and hooks\"",
+      "criteria": [1808],
+      "stdout_regex": "(?m)^\\s*[1-9]\\d* pass"
+    },
+    {
+      "name": "插件与可移植包相关测试通过",
+      "type": "command",
+      "run": "cd packages/core && bun test test/plugin/portable-disable.test.ts test/plugin/module.test.ts test/plugin/supervisor.test.ts test/plugin/portable.test.ts",
+      "criteria": []
+    },
+    {
+      "name": "类型检查通过",
+      "type": "command",
+      "run": "cd packages/core && bun typecheck",
+      "criteria": []
+    }
+  ]
+}
