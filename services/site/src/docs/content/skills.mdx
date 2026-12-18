@@ -35,7 +35,7 @@ Keep related scripts, references, and templates beside `SKILL.md`:
         └── release-policy.md
 ```
 
-Paths written inside the skill are relative to the directory containing `SKILL.md`. The directory form is recommended because it gives supporting files a private base directory.
+Paths written inside the skill are relative to the directory containing `SKILL.md`. The directory is the skill, so supporting files get a private base directory.
 
 ## Discovery
 
@@ -50,18 +50,19 @@ OpenCode automatically searches these locations:
 
 For project sources, OpenCode searches from the current directory to the filesystem root and includes matching directories at every level.
 
-Each source can contain either form:
+Each source holds directories named after the skill, each with a `SKILL.md`:
 
 ```text
 skills/
-├── review.md
+├── review/
+│   └── SKILL.md
 └── git-release/
     └── SKILL.md
 ```
 
-- Markdown files must be at the source root, such as `skills/review.md`.
-- Files named exactly `SKILL.md` can be nested in grouping directories, such as `skills/git-release/SKILL.md` or `skills/teams/release/SKILL.md`.
-- A directory containing `SKILL.md` is one skill. OpenCode does not search inside it for more skills.
+- A skill is a directory containing a file named exactly `SKILL.md`. A top-level `*.md` file is not a skill.
+- `SKILL.md` can be nested in grouping directories, such as `skills/teams/release/SKILL.md`.
+- A directory containing `SKILL.md` is one skill. OpenCode does not search inside it for more skills, so neighbouring files such as `README.md` do not become skills.
 - Hidden files and directories and `node_modules` are skipped.
 - Search stops six directories below the source root.
 
@@ -102,7 +103,7 @@ An HTTP catalog is a base URL with an `index.json` file:
     {
       "name": "git-release",
       "version": "3",
-      "files": ["git-release.md", "references/release-policy.md"]
+      "files": ["SKILL.md", "references/release-policy.md"]
     }
   ]
 }
@@ -113,10 +114,10 @@ For that entry, OpenCode downloads each file from `<base-url>/git-release/<file>
 | Rule | Requirement |
 | ---- | ----------- |
 | Paths | Must be safe, relative, and same-origin |
-| Entry file | Include `SKILL.md` or `<name>.md`, such as `git-release.md` |
+| Entry file | Include `SKILL.md` |
 | Updates | Increment `version` when files change so OpenCode refreshes its cache |
 
-Each downloaded skill directory becomes a source root named after the entry, so both `git-release.md` and `SKILL.md` have the ID `git-release`.
+Each downloaded skill directory becomes a source root named after the entry, and the skill's ID is that directory name.
 
 ## Frontmatter
 
@@ -136,21 +137,20 @@ Prepare the changelog, version bump, tag, and release notes.
 | Field                          | Behavior                                                          |
 | ------------------------------ | ----------------------------------------------------------------- |
 | `name`                         | Display name; defaults to the path-derived ID                     |
-| `description`                  | Summary used to show the skill to the model                       |
-| `metadata.opencode/autoinvoke` | Set to `false` to omit the skill from the model's available list  |
-| `disable-model-invocation`     | Set to `true` for the same effect as `opencode/autoinvoke: false` |
+| `description`                  | Required; the summary used to show the skill to the model         |
+| `metadata.opencode/autoinvoke` | Fallback; set to `false` to omit the skill from the model's list  |
+| `disable-model-invocation`     | Set to `true` to omit the skill from the model's available list   |
 
-All frontmatter is optional at runtime. Add a clear `description` when the model should discover the skill; skills without one are not advertised.
+`description` is required. A `SKILL.md` without one is not loaded at all. The other fields are optional.
 
-`opencode/autoinvoke: false` only hides the skill from the model's available list. The skill remains registered and can still be loaded explicitly by ID. When both `disable-model-invocation` and `opencode/autoinvoke` are set, `opencode/autoinvoke` wins. V2 accepts portability fields such as `license` and `compatibility` but does not interpret them.
+`disable-model-invocation: true` hides the skill from the model's available list, matching the open standard. The older `metadata.opencode/autoinvoke` is a fallback used only when `disable-model-invocation` is absent, so the standard field wins when both are present. Either way the skill stays registered and can still be loaded explicitly by ID. V2 accepts portability fields such as `license`, `compatibility`, and `allowed-tools` but does not interpret them, and extra files in the directory do not affect loading.
 
 ## IDs
 
-The file path determines the skill ID. The frontmatter `name` is only a display label.
+The directory name determines the skill ID. The frontmatter `name` is only a display label.
 
 | File                              | ID            |
 | --------------------------------- | ------------- |
-| `<source>/git-release.md`         | `git-release` |
 | `<source>/git-release/SKILL.md`   | `git-release` |
 | `<source>/teams/release/SKILL.md` | `release`     |
 
@@ -184,7 +184,7 @@ Avoid duplicate IDs unless you intend to override an earlier skill.
 
 ## Loading
 
-At each model step, OpenCode lists permitted skills that have a description and do not set `opencode/autoinvoke` to `false`. The list includes only the ID, name, and description, not the full Markdown body.
+At each model step, OpenCode lists every permitted skill that is not hidden from the model with `disable-model-invocation: true` (or `opencode/autoinvoke: false`). The list includes only the ID, name, and description, not the full Markdown body.
 
 The model loads a skill by calling the `skill` tool with its exact ID:
 
@@ -203,7 +203,7 @@ OpenCode then:
 
 To load a skill yourself, mention it in your prompt as `@skill-id`.
 
-Supporting file contents are not loaded automatically. The agent reads them when the skill directs it to do so. The file sample is available for directory-based `SKILL.md` skills; flat Markdown skills do not receive a neighboring file list.
+Supporting file contents are not loaded automatically. The agent reads them when the skill directs it to do so. The file sample lists the files beside `SKILL.md` in the skill's directory.
 
 ## Permissions
 
@@ -238,9 +238,9 @@ For example, this skill's ID is `release`, not its frontmatter name `Git Release
 
 If a skill is missing or loads the wrong content:
 
-1. Confirm the file is either a root-level `*.md` or a nested file named exactly `SKILL.md`.
+1. Confirm the skill is a directory containing a file named exactly `SKILL.md`; a top-level `*.md` file is not loaded.
 2. Check the path-derived, case-sensitive ID rather than the frontmatter `name`.
-3. Add a `description` if the model should discover the skill.
-4. Check `opencode/autoinvoke` and the selected agent's `skill` permissions.
+3. Add a `description`; a `SKILL.md` without one is not loaded.
+4. Check `disable-model-invocation` (or the older `opencode/autoinvoke`) and the selected agent's `skill` permissions.
 5. Look for a later source that defines the same ID.
 6. For HTTP catalogs, verify `index.json`, same-origin file paths, and a changed `version`.

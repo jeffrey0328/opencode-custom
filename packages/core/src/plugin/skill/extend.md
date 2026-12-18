@@ -101,8 +101,10 @@ live in config under `agents.<id>`.
 
 ## Skill
 
-[Docs](https://opencode.ai/docs/skills). One directory per skill; the
-`description` tells the agent when to load it, so write it as a trigger.
+[Docs](https://opencode.ai/docs/skills). A skill is a directory containing a
+`SKILL.md`, matching the open standard; a top-level `.md` file is not loaded. The
+`description` tells the agent when to load it, so write it as a trigger. A
+`SKILL.md` without one is not loaded at all.
 
 ```md
 ## <!-- .blackbean/skills/git-release/SKILL.md -->
@@ -120,6 +122,11 @@ Keep scripts and references beside `SKILL.md` and refer to them by relative
 path. More directories or HTTP catalogs go in the `skills` array of config.
 Projects can also share skills in `.agent/skills/<id>/SKILL.md`. Only skills are
 discovered under `.agent/`; use `.blackbean/` for everything else.
+
+To keep a skill out of the model's list, set `disable-model-invocation: true`.
+The older `metadata.opencode/autoinvoke` works too, but the standard field wins
+when both are present. Extra frontmatter fields and neighbouring files such as
+`README.md` do not change how the skill loads.
 
 ## Instructions
 

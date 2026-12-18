@@ -18,6 +18,7 @@ const decodeFrontmatter = SchemaParser.decodeUnknownResult(Frontmatter)
 export type ParseResult =
   | { readonly _tag: "Parsed"; readonly skill: Skill.Info }
   | { readonly _tag: "Skipped"; readonly reason: "markdown" }
+  | { readonly _tag: "Skipped"; readonly reason: "description" }
   | { readonly _tag: "Skipped"; readonly reason: "frontmatter"; readonly issue: SchemaIssue.Issue }
 
 const metadataBoolean = (metadata: unknown, key: string) => {
@@ -41,19 +42,19 @@ export function parse(directory: string, filepath: string, content: string): Par
   const decoded = decodeFrontmatter(markdown.data)
   if (Result.isFailure(decoded)) return { _tag: "Skipped", reason: "frontmatter", issue: decoded.failure }
   const frontmatter = decoded.success
-  const id =
-    path.dirname(filepath) === directory && path.basename(filepath) !== "SKILL.md"
-      ? path.basename(filepath, ".md")
-      : path.basename(path.dirname(filepath))
-  const opencodeAutoinvoke = metadataBoolean(frontmatter.metadata, "opencode/autoinvoke")
+  // The open standard advertises a skill by its description; without one it never reaches the model.
+  const description = frontmatter.description?.trim()
+  if (!description) return { _tag: "Skipped", reason: "description" }
+  const id = path.basename(path.dirname(filepath))
   const disableModelInvocation = booleanValue(frontmatter["disable-model-invocation"])
-  const autoinvoke = opencodeAutoinvoke ?? (disableModelInvocation ? false : undefined)
+  const opencodeAutoinvoke = metadataBoolean(frontmatter.metadata, "opencode/autoinvoke")
+  const autoinvoke = disableModelInvocation === undefined ? opencodeAutoinvoke : !disableModelInvocation
   return {
     _tag: "Parsed",
     skill: {
       id: Skill.ID.make(id),
       name: Skill.Name.make(frontmatter.name ?? id),
-      ...(frontmatter.description === undefined ? {} : { description: frontmatter.description }),
+      description,
       ...(autoinvoke === undefined ? {} : { autoinvoke }),
       path: AbsolutePath.make(filepath),
       content: markdown.content,
