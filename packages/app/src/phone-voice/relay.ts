@@ -1,6 +1,7 @@
 import { Option, Schema } from "effect"
 import { relayBase } from "@/phone-hub/paths"
-import worklet from "./capture.js?url&inline"
+import worklet from "./capture.js?url&no-inline"
+import { MicrophoneError } from "./microphone"
 
 const decode = Schema.decodeUnknownOption(
   Schema.fromJsonString(Schema.Struct({ text: Schema.String, final: Schema.Boolean })),
@@ -44,6 +45,7 @@ export function relayDictation(events: {
       .getUserMedia({
         audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
       })
+      .catch((error) => Promise.reject(error instanceof DOMException ? new MicrophoneError(error) : error))
       .then((stream) => {
         const release = () => stream.getTracks().forEach((track) => track.stop())
 
@@ -58,8 +60,11 @@ export function relayDictation(events: {
 
     if (mic.signal.aborted) return
     const node = new AudioWorkletNode(context, "phone-microphone", { channelCount: 1 })
-    node.onprocessorerror = () => fail("audio-capture")
-    stream.getAudioTracks()[0].onended = () => fail("audio-capture")
+    node.onprocessorerror = () => fail("generic")
+    const track = stream.getAudioTracks()[0]
+
+    if (!track) return fail("generic")
+    track.onended = () => fail("generic")
     node.port.onmessage = (event: MessageEvent<Int16Array<ArrayBuffer>>) => {
       if (mic.signal.aborted) return
 
@@ -74,7 +79,7 @@ export function relayDictation(events: {
     events.ready()
   }
 
-  void start().catch((error) => fail(error?.name === "NotAllowedError" ? "not-allowed" : "audio-capture"))
+  void start().catch((error) => fail(error instanceof MicrophoneError ? error.reason() : "generic"))
 
   return {
     stop() {

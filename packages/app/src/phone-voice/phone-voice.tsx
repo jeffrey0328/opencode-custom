@@ -105,7 +105,7 @@ export function PhoneVoice(props: PhoneVoiceProps) {
 
     if (local) {
       if (!platform.transcribeVoice || !navigator.mediaDevices?.getUserMedia || !window.AudioContext)
-        return failed("audio-capture")
+        return failed("generic")
 
       try {
         recognition = localDictation(platform.transcribeVoice, {
@@ -117,14 +117,14 @@ export function PhoneVoice(props: PhoneVoiceProps) {
           error: failed,
         })
       } catch {
-        failed("audio-capture")
+        failed("generic")
       }
 
       return
     }
 
     if (phoneHub) {
-      if (!navigator.mediaDevices?.getUserMedia || !window.AudioContext) return failed("audio-capture")
+      if (!navigator.mediaDevices?.getUserMedia || !window.AudioContext) return failed("generic")
 
       try {
         recognition = relayDictation({
@@ -138,7 +138,7 @@ export function PhoneVoice(props: PhoneVoiceProps) {
           error: failed,
         })
       } catch {
-        failed("audio-capture")
+        failed("generic")
       }
 
       return
