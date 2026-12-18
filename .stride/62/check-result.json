@@ -1,0 +1,50 @@
+{
+  "task_id": 522,
+  "cwd": "D:\\ProductDev\\opencode-custom\\.worktrees\\task-62",
+  "summary": {
+    "all_checks_passed": true,
+    "passed_criteria": [
+      1809,
+      1810
+    ],
+    "failed_criteria": [],
+    "uncovered_criteria": [],
+    "unknown_criteria": []
+  },
+  "checks": [
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 0.1,
+      "output_tail": "ok",
+      "name": "扩展说明覆盖可移植包：丢进目录即生效，清单、技能、协议服务、钩子各放哪",
+      "type": "command",
+      "criteria": [
+        1809
+      ]
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 0.1,
+      "output_tail": "ok",
+      "name": "说明区分两种插件，并给出可照做的可移植包例子",
+      "type": "command",
+      "criteria": [
+        1810
+      ]
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 1.5,
+      "output_tail": "bun test v1.4.4 (38afee6c8)\nbun test v1.4.4 (38afee6c8)\n\n\n 4 pass\n 0 fail\n 9 expect() calls\nRan 4 tests across 1 file. [1259.00ms]\n\n 1 pass\n 0 fail\n 1 expect() calls\nRan 1 test across 1 file. [39.00ms]",
+      "name": "内置技能注册与模块清单检查通过",
+      "type": "command",
+      "criteria": []
+    }
+  ]
+}

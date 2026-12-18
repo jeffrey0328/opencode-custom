@@ -1,0 +1,25 @@
+{
+  "task_id": 522,
+  "cwd": "../..",
+  "criteria_ids": [1809, 1810],
+  "checks": [
+    {
+      "name": "扩展说明覆盖可移植包：丢进目录即生效，清单、技能、协议服务、钩子各放哪",
+      "type": "command",
+      "run": "cd packages/core && bun -e \"const t=await Bun.file('src/plugin/skill/extend.md').text(); const missing=['skills/','SKILL.md','mcp.json','.mcp.json','hooks/hooks.json','SessionStart','UserPromptSubmit','PreToolUse','PostToolUse','SessionEnd','.blackbean-plugin','CLAUDE_PLUGIN_ROOT'].filter(s=>!t.includes(s)); if(missing.length){console.error('missing',missing);process.exit(1)} console.log('ok')\"",
+      "criteria": [1809]
+    },
+    {
+      "name": "说明区分两种插件，并给出可照做的可移植包例子",
+      "type": "command",
+      "run": "cd packages/core && bun -e \"const t=await Bun.file('src/plugin/skill/extend.md').text(); const ok=/Portable plugin/i.test(t)&&/code plugin/i.test(t)&&t.includes('acme-pack')&&t.includes('agent-plugins.org/schemas/')&&t.includes('mcpServers'); if(!ok){console.error('missing');process.exit(1)} console.log('ok')\"",
+      "criteria": [1810]
+    },
+    {
+      "name": "内置技能注册与模块清单检查通过",
+      "type": "command",
+      "run": "cd packages/core && bun test test/plugin/skill.test.ts && cd ../plugin && bun test test/gui-skill-modules.test.ts",
+      "criteria": []
+    }
+  ]
+}
