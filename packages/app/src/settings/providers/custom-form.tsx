@@ -7,7 +7,6 @@ import { IconButton } from "@opencode/ui/icon-button"
 import { Loader } from "@opencode/ui/loader"
 import { Select } from "@opencode/ui/select"
 import { TextInput } from "@opencode/ui/text-input"
-import { Switch } from "@opencode/ui/switch"
 import type { ConfigProvider } from "@opencode/schema/config/provider"
 import { Predicate } from "effect"
 import { batch, createEffect, createMemo, createResource, createSignal, Index, onCleanup, Show, untrack } from "solid-js"
@@ -1151,21 +1150,6 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
                         }}
                       />
                     </div>
-                    <Show
-                      when={
-                        props.account &&
-                        (machine().savedList?.[row().id.trim()] || initial.original?.models?.[row().id.trim()])
-                      }
-                    >
-                      <Switch
-                        checked={row().visible ?? true}
-                        disabled={view().disabled}
-                        onChange={(visible) => dispatch({ type: "model.visibility", index, visible })}
-                        hideLabel
-                      >
-                        {modelName(index)}
-                      </Switch>
-                    </Show>
                     <div class="settings-custom-provider-context">
                       <ModelContextSlider
                         value={

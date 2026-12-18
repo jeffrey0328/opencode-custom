@@ -2108,6 +2108,93 @@ test("edits an inactive connection in place and confirms removal through the las
   await expect(fetched.getByRole("checkbox", { name: "old-model Already added", exact: true })).toBeDisabled()
 })
 
+test("editing a connection shows no model visibility switch and keeps each model's saved visibility", async ({
+  page,
+}) => {
+  await mockWorkspace(page, {
+    name: "ConnectionModelVisibility",
+    provider: {
+      all: [{ id: "acme", name: "Acme", models: {} }],
+      connected: ["acme"],
+      default: { providerID: "acme", modelID: "work-model" },
+    },
+    integrations: () => [
+      {
+        id: "acme",
+        name: "Acme",
+        methods: [{ type: "key", label: "API key" }],
+        connections: [{ type: "credential" as const, id: "cred_work", label: "Work", method: "key" as const }],
+      },
+    ],
+    configEntries: [
+      {
+        type: "document",
+        path: "/home/test/.blackbean/opencode.jsonc",
+        info: {
+          providers: {
+            acme: {
+              name: "Acme",
+              package: "@ai-sdk/openai-compatible",
+              settings: { baseURL: "https://work.test/v1" },
+              models: {},
+            },
+          },
+          experimental: {
+            connection_models: {
+              cred_work: {
+                acme: {
+                  base_url: "https://work.test/v1",
+                  list: { "work-model": { visible: true }, "hidden-model": { visible: false } },
+                  models: { "work-model": { limit: { context: 32768 } }, "hidden-model": { limit: { context: 16384 } } },
+                },
+              },
+            },
+          },
+        },
+      },
+      { type: "directory", path: "/home/test/.blackbean", experimental: { global: true } },
+    ],
+    seed: { tabs: [], settings: { appearance: { conversationSidebar: true } } },
+  })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+  await expect(page.locator('[data-component="composer-editor"]')).toBeEditable({ timeout: APP_READY_TIMEOUT })
+  await page.keyboard.press("Control+,")
+  const settings = page.getByTestId("settings-screen")
+  await settings.getByRole("tab", { name: "Providers and models", exact: true }).click()
+  await settings.getByRole("button", { name: /Acme/ }).click()
+  const group = settings.getByRole("radiogroup", { name: "Acme", exact: true })
+  const work = group.locator(".settings-provider-account-row").filter({
+    has: page.getByRole("radio", { name: "Work", exact: true }),
+  })
+
+  await work.getByRole("button", { name: "Edit", exact: true }).click()
+  const models = settings.locator(".settings-custom-provider-model-row")
+
+  await expect(models).toHaveCount(2)
+  await expect(models.getByRole("switch")).toHaveCount(0)
+  await expect(settings.getByRole("textbox", { name: "Max context for model hidden-model", exact: true })).toHaveValue(
+    "16384",
+  )
+
+  const context = settings.getByRole("textbox", { name: "Max context for model work-model", exact: true })
+  const saved = page.waitForRequest(
+    (request) => request.method() === "PATCH" && new URL(request.url()).pathname === "/api/experimental/config",
+  )
+
+  await context.fill("65536")
+  await settings.getByRole("button", { name: "Save", exact: true }).click()
+  expect((await saved).postDataJSON()).toMatchObject({
+    experimental: {
+      model_list: {
+        acme: {
+          "work-model": { visible: true },
+          "hidden-model": { visible: false },
+        },
+      },
+    },
+  })
+})
+
 test("subscription connection re-login replaces the credential and keeps its models", async ({ page }) => {
   const state = { signedIn: false, completed: false, removed: false }
   const patches: unknown[] = []
