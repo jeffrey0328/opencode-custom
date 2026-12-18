@@ -100,3 +100,46 @@ describe("PluginPortable.manifest", () => {
     expect(await PluginPortable.manifest(path.join(tmp.path, "missing"))).toBeUndefined()
   })
 })
+
+describe("PluginPortable.skills", () => {
+  test("portable plugin: loads skills", async () => {
+    await using tmp = await tmpdir()
+    const skill = (name: string, description: string) => `---\nname: ${name}\ndescription: ${description}\n---\n\nBody.\n`
+    await writeFiles(tmp.path, {
+      "pack/skills/beta/SKILL.md": skill("beta", "Second."),
+      "pack/skills/alpha/SKILL.md": skill("alpha", "First."),
+      "pack/skills/.hidden/SKILL.md": skill(".hidden", "Ignored."),
+      "pack/skills/alpha/nested/SKILL.md": skill("nested", "Too deep."),
+      "pack/skills/loose/README.md": "Not a skill.",
+      "pack/skills/notes.md": skill("notes", "A file, not a folder."),
+    })
+
+    const skills = await PluginPortable.skills(path.join(tmp.path, "pack"))
+    expect(skills.map((item) => [String(item.id), String(item.name), item.description])).toEqual([
+      ["alpha", "alpha", "First."],
+      ["beta", "beta", "Second."],
+    ])
+    expect(skills[0]?.content.trim()).toBe("Body.")
+  })
+
+  test("portable plugin: validates skills", async () => {
+    await using tmp = await tmpdir()
+    await writeFiles(tmp.path, {
+      "pack/skills/no-name/SKILL.md": "---\ndescription: Missing name.\n---\n\nBody.\n",
+      "pack/skills/no-description/SKILL.md": "---\nname: no-description\n---\n\nBody.\n",
+      "pack/skills/mismatch/SKILL.md": "---\nname: other\ndescription: Name differs.\n---\n\nBody.\n",
+      "pack/skills/broken-yaml/SKILL.md": "---\nname: broken-yaml\ndescription: [unclosed\n---\n\nBody.\n",
+      "pack/skills/valid/SKILL.md": "---\nname: valid\ndescription: Qualified.\n---\n\nBody.\n",
+    })
+
+    const skills = await PluginPortable.skills(path.join(tmp.path, "pack"))
+    expect(skills.map((item) => String(item.id))).toEqual(["valid"])
+  })
+
+  test("portable plugin: returns no skills without a skills directory", async () => {
+    await using tmp = await tmpdir()
+    await writeFiles(tmp.path, { "pack/plugin.json": "{}" })
+    expect(await PluginPortable.skills(path.join(tmp.path, "pack"))).toEqual([])
+    expect(await PluginPortable.skills(path.join(tmp.path, "missing"))).toEqual([])
+  })
+})

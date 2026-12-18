@@ -1,0 +1,33 @@
+{
+  "task_id": 518,
+  "cwd": "../..",
+  "criteria_ids": [1801, 1802],
+  "checks": [
+    {
+      "name": "合格包内技能出现在可用列表，按描述可选用",
+      "type": "command",
+      "run": "cd packages/core && bun test test/plugin/portable.test.ts test/plugin/module.test.ts -t \"portable plugin: loads skills\"",
+      "criteria": [1801],
+      "stdout_regex": "(?m)^\\s*[1-9]\\d* pass"
+    },
+    {
+      "name": "不合格技能被跳过，同包其他技能不受影响",
+      "type": "command",
+      "run": "cd packages/core && bun test test/plugin/portable.test.ts test/plugin/module.test.ts -t \"portable plugin: validates skills\"",
+      "criteria": [1802],
+      "stdout_regex": "(?m)^\\s*[1-9]\\d* pass"
+    },
+    {
+      "name": "插件相关全部测试通过",
+      "type": "command",
+      "run": "cd packages/core && bun test test/plugin/portable.test.ts test/config/plugin-source.test.ts test/plugin/module.test.ts test/plugin/supervisor.test.ts test/plugin/skill.test.ts",
+      "criteria": []
+    },
+    {
+      "name": "类型检查通过",
+      "type": "command",
+      "run": "cd packages/core && bun typecheck",
+      "criteria": []
+    }
+  ]
+}

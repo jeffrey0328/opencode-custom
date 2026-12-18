@@ -1,8 +1,11 @@
 export * as PluginPortable from "./portable.js"
 
 import { Option, Schema } from "effect"
-import { readFile } from "node:fs/promises"
+import { readdir, readFile } from "node:fs/promises"
 import path from "path"
+import { ConfigMarkdown } from "../config/markdown.js"
+import { SkillFile } from "../config/plugin/skill-file.js"
+import { Skill } from "../skill.js"
 
 export type Kind = "standard" | "blackbean" | "codex" | "claude"
 
@@ -57,4 +60,29 @@ export async function manifest(directory: string): Promise<Manifest | undefined>
     return name && version ? { name, version, file, kind: location.kind } : undefined
   }
   return undefined
+}
+
+/**
+ * The skills in `<directory>/skills`: each folder one level down with a `SKILL.md` whose frontmatter `name` equals
+ * the folder name and which parses. Other entries and unqualified skills are skipped. Never throws.
+ */
+export async function skills(directory: string): Promise<Skill.Info[]> {
+  const root = path.join(directory, "skills")
+  const folders = await readdir(root, { withFileTypes: true }).catch(() => [])
+  const names = folders
+    .filter((entry) => entry.isDirectory() && !entry.name.startsWith("."))
+    .map((entry) => entry.name)
+    .sort()
+  const loaded = await Promise.all(names.map((name) => skill(root, name)))
+  return loaded.filter((item): item is Skill.Info => item !== undefined)
+}
+
+async function skill(root: string, folder: string): Promise<Skill.Info | undefined> {
+  const filepath = path.join(root, folder, "SKILL.md")
+  const content = await readFile(filepath, "utf8").catch(() => undefined)
+  if (content === undefined) return undefined
+  // SkillFile falls back to the folder name when `name` is missing, so require it here.
+  if (ConfigMarkdown.parseOption(content)?.data.name !== folder) return undefined
+  const parsed = SkillFile.parse(root, filepath, content)
+  return parsed._tag === "Parsed" ? parsed.skill : undefined
 }
