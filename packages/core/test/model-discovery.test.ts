@@ -102,6 +102,33 @@ it.live("queries only the explicit address with its own key and does not follow 
   }),
 )
 
+it.live("tries /v1 for discovery when the address has no path", () =>
+  Effect.gen(function* () {
+    const requests: string[] = []
+    const server = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      fetch(request) {
+        const url = new URL(request.url)
+        requests.push(url.pathname)
+        if (url.pathname === "/v1/models") return Response.json({ data: [{ id: "claude-gateway" }] })
+        return new Response("<!DOCTYPE html><html></html>", { headers: { "content-type": "text/html" } })
+      },
+    })
+    yield* Effect.addFinalizer(() => Effect.sync(() => server.stop(true)))
+    const origin = `http://127.0.0.1:${server.port}`
+    expect(yield* ModelDiscovery.discover({ providerID: "custom", baseURL: origin, protocol: "anthropic" })).toEqual([
+      { id: "claude-gateway" },
+    ])
+    expect(requests).toEqual(["/models", "/v1/models"])
+    requests.splice(0)
+    expect(yield* ModelDiscovery.discover({ providerID: "custom", baseURL: `${origin}/v1` })).toEqual([
+      { id: "claude-gateway" },
+    ])
+    expect(requests).toEqual(["/v1/models"])
+  }),
+)
+
 it.live("discovers Anthropic pages without leaking credentials or following redirects", () =>
   Effect.gen(function* () {
     const requests: { path: string; cursor: string | null; key: string | null; version: string | null }[] = []

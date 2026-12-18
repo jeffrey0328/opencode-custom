@@ -2,7 +2,7 @@
   "task_id": 519,
   "cwd": "D:\\ProductDev\\opencode-custom\\.worktrees\\task-59",
   "summary": {
-    "all_checks_passed": false,
+    "all_checks_passed": true,
     "passed_criteria": [
       1803,
       1804
@@ -16,8 +16,8 @@
       "status": "pass",
       "reason": "",
       "exit": 0,
-      "duration_sec": 2.8,
-      "output_tail": "bun test v1.4.4 (38afee6c8)\n\n\n 1 pass\n 21 filtered out\n 0 fail\n 1 expect() calls\nRan 1 test across 2 files. [2.66s]",
+      "duration_sec": 2.9,
+      "output_tail": "bun test v1.4.4 (38afee6c8)\n\n\n 1 pass\n 23 filtered out\n 0 fail\n 1 expect() calls\nRan 1 test across 2 files. [2.78s]",
       "name": "合格配置里的本地命令和远程地址都能连上并出现在已连接列表",
       "type": "command",
       "criteria": [
@@ -28,8 +28,8 @@
       "status": "pass",
       "reason": "",
       "exit": 0,
-      "duration_sec": 3.5,
-      "output_tail": "bun test v1.4.4 (38afee6c8)\n\n\n 1 pass\n 21 filtered out\n 0 fail\n 2 expect() calls\nRan 1 test across 2 files. [3.37s]",
+      "duration_sec": 2.9,
+      "output_tail": "bun test v1.4.4 (38afee6c8)\n\n\n 1 pass\n 23 filtered out\n 0 fail\n 2 expect() calls\nRan 1 test across 2 files. [2.78s]",
       "name": "缺传输类型或路径逃出包根的条目跳过，其他照连",
       "type": "command",
       "criteria": [
@@ -37,11 +37,11 @@
       ]
     },
     {
-      "status": "fail",
-      "reason": "exit 1, expected 0",
-      "exit": 1,
-      "duration_sec": 22.8,
-      "output_tail": "bun test v1.4.4 (38afee6c8)\n[13:18:34.569] INFO (#3434): setup log from plugin\n\n\ntest\\plugin\\module.test.ts:\n\ntest\\plugin\\supervisor.test.ts:\n(fail) PluginSupervisor > refreshes every 24 hours without adding an immediate reload [5004.53ms]\n  ^ this test timed out after 5000ms.\n\n 51 pass\n 1 fail\n 194 expect() calls\nRan 52 tests across 5 files. [22.66s]",
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 22.0,
+      "output_tail": "  path: \"C:\\\\Users\\\\Administrator\\\\AppData\\\\Local\\\\Temp\\\\oc-oOu6eB\\\\tmp\\\\opencode-core-test-Hazzom\\\\CLAUDE.md\",\n  type: \"file\",\n  ignores: 0,\n}\n[13:59:18.925] INFO (#12296): watcher subscribe {\n  path: \"C:\\\\Users\\\\Administrator\\\\AppData\\\\Local\\\\Temp\\\\oc-oOu6eB\\\\tmp\\\\AGENTS.md\",\n  type: \"file\",\n  ignores: 0,\n}\n[13:59:18.928] INFO (#12296): watcher subscribe {\n  path: \"C:\\\\Users\\\\Administrator\\\\AppData\\\\Local\\\\Temp\\\\oc-oOu6eB\\\\tmp\\\\CLAUDE.md\",\n  type: \"file\",\n  ignores: 0,\n}\n[13:59:18.929] INFO (#12296): watcher subscribe {\n  path: \"C:\\\\Users\\\\Administrator\\\\AppData\\\\Local\\\\Temp\\\\oc-oOu6eB\\\\AGENTS.md\",\n  type: \"file\",\n  ignores: 0,\n}\n[13:59:18.930] INFO (#12296): watcher subscribe {\n  path: \"C:\\\\Users\\\\Administrator\\\\AppData\\\\Local\\\\Temp\\\\oc-oOu6eB\\\\CLAUDE.md\",\n  type: \"file\",\n  ignores: 0,\n}\n[13:59:19.009] WARN (#12506): hook failed to start: Executable not found in $PATH: \"C:\\Users\\Administrator\\AppData\\Local\\Temp\\oc-oOu6eB\\tmp\\opencode-core-test-Hazzom\\acme-hooks-reject\\hooks\\missing-command\" {\n  event: \"SessionStart\",\n  command: \"C:\\\\Users\\\\Administrator\\\\AppData\\\\Local\\\\Temp\\\\oc-oOu6eB\\\\tmp\\\\opencode-core-test-Hazzom\\\\acme-hooks-reject\\\\hooks\\\\missing-command\",\n}\n[13:59:19.097] WARN (#12506): hook exited with 1 {\n  event: \"SessionStart\",\n  command: \"D:\\\\BleackBean-Env\\\\bun\\\\node_modules\\\\bun\\\\bin\\\\bun.exe\",\n}\n\n\ntest\\plugin\\module.test.ts:\n\n 54 pass\n 0 fail\n 222 expect() calls\nRan 54 tests across 5 files. [21.80s]",
       "name": "插件与 MCP 相关测试通过",
       "type": "command",
       "criteria": []
@@ -51,7 +51,7 @@
       "reason": "",
       "exit": 0,
       "duration_sec": 6.0,
-      "output_tail": "\n$ bun check --no-script -b -p tsconfig.tests.json\n✓ No type errors in 2,102 files across 2 projects [5.70s]",
+      "output_tail": "\n$ bun check --no-script -b -p tsconfig.tests.json\n✓ No type errors in 2,106 files across 2 projects [5.71s]",
       "name": "类型检查通过",
       "type": "command",
       "criteria": []

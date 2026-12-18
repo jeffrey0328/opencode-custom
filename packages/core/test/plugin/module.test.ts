@@ -1,29 +1,47 @@
 import { expect } from "bun:test"
 import { cp, mkdir } from "node:fs/promises"
 import path from "node:path"
-import { Brand, Cause, Deferred, Effect, Exit, Fiber, Layer, Option, Schedule, Schema, Scope, Stream } from "effect"
+import {
+  Brand,
+  Cause,
+  Context,
+  Deferred,
+  Effect,
+  Exit,
+  Fiber,
+  Layer,
+  Option,
+  Schedule,
+  Schema,
+  Scope,
+  Stream,
+} from "effect"
 import { Agent } from "@opencode/schema/agent"
-import { Session } from "@opencode/schema/session"
 import { SessionMessage } from "@opencode/schema/session-message"
 import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
 import { Watcher } from "@opencode/core/filesystem/watcher"
+import { Location } from "@opencode/core/location"
+import { LocationServiceMap } from "@opencode/core/location-services"
 import { Plugin } from "@opencode/core/plugin"
+import { Mcp } from "@opencode/core/mcp/index"
+import { PluginHooks } from "@opencode/core/plugin/hooks"
 import { PluginModule } from "@opencode/core/plugin/module"
 import { Rpc } from "@opencode/core/rpc"
+import { AbsolutePath } from "@opencode/core/schema"
+import { Session } from "@opencode/core/session"
 import { Skill } from "@opencode/core/skill"
 import { Tool } from "@opencode/core/tool"
 import { execute } from "@opencode/core/tool/runtime"
 import { Global } from "@opencode/util/global"
 import { Npm } from "@opencode/util/npm"
-import { Mcp } from "@opencode/core/mcp/index"
 import { createForeignPackageFilter, ensurePluginRuntime } from "@opencode/plugin/runtime"
 import { createLoader, discoverPluginRuntimeSpecifiers, pluginRuntimeLoaderCode } from "@opencode/plugin/runtime-modules"
 import { tempGlobalLayer } from "../fixture/global"
 import { setOrganizationPolicy } from "../fixture/policy"
 import { tmpdirScoped } from "../fixture/tmpdir"
 import { testEffect } from "../lib/effect"
-import { eventually } from "../lib/eventually"
 import { noToolCalls } from "../lib/tool"
+import { eventually } from "../lib/eventually"
 import { serve } from "../mcp/fixture/http"
 import { makePluginTestLayer, PluginTestLayer } from "./fixture"
 
@@ -768,6 +786,317 @@ itMcp.live("portable mcp: skips bad entries", () =>
       { id: "acme-bad", state: { status: "active" } },
     ])
   }),
+)
+
+
+type RecordedHook = {
+  readonly tag: string
+  readonly event: {
+    readonly hook_event_name: string
+    readonly session_id: string
+    readonly cwd?: string
+    readonly prompt?: string
+    readonly tool_name?: string
+    readonly tool_input?: unknown
+    readonly tool_response?: unknown
+  }
+  readonly pluginRoot?: string
+  readonly cwd: string
+}
+
+it.live(
+  "portable hooks: run at five moments",
+  () =>
+    Effect.gen(function* () {
+      const directory = yield* tmpdirScoped()
+      const pack = path.join(directory.path, "acme-hooks")
+      const exe = process.execPath
+      const recorder = [
+        'import { appendFileSync } from "node:fs"',
+        'let raw = ""',
+        "for await (const chunk of process.stdin) raw += chunk",
+        "const event = JSON.parse(raw)",
+        'appendFileSync("events.jsonl", JSON.stringify({ tag: process.argv[2], event, pluginRoot: process.env.CLAUDE_PLUGIN_ROOT, cwd: process.cwd() }) + "\\n")',
+      ].join("\n")
+      const record = (tag: string) => [exe, "./hooks/record.mjs", tag]
+      const hooks = {
+        SessionStart: [{ hooks: [{ type: "command", command: record("session-start") }] }],
+        UserPromptSubmit: [{ hooks: [{ type: "command", command: record("user-prompt") }] }],
+        PreToolUse: [
+          { matcher: "^read_tool$", hooks: [{ type: "command", command: record("pre-match") }] },
+          { matcher: "^other_tool$", hooks: [{ type: "command", command: record("pre-nomatch") }] },
+        ],
+        PostToolUse: [
+          { matcher: "post_tool", hooks: [{ type: "command", command: record("post-match") }] },
+          { matcher: "^other_tool$", hooks: [{ type: "command", command: record("post-nomatch") }] },
+        ],
+        SessionEnd: [
+          {
+            hooks: [
+              { type: "command", command: `"${exe}" "./hooks/record.mjs" "session-end"` },
+            ],
+          },
+        ],
+      }
+      yield* Effect.promise(() =>
+        writeFiles(directory.path, {
+          "acme-hooks/.blackbean-plugin/plugin.json": JSON.stringify({ name: "acme-hooks", version: "1.0.0" }),
+          "acme-hooks/hooks/record.mjs": recorder,
+          "acme-hooks/hooks/hooks.json": JSON.stringify({ hooks }),
+        }),
+      )
+      const modules = yield* PluginModule.make()
+      const locations = yield* LocationServiceMap.Service
+      const ref = Location.Ref.make({ directory: AbsolutePath.make(directory.path) })
+      const context = yield* locations.contextEffect(ref)
+      const plugins = Context.get(context, Plugin.Service)
+      const hooksService = Context.get(context, PluginHooks.Service)
+      const sessions = yield* Session.Service
+      const cwd = ref.directory
+
+      const loaded = yield* modules.load({ type: "add", target: pack, options: {} })
+      if ("pending" in loaded || "blocked" in loaded) return yield* Effect.die(new Error("The plugin was not loaded"))
+      yield* plugins.activate([loaded])
+      yield* plugins.awaitActivation
+      expect((yield* plugins.list()).find((plugin) => plugin.id === Plugin.ID.make("acme-hooks"))?.state).toEqual({
+        status: "active",
+      })
+      expect(yield* hooksService.has("session", "prompt")).toBe(true)
+
+      const logPath = path.join(pack, "events.jsonl")
+      const readEvents = Effect.promise(async () => {
+        const text = await Bun.file(logPath)
+          .text()
+          .catch(() => "")
+        return text
+          .split(/\r?\n/)
+          .filter((line) => line.length > 0)
+          .map((line) => JSON.parse(line) as RecordedHook)
+      })
+      const waitFor = (predicate: (events: RecordedHook[]) => boolean) =>
+        readEvents.pipe(
+          Effect.repeat({ until: predicate, schedule: Schedule.spaced("25 millis") }),
+          Effect.timeout("10 seconds"),
+        )
+
+      const session = yield* sessions.create({ location: ref })
+      yield* waitFor((events) => events.some((item) => item.tag === "session-start"))
+
+      yield* sessions.prompt({ sessionID: session.id, text: "hello from portable hooks", resume: false })
+      const toolInput = { path: "notes.txt" }
+      const toolEvent = (tool: string) => ({
+        tool,
+        codemode: false,
+        sessionID: session.id,
+        agent: Agent.ID.make("build"),
+        messageID: SessionMessage.ID.make("msg_portable_hook"),
+        id: Tool.CallID.make("call_portable_hook"),
+        input: toolInput,
+      })
+      yield* hooksService.trigger("tool", "execute.before", toolEvent("read_tool"))
+      yield* hooksService.trigger("tool", "execute.after", {
+        ...toolEvent("post_tool"),
+        status: "completed",
+        result: { content: "tool output" },
+      })
+      yield* hooksService.trigger("session", "experimental.idle", { sessionID: session.id, background: [] })
+
+      const events = yield* waitFor((items) =>
+        ["session-start", "user-prompt", "pre-match", "post-match", "session-end"].every((tag) =>
+          items.some((item) => item.tag === tag),
+        ),
+      )
+      expect(new Set(events.map((item) => item.event.hook_event_name))).toEqual(
+        new Set(["SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "SessionEnd"]),
+      )
+      expect(events.filter((item) => item.tag === "pre-nomatch")).toEqual([])
+      expect(events.filter((item) => item.tag === "post-nomatch")).toEqual([])
+      expect(events.find((item) => item.tag === "session-start")?.event).toEqual({
+        hook_event_name: "SessionStart",
+        session_id: session.id,
+        cwd,
+      })
+      expect(events.find((item) => item.tag === "user-prompt")?.event).toEqual({
+        hook_event_name: "UserPromptSubmit",
+        session_id: session.id,
+        cwd,
+        prompt: "hello from portable hooks",
+      })
+      expect(events.find((item) => item.tag === "pre-match")?.event).toEqual({
+        hook_event_name: "PreToolUse",
+        session_id: session.id,
+        cwd,
+        tool_name: "read_tool",
+        tool_input: toolInput,
+      })
+      expect(events.find((item) => item.tag === "post-match")?.event).toEqual({
+        hook_event_name: "PostToolUse",
+        session_id: session.id,
+        cwd,
+        tool_name: "post_tool",
+        tool_input: toolInput,
+        tool_response: { content: "tool output" },
+      })
+      expect(events.find((item) => item.tag === "session-end")?.event).toEqual({
+        hook_event_name: "SessionEnd",
+        session_id: session.id,
+        cwd,
+      })
+      expect(typeof events[0]?.event.session_id).toBe("string")
+      expect(events.every((item) => item.pluginRoot === pack && item.cwd === pack)).toBe(true)
+    }),
+  30_000,
+)
+
+it.live(
+  "portable hooks: reject and isolate failures",
+  () =>
+    Effect.gen(function* () {
+      const directory = yield* tmpdirScoped()
+      const pack = path.join(directory.path, "acme-hooks-reject")
+      const exe = process.execPath
+      const decider = [
+        'import { appendFileSync } from "node:fs"',
+        'let raw = ""',
+        "for await (const chunk of process.stdin) raw += chunk",
+        "const event = JSON.parse(raw)",
+        'appendFileSync("events.jsonl", JSON.stringify({ event }) + "\\n")',
+        'if (event.hook_event_name === "SessionStart") process.exit(1)',
+        'if (event.hook_event_name === "UserPromptSubmit" && event.prompt.includes("BLOCK_PROMPT")) {',
+        '  process.stderr.write("prompt rejected by hook\\n")',
+        "  process.exit(2)",
+        "}",
+        'if (event.hook_event_name === "PreToolUse" && event.tool_name === "blocked_tool") {',
+        '  process.stderr.write("tool rejected by hook\\n")',
+        "  process.exit(2)",
+        "}",
+        'if (event.hook_event_name === "PostToolUse") {',
+        '  process.stderr.write("post hook failed\\n")',
+        "  process.exit(1)",
+        "}",
+        "process.exit(0)",
+      ].join("\n")
+      const decide = [exe, "./hooks/decide.mjs"]
+      const hooks = {
+        SessionStart: [
+          {
+            hooks: [
+              { type: "command", command: ["./hooks/missing-command"] },
+              { type: "command", command: decide },
+            ],
+          },
+        ],
+        UserPromptSubmit: [{ hooks: [{ type: "command", command: decide }] }],
+        PreToolUse: [{ hooks: [{ type: "command", command: decide }] }],
+        PostToolUse: [{ hooks: [{ type: "command", command: decide }] }],
+      }
+      yield* Effect.promise(() =>
+        writeFiles(directory.path, {
+          "acme-hooks-reject/.blackbean-plugin/plugin.json": JSON.stringify({
+            name: "acme-hooks-reject",
+            version: "1.0.0",
+          }),
+          "acme-hooks-reject/hooks/decide.mjs": decider,
+          "acme-hooks-reject/hooks/hooks.json": JSON.stringify({ hooks }),
+        }),
+      )
+      const modules = yield* PluginModule.make()
+      const locations = yield* LocationServiceMap.Service
+      const ref = Location.Ref.make({ directory: AbsolutePath.make(directory.path) })
+      const context = yield* locations.contextEffect(ref)
+      const plugins = Context.get(context, Plugin.Service)
+      const hooksService = Context.get(context, PluginHooks.Service)
+      const sessions = yield* Session.Service
+
+      const loaded = yield* modules.load({ type: "add", target: pack, options: {} })
+      if ("pending" in loaded || "blocked" in loaded) return yield* Effect.die(new Error("The plugin was not loaded"))
+      yield* plugins.activate([loaded])
+      yield* plugins.awaitActivation
+      expect(
+        (yield* plugins.list()).find((plugin) => plugin.id === Plugin.ID.make("acme-hooks-reject"))?.state,
+      ).toEqual({ status: "active" })
+      expect(yield* hooksService.has("session", "prompt")).toBe(true)
+      expect(yield* hooksService.has("tool", "execute.before")).toBe(true)
+
+      const logPath = path.join(pack, "events.jsonl")
+      const readEvents = Effect.promise(async () => {
+        const text = await Bun.file(logPath)
+          .text()
+          .catch(() => "")
+        return text
+          .split(/\r?\n/)
+          .filter((line) => line.length > 0)
+          .map((line) => JSON.parse(line) as RecordedHook)
+      })
+      const waitFor = (predicate: (events: RecordedHook[]) => boolean) =>
+        readEvents.pipe(
+          Effect.repeat({ until: predicate, schedule: Schedule.spaced("25 millis") }),
+          Effect.timeout("10 seconds"),
+        )
+
+      const session = yield* sessions.create({ location: ref })
+      yield* waitFor((events) => events.some((item) => item.event.hook_event_name === "SessionStart"))
+
+      const rejected = yield* sessions
+        .prompt({ sessionID: session.id, text: "please BLOCK_PROMPT now", resume: false })
+        .pipe(Effect.flip)
+      expect(rejected).toMatchObject({ _tag: "PromptRejectedError", message: "prompt rejected by hook" })
+      expect(yield* sessions.messages({ sessionID: session.id })).toEqual([])
+      expect(yield* sessions.inbox(session.id)).toEqual([])
+      expect(JSON.stringify(yield* sessions.inbox(session.id))).not.toContain("BLOCK_PROMPT")
+
+      const admitted = yield* sessions.prompt({ sessionID: session.id, text: "ordinary prompt", resume: false })
+      expect(admitted).toBeDefined()
+      expect(yield* sessions.inbox(session.id)).toMatchObject([
+        { type: "user", payload: { text: "ordinary prompt" } },
+      ])
+
+      const toolEvent = (tool: string) => ({
+        tool,
+        codemode: false,
+        sessionID: session.id,
+        agent: Agent.ID.make("build"),
+        messageID: SessionMessage.ID.make("msg_portable_hook_reject"),
+        id: Tool.CallID.make("call_portable_hook_reject"),
+        input: { value: "x" },
+      })
+      const blocked = yield* hooksService
+        .trigger("tool", "execute.before", toolEvent("blocked_tool"))
+        .pipe(Effect.flip)
+      expect(blocked).toBeInstanceOf(Tool.Error)
+      expect(blocked).toMatchObject({ _tag: "Tool.Error", message: "tool rejected by hook" })
+      yield* hooksService.trigger("tool", "execute.before", toolEvent("allowed_tool"))
+      yield* hooksService.trigger("tool", "execute.after", {
+        ...toolEvent("allowed_tool"),
+        status: "completed",
+        result: { content: "ok" },
+      })
+
+      const later = yield* sessions.prompt({ sessionID: session.id, text: "after failures", resume: false })
+      expect(later).toBeDefined()
+      expect(JSON.stringify(yield* sessions.inbox(session.id))).not.toContain("BLOCK_PROMPT")
+      expect(JSON.stringify(yield* sessions.inbox(session.id))).toContain("after failures")
+
+      const events = yield* waitFor((items) =>
+        ["blocked_tool", "allowed_tool"].every((tool) =>
+          items.some((item) => item.event.hook_event_name === "PreToolUse" && item.event.tool_name === tool),
+        ),
+      )
+      expect(
+        events.some(
+          (item) =>
+            item.event.hook_event_name === "UserPromptSubmit" &&
+            item.event.prompt === "please BLOCK_PROMPT now",
+        ),
+      ).toBe(true)
+      expect(
+        events.some(
+          (item) =>
+            item.event.hook_event_name === "PostToolUse" && item.event.tool_name === "allowed_tool",
+        ),
+      ).toBe(true)
+    }),
+  30_000,
 )
 
 for (const target of ["policy-fixture@1.2.3", "@scope/policy-fixture@1.2.3"]) {

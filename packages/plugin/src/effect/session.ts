@@ -8,6 +8,7 @@ import type { SessionInbox } from "@opencode/schema/session-inbox"
 import type { SessionError } from "@opencode/schema/session-error"
 import type { SessionMessage } from "@opencode/schema/session-message"
 import type { TokenUsage } from "@opencode/schema/token-usage"
+import type { PromptRejectedError } from "@opencode/schema/prompt-rejected"
 import type { JsonSchema, Types } from "effect"
 import type { ModelHooks } from "./registration.js"
 
@@ -223,6 +224,25 @@ export interface SessionHooks {
   readonly "experimental.idle": SessionIdle
 }
 
+// Only prompt may fail: a PromptRejectedError refuses the submission before it is admitted to the inbox.
+export interface SessionFailures extends Record<keyof SessionHooks, unknown> {
+  readonly prompt: PromptRejectedError
+  readonly fork: never
+  readonly context: never
+  readonly compaction: never
+  readonly generate: never
+  readonly title: never
+  readonly "experimental.model.resolve": never
+  readonly "model.request": never
+  readonly "http.request": never
+  readonly "http.response": never
+  readonly "experimental.ws.handshake": never
+  readonly "experimental.ws.send": never
+  readonly "experimental.ws.receive": never
+  readonly retry: never
+  readonly "experimental.idle": never
+}
+
 export type SessionDomain = Pick<
   SessionApi<unknown>,
   | "list"
@@ -242,5 +262,5 @@ export type SessionDomain = Pick<
   | "context"
 > &
   Pick<ExperimentalSessionApi<unknown>, "wait" | "instructions" | "watch" | "unwatch" | "watches"> & {
-    readonly hook: ModelHooks<SessionHooks>
+    readonly hook: ModelHooks<SessionHooks, SessionFailures>
   }

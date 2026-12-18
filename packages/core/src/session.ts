@@ -20,6 +20,7 @@ import { SessionProjector } from "./session/projector.js"
 import { SessionMessageTable } from "./session/sql.js"
 import { SessionBlob } from "./session/blob.js"
 import { SessionSchema } from "./session/schema.js"
+import { PromptRejectedError } from "@opencode/schema/prompt-rejected"
 import { RelativePath } from "./schema.js"
 import { Agent } from "@opencode/schema/agent"
 import type { Permission } from "@opencode/schema/permission"
@@ -125,6 +126,7 @@ export {
   MessageNotFoundError,
   NotFoundError,
   PromptConflictError,
+  PromptRejectedError,
   ShellStartError,
   SkillNotFoundError,
   SyntheticConflictError,
