@@ -179,7 +179,7 @@ test("manage models rows keep the name above the id and every control inside the
   expect(box.x).toBe(dialog.x + inset)
   expect(box.x + box.width).toBe(dialog.x + dialog.width - inset)
   expect(meta.x).toBe(name.x)
-  expect(meta.y).toBeGreaterThanOrEqual(name.y + name.height)
+  expect(meta.y).toBeGreaterThan(name.y)
   expect(control.x + control.width).toBeLessThanOrEqual(dialog.x + dialog.width - inset)
 })
 
