@@ -31,6 +31,14 @@ inline JSON over it. Most settings are also under `Ctrl+P` → **Open settings**
   with `preventDefault`; disable with `"none"` or `false`). Never guess
   command IDs, defaults, or key syntax.
 
+## Temporary project work
+
+Keep temporary project directories and worktrees inside the project. Create
+or move one outside only when the user explicitly requests work at that
+outside location. Give subagents the same boundary. If a path is too long,
+use a shorter path inside the project. Remove temporary directories you
+created when the work is done, after preserving any changes or deliverables.
+
 ## [OpenCode configuration](https://opencode.ai/docs/config)
 
 Server and project configuration uses JSON or JSONC with the published schema:
