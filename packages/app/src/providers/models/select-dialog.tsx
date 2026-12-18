@@ -26,7 +26,7 @@ import { useDialog, useDialogLayer } from "@opencode/ui/context/dialog"
 import { popularProviders } from "@/providers/catalog/providers"
 import { Button } from "@opencode/ui/button"
 import { Badge } from "@opencode/ui/badge"
-import { Dialog, DialogBody, DialogHeader, DialogTitle, DialogTitleGroup } from "@opencode/ui/dialog"
+import { Dialog, DialogBody, DialogTitle } from "@opencode/ui/dialog"
 import { Icon } from "@opencode/ui/icon"
 import { IconButton } from "@opencode/ui/icon-button"
 import { Keybind } from "@opencode/ui/keybind"
@@ -35,7 +35,6 @@ import { Menu } from "@opencode/ui/menu"
 import { MenuScroll } from "@opencode/ui/menu-scroll"
 import { SearchHighlight, SearchList, type SearchListHandle, type SearchListRow } from "@opencode/ui/search-list"
 import { TextInput } from "@opencode/ui/text-input"
-import { ModelDetails } from "./details"
 import { useLanguage } from "@/runtime/i18n/language"
 import { ExternalLink } from "@/runtime/platform/external-link"
 import { useData } from "@/runtime/server/current"
@@ -44,34 +43,20 @@ import { useWorkspaceLocation } from "@/workspaces/location"
 import { createModelUsage, ModelUsageTag } from "@/usage/model"
 import { DialogUsage } from "@/usage/dialog"
 import {
-  createDialogFlyoutState,
   createModelDrawerState,
   createModelPickerState,
-  placeFlyout,
   selectDrawerLoaded,
   selectDrawerOpen,
   selectDrawerRestoreTrigger,
-  selectFlyoutFollowsPointer,
-  selectFlyoutMenu,
-  selectFlyoutMenuKeys,
-  selectFlyoutOpenId,
-  selectFlyoutPosition,
-  selectPickerCanEnterFlyout,
   selectPickerQuery,
   selectPickerView,
-  transitionDialogFlyout,
   transitionModelDrawer,
   transitionModelPicker,
-  type DialogFlyoutEffect,
-  type DialogFlyoutEvent,
-  type FlyoutRect,
   type ModelDrawerEvent,
   type ModelPickerEvent,
-  type ModelPickerState,
 } from "./select-dialog-machine"
 import { formatKeybindParts } from "@/shell/commands/command"
 import { createEventListener } from "@solid-primitives/event-listener"
-import { createResizeObserver } from "@solid-primitives/resize-observer"
 import { matchesModelSearch } from "./search"
 import {
   CONSOLE_GROUP_KEY,
@@ -95,7 +80,7 @@ import { connectionModels } from "@/settings/providers/model-parameters"
 import { createExtensionLoad } from "@/settings/extension-load"
 import { signInAccounts, type PickerSection } from "./picker-sections"
 import { ProviderAccountMenu, WorkspaceHeader } from "./picker-header"
-import { defaultThinkingVariant, thinkingLevelLabelKey, thinkingMenu } from "./thinking-menu"
+import { defaultThinkingVariant, thinkingLevelLabelKey } from "./thinking-menu"
 import { useProviderNames } from "@/providers/names"
 import "@/settings/settings.css"
 import "@/shell/commands/dialog.css"
@@ -238,32 +223,6 @@ function ModelDrawer(props: {
       count: group.items.length,
     }))
 
-  const selectedModel = () => selection.current()
-  const variants = () => Object.keys(selectedModel()?.variants ?? {}).filter((item) => item !== "none")
-
-  const levelLabel = (value: string) => {
-    if (value === "thinking") return language.t("model.thinking.on")
-    const key = thinkingLevelLabelKey(value)
-
-    return key ? language.t(key) : value
-  }
-
-  const rawThinking = () => selection.variant.current()
-  const thinking = () => rawThinking() ?? defaultThinkingVariant(variants())
-  const nativeThinkingToggle = () => Object.hasOwn(selectedModel()?.variants ?? {}, "none")
-  const enabled = () => (nativeThinkingToggle() ? rawThinking() !== "none" : rawThinking() !== undefined)
-
-  const toggleThinking = () => {
-    const model = selectedModel()
-    const last = model && selection.variant.last?.({ providerID: model.provider.id, modelID: model.id })
-    const next = enabled() ? undefined : last && variants().includes(last) ? last : defaultThinkingVariant(variants())
-
-    selection.variant.set(
-      nativeThinkingToggle() && next === undefined ? "none" : next,
-      enabled() ? (rawThinking() ?? defaultThinkingVariant(variants())) : undefined,
-    )
-  }
-
   const dispatch = (event: ModelDrawerEvent) => {
     const next = transitionModelDrawer(untrack(drawer), event)
     setDrawer(next.state)
@@ -401,35 +360,6 @@ function ModelDrawer(props: {
                   </For>
                 </Show>
               </MenuScroll>
-              <Show
-                when={variants().length && (!activeProvider() || selectedModel()?.provider.id === activeProvider())}
-              >
-                <div
-                  data-slot="model-thinking-controls"
-                  class="flex flex-col gap-2 border-t border-v2-border-border-muted pt-2"
-                >
-                  <button type="button" role="switch" aria-checked={enabled()} onClick={toggleThinking}>
-                    <Icon name="brain" />
-                    {language.t(nativeThinkingToggle() ? "model.thinking.label" : "model.thinking.custom")}
-                  </button>
-                  <Show when={enabled()}>
-                    <div class="flex flex-wrap gap-1">
-                      <For each={variants()}>
-                        {(variant) => (
-                          <Button
-                            variant={thinking() === variant ? "neutral" : "ghost"}
-                            class="min-h-10"
-                            aria-pressed={thinking() === variant}
-                            onClick={() => selection.variant.set(variant)}
-                          >
-                            {levelLabel(variant)}
-                          </Button>
-                        )}
-                      </For>
-                    </div>
-                  </Show>
-                </div>
-              </Show>
               <div data-slot="model-selector-actions" class="flex flex-col gap-2">
                 <Button
                   variant="ghost"
@@ -536,14 +466,7 @@ function createModelSelectorController(input: {
         if (variant !== undefined) model.variant.set(variant ?? undefined)
       })
     },
-    setVariant: (item: ModelItem, variant: string, last?: string) => {
-      batch(() => {
-        if (current() !== item) model.set({ modelID: item.id, providerID: item.provider.id }, { recent: true })
-        model.variant.set(variant, last)
-      })
-    },
     variant: (item: ModelItem) => model.variant.current({ providerID: item.provider.id, modelID: item.id }),
-    lastVariant: (item: ModelItem) => model.variant.last?.({ providerID: item.provider.id, modelID: item.id }),
   }
 }
 
@@ -636,8 +559,10 @@ function ChatgptPlanFooter() {
 
   return (
     <>
-      <div class="h-px bg-v2-border-border-muted" />
-      <div class="flex min-h-10 items-center gap-2 px-3 py-2 text-[13px] leading-5 text-v2-text-text-base">
+      <div
+        data-slot="model-dialog-plan"
+        class="flex min-h-10 items-center gap-2 px-3 py-2 text-[13px] leading-5 text-v2-text-text-base"
+      >
         <ProviderModelIcon provider={{ id: "openai", name: "OpenAI" }} class="shrink-0" />
         <span class="min-w-0 flex-1 truncate">{language.t("dialog.model.chatgptPlan")}</span>
         <ExternalLink
@@ -781,11 +706,19 @@ function DialogManageProviderConnections() {
   }
 
   return (
-    <Dialog fit>
-      <DialogHeader>
-        <DialogTitleGroup title={language.t("dialog.model.account.manageProviders")} />
-      </DialogHeader>
-      <DialogBody class="px-2 pb-3">
+    <Dialog class="command-palette model-dialog provider-connections-dialog" size="picker" fit>
+      <div data-slot="model-dialog-head">
+        <DialogTitle>{language.t("dialog.model.account.manageProviders")}</DialogTitle>
+        <button
+          type="button"
+          data-slot="dialog-close-button"
+          aria-label={language.t("common.close")}
+          onClick={() => dialog.close()}
+        >
+          <Icon name="close" />
+        </button>
+      </div>
+      <DialogBody class="command-palette-body">
         <div
           data-focus-scope
           data-owns-escape=""
@@ -804,7 +737,7 @@ function DialogManageProviderConnections() {
           <Show
             when={provider()}
             fallback={
-              <MenuScroll viewportClass="max-h-80 p-2">
+              <MenuScroll viewportClass="max-h-80 provider-connections-list">
                 <For
                   each={providers().map((item) => item.id)}
                   fallback={<p class="p-3">{language.t("dialog.model.account.emptyProviders")}</p>}
@@ -812,7 +745,7 @@ function DialogManageProviderConnections() {
                   {(id) => (
                     <Button
                       variant="ghost"
-                      class="w-full !justify-start"
+                      class="provider-connections-row w-full !justify-start"
                       ref={(element: HTMLButtonElement) => providerButtons.set(id, element)}
                       onClick={() => setProviderID(id)}
                     >
@@ -832,7 +765,7 @@ function DialogManageProviderConnections() {
                 <>
                   <Button
                     variant="ghost"
-                    class="w-full !justify-start"
+                    class="provider-connections-row w-full !justify-start"
                     ref={(element: HTMLButtonElement) =>
                       queueMicrotask(() => element.isConnected && element.focus({ preventScroll: true }))
                     }
@@ -842,7 +775,7 @@ function DialogManageProviderConnections() {
                     {language.t("dialog.model.backToProviders")}
                   </Button>
                   <div class="px-3 py-2 text-v2-text-text-muted">{names.label(item().id, item().name)}</div>
-                  <MenuScroll viewportClass="max-h-80 p-2">
+                  <MenuScroll viewportClass="max-h-80 provider-connections-list">
                     <div role="radiogroup" aria-label={names.label(item().id, item().name)}>
                       <For
                         each={accounts()
@@ -935,7 +868,7 @@ function DialogManageProviderConnections() {
   )
 }
 
-export function DialogSelectModel(props: { provider?: string; model?: ModelState }) {
+export function DialogSelectModel(props: { provider?: string; model?: ModelState; selectVariant?: boolean }) {
   const dialog = useDialog()
   const language = useLanguage()
   const names = useProviderNames()
@@ -1014,7 +947,7 @@ export function DialogSelectModel(props: { provider?: string; model?: ModelState
           model={props.model}
           controller={controller}
           labels={labels}
-          picker={picker}
+          selectVariant={props.selectVariant}
           view={view}
           query={query}
           send={send}
@@ -1030,7 +963,7 @@ function ModelPickerDialog(props: {
   model?: ModelState
   controller: ReturnType<typeof createModelSelectorController>
   labels: ReturnType<typeof createProviderLabels>
-  picker: () => ModelPickerState
+  selectVariant?: boolean
   view: () => ReturnType<typeof selectPickerView>
   query: () => string
   send: (event: ModelPickerEvent) => void
@@ -1069,17 +1002,8 @@ function ModelPickerDialog(props: {
   const [collapsed, setCollapsed] = createStore<Record<string, boolean>>({})
   const searching = () => view().type === "search"
   const expanded = (section: string) => !section || !collapsed[section]
-  const [flyout, setFlyout] = createSignal(createDialogFlyoutState())
-  const [flyoutEl, setFlyoutEl] = createSignal<HTMLDivElement>()
-
   let list: SearchListHandle<PickerRow> | undefined
-  let flyoutRef: HTMLDivElement | undefined
-  let cachedFlyoutRect: FlyoutRect | undefined
-  let pendingPlace: { attempt: number; id: string } | undefined
-  let placeScheduled = false
   let scroller: HTMLDivElement | undefined
-  let timer: ReturnType<typeof setTimeout> | undefined
-  let pointer: { x: number; y: number } | undefined
 
   // A row that still shows the same model in the same section keeps its object, so a narrower search re-renders none of
   // the rows that stay.
@@ -1101,106 +1025,15 @@ function ModelPickerDialog(props: {
     )
   }, [])
 
-  const rowItem = (id: string) => rows().find((row) => row.id === id && expanded(row.section))?.item
-  const flyoutId = createMemo(() => selectFlyoutOpenId(flyout()))
-
-  const flyoutItem = () => {
-    const id = flyoutId()
-
-    const item = id ? rowItem(id) : undefined
-
-    return item && menuOptions(item).length > 0 ? item : undefined
-  }
-
-  const menu = createMemo(() => selectFlyoutMenu(flyout()))
-  const menuKeys = createMemo(() => selectFlyoutMenuKeys(flyout()))
-
-  const menuOptions = (item: ModelItem) => thinkingMenu(Object.keys(item.variants ?? {}), controller.variant(item))
-
-  const effectiveVariant = (item: ModelItem) =>
-    controller.variant(item) ?? defaultThinkingVariant(Object.keys(item.variants ?? {}))
-
   const setSearch = (value: string) => {
     props.send({ type: "search.changed", query: value })
-    const active = list?.active()
-    dispatch({ type: "keyboard", id: active?.type === "model" ? active.id : undefined, repeat: false })
   }
 
-  const select = (item: ModelItem, variant?: string | null) => {
-    pendingPlace = undefined
-    dispatch({ type: "dismissed" })
-    controller.select(
-      item,
-      variant === undefined
-        ? (controller.variant(item) ?? defaultThinkingVariant(Object.keys(item.variants ?? {})))
-        : variant,
-    )
-  }
-
-  const activateMenu = (item: ModelItem, index: number) => {
-    const options = menuOptions(item)
-
-    const option = options[index]
-
-    if (!option) return
-
-    if (option.type === "level") return select(item, option.value)
-    const current = controller.variant(item)
-
-    if (current !== "none") {
-      controller.setVariant(item, "none", current ?? defaultThinkingVariant(Object.keys(item.variants ?? {})))
-
-      return
-    }
-
-    const variants = Object.keys(item.variants ?? {})
-    const last = controller.lastVariant(item)
-    const next = last && last !== "none" && variants.includes(last) ? last : defaultThinkingVariant(variants)
-
-    if (next) controller.setVariant(item, next)
-  }
-
-  const levelLabel = (value: string) => {
-    if (value === "thinking") return language.t("model.thinking.on")
-    const key = thinkingLevelLabelKey(value)
-
-    return key ? language.t(key) : value
-  }
-
-  const variantLabel = (item: ModelItem) => {
-    const variant = controller.variant(item)
-
-    if (variant === "none") return language.t("model.thinking.off")
-
-    if (variant === "thinking") return language.t("model.thinking.on")
-
-    const value = variant ?? defaultThinkingVariant(Object.keys(item.variants ?? {}))
-
-    return value ? levelLabel(value) : undefined
-  }
-
-  const thinkingTitle = () => language.t("settings.providers.custom.models.thinking.label")
-
-  const openLevelMenu = (item: ModelItem) => {
-    const options = menuOptions(item)
-
-    if (options.length === 0) return
-
-    const id = modelKey(item)
-    list?.setActive(`model:${id}`, "pointer")
-    dispatch({
-      type: "menu.entered",
-      id,
-      index: Math.max(
-        0,
-        options.findIndex((option) => option.type === "level" && option.value === effectiveVariant(item)),
-      ),
-    })
-  }
+  const select = (item: ModelItem) =>
+    controller.select(item, controller.variant(item) ?? defaultThinkingVariant(Object.keys(item.variants ?? {})))
 
   const navigate = (event: { type: "provider.opened"; providerID: string } | { type: "list.back" }) => {
     batch(() => {
-      dispatch({ type: "keyboard", id: undefined, repeat: false })
       list?.setActive(undefined)
       props.send(event)
     })
@@ -1235,106 +1068,6 @@ function ModelPickerDialog(props: {
       />
     ))
   }
-
-  const flyoutRect = () => cachedFlyoutRect ?? (flyoutRef?.isConnected ? flyoutRef.getBoundingClientRect() : undefined)
-
-  const measure = (id: string) => {
-    const row = scroller?.querySelector<HTMLElement>(
-      `[data-slot="search-list-row"][data-option-key="${CSS.escape(id)}"]`,
-    )
-
-    if (!row?.closest('[data-slot="dialog-container"]')) return undefined
-    const rendered = flyoutRef?.isConnected ? flyoutRef : undefined
-
-    const position = placeFlyout(
-      row.getBoundingClientRect(),
-      row.closest("[data-dialog-layer]")?.getBoundingClientRect(),
-      language.direction() === "rtl",
-      rendered?.offsetHeight ?? 0,
-    )
-
-    if (!rendered) return position
-    // A fixed element is placed against the viewport unless an ancestor contains it, as a component preview that holds
-    // its dialogs does. Measured against the position it rendered at.
-    const rect = rendered.getBoundingClientRect()
-    const x = rect.left - parseFloat(rendered.style.left)
-    const y = rect.top - parseFloat(rendered.style.top)
-    const placed = x || y ? { left: position.left - x, top: position.top - y } : position
-    const left = placed.left + x
-    const top = placed.top + y
-    cachedFlyoutRect = { left, right: left + rect.width, top, bottom: top + rect.height }
-
-    return placed
-  }
-
-  const dispatch = (event: DialogFlyoutEvent) => {
-    const next = transitionDialogFlyout(untrack(flyout), event)
-    setFlyout(next.state)
-    next.effects.forEach(runFlyoutEffect)
-  }
-
-  const flushPlace = () => {
-    placeScheduled = false
-    const pending = pendingPlace
-    pendingPlace = undefined
-
-    if (!pending || dialog.closing) return
-
-    const state = untrack(flyout)
-
-    if (state.status !== "open" || state.attempt !== pending.attempt) return
-    dispatch({ type: "placed", attempt: pending.attempt, position: measure(pending.id) })
-  }
-
-  const runFlyoutEffect = (effect: DialogFlyoutEffect) => {
-    if (effect.type === "activate") return list?.setActive(`model:${effect.id}`, "pointer")
-
-    if (effect.type === "cancel") return clearTimeout(timer)
-
-    if (effect.type === "schedule") {
-      clearTimeout(timer)
-      timer = setTimeout(() => {
-        if (effect.kind === "open") return dispatch({ type: "open.due", attempt: effect.attempt })
-
-        if (effect.kind === "aim") return dispatch({ type: "aim.due", attempt: effect.attempt, point: pointer })
-        dispatch({ type: "warm.expired", attempt: effect.attempt })
-      }, effect.delayMs)
-
-      return
-    }
-
-    // Coalesce placement into one microtask so ArrowDown (claim + highlight + reveal) measures once after scrolling.
-    pendingPlace = { attempt: effect.attempt, id: effect.id }
-
-    if (placeScheduled) return
-    placeScheduled = true
-    queueMicrotask(flushPlace)
-  }
-
-  createEffect(() => {
-    if (flyoutItem()) return
-    flyoutRef = undefined
-    cachedFlyoutRect = undefined
-    setFlyoutEl(undefined)
-  })
-
-  // Refine placement once the flyout has laid out or its height changes, without forcing a second synchronous layout.
-  createResizeObserver(flyoutEl, () => {
-    const state = untrack(flyout)
-
-    if (state.status !== "open") return
-    dispatch({ type: "placed", attempt: state.attempt, position: measure(state.id) })
-  })
-
-  onCleanup(() => {
-    clearTimeout(timer)
-    pendingPlace = undefined
-    dispatch({ type: "disposed" })
-  })
-
-  createEventListener(document, "pointermove", (event: PointerEvent) => {
-    pointer = { x: event.clientX, y: event.clientY }
-  })
 
   type HeaderMetric = {
     header: HTMLElement
@@ -1448,23 +1181,7 @@ function ModelPickerDialog(props: {
   // stuck label fades out over 16px. The topmost stuck header also fades a gradient in as rows scroll beneath it.
   const fadeHeaders = () => applyHeaders(readHeaders())
 
-  // Scrolling moves rows under a still cursor without a pointer event. All reads (hit-test + header rects) run first on
-  // clean layout before any style writes or flyout transitions.
-  const onListScroll = () => {
-    const followsPointer = selectFlyoutFollowsPointer(untrack(flyout))
-    const point = followsPointer ? pointer : undefined
-
-    const row = point
-      ? document.elementFromPoint(point.x, point.y)?.closest<HTMLElement>('[data-slot="search-list-row"]')
-      : undefined
-
-    const id = row?.dataset.optionKey
-    const target = point && row && id && scroller?.contains(row) ? { id, point } : undefined
-    const measured = readHeaders()
-
-    applyHeaders(measured)
-    dispatch({ type: "scrolled", target: followsPointer ? target : undefined })
-  }
+  const onListScroll = () => applyHeaders(readHeaders())
 
   // Searching or collapsing a section can move the headers without scrolling.
   createEffect(
@@ -1475,31 +1192,11 @@ function ModelPickerDialog(props: {
     }),
   )
 
-  // The flyout's row left the results, such as when the models change, so it would be left beside nothing.
-  createEffect(() => {
-    if (flyoutId() && !flyoutItem()) dispatch({ type: "dismissed" })
-  })
-
-  createEffect(() => {
-    if (!flyoutId()) return
-
-    // Outside the rows, such as the gap before the flyout, leaving the triangle closes it.
-    createEventListener(document, "pointermove", (event: PointerEvent) => {
-      const target = event.target
-
-      if (target instanceof Element && target.closest('[data-slot="search-list-row"]')) return
-
-      if (target instanceof Node && flyoutRef?.contains(target)) return
-      dispatch({ type: "pointer.outside", point: { x: event.clientX, y: event.clientY }, flyout: flyoutRect() })
-    })
-  })
-
   // A pushed provider form owns focus until it closes, even while the picker stays mounted underneath.
   const layer = useDialogLayer()
   const active = () => !layer || dialog.active?.attempt === layer.attempt
 
-  // While the picker is on top, a click anywhere else in the dialog, the rows, the scroll area
-  // or the flyout, leaves it there, so the arrow keys always move the highlight instead of scrolling a container.
+  // While the picker is on top, a click in the rows or scroll area keeps focus in the search field.
   // Tab still reaches the search row's buttons and the Back button.
   const field = () => scroller?.querySelector<HTMLInputElement>('[data-slot="text-input-v2-input"]') ?? undefined
 
@@ -1509,12 +1206,11 @@ function ModelPickerDialog(props: {
   const headerTrigger = (target: EventTarget | null): target is HTMLElement =>
     target instanceof HTMLElement &&
     target.matches(
-      '[data-slot="model-dialog-account"], [data-slot="go-meter-trigger"], button[data-slot="model-dialog-header-line"], [data-slot="model-dialog-section-toggle"], [data-slot="model-dialog-back"], [data-slot="model-dialog-connect"], [data-slot="model-dialog-manage-connections"], [data-slot="dialog-close-button"]',
+      '[data-slot="model-dialog-account"], [data-slot="go-meter-trigger"], button[data-slot="model-dialog-header-line"], [data-slot="model-dialog-section-toggle"], [data-slot="model-dialog-back"], [data-slot="model-dialog-connect"], [data-slot="model-dialog-manage-connections"], [data-slot="model-dialog-setting-variant"], [data-slot="dialog-close-button"]',
     )
 
   const inDialog = (target: EventTarget | null) =>
-    target instanceof Node &&
-    (!!scroller?.closest('[data-slot="dialog-container"]')?.contains(target) || !!flyoutRef?.contains(target))
+    target instanceof Node && !!scroller?.closest('[data-slot="dialog-container"]')?.contains(target)
 
   createEventListener(
     document,
@@ -1545,9 +1241,6 @@ function ModelPickerDialog(props: {
     if (target !== field() && !searchButton(target)) field()?.focus({ preventScroll: true })
   })
 
-  // The flyout is placed once when it opens, so moving the rows under it closes it instead.
-  createEventListener(window, "resize", () => dispatch({ type: "dismissed" }))
-
   const back = () => {
     field()?.focus({ preventScroll: true })
     navigate({ type: "list.back" })
@@ -1567,48 +1260,12 @@ function ModelPickerDialog(props: {
 
   const onKeyDown = (event: KeyboardEvent, active: PickerRow | undefined) => {
     if (event.key === "ArrowUp" && event.altKey) return onBackKey(event)
-    const item = flyoutItem()
-    const index = menuKeys()
-
-    // In the flyout's menu, the arrows move through its items until the back arrow returns to the rows.
-    if (item && index !== undefined && !event.metaKey && !event.altKey && !event.ctrlKey) {
-      const back = language.direction() === "rtl" ? "ArrowRight" : "ArrowLeft"
-      const count = menuOptions(item).length
-
-      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-        event.preventDefault()
-        const step = event.key === "ArrowDown" ? 1 : -1
-        dispatch({ type: "menu.highlighted", index: (index + step + count) % count, input: "keyboard" })
-
-        return
-      }
-
-      // Escape leaves the menu, not the dialog (see `data-owns-escape` on the body).
-      if (event.key === back || event.key === "Escape") {
-        event.preventDefault()
-        dispatch({ type: "menu.highlighted", index: undefined, input: "keyboard" })
-
-        return
-      }
-
-      if (event.key === "Enter") {
-        event.preventDefault()
-        activateMenu(item, index)
-
-        return
-      }
-
-      if (event.key === "ArrowLeft" || event.key === "ArrowRight") return event.preventDefault()
-    }
-
     onBackKey(event)
 
     if (event.defaultPrevented || event.metaKey || event.altKey || event.ctrlKey || event.shiftKey) return
 
     if (event.key === "ArrowDown" || event.key === "ArrowUp" || event.key === "Home" || event.key === "End") {
       props.send({ type: "search.navigated" })
-
-      if (active?.type === "model") dispatch({ type: "keyboard", id: active.id, repeat: event.repeat })
 
       return
     }
@@ -1618,24 +1275,9 @@ function ModelPickerDialog(props: {
 
     if (event.key !== forward || !active) return
 
-    if (active.type === "provider") {
-      event.preventDefault()
-      navigate({ type: "provider.opened", providerID: active.id })
-
-      return
-    }
-
-    if (!selectPickerCanEnterFlyout(props.picker()) || menuOptions(active.item).length === 0) return
+    if (active.type !== "provider") return
     event.preventDefault()
-    const options = menuOptions(active.item)
-    dispatch({
-      type: "menu.entered",
-      id: active.id,
-      index: Math.max(
-        0,
-        options.findIndex((option) => option.type === "level" && option.value === effectiveVariant(active.item)),
-      ),
-    })
+    navigate({ type: "provider.opened", providerID: active.id })
   }
 
   const ProviderOption = (row: { provider: ProviderRow; attrs: SearchListRow }) => {
@@ -1667,7 +1309,6 @@ function ModelPickerDialog(props: {
   const ModelOption = (row: { model: ModelRow; attrs: SearchListRow }) => {
     const item = () => row.model.item
     const selected = () => isSelected(row.model.id)
-    const active = () => row.attrs["data-active"] !== undefined
     const budget = createMemo(() => usage(item()))
 
     return (
@@ -1678,30 +1319,6 @@ function ModelPickerDialog(props: {
         tabIndex={-1}
         data-option-key={row.model.id}
         aria-current={selected() ? "true" : undefined}
-        onMouseMove={(event) => {
-          // A still cursor must not take the highlight while the arrow keys scroll rows beneath it.
-          if (event.movementX === 0 && event.movementY === 0) return
-
-          dispatch({
-            type: "row.moved",
-            id: row.model.id,
-            activeId: list?.active()?.id,
-            point: { x: event.clientX, y: event.clientY },
-            flyout: flyoutRect(),
-          })
-        }}
-        onMouseLeave={(event) => {
-          const target = event.relatedTarget
-
-          const into =
-            target instanceof Element && target.closest('[data-slot="search-list-row"]')
-              ? "row"
-              : target instanceof Node && flyoutRef?.contains(target)
-                ? "flyout"
-                : "outside"
-
-          dispatch({ type: "row.left", into, point: { x: event.clientX, y: event.clientY }, flyout: flyoutRect() })
-        }}
       >
         <span data-slot="model-dialog-name">
           <span class="min-w-0 truncate">
@@ -1730,28 +1347,47 @@ function ModelPickerDialog(props: {
             <Icon name="check" />
           </Show>
         </span>
-        <Show when={!active() && budget()}>
+        <Show when={budget()}>
           {(value) => (
             <span data-slot="model-dialog-variant">
               <ModelUsageTag usage={value()} />
             </span>
           )}
         </Show>
-        <Show when={menuOptions(item()).length > 0}>
-          <button
-            type="button"
-            tabIndex={-1}
-            data-slot="model-dialog-variant"
-            aria-label={`${item().name} ${thinkingTitle()}`}
-            aria-haspopup="menu"
-            onClick={(event) => {
-              event.stopPropagation()
-              openLevelMenu(item())
-            }}
-          >
-            <span class="truncate">{variantLabel(item())}</span>
-            <Icon name="chevron-right" />
-          </button>
+        <Show when={props.selectVariant && Object.keys(item().variants ?? {}).some((value) => value !== "none")}>
+          <Menu>
+            <Menu.Trigger
+              as={Button}
+              variant="ghost-muted"
+              size="normal"
+              data-slot="model-dialog-setting-variant"
+              aria-label={`${item().name} ${language.t("settings.providers.custom.models.thinking.label")}`}
+              onClick={(event: MouseEvent) => event.stopPropagation()}
+            >
+              {(() => {
+                const value = controller.variant(item()) ?? defaultThinkingVariant(Object.keys(item().variants ?? {}))
+                const key = value && thinkingLevelLabelKey(value)
+
+                return key ? language.t(key) : value
+              })()}
+              <Icon name="chevron-right" />
+            </Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Content>
+                <For each={Object.keys(item().variants ?? {})}>
+                  {(value) => {
+                    const key = thinkingLevelLabelKey(value)
+
+                    return (
+                      <Menu.Item onSelect={() => controller.select(item(), value)}>
+                        {key ? language.t(key) : value === "thinking" ? language.t("model.thinking.on") : value}
+                      </Menu.Item>
+                    )
+                  }}
+                </For>
+              </Menu.Content>
+            </Menu.Portal>
+          </Menu>
         </Show>
       </div>
     )
@@ -1771,29 +1407,18 @@ function ModelPickerDialog(props: {
         </button>
       </div>
       <DialogBody class="command-palette-body">
-        {/* Scrolling moves the flyout's row away without a pointer event, which would leave it detached. */}
-        {/* Escape leaves the entered flyout or provider's model list before closing the dialog. */}
+        {/* Escape leaves the provider's model list before closing the dialog. */}
         <div
           class="contents"
           data-model-picker-view={view().type}
-          data-owns-escape={menuKeys() !== undefined || view().type === "models" ? "" : undefined}
+          data-owns-escape={view().type === "models" ? "" : undefined}
           onKeyDown={onBackKey}
-          ref={(element) => {
-            scroller = element
-            // A wheel scroll is the pointer's, so the highlight and flyout follow the row under it.
-            createEventListener(element, "wheel", () => dispatch({ type: "wheel" }), { passive: true })
-            // So is dragging the scrollbar, which would otherwise carry a keyboard flyout away with its row.
-            createEventListener(element, "pointerdown", (event: PointerEvent) => {
-              if (event.target instanceof Element && event.target.closest('[data-slot="menu-scroll-thumb"]'))
-                dispatch({ type: "wheel" })
-            })
-          }}
+          ref={(element) => (scroller = element)}
         >
           <SearchList
             ref={(handle) => (list = handle)}
             topFade={false}
             onScroll={onListScroll}
-            onActive={(row) => dispatch({ type: "highlighted", id: row?.type === "model" ? row.id : undefined })}
             query={props.query()}
             onQuery={setSearch}
             placeholder={language.t("dialog.model.search.placeholder")}
@@ -2004,7 +1629,7 @@ function ModelPickerDialog(props: {
             }}
           </SearchList>
           <Show when={view().type === "providers" || view().type === "search"}>
-            <div data-slot="model-dialog-connect-wrap" class="shrink-0 p-1.5">
+            <div data-slot="model-dialog-connect-wrap" class="shrink-0">
               <Button
                 variant="ghost-muted"
                 data-slot="model-dialog-connect"
@@ -2017,7 +1642,7 @@ function ModelPickerDialog(props: {
               <Button
                 variant="ghost-muted"
                 data-slot="model-dialog-manage-connections"
-                class="mx-auto flex !h-8 px-2"
+                class="w-full !justify-start"
                 onClick={manageConnections}
               >
                 {language.t("dialog.model.account.manageProviders")}
@@ -2034,111 +1659,6 @@ function ModelPickerDialog(props: {
           <ChatgptPlanFooter />
         </Show>
       </DialogBody>
-      {/* Stays in the dialog while the flyout comes and goes: adding or removing a child of the dialog restyles every row. */}
-      <div class="contents">
-        <Show when={flyoutItem()}>
-          {(item) => (
-            // Inside the dialog content, so clicks here are not outside clicks that dismiss the dialog.
-            <div
-              ref={(element) => {
-                flyoutRef = element
-                setFlyoutEl(element)
-              }}
-              data-component="menu-v2-content"
-              data-slot="model-dialog-flyout"
-              role="menu"
-              aria-label={thinkingTitle()}
-              style={{
-                left: `${selectFlyoutPosition(flyout())?.left ?? 0}px`,
-                top: `${selectFlyoutPosition(flyout())?.top ?? 0}px`,
-              }}
-              onMouseEnter={() => dispatch({ type: "flyout.entered" })}
-            >
-              <MenuScroll>
-                <div data-slot="model-dialog-flyout-title" role="presentation">
-                  {thinkingTitle()}
-                </div>
-                <Show when={usage(item())}>
-                  {(value) => (
-                    <>
-                      <div
-                        data-slot="model-dialog-flyout-usage"
-                        class="cursor-default px-3 py-1.5 font-[440] tabular-nums select-none"
-                      >
-                        <div
-                          class="text-[13px] leading-5"
-                          classList={{
-                            "text-v2-state-fg-danger": value().reached,
-                            "text-v2-text-text-base": !value().reached,
-                          }}
-                        >
-                          {value().label}
-                        </div>
-                        <div class="text-[12px] leading-5 text-v2-text-text-muted">
-                          {language.t("usage.footer.resets", { time: value().resets })}
-                        </div>
-                      </div>
-                      <div data-slot="menu-v2-separator" role="separator" />
-                    </>
-                  )}
-                </Show>
-                <For each={menuOptions(item())}>
-                  {(value, index) => (
-                    <div
-                      data-component="menu-v2-item"
-                      role={value.type === "switch" ? "menuitemcheckbox" : "menuitemradio"}
-                      aria-checked={
-                        value.type === "switch"
-                          ? controller.variant(item()) !== "none"
-                          : effectiveVariant(item()) === value.value
-                      }
-                      data-checked={
-                        (
-                          value.type === "switch"
-                            ? controller.variant(item()) !== "none"
-                            : effectiveVariant(item()) === value.value
-                        )
-                          ? ""
-                          : undefined
-                      }
-                      data-highlighted={menu() === index() ? "" : undefined}
-                      onMouseEnter={() => dispatch({ type: "menu.highlighted", index: index(), input: "pointer" })}
-                      onMouseLeave={() => dispatch({ type: "menu.highlighted", index: undefined, input: "pointer" })}
-                      onClick={() => activateMenu(item(), index())}
-                    >
-                      <span data-slot="menu-v2-item-content" class="capitalize">
-                        {value.type === "switch" ? language.t("model.thinking.label") : levelLabel(value.value)}
-                      </span>
-                      <span
-                        data-slot="menu-v2-item-indicator"
-                        data-checked={
-                          (
-                            value.type === "switch"
-                              ? controller.variant(item()) !== "none"
-                              : effectiveVariant(item()) === value.value
-                          )
-                            ? ""
-                            : undefined
-                        }
-                      >
-                        <Icon name="check" />
-                      </span>
-                    </div>
-                  )}
-                </For>
-                <div data-slot="menu-v2-separator" role="separator" />
-                {/* The full name, "Workspace / Provider", where a workspace badge tells the connections apart. */}
-                <ModelDetails
-                  model={item()}
-                  provider={labels.workspace(item().provider) ? item().provider.name : labels.name(item().provider)}
-                  compact
-                  standalone
-                />
-              </MenuScroll>
-            </div>
-          )}
-        </Show>
-      </div>
     </Dialog>
   )
 }

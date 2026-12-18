@@ -89,7 +89,7 @@ export const SettingsModels: Component<{
     void dialog.show(() => (
       <SettingsServerDataScope server={server.conn} directory={props.directory}>
         <LocationProvider directory={props.directory ?? ""}>
-          <DialogSelectModel model={titleModelSelection} />
+          <DialogSelectModel model={titleModelSelection} selectVariant />
         </LocationProvider>
       </SettingsServerDataScope>
     ))

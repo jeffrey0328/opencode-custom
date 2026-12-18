@@ -15,8 +15,6 @@ for (const direction of ["ltr", "rtl"] as const) {
       const model = page.locator('[data-action="composer-model"]')
       const models = page.getByRole("dialog", { name: "Select model", exact: true })
       const search = models.getByRole("searchbox", { name: "Search models", exact: true })
-      const thinking = models.locator('[data-slot="model-thinking-controls"]')
-      const level = (name: string) => thinking.getByRole("button", { name, exact: true })
 
       await expect(model).toHaveText("Mobile Model A")
       await model.click()
@@ -24,18 +22,14 @@ for (const direction of ["ltr", "rtl"] as const) {
       await expect(search).not.toBeFocused()
       await expect(models).toBeInViewport({ ratio: 1 })
       await expect(models).not.toHaveAttribute("data-transitioning")
-      await expect(level("balanced")).toHaveAttribute("aria-pressed", "true")
+      await expect(models.locator('[data-slot="model-thinking-controls"]')).toHaveCount(0)
       await models.screenshot({ path: testInfo.outputPath("variants.png") })
-      await level("High").click()
-      await expect(level("High")).toHaveAttribute("aria-pressed", "true")
       await page.locator('[data-slot="mobile-drawer-overlay"]').click({ position: { x: 10, y: 10 } })
       await expect(models).toBeHidden()
-      await expect(model).toHaveText("Mobile Model A High")
+      await expect(model).toHaveText("Mobile Model A")
       await expect(model).toBeFocused()
 
-      // The strength belongs to the model, so it is still chosen when the drawer reopens.
       await model.click()
-      await expect(level("High")).toHaveAttribute("aria-pressed", "true")
       await page.keyboard.press("Escape")
       await expect(models).toBeHidden()
       await expect(model).toBeFocused()
@@ -85,7 +79,7 @@ for (const direction of ["ltr", "rtl"] as const) {
       await expect(models.getByRole("button", { name: /Mobile Model A/ })).toHaveCount(0)
       await models.getByRole("button", { name: /Mobile Model B/ }).click()
       await expect(models).toBeHidden()
-      await expect(model).toHaveText("Mobile Model B High")
+      await expect(model).toHaveText("Mobile Model B")
       await expect(page.getByRole("textbox", { name: "Prompt", exact: true })).toBeFocused()
 
       await model.click()
@@ -132,50 +126,38 @@ for (const direction of ["ltr", "rtl"] as const) {
     await dialog.getByRole("option", { name: "OpenCode 3 models", exact: true }).click()
     await dialog.locator('[data-option-key="opencode:mobile-b"]').click()
     await expect(dialog).toBeHidden()
-    await expect(model).toHaveText("Mobile Model B High")
+    await expect(model).toHaveText("Mobile Model B")
+    await expect(variant).toHaveText("High")
     await expect(page.locator('[data-slot="mobile-drawer-content"]')).toHaveCount(0)
     await expect(composer.getByRole("textbox", { name: "Prompt", exact: true })).toBeFocused()
   })
 
-  test(`model dialog flyout applies a model and variant in ${direction}`, async ({ page }) => {
+  test(`model dialog selects a model without a thinking submenu in ${direction}`, async ({ page }) => {
     const { model, variant, dialog } = await openDesktopPicker(page, direction)
-    const flyout = dialog.locator('[data-slot="model-dialog-flyout"]')
     await model.click()
     await dialog.getByRole("option", { name: "OpenCode 3 models", exact: true }).click()
     await dialog.locator('[data-option-key="opencode:mobile-a"]').hover()
-    await expect(flyout.getByRole("menuitemradio", { name: "balanced", exact: true })).toHaveAttribute(
-      "aria-checked",
-      "true",
-    )
+    await expect(dialog.locator('[data-slot="model-dialog-flyout"]')).toHaveCount(0)
     await dialog.locator('[data-option-key="opencode:mobile-b"]').hover()
-    await expect(flyout.getByText("OpenCode · 1M context", { exact: true })).toBeVisible()
-    await expect(flyout.getByText("Text, Image, PDF, Tools", { exact: true })).toBeVisible()
-    await flyout.getByRole("menuitemradio", { name: "Max", exact: true }).click()
+    await expect(dialog.locator('[data-option-key="opencode:mobile-b"]')).not.toContainText("Max")
+    await dialog.locator('[data-option-key="opencode:mobile-b"]').click()
     await expect(dialog).toBeHidden()
-    await expect(model).toHaveText("Mobile Model B Max")
+    await expect(model).toHaveText("Mobile Model B")
+    await variant.click()
+    await page.getByRole("menuitemradio", { name: "Max", exact: true }).click()
     await expect(variant).toHaveText("Max")
   })
 
-  test(`model dialog arrow keys choose a variant in the flyout in ${direction}`, async ({ page }) => {
+  test(`model dialog arrow keys select a model in ${direction}`, async ({ page }) => {
     const { composer, model, variant, dialog } = await openDesktopPicker(page, direction)
     const search = dialog.getByRole("combobox", { name: "Search models", exact: true })
-    const flyout = dialog.locator('[data-slot="model-dialog-flyout"]')
-    const balanced = flyout.getByRole("menuitemradio", { name: "balanced", exact: true })
-    const high = flyout.getByRole("menuitemradio", { name: "High", exact: true })
     const next = direction === "rtl" ? "ArrowLeft" : "ArrowRight"
     await model.click()
     await expect(search).toBeFocused()
     await search.press(next)
-    // The forward arrow first opens the provider, then enters the highlighted model's flyout.
-    await expect(balanced).toBeVisible()
+    await expect(dialog.getByRole("button", { name: "Back to providers", exact: true })).toBeVisible()
     await search.press(next)
-    await expect(balanced).toHaveAttribute("data-highlighted", "")
-    await search.press("ArrowDown")
-    await expect(high).toHaveAttribute("data-highlighted", "")
-    // Escape leaves the menu first, then returns to the providers.
-    await search.press("Escape")
-    await expect(high).not.toHaveAttribute("data-highlighted")
-    await expect(dialog).toBeVisible()
+    await expect(dialog.locator('[data-slot="model-dialog-flyout"]')).toHaveCount(0)
     await search.press("Escape")
     await expect(dialog.getByRole("listbox", { name: "Model providers", exact: true })).toBeVisible()
     await search.press("Escape")
@@ -184,19 +166,13 @@ for (const direction of ["ltr", "rtl"] as const) {
 
     await model.click()
     await search.fill("Mobile Model A")
-    // While searching, the forward arrow edits the query until the arrows have moved through the results.
-    await search.press(next)
-    await expect(search).toHaveValue("Mobile Model A")
-    await expect(balanced).not.toHaveAttribute("data-highlighted")
     await search.press("ArrowDown")
-    await search.press("ArrowUp")
     await search.press(next)
-    await expect(balanced).toHaveAttribute("data-highlighted", "")
-    await search.press("ArrowDown")
+    await expect(dialog.locator('[data-slot="model-dialog-flyout"]')).toHaveCount(0)
     await search.press("Enter")
     await expect(dialog).toBeHidden()
-    await expect(model).toHaveText("Mobile Model A High")
-    await expect(variant).toHaveText("High")
+    await expect(model).toHaveText("Mobile Model A")
+    await expect(variant).toHaveText("balanced")
     await expect(composer.getByRole("textbox", { name: "Prompt", exact: true })).toBeFocused()
   })
 
@@ -206,20 +182,13 @@ for (const direction of ["ltr", "rtl"] as const) {
     await prompt.fill("keep me")
     await prompt.press("ControlOrMeta+Quote")
     const search = dialog.getByRole("combobox", { name: "Search models", exact: true })
-    const flyout = dialog.locator('[data-slot="model-dialog-flyout"]')
     await expect(search).toBeFocused()
     await search.press("Enter")
     await expect(dialog.getByRole("button", { name: "Back to providers", exact: true })).toBeVisible()
-    await search.press(direction === "rtl" ? "ArrowLeft" : "ArrowRight")
-    await expect(flyout.getByRole("menuitemradio", { name: "balanced", exact: true })).toHaveAttribute(
-      "data-highlighted",
-      "",
-    )
-    await search.press("ArrowDown")
     await search.press("Enter")
     await expect(dialog).toBeHidden()
-    await expect(model).toHaveText("Mobile Model A High")
-    await expect(variant).toHaveText("High")
+    await expect(model).toHaveText("Mobile Model A")
+    await expect(variant).toHaveText("balanced")
     await expect(prompt).toBeFocused()
     await expect(prompt).toHaveText("keep me")
   })
@@ -232,109 +201,6 @@ test("desktop model button shows only the choose-model hint, not the model detai
   await expect(tooltip).toContainText("Choose model")
   await expect(tooltip.getByText("1,000,000", { exact: true })).toHaveCount(0)
   await expect(tooltip.getByText("Input & Output", { exact: true })).toHaveCount(0)
-})
-
-test("model dialog flyout follows the arrow keys, waits while one is held, and cools down after it closes", async ({
-  page,
-}) => {
-  const { model, dialog } = await openDesktopPicker(page, "ltr")
-  const flyout = dialog.locator('[data-slot="model-dialog-flyout"]')
-  const search = dialog.getByRole("combobox", { name: "Search models", exact: true })
-  const rowA = dialog.locator('[data-option-key="opencode:mobile-a"]')
-  const rowB = dialog.locator('[data-option-key="opencode:mobile-b"]')
-  const rowC = dialog.locator('[data-option-key="opencode:mobile-c"]')
-  await model.click()
-  await expect(search).toBeFocused()
-  await search.press("Enter")
-  await expect(flyout.getByRole("menuitemradio", { name: "balanced", exact: true })).toBeVisible()
-  // See "tab preview opens cold" in tabs.spec.ts: pause at a fixed offset from an explicit install time.
-  const start = Date.now()
-  await page.clock.install({ time: start })
-  await page.clock.pauseAt(start + 10_000)
-
-  // A single press moves the flyout at once.
-  await page.keyboard.down("ArrowDown")
-  await expect(rowB).toHaveAttribute("data-active", "")
-  await expect(flyout.getByRole("menuitemradio", { name: "Max", exact: true })).toBeVisible()
-
-  // A held key repeats: a model without variants has no flyout.
-  await page.keyboard.down("ArrowDown")
-  await page.keyboard.up("ArrowDown")
-  await expect(rowC).toHaveAttribute("data-active", "")
-  await expect(flyout).toHaveCount(0)
-  await page.clock.runFor(200)
-  await expect(flyout).toHaveCount(0)
-
-  // A model without a flyout starts the normal opening delay for the next row.
-  await rowB.hover()
-  await page.clock.runFor(200)
-  await expect(flyout.getByRole("menuitemradio", { name: "Max", exact: true })).toBeVisible()
-
-  // Once the flyout has been closed for a moment, the next row waits for the open delay again.
-  await page.mouse.move(5, 5)
-  await expect(flyout).toHaveCount(0)
-  await page.clock.runFor(400)
-  await rowA.hover()
-  await expect(rowA).toHaveAttribute("data-active", "")
-  await expect(flyout).toHaveCount(0)
-  await page.clock.runFor(200)
-  await expect(flyout.getByRole("menuitemradio", { name: "balanced", exact: true })).toBeVisible()
-})
-
-test("model dialog has no flyout for models without variants", async ({ page }) => {
-  const { model, dialog } = await openDesktopPicker(page, "ltr")
-  const flyout = dialog.locator('[data-slot="model-dialog-flyout"]')
-  await model.click()
-  await dialog.getByRole("option", { name: "OpenCode 3 models", exact: true }).click()
-  await dialog.locator('[data-option-key="opencode:mobile-c"]').hover()
-  await expect(dialog.locator('[data-option-key="opencode:mobile-c"]')).toHaveAttribute("data-active", "")
-  await expect(flyout).toHaveCount(0)
-})
-
-test("thinking switch restores the level after reopening and sends off", async ({ page }) => {
-  const { composer, model, dialog } = await openDesktopPicker(page, "ltr")
-  const flyout = dialog.locator('[data-slot="model-dialog-flyout"]')
-  const row = dialog.locator('[data-option-key="opencode:mobile-b"]')
-  await model.click()
-  await dialog.getByRole("option", { name: "OpenCode 3 models", exact: true }).click()
-  await row.hover()
-  await flyout.getByRole("menuitemradio", { name: "Max", exact: true }).click()
-  await expect(dialog).toBeHidden()
-  await model.click()
-  await dialog.getByRole("option", { name: "OpenCode 3 models", exact: true }).click()
-  await row.hover()
-  const thinking = flyout.getByRole("menuitemcheckbox", { name: "Thinking", exact: true })
-  await expect(thinking).toHaveAttribute("aria-checked", "true")
-  await thinking.click()
-  await expect(row).toContainText("Off")
-  await expect(flyout.getByRole("menuitemradio")).toHaveCount(0)
-  await page.keyboard.press("Escape")
-  await page.keyboard.press("Escape")
-  await expect(dialog).toBeHidden()
-  await model.click()
-  await dialog.getByRole("option", { name: "OpenCode 3 models", exact: true }).click()
-  await row.hover()
-  await expect(thinking).toHaveAttribute("aria-checked", "false")
-  await thinking.click()
-  await expect(row).toContainText("Max")
-  await expect(flyout.getByRole("menuitemradio", { name: "Max", exact: true })).toHaveAttribute("aria-checked", "true")
-  await thinking.click()
-  await expect(row).toContainText("Off")
-  await page.keyboard.press("Escape")
-  await page.keyboard.press("Escape")
-  await expect(dialog).toBeHidden()
-  const prompt = composer.getByRole("textbox", { name: "Prompt", exact: true })
-  await prompt.fill("Check thinking")
-
-  const request = page.waitForRequest(
-    (item) => item.method() === "POST" && new URL(item.url()).pathname === `/api/session/${fixture.targetID}/prompt`,
-  )
-
-  await prompt.press("Enter")
-
-  expect((await request).postDataJSON()).toMatchObject({
-    metadata: { model: { modelID: "mobile-b", variant: "none" } },
-  })
 })
 
 test("model dialog browsing needs two steps and search selects in one", async ({ page }) => {
@@ -355,7 +221,7 @@ test("model dialog browsing needs two steps and search selects in one", async ({
   await expect(modelB).toBeVisible()
   await modelB.click()
   await expect(dialog).toBeHidden()
-  await expect(model).toHaveText("Mobile Model B High")
+  await expect(model).toHaveText("Mobile Model B")
   await model.click()
   await expect(provider).toBeVisible()
   await search.fill("mobile-c")
@@ -415,29 +281,21 @@ test.describe("touch composer pickers", () => {
     expect(await page.evaluate(() => matchMedia("(hover: none)").matches)).toBe(true)
     const model = page.locator('[data-action="composer-model"]')
     const models = page.getByRole("dialog", { name: "Select model", exact: true })
-    const thinking = models.locator('[data-slot="model-thinking-controls"]')
+    const variant = page.getByRole("button", { name: "Choose model variant", exact: true })
 
     await expect(model).toHaveText("Mobile Model A")
     await model.tap()
-    await expect(thinking.getByRole("button", { name: "balanced", exact: true })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    )
-    await thinking.getByRole("button", { name: "Max", exact: true }).tap()
-    await expect(thinking.getByRole("button", { name: "Max", exact: true })).toHaveAttribute("aria-pressed", "true")
+    await expect(models.locator('[data-slot="model-thinking-controls"]')).toHaveCount(0)
     await page.locator('[data-slot="mobile-drawer-overlay"]').tap({ position: { x: 10, y: 10 } })
     await expect(models).toBeHidden()
-    await expect(model).toHaveText("Mobile Model A Max")
+    await expect(model).toHaveText("Mobile Model A")
     await expect(model).toHaveCSS("pointer-events", "auto")
     await expect(model).toHaveCSS("opacity", "1")
-    await model.tap()
-    await expect(models).toBeVisible()
-    await expect(thinking.getByRole("button", { name: "Max", exact: true })).toHaveAttribute("aria-pressed", "true")
-    await expect
-      .poll(() => models.evaluate((element) => new DOMMatrixReadOnly(getComputedStyle(element).transform).m42))
-      .toBe(0)
-    await page.locator('[data-slot="mobile-drawer-overlay"]').tap({ position: { x: 10, y: 10 } })
-    await expect(models).toBeHidden()
+    await variant.tap()
+    const levels = page.getByRole("dialog", { name: "Choose model variant", exact: true })
+    await levels.getByRole("button", { name: "Max", exact: true }).tap()
+    await expect(variant).toHaveText("Max")
+    await expect(model).toHaveText("Mobile Model A")
 
     await model.tap()
     await expect(models.locator('[data-slot="model-selector-drawer"]')).toBeFocused()

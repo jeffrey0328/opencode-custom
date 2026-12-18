@@ -22,10 +22,7 @@ test("a provider's long model list starts at the top when reopened", async ({ mo
   await expect(last).not.toBeInViewport()
 })
 
-test("saved favorites and recent models stay in their providers and the flyout offers available levels", async ({
-  mount,
-  page,
-}) => {
+test("saved favorites and recent models stay in their providers", async ({ mount, page }) => {
   await mount("app-dialog-model-selector--favorites")
   const picker = page.getByRole("dialog")
   const sonnet = picker.getByRole("option", { name: /^Claude Sonnet 5/ })
@@ -34,85 +31,93 @@ test("saved favorites and recent models stay in their providers and the flyout o
   await expect(picker.getByRole("listbox", { name: "Model providers", exact: true })).toBeVisible()
   await expect(sonnet).toHaveCount(0)
   await expect(opus).toHaveCount(0)
-  await picker.getByRole("option", { name: "Anthropic 1 model", exact: true }).click()
+  await picker.getByRole("option", { name: /^Anthropic .*1 model$/ }).click()
   await expect(sonnet).toHaveCount(1)
   await expect(opus).toHaveCount(0)
-  await sonnet.hover()
-  await expect(picker.getByRole("menuitemradio")).toHaveText(["thinking"])
   await expect(picker.getByRole("menuitem", { name: /Favorite/i })).toHaveCount(0)
 })
 
-test("global search finds models across providers and omits the flyout for a model without levels", async ({
-  mount,
-  page,
-}) => {
-  await mount("app-dialog-model-selector--dialog")
-  const picker = page.getByRole("dialog")
-  const search = picker.getByRole("combobox", { name: "Search models", exact: true })
-  await search.fill("claude")
-  await expect(picker.getByRole("option", { name: /^Claude Sonnet 5/ })).toBeVisible()
-  await expect(picker.getByRole("option", { name: /^Claude Opus 5\.5/ })).toBeVisible()
-  await search.fill("Big Pickle")
-  const model = picker.getByRole("option", { name: /^Big Pickle/ })
-  await model.hover()
-  await expect(model.locator('[data-slot="model-dialog-variant"]')).toHaveCount(0)
-  await search.press("ArrowDown")
-  await search.press("ArrowRight")
-  await expect(picker.getByRole("menuitemradio")).toHaveCount(0)
-  await expect(picker.getByRole("menuitemcheckbox")).toHaveCount(0)
-})
-
-test("the draft's 168px thinking-strength panel and its close button", async ({ mount, page }) => {
-  await mount("app-dialog-model-selector--dialog")
+test("model selection has no strength label or submenu and works by pointer and keyboard", async ({ mount, page }) => {
+  const component = await mount("app-dialog-model-selector--dialog")
   const picker = page.getByRole("dialog")
   const search = picker.getByRole("combobox", { name: "Search models", exact: true })
   await search.fill("Claude Opus")
-  await picker.getByRole("option", { name: /^Claude Opus 5\.5/ }).hover()
-
-  const flyout = picker.locator('[data-slot="model-dialog-flyout"]')
-  const high = flyout.getByRole("menuitemradio", { name: "High", exact: true })
-  await expect(high).toBeVisible()
-  await expect(flyout).toHaveCSS("width", "168px")
-  await expect(high).toHaveCSS("height", "36px")
-
-  // Shift+Tab walks back from the search field to the close control, and Enter there closes the dialog.
-  await search.press("Shift+Tab")
-  const close = picker.getByRole("button", { name: "Close", exact: true })
-  await expect(close).toBeFocused()
-  await page.keyboard.press("Enter")
+  const opus = picker.getByRole("option", { name: /^Claude Opus 5\.5/ })
+  await opus.hover()
+  await expect(opus).not.toContainText(/medium|high|thinking/i)
+  await expect(picker.locator('[data-slot="model-dialog-flyout"]')).toHaveCount(0)
+  await search.press("ArrowDown")
+  await search.press("ArrowRight")
+  await expect(picker.getByRole("menuitemradio")).toHaveCount(0)
+  await search.press("Enter")
   await expect(picker).toBeHidden()
+  await expect(component.getByRole("button", { name: "Claude Opus 5.5", exact: true })).toBeVisible()
+
+  await component.getByRole("button", { name: "Claude Opus 5.5", exact: true }).click()
+  await search.fill("Claude Sonnet")
+  await picker.getByRole("option", { name: /^Claude Sonnet 5/ }).click()
+  await expect(picker).toBeHidden()
+  await expect(component.getByRole("button", { name: "Claude Sonnet 5", exact: true })).toBeVisible()
 })
 
-test("a level keeps its contrast on the panel's dark-scheme surface", async ({ mount, page }) => {
-  await mount("app-dialog-model-selector--dialog", { globals: { theme: "dark" } })
+test("the title model setting can still select an explicit thinking level", async ({ mount, page }) => {
+  const component = await mount("app-dialog-model-selector--title-model")
   const picker = page.getByRole("dialog")
-  await picker.getByRole("combobox", { name: "Search models", exact: true }).fill("Claude Opus")
-  await picker.getByRole("option", { name: /^Claude Opus 5\.5/ }).hover()
-
-  const flyout = picker.locator('[data-slot="model-dialog-flyout"]')
-  const high = flyout.getByRole("menuitemradio", { name: "High", exact: true })
-  await expect(high).toBeVisible()
-
-  // The panel draws its own surface, so its levels cannot rely on the dialog's light prototype colours.
-  const text = await high.evaluate((element) => getComputedStyle(element).color)
-  const surface = await flyout.evaluate((element) => getComputedStyle(element).backgroundColor)
-  expect(contrast(text, surface)).toBeGreaterThan(4.5)
+  const search = picker.getByRole("combobox", { name: "Search models" })
+  const level = picker.getByRole("button", { name: "Claude Opus 5.5 Thinking strength" })
+  await search.fill("Claude Opus")
+  await search.press("Tab")
+  await expect(level).toBeFocused()
+  await level.press("Enter")
+  await page.getByRole("menuitem", { name: "High", exact: true }).click()
+  await expect(picker).toBeHidden()
+  await expect(component.getByRole("button", { name: "Claude Opus 5.5", exact: true })).toBeVisible()
+  await expect(component.getByRole("status")).toHaveText("high")
 })
 
-const relative = (value: number) => {
-  const channel = value / 255
+test("provider management matches the picker rows and returns by keyboard", async ({ mount, page }) => {
+  await mount("app-dialog-model-selector--workspace")
+  const picker = page.getByRole("dialog", { name: "Select model", exact: true })
+  const row = picker.getByRole("option", { name: /OpenCode Personal/ })
+  const height = await row.evaluate((element) => element.getBoundingClientRect().height)
+  await picker.getByRole("button", { name: "Manage added providers", exact: true }).click()
+  const manage = page.getByRole("dialog", { name: "Manage added providers", exact: true })
+  const provider = manage.getByRole("button", { name: "OpenCode Console", exact: true })
+  await expect(provider).toHaveCSS("height", `${height}px`)
+  await provider.focus()
+  await expect(provider).toHaveCSS("outline-offset", "-2px")
+  await page.keyboard.press("Enter")
+  const back = manage.getByRole("button", { name: "Back to providers", exact: true })
+  await expect(back).toBeFocused()
+  await page.keyboard.press("Escape")
+  await expect(provider).toBeFocused()
+  await page.setViewportSize({ width: 390, height: 600 })
+  await expect(manage).toBeInViewport()
+  await expect(provider).toBeInViewport()
+  await page.keyboard.press("Escape")
+  await expect(manage).toBeHidden()
+  await expect(picker).toBeVisible()
+})
 
-  return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
-}
+test("the subscription footer follows the picker content column", async ({ mount, page }) => {
+  await mount("app-dialog-model-selector--chatgpt-plan")
+  const picker = page.getByRole("dialog", { name: "Select model", exact: true })
+  const plan = picker.locator('[data-slot="model-dialog-plan"]')
+  const keys = picker.locator('[data-slot="model-dialog-keys"]')
+  const manage = picker.getByRole("button", { name: "Manage added providers", exact: true })
+  await expect(plan.getByRole("link")).toBeVisible()
 
-const luminance = (color: string) => {
-  const [red, green, blue] = (color.match(/\d+(?:\.\d+)?/g) ?? []).map(Number)
+  const positions = await Promise.all(
+    [plan, keys, manage].map((locator) =>
+      locator.evaluate((element) => {
+        const rect = element.getBoundingClientRect()
+        const style = getComputedStyle(element)
 
-  return 0.2126 * relative(red) + 0.7152 * relative(green) + 0.0722 * relative(blue)
-}
+        return rect.left + parseFloat(style.paddingInlineStart)
+      }),
+    ),
+  )
 
-const contrast = (foreground: string, background: string) => {
-  const [lighter, darker] = [luminance(foreground), luminance(background)].sort((left, right) => right - left)
-
-  return (lighter + 0.05) / (darker + 0.05)
-}
+  expect(positions[0]).toBe(positions[1])
+  expect(positions[1]).toBe(positions[2])
+})

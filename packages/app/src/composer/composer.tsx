@@ -10,7 +10,6 @@ import { Slash } from "@opencode/ui/slash"
 import { Tooltip } from "@opencode/ui/tooltip"
 import { ComposerEditor } from "./editor/editor"
 import { DialogSelectModel, ModelSelectorDrawer } from "@/providers/models/select-dialog"
-import { defaultThinkingVariant, thinkingLevelLabelKey } from "@/providers/models/thinking-menu"
 import { DialogSelectModelUnpaid } from "@/providers/models/unpaid"
 import { useIntegrations } from "@/providers/catalog/integrations"
 import { providerConnectionName } from "@/settings/providers/accounts"
@@ -160,19 +159,6 @@ function ComposerModelControl(props: {
     }
   }
 
-  // The strength shows after the model's name, so the input button reads the way the picker's list does.
-  const thinkingLabel = () => {
-    const model = props.model.standard?.() ?? props.model.current()
-    const variants = Object.keys(model?.variants ?? {})
-    const variant = props.model.variant.current() ?? defaultThinkingVariant(variants)
-
-    // A toggle-only model has nothing to choose, and a custom variant is not one of the named strengths.
-    if (!variants.some((value) => value !== "none" && value !== "thinking")) return
-    const key = variant && thinkingLevelLabelKey(variant)
-
-    return key && language.t(key)
-  }
-
   const open = (detail: number) => {
     // The desktop layout's picker is the same for a paid and an unpaid catalog; only the layout without one of its own
     // still needs the unpaid model sheet.
@@ -243,9 +229,6 @@ function ComposerModelControl(props: {
           )}
         </Show>
         <bdi class="min-w-0 flex-1 truncate">{props.label.model}</bdi>
-        <Show when={thinkingLabel()}>
-          {(label) => <span class="ms-1.5 shrink-0 text-v2-text-text-faint">{label()}</span>}
-        </Show>
         <Show when={!mobile() && connection()}>
           {(name) => (
             <>

@@ -1,7 +1,7 @@
 import type { UsageLimitsInfo } from "@opencode/client/promise"
 import { Button } from "@opencode/ui/button"
 import { useDialog } from "@opencode/ui/context/dialog"
-import { onMount } from "solid-js"
+import { onMount, Show } from "solid-js"
 import { createStore } from "solid-js/store"
 import { DialogLabRuntime } from "@/lab/dialog-runtime"
 import type { ModelSelection } from "./selection"
@@ -188,13 +188,32 @@ function SelectorLab(props: {
   empty?: boolean
   many?: boolean
   workspace?: boolean
+  selectVariant?: boolean
+  chatgpt?: boolean
 }) {
-  const all = props.workspace ? workspaceModels : props.many ? manyModels : models
+  const all = props.chatgpt
+    ? [
+        ...models,
+        makeModel({
+          id: "gpt",
+          name: "GPT",
+          providerID: "openai",
+          providerName: "OpenAI",
+          family: "gpt",
+          inputCost: 1,
+          outputCost: 1,
+        }),
+      ]
+    : props.workspace
+      ? workspaceModels
+      : props.many
+        ? manyModels
+        : models
 
   const dialog = useDialog()
 
   const [store, setStore] = createStore<{ current: string; favorite: string[]; variant?: string }>({
-    current: props.empty ? "" : "opencode:claude-opus-5-5",
+    current: props.empty ? "" : props.chatgpt ? "openai:gpt" : "opencode:claude-opus-5-5",
     favorite: props.many
       ? ["anthropic:claude-sonnet-5", "zeta:zz-model-24"]
       : props.favorite
@@ -237,12 +256,16 @@ function SelectorLab(props: {
     },
   } satisfies ModelSelection
 
-  const open = () => void dialog.show(() => <DialogSelectModel model={selection} provider={props.provider} />)
+  const open = () =>
+    void dialog.show(() => <DialogSelectModel model={selection} provider={props.provider} selectVariant={props.selectVariant} />)
 
   onMount(open)
 
   return (
     <div class="flex min-h-[280px] items-end justify-center">
+      <Show when={props.selectVariant}>
+        <output>{store.variant}</output>
+      </Show>
       <Button variant="ghost-muted" onClick={open}>
         {find(store.current)?.name ?? "Select model"}
       </Button>
@@ -259,6 +282,31 @@ export const Dialog = {
   render: () => (
     <DialogLabRuntime>
       <SelectorLab />
+    </DialogLabRuntime>
+  ),
+}
+
+export const TitleModel = {
+  render: () => (
+    <DialogLabRuntime>
+      <SelectorLab selectVariant />
+    </DialogLabRuntime>
+  ),
+}
+
+export const ChatgptPlan = {
+  render: () => (
+    <DialogLabRuntime
+      integrations={[
+        {
+          id: "openai",
+          name: "OpenAI",
+          methods: [{ type: "oauth", id: "chatgpt", label: "ChatGPT" }],
+          connections: [{ type: "credential", id: "cred_chatgpt", method: "oauth", label: "ChatGPT" }],
+        },
+      ]}
+    >
+      <SelectorLab chatgpt />
     </DialogLabRuntime>
   ),
 }

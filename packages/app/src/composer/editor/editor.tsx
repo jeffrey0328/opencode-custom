@@ -1891,6 +1891,17 @@ function ComposerEditorTouchBar(props: {
           onClick={props.controller.attach}
         />
         {props.modelControl}
+        <Show when={view.variant} keyed>
+          {(control) => (
+            <Show when={control.options().length > 1}>
+              <ComposerEditorConfiguredSelect
+                mobileDrawer
+                title={i18n.t("ui.promptInput.chooseVariant")}
+                control={control}
+              />
+            </Show>
+          )}
+        </Show>
         <IconButton
           data-action="composer-voice"
           variant="ghost-muted"
