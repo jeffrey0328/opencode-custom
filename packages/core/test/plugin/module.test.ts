@@ -10,6 +10,7 @@ import { Watcher } from "@opencode/core/filesystem/watcher"
 import { Plugin } from "@opencode/core/plugin"
 import { PluginModule } from "@opencode/core/plugin/module"
 import { Rpc } from "@opencode/core/rpc"
+import { Skill } from "@opencode/core/skill"
 import { Tool } from "@opencode/core/tool"
 import { execute } from "@opencode/core/tool/runtime"
 import { Global } from "@opencode/util/global"
@@ -544,6 +545,84 @@ it.live("portable plugin: rejects invalid manifests", () =>
     expect(yield* modules.load({ type: "add", target: path.join(root, "acme-code"), options: {} })).toMatchObject({
       id: "acme-code",
     })
+  }),
+)
+
+it.live("portable plugin: loads skills", () =>
+  Effect.gen(function* () {
+    const directory = yield* tmpdirScoped()
+    const acme = path.join(directory.path, "acme-skills")
+    const skill = (name: string, description: string, extra = "") =>
+      `---\nname: ${name}\ndescription: ${description}\n${extra}---\n\nBody of ${name}.\n`
+    yield* Effect.promise(() =>
+      writeFiles(directory.path, {
+        "acme-skills/.blackbean-plugin/plugin.json": JSON.stringify({ name: "acme-skills", version: "1.0.0" }),
+        "acme-skills/skills/alpha/SKILL.md": skill("alpha", "Alpha does things."),
+        "acme-skills/skills/beta/SKILL.md": skill("beta", "Beta is manual.", "disable-model-invocation: true\n"),
+        "acme-skills/skills/no-manifest/notes.md": "Not a skill.",
+        "acme-skills/skills/alpha/references/deep/SKILL.md": skill("deep", "Too deep."),
+        "acme-skills/README.md": "Not a skill folder.",
+      }),
+    )
+    const modules = yield* PluginModule.make()
+    const plugins = yield* Plugin.Service
+    const skills = yield* Skill.Service
+
+    const loaded = yield* modules.load({ type: "add", target: acme, options: {} })
+    if ("pending" in loaded || "blocked" in loaded) return yield* Effect.die(new Error("The plugin was not loaded"))
+    yield* plugins.activate([loaded])
+    yield* plugins.awaitActivation
+
+    const listed = (yield* skills.list()).filter((item) => item.id === "alpha" || item.id === "beta")
+    expect(listed.map((item) => ({ id: String(item.id), name: String(item.name), description: item.description }))).toEqual([
+      { id: "alpha", name: "alpha", description: "Alpha does things." },
+      { id: "beta", name: "beta", description: "Beta is manual." },
+    ])
+    expect(listed.find((item) => item.id === "beta")?.autoinvoke).toBe(false)
+    expect(listed.find((item) => item.id === "alpha")?.autoinvoke).toBeUndefined()
+    expect(yield* skills.list().pipe(Effect.map((all) => all.some((item) => item.id === "deep")))).toBe(false)
+    const alpha = yield* skills.get(Skill.ID.make("alpha"))
+    expect(String(alpha?.path)).toBe(path.join(acme, "skills/alpha/SKILL.md"))
+    expect(yield* skills.content(Skill.ID.make("alpha"))).toContain("Body of alpha.")
+  }),
+)
+
+it.live("portable plugin: validates skills", () =>
+  Effect.gen(function* () {
+    const directory = yield* tmpdirScoped()
+    const acme = path.join(directory.path, "acme-invalid-skills")
+    const skill = (name: string, description: string) => `---\nname: ${name}\ndescription: ${description}\n---\n\nBody.\n`
+    yield* Effect.promise(() =>
+      writeFiles(directory.path, {
+        "acme-invalid-skills/.blackbean-plugin/plugin.json": JSON.stringify({
+          name: "acme-invalid-skills",
+          version: "1.0.0",
+        }),
+        "acme-invalid-skills/skills/no-name/SKILL.md": "---\ndescription: Missing name.\n---\n\nBody.\n",
+        "acme-invalid-skills/skills/no-description/SKILL.md": "---\nname: no-description\n---\n\nBody.\n",
+        "acme-invalid-skills/skills/mismatch/SKILL.md": skill("other", "Name differs from folder."),
+        "acme-invalid-skills/skills/broken-yaml/SKILL.md": "---\nname: broken-yaml\ndescription: [unclosed\n---\n\nBody.\n",
+        "acme-invalid-skills/skills/valid/SKILL.md": skill("valid", "The only qualified skill."),
+      }),
+    )
+    const modules = yield* PluginModule.make()
+    const plugins = yield* Plugin.Service
+    const skills = yield* Skill.Service
+
+    const loaded = yield* modules.load({ type: "add", target: acme, options: {} })
+    if ("pending" in loaded || "blocked" in loaded) return yield* Effect.die(new Error("The plugin was not loaded"))
+    yield* plugins.activate([loaded])
+    yield* plugins.awaitActivation
+
+    const listed = (yield* skills.list()).map((item) => String(item.id))
+    expect(listed).toContain("valid")
+    expect(listed).not.toContain("no-name")
+    expect(listed).not.toContain("no-description")
+    expect(listed).not.toContain("mismatch")
+    expect(listed).not.toContain("broken-yaml")
+    expect((yield* plugins.list()).filter((plugin) => plugin.source.type === "local")).toMatchObject([
+      { id: "acme-invalid-skills", state: { status: "active" } },
+    ])
   }),
 )
 

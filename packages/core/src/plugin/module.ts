@@ -128,12 +128,23 @@ const load = Effect.fn("PluginModule.load")(function* (
     const portable = local ? yield* Effect.promise(() => PluginPortable.manifest(operation.target)) : undefined
     if (!portable) return yield* new LoadError({ message: `Plugin entrypoint not found: ${operation.target}` })
     yield* watch(portable.file)
+    yield* watch(path.join(operation.target, "skills"))
+    const skills = yield* Effect.promise(() => PluginPortable.skills(operation.target))
     return {
       id: portable.name,
       features: {},
-      revision: JSON.stringify([operation, portable]),
+      revision: JSON.stringify([
+        operation,
+        portable,
+        skills.map((skill) => ({ id: skill.id, description: skill.description, content: skill.content })),
+      ]),
       source: source(operation.target),
-      effect: () => Effect.void,
+      effect: (host) =>
+        skills.length === 0
+          ? Effect.void
+          : host.skill.transform((editor) => {
+              for (const skill of skills) editor.add(skill)
+            }),
     } satisfies Generation
   }
   yield* Effect.log({ msg: "loading plugin", id: operation.target, entrypoint: found })
