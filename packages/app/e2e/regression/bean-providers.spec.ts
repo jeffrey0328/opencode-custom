@@ -311,6 +311,65 @@ test("editing custom provider contexts removes older model-list overrides withou
   })
 })
 
+test("searches fetched models and keeps selections across the list", async ({ page }) => {
+  await mockWorkspace(page, {
+    name: "ModelSearch",
+    configEntries: [
+      { type: "document", path: "/home/test/.config/opencode/opencode.jsonc", info: { providers: {} } },
+      { type: "directory", path: "/home/test/.config/opencode" },
+    ],
+    modelDiscovery: Array.from({ length: 23 }, (_, index) => ({
+      id: `model-${String(index + 1).padStart(2, "0")}`,
+      name: `Example ${String(index + 1).padStart(2, "0")}`,
+    })),
+    seed: { tabs: [], settings: { appearance: { conversationSidebar: true } } },
+  })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+  await expect(page.locator('[data-component="composer-editor"]')).toBeEditable({ timeout: APP_READY_TIMEOUT })
+  await page.keyboard.press("Control+,")
+  const settings = page.getByTestId("settings-screen")
+  await settings.getByRole("tab", { name: "Providers and models", exact: true }).click()
+  await settings.getByRole("button", { name: "Add provider", exact: true }).click()
+  await settings.getByRole("button", { name: "Custom", exact: true }).click()
+  await settings.getByLabel("Name", { exact: true }).fill("Acme")
+  await settings.getByLabel("Request URL", { exact: true }).fill("https://acme.test/v1")
+  await settings.getByLabel("API key", { exact: true }).fill("sk-acme")
+  await settings.getByLabel("Model ID", { exact: true }).fill("model-01")
+  await settings.getByRole("button", { name: "Fetch models", exact: true }).click()
+  const fetched = page.getByRole("dialog", { name: "Fetched models", exact: true })
+  await expect(fetched.getByRole("checkbox")).toHaveCount(23)
+  await expect(fetched.getByRole("checkbox", { name: /model-01/ })).toBeDisabled()
+  await fetched.getByRole("checkbox", { name: /model-02/ }).check()
+  await expect(fetched.locator('[data-component="tag"]')).toHaveCSS("border-radius", "9999px")
+  await page.emulateMedia({ colorScheme: "light" })
+
+  const light = await fetched
+    .locator('[data-component="tag"]')
+    .evaluate((element) => getComputedStyle(element).backgroundColor)
+
+  await page.emulateMedia({ colorScheme: "dark" })
+  await expect
+    .poll(() =>
+      fetched.locator('[data-component="tag"]').evaluate((element) => getComputedStyle(element).backgroundColor),
+    )
+    .not.toBe(light)
+  await expect(fetched.getByRole("checkbox", { name: /model-02/ })).toHaveCSS("border-radius", "4px")
+  await fetched.getByRole("checkbox", { name: /model-12/ }).check()
+  const search = fetched.getByRole("searchbox", { name: "Search models" })
+  await search.fill("EXAMPLE 23")
+  await expect(fetched.getByRole("checkbox", { name: /model-23/ })).toBeVisible()
+  await search.fill("MODEL-02")
+  await expect(fetched.getByRole("checkbox", { name: /model-02/ })).toBeChecked()
+  await search.fill("no-such-model")
+  await expect(fetched.getByText("No model results")).toBeVisible()
+  await search.clear()
+  await expect(fetched.getByRole("checkbox")).toHaveCount(23)
+  await fetched.getByRole("button", { name: "Add selected", exact: true }).click()
+  await expect(settings.getByLabel("Model ID", { exact: true })).toHaveCount(3)
+  await expect(settings.getByLabel("Model ID", { exact: true }).nth(1)).toHaveValue("model-02")
+  await expect(settings.getByLabel("Model ID", { exact: true }).nth(2)).toHaveValue("model-12")
+})
+
 test("fetching custom models only lists them and failed verification preserves the selection for retry", async ({
   page,
 }) => {
@@ -1744,6 +1803,9 @@ test("fetching models marks saved models including hidden ones without selecting
 
   await expect(fetched.getByRole("checkbox", { name: "catalog", exact: true })).not.toBeChecked()
   await expect(fetched.getByRole("checkbox", { name: "new", exact: true })).not.toBeChecked()
+  await fetched.getByRole("checkbox", { name: "new", exact: true }).check()
+  await fetched.getByRole("button", { name: "Add selected", exact: true }).click()
+  await expect(fetched).toBeHidden()
 })
 
 test("edits an inactive connection in place and confirms removal through the last connection", async ({ page }) => {
@@ -2057,9 +2119,10 @@ test("subscription connection re-login replaces the credential and keeps its mod
   await expect(group.locator(".settings-provider-account-row")).toHaveCount(1)
   await row().getByRole("button", { name: "Edit", exact: true }).click()
   await expect(settings.getByLabel("Model ID", { exact: true })).toHaveValue("work-model")
-  await expect(
-    settings.getByRole("slider", { name: "Max context for model work-model", exact: true }),
-  ).toHaveAttribute("aria-valuetext", "32768")
+  await expect(settings.getByRole("slider", { name: "Max context for model work-model", exact: true })).toHaveAttribute(
+    "aria-valuetext",
+    "32768",
+  )
   await settings.getByRole("button", { name: "Cancel", exact: true }).click()
 })
 

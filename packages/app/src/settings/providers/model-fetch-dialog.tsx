@@ -1,12 +1,16 @@
 import { Button } from "@opencode/ui/button"
+import { Badge } from "@opencode/ui/badge"
 import { useDialog } from "@opencode/ui/context/dialog"
 import { Dialog, DialogBody, DialogHeader, DialogTitleGroup } from "@opencode/ui/dialog"
 import { MenuScroll } from "@opencode/ui/menu-scroll"
 import { Loader } from "@opencode/ui/loader"
+import { Icon } from "@opencode/ui/icon"
+import { TextInput } from "@opencode/ui/text-input"
 import type { ConfigProvider } from "@opencode/schema/config/provider"
-import { createEffect, For, Show } from "solid-js"
+import { createEffect, createMemo, createSignal, For, Show } from "solid-js"
 import { useLanguage } from "@/runtime/i18n/language"
 import { ModelVerification, type ModelVerificationStatus } from "./model-verification"
+import "./model-fetch-dialog.css"
 
 export function ModelFetchDialog(props: {
   open: boolean
@@ -24,33 +28,89 @@ export function ModelFetchDialog(props: {
 }) {
   const dialog = useDialog()
   const language = useLanguage()
+  const [query, setQuery] = createSignal("")
+  let viewport: HTMLDivElement | undefined
+
+  const filtered = createMemo(() => {
+    const term = query().trim().toLowerCase()
+
+    return props.models.filter(
+      (model) => model.id.toLowerCase().includes(term) || model.name?.toLowerCase().includes(term),
+    )
+  })
+
+  const selected = createMemo(() =>
+    props.models.filter((model) => props.selected.includes(model.id) && !props.added(model.id)),
+  )
+
+  const search = (value: string) => {
+    if (value === query()) return
+
+    setQuery(value)
+
+    if (viewport) viewport.scrollTop = 0
+  }
 
   createEffect(() => {
     if (!props.open && !dialog.closing) dialog.close()
   })
 
   return (
-    <Dialog fit size="picker" containerClass="!w-[min(calc(100vw-32px),560px)] !max-h-[calc(100dvh-32px)]">
+    <Dialog
+      fit
+      size="picker"
+      class="settings-model-fetch-dialog"
+      containerClass="!w-[min(calc(100vw-32px),560px)] !max-h-[calc(100dvh-32px)]"
+    >
       <DialogHeader>
         <DialogTitleGroup title={language.t("settings.providers.custom.models.fetch.title")} />
       </DialogHeader>
-      <div class="flex w-full shrink-0 justify-end gap-2 px-4 pb-3">
+      <div class="flex w-full shrink-0 justify-end gap-2 pb-3">
         <Show when={props.retry}>
           {(retry) => (
-            <Button type="button" variant="neutral" size="small" onClick={() => retry()()}>
+            <Button type="button" variant="ghost-muted" size="small" onClick={() => retry()()}>
               {language.t("settings.providers.custom.models.fetch")}
             </Button>
           )}
         </Show>
-        <Button type="button" variant="neutral" size="small" onClick={() => dialog.close()}>
+        <Button type="button" variant="ghost-muted" size="small" onClick={() => dialog.close()}>
           {language.t("common.cancel")}
         </Button>
         <Button type="button" variant="contrast" size="small" disabled={props.disabled} onClick={props.apply}>
           {language.t("settings.providers.custom.models.fetch.apply")}
         </Button>
       </div>
-      <DialogBody class="!min-h-0">
-        <MenuScroll class="min-h-0 w-full" viewportClass="px-4 pb-4">
+      <div class="w-full shrink-0 pb-3">
+        <TextInput
+          type="search"
+          appearance="base"
+          class="!w-full"
+          leadingIcon={<Icon name="magnifying-glass" />}
+          value={query()}
+          onInput={(event) => search(event.currentTarget.value)}
+          placeholder={language.t("dialog.model.search.placeholder")}
+          aria-label={language.t("dialog.model.search.placeholder")}
+          showClearButton={!!query()}
+          clearIcon="close"
+          clearLabel={language.t("common.clear")}
+          onClearClick={() => search("")}
+        />
+      </div>
+      <Show when={selected().length}>
+        <div data-scrollable class="flex max-h-[72px] w-full shrink-0 flex-wrap gap-1 overflow-y-auto pb-3">
+          <For each={selected()}>
+            {(model) => (
+              <Badge class="settings-model-fetch-tag">
+                <span class="truncate" title={model.name ?? model.id}>
+                  {model.name ?? model.id}
+                </span>
+              </Badge>
+            )}
+          </For>
+        </div>
+      </Show>
+      <DialogBody class="!min-h-0 max-h-[400px]">
+        <MenuScroll class="min-h-0 w-full" viewportClass="px-1 pb-1" viewportRef={(element) => (viewport = element)}>
           <Show when={props.loading}>
             <div role="status" class="flex items-center gap-2">
               <Loader class="size-4 shrink-0" /> {language.t("common.loading")}
@@ -63,15 +123,14 @@ export function ModelFetchDialog(props: {
               </div>
             )}
           </Show>
-          <Show when={!props.loading && !props.error && !props.models.length}>
+          <Show when={!props.loading && !props.error && !filtered().length}>
             <p>{language.t("dialog.model.empty")}</p>
           </Show>
-          <For each={props.models}>
+          <For each={filtered()}>
             {(model) => (
-              <label class="settings-custom-provider-model model-library-choice cursor-pointer rounded px-1 py-1.5">
+              <label class="settings-custom-provider-model model-library-choice settings-model-fetch-choice">
                 <input
                   type="checkbox"
-                  class="size-3.5 shrink-0"
                   disabled={props.loading || props.added(model.id)}
                   checked={props.added(model.id) || props.selected.includes(model.id)}
                   onChange={() => props.toggle(model.id)}
