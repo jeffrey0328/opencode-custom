@@ -14,6 +14,7 @@ import type { ConfigPluginSource } from "../config/plugin/source.js"
 import type { Generation } from "../plugin.js"
 import { PluginPromise } from "./promise.js"
 import { PluginPortable } from "./portable.js"
+import { PluginPortableMcp } from "./portable-mcp.js"
 import { Config } from "../config.js"
 import { ManagedPolicy } from "../managed-policy.js"
 import { Watcher } from "../filesystem/watcher.js"
@@ -129,7 +130,10 @@ const load = Effect.fn("PluginModule.load")(function* (
     if (!portable) return yield* new LoadError({ message: `Plugin entrypoint not found: ${operation.target}` })
     yield* watch(portable.file)
     yield* watch(path.join(operation.target, "skills"))
+    yield* watch(path.join(operation.target, "mcp.json"))
+    yield* watch(path.join(operation.target, ".mcp.json"))
     const skills = yield* Effect.promise(() => PluginPortable.skills(operation.target))
+    const servers = yield* Effect.promise(() => PluginPortableMcp.servers(operation.target))
     return {
       id: portable.name,
       features: {},
@@ -137,14 +141,27 @@ const load = Effect.fn("PluginModule.load")(function* (
         operation,
         portable,
         skills.map((skill) => ({ id: skill.id, description: skill.description, content: skill.content })),
+        servers,
       ]),
       source: source(operation.target),
       effect: (host) =>
-        skills.length === 0
+        skills.length === 0 && Object.keys(servers).length === 0
           ? Effect.void
-          : host.skill.transform((editor) => {
-              for (const skill of skills) editor.add(skill)
-            }),
+          : Effect.all(
+              [
+                skills.length === 0
+                  ? Effect.void
+                  : host.skill.transform((editor) => {
+                      for (const skill of skills) editor.add(skill)
+                    }),
+                Object.keys(servers).length === 0
+                  ? Effect.void
+                  : host.mcp.transform((editor) => {
+                      for (const [name, config] of Object.entries(servers)) editor.set(name, config)
+                    }),
+              ],
+              { discard: true },
+            ),
     } satisfies Generation
   }
   yield* Effect.log({ msg: "loading plugin", id: operation.target, entrypoint: found })
