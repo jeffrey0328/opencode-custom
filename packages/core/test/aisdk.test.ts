@@ -158,6 +158,25 @@ it.effect("uses canonical names and metadata without merging connection cache pa
   }),
 )
 
+it.effect("keeps the aihubmix package's own version path out of the base URL it receives", () =>
+  Effect.gen(function* () {
+    const aisdk = yield* AISDK.Service
+    const received: unknown[] = []
+    yield* aisdk.hook.sdk((event) => {
+      received.push(event.options.baseURL)
+      event.sdk = createOpenAICompatible({
+        ...event.options,
+        name: String(event.options.name),
+        baseURL: "https://proxy.example/v1",
+      })
+    })
+    // The package appends /v1 to its root itself, so the catalog's .../v1 address would be requested as /v1/v1/....
+    for (const baseURL of ["https://aihubmix.com/v1", "https://aihubmix.com/v1/", "https://aihubmix.com"])
+      yield* aisdk.language(model("@aihubmix/ai-sdk-provider", { baseURL }))
+    expect(received).toEqual(["https://aihubmix.com", "https://aihubmix.com", "https://aihubmix.com"])
+  }),
+)
+
 it.effect("projects request settings, headers, and body overlays", () =>
   Effect.gen(function* () {
     const aisdk = yield* AISDK.Service
