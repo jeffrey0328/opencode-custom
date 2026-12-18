@@ -1,0 +1,33 @@
+{
+  "task_id": 520,
+  "cwd": "../..",
+  "criteria_ids": [1805, 1806],
+  "checks": [
+    {
+      "name": "五个时机会启动包内对应命令",
+      "type": "command",
+      "run": "cd packages/core && bun test test/plugin/portable-hooks.test.ts test/plugin/module.test.ts -t \"portable hooks: run at five moments\"",
+      "criteria": [1805],
+      "stdout_regex": "(?m)^\\s*[1-9]\\d* pass"
+    },
+    {
+      "name": "用户提交和工具调用前的拒绝能挡住，命令失败会话仍继续",
+      "type": "command",
+      "run": "cd packages/core && bun test test/plugin/portable-hooks.test.ts test/plugin/module.test.ts -t \"portable hooks: reject and isolate failures\"",
+      "criteria": [1806],
+      "stdout_regex": "(?m)^\\s*[1-9]\\d* pass"
+    },
+    {
+      "name": "插件、会话与钩子相关测试通过",
+      "type": "command",
+      "run": "cd packages/core && bun test test/plugin/portable-hooks.test.ts test/plugin/module.test.ts test/plugin/portable.test.ts test/plugin/supervisor.test.ts test/session-activation.test.ts",
+      "criteria": []
+    },
+    {
+      "name": "类型检查通过",
+      "type": "command",
+      "run": "cd packages/core && bun typecheck && cd ../server && bun typecheck && cd ../plugin && bun typecheck && cd ../schema && bun typecheck",
+      "criteria": []
+    }
+  ]
+}

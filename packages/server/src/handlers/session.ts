@@ -310,6 +310,11 @@ export const SessionHandler = HttpApiBuilder.group(Api, "server.session", (handl
               .pipe(
                 Effect.catchTag("Session.NotFoundError", missingSession),
                 Effect.catchTag("Session.ClosedError", closedSession),
+                Effect.catchTag("PromptRejectedError", (error) =>
+                  Effect.fail(
+                    new InvalidRequestError({ message: error.message, kind: "prompt_rejected", field: "prompt" }),
+                  ),
+                ),
                 Effect.catchTag("Session.PromptConflictError", (error) =>
                   Effect.fail(
                     new ConflictError({
