@@ -6,6 +6,11 @@
 - Keep runtime dependencies directed from Schema to Core and Protocol, then from Core and Protocol to Server. Client runtime code may depend on Schema and Protocol but never Core or Server; `sdk` composes Client, Core, and Server.
 - This repository does not use Changesets. Do not add `.changeset` files; follow the existing release workflow instead.
 - Upstream ([anomalyco/opencode](https://github.com/anomalyco/opencode)) has default branch `dev`. This checkout has no upstream remote configured; add one before comparing with upstream, and diff against its `dev` only for that purpose.
+- Whenever updating this file, verify its existing guidance and links against current source, scripts, and workflows. Flag obsolete guidance in the same review.
+
+## Interface design
+
+- Before changing the visible desktop or mobile interface, read [DESIGN.md](DESIGN.md) and use its reference surfaces and visual review checks.
 
 ## UI change recordings
 
