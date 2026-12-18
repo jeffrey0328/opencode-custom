@@ -1,0 +1,60 @@
+{
+  "task_id": 520,
+  "cwd": "D:\\ProductDev\\opencode-custom\\.worktrees\\task-60",
+  "summary": {
+    "all_checks_passed": true,
+    "passed_criteria": [
+      1805,
+      1806
+    ],
+    "failed_criteria": [],
+    "uncovered_criteria": [],
+    "unknown_criteria": []
+  },
+  "checks": [
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 3.0,
+      "output_tail": "}\n[13:50:31.772] INFO (#532): watcher subscribe {\n  path: \"C:\\\\Users\\\\Administrator\\\\AppData\\\\Local\\\\Temp\\\\oc-0SgFET\\\\tmp\\\\opencode-core-test-8k0TJR\\\\AGENTS.md\",\n  type: \"file\",\n  ignores: 0,\n}\n[13:50:31.774] INFO (#532): watcher subscribe {\n  path: \"C:\\\\Users\\\\Administrator\\\\AppData\\\\Local\\\\Temp\\\\oc-0SgFET\\\\tmp\\\\opencode-core-test-8k0TJR\\\\CLAUDE.md\",\n  type: \"file\",\n  ignores: 0,\n}\n[13:50:31.774] INFO (#532): watcher subscribe {\n  path: \"C:\\\\Users\\\\Administrator\\\\AppData\\\\Local\\\\Temp\\\\oc-0SgFET\\\\tmp\\\\AGENTS.md\",\n  type: \"file\",\n  ignores: 0,\n}\n[13:50:31.778] INFO (#532): watcher subscribe {\n  path: \"C:\\\\Users\\\\Administrator\\\\AppData\\\\Local\\\\Temp\\\\oc-0SgFET\\\\tmp\\\\CLAUDE.md\",\n  type: \"file\",\n  ignores: 0,\n}\n[13:50:31.779] INFO (#532): watcher subscribe {\n  path: \"C:\\\\Users\\\\Administrator\\\\AppData\\\\Local\\\\Temp\\\\oc-0SgFET\\\\AGENTS.md\",\n  type: \"file\",\n  ignores: 0,\n}\n[13:50:31.781] INFO (#532): watcher subscribe {\n  path: \"C:\\\\Users\\\\Administrator\\\\AppData\\\\Local\\\\Temp\\\\oc-0SgFET\\\\CLAUDE.md\",\n  type: \"file\",\n  ignores: 0,\n}\n\n\ntest\\plugin\\module.test.ts:\n\n 1 pass\n 18 filtered out\n 0 fail\n 12 expect() calls\nRan 1 test across 2 files. [2.88s]",
+      "name": "五个时机会启动包内对应命令",
+      "type": "command",
+      "criteria": [
+        1805
+      ]
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 3.2,
+      "output_tail": "  type: \"file\",\n  ignores: 0,\n}\n[13:50:34.813] INFO (#532): watcher subscribe {\n  path: \"C:\\\\Users\\\\Administrator\\\\AppData\\\\Local\\\\Temp\\\\oc-iMynNX\\\\tmp\\\\AGENTS.md\",\n  type: \"file\",\n  ignores: 0,\n}\n[13:50:34.815] INFO (#532): watcher subscribe {\n  path: \"C:\\\\Users\\\\Administrator\\\\AppData\\\\Local\\\\Temp\\\\oc-iMynNX\\\\tmp\\\\CLAUDE.md\",\n  type: \"file\",\n  ignores: 0,\n}\n[13:50:34.816] INFO (#532): watcher subscribe {\n  path: \"C:\\\\Users\\\\Administrator\\\\AppData\\\\Local\\\\Temp\\\\oc-iMynNX\\\\AGENTS.md\",\n  type: \"file\",\n  ignores: 0,\n}\n[13:50:34.819] INFO (#532): watcher subscribe {\n  path: \"C:\\\\Users\\\\Administrator\\\\AppData\\\\Local\\\\Temp\\\\oc-iMynNX\\\\CLAUDE.md\",\n  type: \"file\",\n  ignores: 0,\n}\n[13:50:35.027] WARN (#746): hook failed to start: Executable not found in $PATH: \"C:\\Users\\Administrator\\AppData\\Local\\Temp\\oc-iMynNX\\tmp\\opencode-core-test-J1hmgy\\acme-hooks-reject\\hooks\\missing-command\" {\n  event: \"SessionStart\",\n  command: \"C:\\\\Users\\\\Administrator\\\\AppData\\\\Local\\\\Temp\\\\oc-iMynNX\\\\tmp\\\\opencode-core-test-J1hmgy\\\\acme-hooks-reject\\\\hooks\\\\missing-command\",\n}\n[13:50:35.117] WARN (#746): hook exited with 1 {\n  event: \"SessionStart\",\n  command: \"D:\\\\BleackBean-Env\\\\bun\\\\node_modules\\\\bun\\\\bin\\\\bun.exe\",\n}\n\n\ntest\\plugin\\module.test.ts:\n\n 1 pass\n 18 filtered out\n 0 fail\n 16 expect() calls\nRan 1 test across 2 files. [3.06s]",
+      "name": "用户提交和工具调用前的拒绝能挡住，命令失败会话仍继续",
+      "type": "command",
+      "criteria": [
+        1806
+      ]
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 21.3,
+      "output_tail": "  path: \"C:\\\\Users\\\\Administrator\\\\AppData\\\\Local\\\\Temp\\\\oc-B8rhwP\\\\tmp\\\\opencode-core-test-RC2QOf\\\\CLAUDE.md\",\n  type: \"file\",\n  ignores: 0,\n}\n[13:50:43.730] INFO (#11376): watcher subscribe {\n  path: \"C:\\\\Users\\\\Administrator\\\\AppData\\\\Local\\\\Temp\\\\oc-B8rhwP\\\\tmp\\\\AGENTS.md\",\n  type: \"file\",\n  ignores: 0,\n}\n[13:50:43.732] INFO (#11376): watcher subscribe {\n  path: \"C:\\\\Users\\\\Administrator\\\\AppData\\\\Local\\\\Temp\\\\oc-B8rhwP\\\\tmp\\\\CLAUDE.md\",\n  type: \"file\",\n  ignores: 0,\n}\n[13:50:43.733] INFO (#11376): watcher subscribe {\n  path: \"C:\\\\Users\\\\Administrator\\\\AppData\\\\Local\\\\Temp\\\\oc-B8rhwP\\\\AGENTS.md\",\n  type: \"file\",\n  ignores: 0,\n}\n[13:50:43.735] INFO (#11376): watcher subscribe {\n  path: \"C:\\\\Users\\\\Administrator\\\\AppData\\\\Local\\\\Temp\\\\oc-B8rhwP\\\\CLAUDE.md\",\n  type: \"file\",\n  ignores: 0,\n}\n[13:50:43.807] WARN (#11584): hook failed to start: Executable not found in $PATH: \"C:\\Users\\Administrator\\AppData\\Local\\Temp\\oc-B8rhwP\\tmp\\opencode-core-test-RC2QOf\\acme-hooks-reject\\hooks\\missing-command\" {\n  event: \"SessionStart\",\n  command: \"C:\\\\Users\\\\Administrator\\\\AppData\\\\Local\\\\Temp\\\\oc-B8rhwP\\\\tmp\\\\opencode-core-test-RC2QOf\\\\acme-hooks-reject\\\\hooks\\\\missing-command\",\n}\n[13:50:43.902] WARN (#11584): hook exited with 1 {\n  event: \"SessionStart\",\n  command: \"D:\\\\BleackBean-Env\\\\bun\\\\node_modules\\\\bun\\\\bin\\\\bun.exe\",\n}\n\n\ntest\\plugin\\module.test.ts:\n\n 38 pass\n 0 fail\n 179 expect() calls\nRan 38 tests across 5 files. [21.12s]",
+      "name": "插件、会话与钩子相关测试通过",
+      "type": "command",
+      "criteria": []
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 14.0,
+      "output_tail": "\n$ bun check --no-script -b -p tsconfig.tests.json\n✓ No type errors in 2,104 files across 2 projects [6.21s]\n$ bun check --no-script -b\n✓ No type errors in 1,643 files across 2 projects [5.37s]\n$ bun check --no-script\n✓ No type errors in 335 files [1408.99ms]\n$ bun check --no-script\n✓ No type errors in 137 files [217.65ms]",
+      "name": "类型检查通过",
+      "type": "command",
+      "criteria": []
+    }
+  ]
+}
