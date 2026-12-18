@@ -989,6 +989,69 @@ it.live("discovers models for a catalog provider whose package lives on its mode
   }),
 )
 
+it.live("aihubmix: discovery and verification use the OpenAI protocol", () =>
+  Effect.gen(function* () {
+    const tmp = yield* Effect.acquireDisposable(Effect.promise(() => tmpdir("model-aihubmix-")))
+    const seen: string[] = []
+    const remote = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      async fetch(request) {
+        const url = new URL(request.url)
+        seen.push(`${request.method} ${url.pathname} ${request.headers.get("authorization")}`)
+        if (url.pathname.endsWith("/chat/completions"))
+          return Response.json({ choices: [{ message: { role: "assistant", content: "ok" }, finish_reason: "stop" }] })
+        return Response.json({ data: [{ id: "deepseek-v4.1-flash-1214", object: "model" }] })
+      },
+    })
+    yield* Effect.addFinalizer(() => Effect.sync(() => remote.stop(true)))
+    // AIHubMix's catalog package is its own SDK, whose name carries no protocol; the OpenAI-compatible API must still
+    // be inferred from it.
+    yield* Effect.promise(() =>
+      fs.writeFile(
+        path.join(tmp.path, "opencode.json"),
+        JSON.stringify({ providers: { aihubmix: { settings: { baseURL: `http://127.0.0.1:${remote.port}/v1` } } } }),
+      ),
+    )
+    const server = yield* serveRoutes({
+      database: { path: ":memory:" },
+      config: { directory: tmp.path },
+      fs: { filewatcher: false },
+      models: { fetch: false },
+    })
+    yield* server.pluginsLoaded(tmp.path)
+    const post = (route: string, payload: object) =>
+      server.fetch(
+        new URL(`${route}?location%5Bdirectory%5D=${encodeURIComponent(tmp.path)}`, "http://opencode.local"),
+        { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) },
+      )
+    const created = yield* Effect.promise(() =>
+      post("/api/credential", {
+        id: "cred_aihubmix",
+        integrationID: "aihubmix",
+        value: { type: "key", key: "hub-secret" },
+        activate: true,
+      }),
+    )
+    expect(created.status).toBe(200)
+    const discovered = yield* Effect.promise(() =>
+      post("/api/experimental/model/discover", { providerID: "aihubmix", credentialID: "cred_aihubmix" }),
+    )
+    expect(discovered.status).toBe(200)
+    expect((yield* Effect.promise(() => discovered.json())).data).toEqual([{ id: "deepseek-v4.1-flash-1214" }])
+    const verified = yield* Effect.promise(() =>
+      post("/api/experimental/model/verify", {
+        providerID: "aihubmix",
+        id: "deepseek-v4.1-flash-1214",
+        credentialID: "cred_aihubmix",
+      }),
+    )
+    expect(verified.status).toBe(200)
+    expect((yield* Effect.promise(() => verified.json())).data).toEqual({ status: "ok" })
+    expect(seen).toEqual(["GET /v1/models Bearer hub-secret", "POST /v1/chat/completions Bearer hub-secret"])
+  }),
+)
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
 }
