@@ -329,6 +329,7 @@ describe("image and decision generation", () => {
               : { apiKey: `${providerID}-key` },
         }),
       ),
+    available: () => Effect.succeed(["openai", "lmstudio"].map((id) => Provider.Info.empty(Provider.ID.make(id)))),
   })
   const mediaModels = Layer.mock(Model.Service, {
     get: (providerID, modelID) =>

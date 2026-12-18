@@ -277,13 +277,14 @@ const createModelsController = (directory: Accessor<string | undefined>) => {
     const ref = dir ? { directory: dir } : undefined
     const entries = data.location.config.list(ref)
 
+    const connected = providers.connected().some((provider) => provider.id === selected.providerID)
+
     const hidden =
       !item &&
       server.connection.status() === "connected" &&
       providers.ready() &&
-      providers.connected().some((provider) => provider.id === selected.providerID) &&
       entries !== undefined &&
-      hiddenOrRemoved(entries, selected)
+      (!connected || hiddenOrRemoved(entries, selected))
 
     if (item?.builtinFree) return selected
 

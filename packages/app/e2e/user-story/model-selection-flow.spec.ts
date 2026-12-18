@@ -1,10 +1,39 @@
-import { expect, test } from "@playwright/test"
+import { expect, test, type Page } from "@playwright/test"
 import { project, provider, sessionHref } from "../utils/app"
 import { mockOpenCodeServer } from "../utils/mock-server"
 import { expectAppVisible } from "../utils/waits"
 import { openSession } from "../utils/workspace"
 
 const directory = "C:/OpenCode/NewProject"
+
+async function addProjectFolder(page: Page) {
+  await page.goto("/")
+  const addProject = page.locator('[data-action="home-add-project-row"]')
+  await expectAppVisible(addProject)
+  await addProject.click()
+  const picker = page.getByRole("dialog", { name: "Open project", exact: true })
+  await expect(picker.getByRole("combobox")).toHaveValue("")
+
+  const listing = page.waitForRequest((request) => {
+    const url = new URL(request.url())
+
+    return url.pathname === "/api/fs/list" && url.searchParams.get("path") === "C:/OpenCode"
+  })
+
+  await picker
+    .getByRole("navigation", { name: "Folder path", exact: true })
+    .getByRole("button", { name: "OpenCode", exact: true })
+    .click()
+  expect(new URL((await listing).url()).searchParams.get("location[directory]")).toBe(directory)
+  const directoryItem = picker.getByRole("treeitem", { name: "NewProject", exact: true })
+  await expect(directoryItem).toBeVisible()
+  await directoryItem.click()
+  await expect(directoryItem).toHaveAttribute("aria-selected", "true")
+  const selectFolder = picker.getByRole("button", { name: "Select folder", exact: true })
+  await expect(selectFolder).toBeEnabled()
+  await selectFolder.click()
+  await expect(picker).toBeHidden()
+}
 
 test("creates a session in a new project and selects its model", async ({ page }) => {
   // An empty draft must remain usable when the file viewer is unavailable.
@@ -71,32 +100,7 @@ test("creates a session in a new project and selects its model", async ({ page }
     )
   })
 
-  await page.goto("/")
-  const addProject = page.locator('[data-action="home-add-project-row"]')
-  await expectAppVisible(addProject)
-  await addProject.click()
-  const picker = page.getByRole("dialog", { name: "Open project", exact: true })
-  await expect(picker.getByRole("combobox")).toHaveValue("")
-
-  const listing = page.waitForRequest((request) => {
-    const url = new URL(request.url())
-
-    return url.pathname === "/api/fs/list" && url.searchParams.get("path") === "C:/OpenCode"
-  })
-
-  await picker
-    .getByRole("navigation", { name: "Folder path", exact: true })
-    .getByRole("button", { name: "OpenCode", exact: true })
-    .click()
-  expect(new URL((await listing).url()).searchParams.get("location[directory]")).toBe(directory)
-  const directoryItem = picker.getByRole("treeitem", { name: "NewProject", exact: true })
-  await expect(directoryItem).toBeVisible()
-  await directoryItem.click()
-  await expect(directoryItem).toHaveAttribute("aria-selected", "true")
-  const selectFolder = picker.getByRole("button", { name: "Select folder", exact: true })
-  await expect(selectFolder).toBeEnabled()
-  await selectFolder.click()
-  await expect(picker).toBeHidden()
+  await addProjectFolder(page)
 
   await page.locator('[data-action="home-new-session"]').click()
   await expectAppVisible(page.locator('[data-component="composer"]'))
@@ -120,6 +124,111 @@ test("creates a session in a new project and selects its model", async ({ page }
   await modelSearch.press("Enter")
 
   await expect(modelControl).toContainText("Go Model 1")
+})
+
+test("moves new sessions off a model whose provider lost its connection, and back once it is connected", async ({
+  page,
+}) => {
+  await page.route(/(?:\/_assets\/file-(?!icon-)[^/]+\.js|\/session-ui\/src\/components\/file\.tsx)(?:\?|$)/, (route) =>
+    route.abort(),
+  )
+  const created = project({ id: "proj_provider_removal", directory, name: "NewProject" })
+  const projects: unknown[] = []
+  // Removing or adding the 4rout credential changes which providers are connected; the rounds below flip it.
+  let connected = ["opencode", "4rout"]
+
+  const routProvider = {
+    id: "4rout",
+    name: "4rout",
+    models: {
+      "rout-model": {
+        id: "rout-model",
+        name: "Rout Model",
+        cost: { input: 1, output: 1 },
+        limit: { context: 200_000 },
+      },
+    },
+  }
+
+  await mockOpenCodeServer(page, {
+    directory,
+    project: created,
+    projects: () => projects,
+    onLocationGet: (requested) => {
+      if (requested.replaceAll("\\", "/") === directory && !projects.includes(created)) projects.push(created)
+    },
+    // The server lists only the providers it can use, so a disconnected provider is absent.
+    provider: () => ({
+      all: [
+        {
+          id: "opencode",
+          name: "OpenCode",
+          models: {
+            "free-model": {
+              id: "free-model",
+              name: "Free Model",
+              cost: { input: 0, output: 0 },
+              limit: { context: 200_000 },
+            },
+          },
+        },
+        ...(connected.includes("4rout") ? [routProvider] : []),
+      ],
+      connected,
+      default: { providerID: "opencode", modelID: "free-model" },
+    }),
+    sessions: [],
+    pageMessages: () => ({ items: [] }),
+    fileList: (path) => (path === "C:/OpenCode" ? [{ path: "./", type: "directory", ignored: false }] : []),
+  })
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      "opencode.global.dat:model",
+      JSON.stringify({
+        user: [
+          { providerID: "opencode", modelID: "free-model", visibility: "show" },
+          { providerID: "4rout", modelID: "rout-model", visibility: "show" },
+        ],
+        recent: [{ providerID: "4rout", modelID: "rout-model" }],
+        variant: {},
+      }),
+    )
+  })
+
+  await addProjectFolder(page)
+  await page.locator('[data-action="home-new-session"]').click()
+  await expectAppVisible(page.locator('[data-component="composer"]'))
+
+  const modelControl = page.locator('[data-action="composer-model"]')
+  await expect(modelControl).toContainText("Rout Model")
+
+  // Each round opens a new draft from home: a draft keeps the model it was given.
+  const newDraft = async () => {
+    await page.goto("/")
+    await page.locator('[data-action="home-new-session"]').click()
+    await expectAppVisible(page.locator('[data-component="composer"]'))
+  }
+
+  const modelList = page.getByRole("dialog").filter({ hasText: "Select model" })
+
+  for (let round = 1; round <= 2; round++) {
+    connected = ["opencode"]
+    await newDraft()
+    await expect(modelControl).toContainText("Free Model")
+    await modelControl.click()
+    await expect(modelList).toContainText("Free Model")
+    await expect(modelList).not.toContainText("4rout")
+    await page.keyboard.press("Escape")
+    await expect(modelList).toBeHidden()
+
+    connected = ["opencode", "4rout"]
+    await newDraft()
+    await expect(modelControl).toContainText("Rout Model")
+    await modelControl.click()
+    await expect(modelList).toContainText("4rout")
+    await page.keyboard.press("Escape")
+    await expect(modelList).toBeHidden()
+  }
 })
 
 test("restores each existing session's model and variant when switching tabs", async ({ page }) => {
