@@ -132,6 +132,9 @@ function prepareOptions(model: RuntimeInfo, pkg: string, outbound: Fetch) {
     headers: model.headers,
     body: projected.body,
   }
+  // The package adds /v1 to its root itself; the catalog's address already ends in it and would be requested as /v1/v1.
+  if (pkg === "@aihubmix/ai-sdk-provider" && typeof options.baseURL === "string")
+    options.baseURL = options.baseURL.replace(/\/v1\/?$/, "")
 
   const customFetch = settings.fetch
   const timeouts = Provider.timeouts(settings, model.family)
