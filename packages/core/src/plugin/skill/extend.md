@@ -203,7 +203,16 @@ extension (`Theme`).
 
 ## Plugins
 
-A plugin is one package with any of these parts, each an export of
+There are two kinds of plugin:
+
+- A **code plugin** has a code entry: `exports` in `package.json`, or
+  `index`/`server`/`tui`/`rpc` entries in its directory, and exports
+  `Plugin.define`. The rest of this section covers code plugins.
+- A **portable plugin** has no code entry, only files and a manifest. It takes
+  effect when placed in `.blackbean/plugins/`, `~/.blackbean/plugins/`, or
+  listed in `plugins`.
+
+A code plugin is one package with any of these parts, each an export of
 `package.json`:
 
 | Part   | Export               | Adds                                             | Docs                                                    |
@@ -246,6 +255,143 @@ them may need a restart of the service (`opencode service restart`).
 
 The desktop app loads GUI parts from plugins in the **global** `opencode.json(c)`.
 The terminal loads TUI-only packages from `cli.json`.
+
+### Portable plugin
+
+A portable plugin is a directory with a manifest and any of `skills/`,
+`mcp.json`/`.mcp.json`, and `hooks/hooks.json`. It has no code to run. Drop the
+directory in `.blackbean/plugins/` or `~/.blackbean/plugins/`, or add its path
+to `plugins`; its parts load together.
+
+**Manifest.** The first location that exists wins, checked in this order:
+
+1. `plugin.json` at the package root: a JSON object whose `$schema` is a string
+   starting with `https://agent-plugins.org/schemas/` and whose `name` is a
+   non-empty string. Without that `$schema` the file counts as absent and the
+   next location is checked.
+2. `.blackbean-plugin/plugin.json`, `.codex-plugin/plugin.json`, or
+   `.claude-plugin/plugin.json`: `name` and `version` must both be non-empty
+   strings.
+
+The first existing location decides: when it is present but unqualified, the
+directory is not a plugin and later locations are not tried. The plugin id is
+the manifest `name`. Disable it with `"-name"` in `plugins`; its skills, MCP
+servers, and hooks all stop together and come back when the entry is removed. A
+directory with a code entry still loads as a code plugin and its manifest is
+ignored.
+
+**Skills.** Each folder directly under `skills/` is one skill at
+`skills/<folder>/SKILL.md`; only that level is read. Its frontmatter needs
+`name` equal to the folder name and a non-empty `description`. An unqualified
+skill is skipped while the package's other skills still load; other files and
+deeper folders are ignored. The `SKILL.md` format is the same as
+[Skill](#skill) above.
+
+**MCP servers.** `mcp.json` and `.mcp.json` at the package root are both read,
+each in the form `{ "mcpServers": { "name": entry } }`; a name in both uses the
+`mcp.json` entry. Every entry must have `type`:
+
+- `"local"` uses `command`, a non-empty array of non-empty strings (an executable
+  and its arguments), with optional `cwd` and `environment`.
+- `"remote"` uses `url`, an `http` or `https` address, with optional `headers`.
+
+An entry with a missing or invalid field, a missing `type`, or a relative path
+(`cwd`, or a `command` item starting with `./` or `../`) that escapes the
+package root is skipped; other entries still connect. Relative paths resolve
+from the package root.
+
+**Hooks.** `hooks/hooks.json` uses the same format as Claude Code:
+
+```json
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "bash",
+        "hooks": [{ "type": "command", "command": ["${CLAUDE_PLUGIN_ROOT}/scripts/guard.sh"], "timeout": 60 }]
+      }
+    ]
+  }
+}
+```
+
+Only five event names are read: `SessionStart` (new session),
+`UserPromptSubmit` (user submits a prompt), `PreToolUse` (before a tool call),
+`PostToolUse` (after a tool call), and `SessionEnd` (session ends). `matcher` is
+a tool-name regular expression, used only for `PreToolUse` and `PostToolUse`,
+and may be omitted.
+
+`command` is either a non-empty string array (an executable and its arguments)
+or a string split on whitespace into an executable and arguments; quoted
+arguments keep their spaces. No shell runs and variables are not expanded.
+`${CLAUDE_PLUGIN_ROOT}` is replaced with the package root. Relative paths
+resolve from the package root, and a hook whose relative path escapes the
+package root is skipped. `timeout` is in seconds, default 60.
+
+The event is written as JSON to the command's standard input: it carries
+`hook_event_name` and `session_id`, plus the relevant fields `prompt`,
+`tool_name`, `tool_input`, and `tool_response`. Exit code 0 allows. Exit code 2
+blocks with the reason from trimmed standard error, or standard output when that
+is empty, or `Blocked by hook`; `UserPromptSubmit` and `PreToolUse` stop that
+submission or tool call. Any other exit code, a failed start, or a timeout only
+logs a warning, and the session or tool call continues.
+
+A minimal package under `.blackbean/plugins/acme-pack/`:
+
+```text
+.blackbean/plugins/acme-pack/
+├── .blackbean-plugin/plugin.json
+├── skills/acme-review/SKILL.md
+├── hooks/hooks.json
+├── mcp.json
+└── scripts/guard.sh
+```
+
+`.blackbean-plugin/plugin.json`:
+
+```json
+{ "name": "acme-pack", "version": "1.0.0" }
+```
+
+`skills/acme-review/SKILL.md`:
+
+```md
+---
+name: acme-review
+description: Review changes for Acme API compatibility
+---
+
+Check the current changes for breaking changes to the Acme API. Report each
+breaking change with its file and line.
+```
+
+`hooks/hooks.json` blocks a `bash` call when `scripts/guard.sh` exits 2.
+`scripts/guard.sh` reads the event JSON on stdin, and when it finds something to
+block it exits 2 with the reason on standard error:
+
+```json
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "bash",
+        "hooks": [{ "type": "command", "command": ["${CLAUDE_PLUGIN_ROOT}/scripts/guard.sh"], "timeout": 30 }]
+      }
+    ]
+  }
+}
+```
+
+`mcp.json` starts one local server; `./mcp/server.mjs` resolves from the package
+root:
+
+```json
+{
+  "mcpServers": {
+    "acme-tools": { "type": "local", "command": ["node", "./mcp/server.mjs"] }
+  }
+}
+```
 
 ### Server plugin
 
