@@ -84,7 +84,11 @@ export const discover = Effect.fnUntraced(function* (
   const url = new URL(baseURL)
   if (!["http:", "https:"].includes(url.protocol) || url.username || url.password || url.search || url.hash)
     return yield* failure("connection")
-  url.pathname = `${url.pathname.replace(/\/+$/, "")}/models${input.providerID === "openrouter" && input.protocol !== "anthropic" ? "/user" : ""}`
+  const suffix = `${input.providerID === "openrouter" && input.protocol !== "anthropic" ? "/user" : ""}`
+  const basePath = url.pathname.replace(/\/+$/, "")
+  // An address with only a host (`https://gateway.example`) often serves its API under `/v1`; try that for
+  // discovery too, without changing the saved address used for conversation requests.
+  const paths = basePath === "" ? ["/models", "/v1/models"] : [`${basePath}/models`]
   const apiKey = input.apiKey ?? (!input.baseURL || input.baseURL === saved?.baseURL ? saved?.apiKey : undefined)
   const result = yield* Effect.tryPromise({
     try: async (signal) => {
@@ -95,36 +99,48 @@ export const discover = Effect.fnUntraced(function* (
       } else if (apiKey) headers.authorization = `Bearer ${apiKey}`
       const data: unknown[] = []
       const cursors = new Set<string>()
-      for (let page = 0; page < 100; page++) {
-        const response = await fetch(url, { headers, redirect: "manual", signal })
-        const body: unknown = await response.json().catch(() => undefined)
-        const reason = classify(response.status, body)
-        if (reason) throw failure(reason)
-        if (saved?.tokenSharing) {
-          const parsed = Schema.decodeUnknownOption(OpenAISubscriptionCatalog.Listed)(body)
-          if (Option.isNone(parsed)) throw failure()
-          const models = OpenAISubscriptionCatalog.eligible(parsed.value.models)
-          if (!models.length) throw failure()
-          return models.map((model) => ({ id: model.slug }))
+      const attempt = async (path: string) => {
+        const target = new URL(baseURL)
+        target.pathname = `${path}${suffix}`
+        for (let page = 0; page < 100; page++) {
+          const response = await fetch(target, { headers, redirect: "manual", signal })
+          const body: unknown = await response.json().catch(() => undefined)
+          const reason = classify(response.status, body)
+          if (reason) throw failure(reason)
+          if (saved?.tokenSharing) {
+            const parsed = Schema.decodeUnknownOption(OpenAISubscriptionCatalog.Listed)(body)
+            if (Option.isNone(parsed)) throw failure()
+            const models = OpenAISubscriptionCatalog.eligible(parsed.value.models)
+            if (!models.length) throw failure()
+            return models.map((model) => ({ id: model.slug }))
+          }
+          if (input.protocol !== "anthropic") {
+            const parsed = decode(body)
+            if (Option.isNone(parsed)) throw failure()
+            return parsed.value.data
+          }
+          const parsed = decodeAnthropic(body)
+          if (Option.isNone(parsed)) {
+            // A Messages-compatible gateway can serve a plain model list at the same endpoint.
+            const unpaginated = decodeUnpaginated(body)
+            if (page === 0 && Option.isSome(unpaginated)) return unpaginated.value.data
+            throw failure()
+          }
+          data.push(...parsed.value.data)
+          if (!parsed.value.has_more) return data
+          const cursor = parsed.value.last_id
+          if (!cursor || cursors.has(cursor)) throw failure()
+          cursors.add(cursor)
+          target.searchParams.set("after_id", cursor)
         }
-        if (input.protocol !== "anthropic") {
-          const parsed = decode(body)
-          if (Option.isNone(parsed)) throw failure()
-          return parsed.value.data
+        throw failure()
+      }
+      for (let index = 0; index < paths.length; index++) {
+        try {
+          return await attempt(paths[index]!)
+        } catch (error) {
+          if (index === paths.length - 1) throw error
         }
-        const parsed = decodeAnthropic(body)
-        if (Option.isNone(parsed)) {
-          // A Messages-compatible gateway can serve a plain model list at the same endpoint.
-          const unpaginated = decodeUnpaginated(body)
-          if (page === 0 && Option.isSome(unpaginated)) return unpaginated.value.data
-          throw failure()
-        }
-        data.push(...parsed.value.data)
-        if (!parsed.value.has_more) return data
-        const cursor = parsed.value.last_id
-        if (!cursor || cursors.has(cursor)) throw failure()
-        cursors.add(cursor)
-        url.searchParams.set("after_id", cursor)
       }
       throw failure()
     },
