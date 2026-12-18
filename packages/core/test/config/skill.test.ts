@@ -126,17 +126,21 @@ function emitAndWait(update: Watcher.Update) {
 describe("SkillFile.parse", () => {
   test("reads disable-model-invocation as autoinvoke", () => {
     const parse = (frontmatter: string) =>
-      SkillFile.parse("/repo/skills", "/repo/skills/deploy/SKILL.md", `---\n${frontmatter}\n---\n# deploy`)
+      SkillFile.parse(
+        "/repo/skills",
+        "/repo/skills/deploy/SKILL.md",
+        `---\ndescription: Deploy\n${frontmatter}\n---\n# deploy`,
+      )
     expect(parse("disable-model-invocation: true")).toMatchObject({ skill: { autoinvoke: false } })
     expect(parse("disable-model-invocation: yes")).toMatchObject({ skill: { autoinvoke: false } })
-    expect(parse("disable-model-invocation: false")).not.toMatchObject({ skill: { autoinvoke: expect.anything() } })
+    expect(parse("disable-model-invocation: false")).toMatchObject({ skill: { autoinvoke: true } })
     expect(parse("disable-model-invocation: maybe")).not.toMatchObject({ skill: { autoinvoke: expect.anything() } })
     expect(
       parse("disable-model-invocation: true\nmetadata:\n  opencode/autoinvoke: true"),
-    ).toMatchObject({ skill: { autoinvoke: true } })
+    ).toMatchObject({ skill: { autoinvoke: false } })
   })
 
-  test("parses root and nested skill ids and metadata flags", () => {
+  test("parses folder skill ids and metadata flags", () => {
     const directory = "/repo/skills"
     expect(
       SkillFile.parse(
@@ -161,13 +165,19 @@ metadata:
         content: "# manual",
       },
     })
-    expect(SkillFile.parse(directory, "/repo/skills/foo.md", "# foo")).toMatchObject({
-      _tag: "Parsed",
-      skill: { id: Skill.ID.make("foo") },
+    expect(SkillFile.parse(directory, "/repo/skills/foo.md", "# foo")).toEqual({
+      _tag: "Skipped",
+      reason: "description",
     })
-    expect(SkillFile.parse("/repo/skills/manual", "/repo/skills/manual/SKILL.md", "# manual")).toMatchObject({
+    expect(
+      SkillFile.parse(
+        "/repo/skills/manual",
+        "/repo/skills/manual/SKILL.md",
+        "---\ndescription: Manual\n---\n# manual",
+      ),
+    ).toMatchObject({
       _tag: "Parsed",
-      skill: { id: Skill.ID.make("manual"), name: Skill.Name.make("manual") },
+      skill: { id: Skill.ID.make("manual"), name: Skill.Name.make("manual"), description: "Manual" },
     })
     expect(
       SkillFile.parse(directory, "/repo/skills/broken.md", "---\ndescription: foo: bar\nmetadata: [\n---\n# broken"),
@@ -660,4 +670,92 @@ describe("ConfigSkillPlugin.Plugin", () => {
       ),
     ),
   )
+})
+
+describe("open standard skills", () => {
+  it.live("open standard skills: folder only", () =>
+    Effect.acquireDisposable(Effect.promise(() => tmpdir())).pipe(
+      Effect.flatMap((tmp) =>
+        Effect.gen(function* () {
+          yield* Effect.promise(async () => {
+            await fs.mkdir(path.join(tmp.path, "folder"), { recursive: true })
+            await fs.writeFile(
+              path.join(tmp.path, "loose.md"),
+              "---\nname: loose\ndescription: Loose file\n---\n# loose",
+            )
+            await write(tmp.path, "folder", "Folder skill")
+          })
+          const skill = yield* start([tmp.path], tmp.path)
+          expect((yield* skill.list()).map((item) => item.id)).toEqual([Skill.ID.make("folder")])
+        }),
+      ),
+    ),
+  )
+
+  it.live("open standard skills: requires description", () =>
+    Effect.acquireDisposable(Effect.promise(() => tmpdir())).pipe(
+      Effect.flatMap((tmp) =>
+        Effect.gen(function* () {
+          yield* Effect.promise(async () => {
+            await fs.mkdir(path.join(tmp.path, "named"), { recursive: true })
+            await fs.mkdir(path.join(tmp.path, "described"), { recursive: true })
+            await fs.writeFile(path.join(tmp.path, "named", "SKILL.md"), "---\nname: Named\n---\n# named")
+            await fs.writeFile(
+              path.join(tmp.path, "described", "SKILL.md"),
+              "---\nname: Display\ndescription: Does a thing\n---\n# described",
+            )
+          })
+          const list = yield* (yield* start([tmp.path], tmp.path)).list()
+          expect(list.map((item) => item.id)).toEqual([Skill.ID.make("described")])
+          expect(list.find((item) => item.id === "described")?.description).toBe("Does a thing")
+        }),
+      ),
+    ),
+  )
+
+  it.live("open standard skills: optional fields and extra files", () =>
+    Effect.acquireDisposable(Effect.promise(() => tmpdir())).pipe(
+      Effect.flatMap((tmp) =>
+        Effect.gen(function* () {
+          const portable = path.join(tmp.path, "portable")
+          yield* Effect.promise(async () => {
+            await fs.mkdir(path.join(portable, "scripts"), { recursive: true })
+            await fs.writeFile(
+              path.join(portable, "SKILL.md"),
+              `---
+name: Portable
+description: Portable skill
+license: MIT
+compatibility: claude-code
+metadata:
+  owner: team
+allowed-tools: read edit
+---
+# portable`,
+            )
+            await fs.writeFile(path.join(portable, "README.md"), "# readme")
+            await fs.writeFile(path.join(portable, "DEVLOG.md"), "# devlog")
+            await fs.writeFile(path.join(portable, "scripts", "x.sh"), "echo x")
+          })
+          const list = yield* (yield* start([tmp.path], tmp.path)).list()
+          expect(list.map((item) => item.id)).toEqual([Skill.ID.make("portable")])
+          expect(list.find((item) => item.id === "portable")?.description).toBe("Portable skill")
+        }),
+      ),
+    ),
+  )
+
+  test("open standard skills: autoinvoke precedence", () => {
+    const parse = (frontmatter: string) =>
+      SkillFile.parse(
+        "/repo/skills",
+        "/repo/skills/deploy/SKILL.md",
+        `---\ndescription: Deploy\n${frontmatter}\n---\n# deploy`,
+      )
+    expect(
+      parse('disable-model-invocation: true\nmetadata: { "opencode/autoinvoke": "true" }'),
+    ).toMatchObject({ skill: { autoinvoke: false } })
+    expect(parse("metadata:\n  opencode/autoinvoke: true")).toMatchObject({ skill: { autoinvoke: true } })
+    expect(parse("disable-model-invocation: true")).toMatchObject({ skill: { autoinvoke: false } })
+  })
 })

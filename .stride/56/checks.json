@@ -1,0 +1,61 @@
+{
+  "task_id": 516,
+  "cwd": "../..",
+  "criteria_ids": [
+    1847,
+    1797,
+    1796,
+    1795
+  ],
+  "checks": [
+    {
+      "name": "只认文件夹/SKILL.md，顶层单文件不算技能",
+      "type": "command",
+      "run": "cd packages/core && bun test test/config/skill.test.ts -t \"open standard skills: folder only\"",
+      "criteria": [
+        1797
+      ],
+      "stdout_regex": "(?m)^\\s*[1-9]\\d* pass"
+    },
+    {
+      "name": "缺描述不列入，只写名称和描述的标准技能照常列入",
+      "type": "command",
+      "run": "cd packages/core && bun test test/config/skill.test.ts -t \"open standard skills: requires description\"",
+      "criteria": [
+        1797
+      ],
+      "stdout_regex": "(?m)^\\s*[1-9]\\d* pass"
+    },
+    {
+      "name": "关闭自动调用以标准字段为准，旧字段兜底",
+      "type": "command",
+      "run": "cd packages/core && bun test test/config/skill.test.ts -t \"open standard skills: autoinvoke precedence\"",
+      "criteria": [
+        1847
+      ],
+      "stdout_regex": "(?m)^\\s*[1-9]\\d* pass"
+    },
+    {
+      "name": "可选字段与多余文件不影响加载",
+      "type": "command",
+      "run": "cd packages/core && bun test test/config/skill.test.ts -t \"open standard skills: optional fields and extra files\"",
+      "criteria": [
+        1796,
+        1795
+      ],
+      "stdout_regex": "(?m)^\\s*[1-9]\\d* pass"
+    },
+    {
+      "name": "技能相关全部测试通过",
+      "type": "command",
+      "run": "cd packages/core && bun run script/test.ts test/config/skill.test.ts test/config/markdown.test.ts test/plugin/skill.test.ts",
+      "criteria": []
+    },
+    {
+      "name": "类型检查通过",
+      "type": "command",
+      "run": "cd packages/core && bun typecheck",
+      "criteria": []
+    }
+  ]
+}
