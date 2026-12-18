@@ -701,13 +701,13 @@ test("fetching models adds the selected ones, never overwrites a hand-written ro
   )
 
   expect(customProviderFormView(selected).fetch).toMatchObject({
-    added: ["saved", "studio:lite"],
-    selected: ["studio-pro"],
+    added: ["studio:lite"],
+    selected: ["saved", "studio-pro"],
   })
 
   const applied = replay([{ type: "models.fetch.applied" }], selected)
 
-  expect(applied.draft.models.map((row) => row.id)).toEqual(["studio:lite", "studio-pro"])
+  expect(applied.draft.models.map((row) => row.id)).toEqual(["studio:lite", "studio-pro", "saved"])
   expect(applied.draft.models[0].name).toBe("")
   expect(applied.draft.models[1]).toMatchObject({ name: "Studio Pro", context: "200000" })
   expect(customProviderFormView(applied).fetch).toBeUndefined()

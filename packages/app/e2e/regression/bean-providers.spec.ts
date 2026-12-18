@@ -992,8 +992,8 @@ test("desktop model connections: saving a custom provider returns to the picker"
   await add.getByLabel("Model ID", { exact: true }).fill("acme-large")
   await add.getByRole("button", { name: "Fetch models", exact: true }).click()
   await expect(fetched.getByRole("checkbox", { name: /acme-large/ })).toBeChecked()
-  await expect(fetched.getByRole("checkbox", { name: /acme-second/ })).toBeChecked()
-  await expect(fetched.getByRole("checkbox", { name: /acme-second/ })).toBeDisabled()
+  await expect(fetched.getByRole("checkbox", { name: "acme-second", exact: true })).toBeEnabled()
+  await fetched.getByRole("checkbox", { name: "acme-second", exact: true }).check()
   await fetched.getByRole("checkbox", { name: "acme-third", exact: true }).check()
   await fetched.getByRole("button", { name: "Add selected", exact: true }).click()
   await expect(add.getByLabel("API key", { exact: true })).toHaveValue("sk-acme-second")
@@ -1351,7 +1351,7 @@ test("the last provider connection can be removed after confirmation", async ({ 
 test("adding another custom provider connection uses a clean account form and keeps both connections", async ({
   page,
 }) => {
-  const state = { active: "cred_work", added: false }
+  const state = { active: "cred_work", added: false, generation: 0 }
   const connections: unknown[] = []
   const patches: unknown[] = []
   const verified: unknown[] = []
@@ -1362,6 +1362,7 @@ test("adding another custom provider connection uses a clean account form and ke
   })
   await mockWorkspace(page, {
     name: "CustomProviderAdditionalConnection",
+    modelDiscovery: [{ id: "home-model" }, { id: "example" }],
     provider: {
       all: [{ id: "acme", name: "Acme", models: { example: { id: "example", name: "Example" } } }],
       connected: ["acme"],
@@ -1375,7 +1376,14 @@ test("adding another custom provider connection uses a clean account form and ke
         connections: [
           { type: "credential" as const, id: "cred_work", label: "Work", method: "key" as const },
           ...(state.added
-            ? [{ type: "credential" as const, id: "cred_home", label: "Home", method: "key" as const }]
+            ? [
+                {
+                  type: "credential" as const,
+                  id: state.generation === 1 ? "cred_home" : `cred_home_${state.generation}`,
+                  label: "Home",
+                  method: "key" as const,
+                },
+              ]
             : []),
         ].toSorted((a, b) => Number(b.id === state.active) - Number(a.id === state.active)),
       },
@@ -1403,10 +1411,15 @@ test("adding another custom provider connection uses a clean account form and ke
       if (connections.length === 1) return { error: "Invalid API key" }
 
       state.added = true
-      state.active = "cred_home"
+      state.generation++
+      state.active = state.generation === 1 ? "cred_home" : `cred_home_${state.generation}`
     },
     onCredentialActivate: (id) => {
       state.active = id
+    },
+    onCredentialRemove: () => {
+      state.added = false
+      state.active = "cred_work"
     },
     onModelVerify: (input) => {
       verified.push(input)
@@ -1500,6 +1513,46 @@ test("adding another custom provider connection uses a clean account form and ke
   await expect(url).toHaveValue("https://home.acme.test/v1")
   await expect(model).toHaveValue("home-model")
   await settings.getByRole("button", { name: "Cancel", exact: true }).click()
+
+  for (const generation of [2, 3]) {
+    await row("Home").getByRole("button", { name: "Delete", exact: true }).click()
+    await page
+      .getByRole("dialog", { name: "Remove Home?", exact: true })
+      .getByRole("button", { name: "Delete", exact: true })
+      .click()
+    await expect(group.getByRole("radio", { name: "Home", exact: true })).toHaveCount(0)
+    await expect(group.getByRole("radio", { name: "Work", exact: true })).toBeVisible()
+    await settings.getByRole("button", { name: "Add connection", exact: true }).click()
+    await account.fill("Home")
+    await key.fill("home-test-key")
+    await settings.getByRole("button", { name: "Fetch models", exact: true }).click()
+    const fetched = page.getByRole("dialog", { name: "Fetched models", exact: true })
+    await expect(fetched.getByRole("checkbox", { name: "home-model", exact: true })).toBeEnabled()
+    await fetched.getByRole("checkbox", { name: "home-model", exact: true }).check()
+    await fetched.getByRole("button", { name: "Add selected", exact: true }).click()
+    await expect(model).toHaveValue("home-model")
+    await settings.getByRole("button", { name: "Fetch models", exact: true }).click()
+    await expect(fetched.getByRole("checkbox", { name: "home-model Already added", exact: true })).toBeDisabled()
+    await fetched.getByRole("button", { name: "Cancel", exact: true }).click()
+    await settings.getByRole("button", { name: "Add", exact: true }).click()
+    await expect(group.getByRole("radio", { name: "Home", exact: true })).toBeChecked()
+    await expect(group.getByRole("radio", { name: "Work", exact: true })).toHaveCount(1)
+    await row("Home").getByRole("button", { name: "Edit", exact: true }).click()
+    await expect(model).toHaveCount(1)
+    await expect(model).toHaveValue("home-model")
+    await settings.getByRole("button", { name: "Cancel", exact: true }).click()
+    expect(patches).toContainEqual(
+      expect.objectContaining({
+        experimental: expect.objectContaining({
+          model_credential: `cred_home_${generation}`,
+          model_list: { acme: expect.objectContaining({ "home-model": expect.anything() }) },
+        }),
+      }),
+    )
+    await row("Work").getByRole("button", { name: "Edit", exact: true }).click()
+    await expect(model).toHaveValue("example")
+    await settings.getByRole("button", { name: "Cancel", exact: true }).click()
+  }
 })
 
 test("deleting configured models without a managed credential permits adding the last model again", async ({
@@ -1814,6 +1867,7 @@ test("edits an inactive connection in place and confirms removal through the las
   const updates: { id: string; body: { label?: string; experimental?: { key: string; baseURL?: string } } }[] = []
   await mockWorkspace(page, {
     name: "EditInactiveProviderConnection",
+    modelDiscovery: [{ id: "old-model" }, { id: "new-model" }],
     provider: {
       all: [{ id: "acme", name: "Acme", models: {} }],
       connected: ["acme"],
@@ -1842,10 +1896,11 @@ test("edits an inactive connection in place and confirms removal through the las
               name: "Acme",
               package: "@ai-sdk/openai-compatible",
               settings: { baseURL: "https://work.test/v1" },
-              models: {},
+              models: { "old-model": { name: "Old model", limit: { context: 32000 } } },
             },
           },
           experimental: {
+            model_list: { acme: { "old-model": { visible: true } } },
             connection_models: {
               cred_work: {
                 acme: {
@@ -1955,6 +2010,23 @@ test("edits an inactive connection in place and confirms removal through the las
     .getByRole("button", { name: "Delete", exact: true })
     .click()
   await expect.poll(() => state.removed).toEqual(["cred_home", "cred_work"])
+  await page.keyboard.press("Escape")
+  await page.locator('[data-action="composer-model"]').click()
+  const picker = page.getByRole("dialog", { name: "Select model", exact: true })
+  await picker.getByRole("button", { name: "Add provider", exact: true }).click()
+  const add = page.getByRole("dialog", { name: "Add provider", exact: true })
+  await add.getByRole("button", { name: "Custom", exact: true }).click()
+  await add.getByLabel("Name", { exact: true }).fill("Acme")
+  await add.getByLabel("Request URL", { exact: true }).fill("https://work.test/v1")
+  await add.getByLabel("API key", { exact: true }).fill("test-key")
+  await add.getByRole("button", { name: "Fetch models", exact: true }).click()
+  const fetched = page.getByRole("dialog", { name: "Fetched models", exact: true })
+  await expect(fetched.getByRole("checkbox", { name: "old-model", exact: true })).toBeEnabled()
+  await fetched.getByRole("checkbox", { name: "old-model", exact: true }).check()
+  await fetched.getByRole("button", { name: "Add selected", exact: true }).click()
+  await expect(add.getByLabel("Model ID", { exact: true })).toHaveValue("old-model")
+  await add.getByRole("button", { name: "Fetch models", exact: true }).click()
+  await expect(fetched.getByRole("checkbox", { name: "old-model Already added", exact: true })).toBeDisabled()
 })
 
 test("subscription connection re-login replaces the credential and keeps its models", async ({ page }) => {
