@@ -202,6 +202,58 @@ it.live("verifies models with a minimal request for each protocol", () =>
   }),
 )
 
+it.live("treats a reasoning model's reply cut off by the verification token limit as a working model", () =>
+  Effect.gen(function* () {
+    const tmp = yield* Effect.acquireDisposable(Effect.promise(() => tmpdir("model-verify-reasoning-")))
+    const answers = new Map<string, unknown>([
+      // The model thought through the whole limit and wrote no text, as the AIHubMix reasoning models do.
+      ["thinker", { choices: [{ message: { role: "assistant", reasoning_content: "hmm" }, finish_reason: "length" }] }],
+      ["thinker-empty-text", { choices: [{ message: { role: "assistant", content: "" }, finish_reason: "length" }] }],
+      ["silent", { choices: [{ message: { role: "assistant", content: "" }, finish_reason: "stop" }] }],
+    ])
+    const remote = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      async fetch(request) {
+        const body = await request.json()
+        return Response.json(isRecord(body) ? answers.get(String(body["model"])) : undefined)
+      },
+    })
+    yield* Effect.addFinalizer(() => Effect.sync(() => remote.stop(true)))
+    const server = yield* serveRoutes({
+      database: { path: ":memory:" },
+      config: { directory: tmp.path },
+      fs: { filewatcher: false },
+      models: { fetch: false },
+    })
+    const verify = (id: string) =>
+      Effect.promise(async () => {
+        const response = await server.fetch(
+          new URL(
+            `/api/experimental/model/verify?location%5Bdirectory%5D=${encodeURIComponent(tmp.path)}`,
+            "http://opencode.local",
+          ),
+          {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              providerID: "custom",
+              id,
+              protocol: "openai",
+              baseURL: `http://127.0.0.1:${remote.port}/v1`,
+              apiKey: "form-secret",
+            }),
+          },
+        )
+        return { status: response.status, data: (await response.json()).data }
+      })
+    expect(yield* verify("thinker")).toEqual({ status: 200, data: { status: "ok" } })
+    expect(yield* verify("thinker-empty-text")).toEqual({ status: 200, data: { status: "ok" } })
+    // A reply that ended on its own with no text is still not a working model.
+    expect(yield* verify("silent")).toEqual({ status: 200, data: { status: "failed" } })
+  }),
+)
+
 it.live("classifies verification failures without exposing provider responses or following redirects", () =>
   Effect.gen(function* () {
     const tmp = yield* Effect.acquireDisposable(Effect.promise(() => tmpdir("model-verify-failures-")))

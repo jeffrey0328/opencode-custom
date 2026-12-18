@@ -2,6 +2,7 @@ import { expect } from "bun:test"
 import { Deferred, Effect, Fiber } from "effect"
 import { adjust } from "effect/testing/TestClock"
 import { ModelDiscovery } from "../src/model-discovery"
+import { Model } from "../src/model"
 import { ModelsDev } from "../src/models-dev"
 import { it } from "./lib/effect"
 
@@ -179,14 +180,34 @@ it.live("suggests bundled model parameters and leaves unknown IDs untouched", ()
     const router = snapshots.find((item) => item.info.id === "openrouter")
     expect(router?.info.package).toBe("@opencode/ai/providers/openrouter")
     expect(router?.info.settings?.baseURL).toBe("https://openrouter.ai/api/v1")
-    expect(yield* ModelDiscovery.suggest({ providerID: "unknown", id: "not-a-real-model-id" })).toEqual({
+    expect(ModelDiscovery.suggest({ providerID: "unknown", id: "not-a-real-model-id" }, snapshots)).toEqual({
       id: "not-a-real-model-id",
     })
-    const result = yield* ModelDiscovery.suggest({ providerID: "openai", id: "gpt-4o" })
+    const result = ModelDiscovery.suggest({ providerID: "openai", id: "gpt-4o" }, snapshots)
     expect(result.id).toBe("gpt-4o")
     expect("context" in result && result.context).toBeGreaterThan(0)
     expect(
       Object.keys(result).every((key) => ["id", "name", "context", "output", "input", "levels"].includes(key)),
     ).toBeTrue()
+  }),
+)
+
+it.live("suggests parameters for a model only the refreshed catalog lists, whichever provider lists it", () =>
+  Effect.gen(function* () {
+    const bundled = yield* ModelsDev.bundledSnapshot(false).pipe(Effect.orDie)
+    const flash = bundled.flatMap((item) => item.models).find((model) => model.id === "deepseek-v4.1-flash")
+    if (!flash) return yield* Effect.die(new Error("The bundled catalog has no deepseek-v4.1-flash"))
+    const newer = Model.Info.make({ ...flash, id: Model.ID.make("deepseek-v4.1-flash-1214") })
+    // The refreshed catalog lists the newer model under another provider than the one being configured.
+    const refreshed: readonly ModelsDev.Snapshot[] = bundled.map((item) =>
+      item.info.id === "alibaba-cn" ? { ...item, models: [...item.models, newer] } : item,
+    )
+    const input = { providerID: "aihubmix", id: "deepseek-v4.1-flash-1214" }
+    expect(ModelDiscovery.suggest(input, bundled)).toEqual({ id: input.id })
+    expect(ModelDiscovery.suggest(input, refreshed)).toMatchObject({
+      id: input.id,
+      context: flash.limit.context,
+      levels: flash.variants.map((variant) => variant.id),
+    })
   }),
 )

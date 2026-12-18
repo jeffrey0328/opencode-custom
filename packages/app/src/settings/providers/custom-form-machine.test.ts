@@ -457,7 +457,7 @@ test("an additional preset connection retries a rejected key and keeps the ident
   })
 })
 
-test("an additional connection does not fill its rows from the old connection's parameters", () => {
+test("an additional connection fills its rows from the catalog suggestion, not from the old connection's parameters", () => {
   const initial = createCustomProviderFormState({ mode: "add", providerID: "acme", presetName: "Acme" })
 
   const loaded = transitionCustomProviderForm(initial, {
@@ -474,16 +474,67 @@ test("an additional connection does not fill its rows from the old connection's 
     value: "model",
   })
 
-  expect(result.effects).toEqual([])
+  expect(result.effects).toEqual([{ type: "suggest", id: "model", providerID: "acme" }])
   expect(result.state.draft.models[0]).toMatchObject({ id: "model", name: "", context: "" })
 
   const suggested = transitionCustomProviderForm(result.state, {
     type: "model.suggested",
     id: "model",
-    parameters: { context: 1000, name: "Old" },
+    parameters: { context: 2000, name: "Catalog" },
   })
 
-  expect(suggested.state).toBe(result.state)
+  expect(suggested.state.draft.models[0]).toMatchObject({ id: "model", name: "Catalog", context: "2000" })
+})
+
+test("fetched models in an account edit ask for catalog suggestions and take them", () => {
+  const edit = createCustomProviderFormState({
+    mode: "edit",
+    providerID: "acme",
+    presetName: "Acme",
+    accountEdit: true,
+  })
+
+  const loading = transitionCustomProviderForm(edit, { type: "edit.loading" }).state
+
+  const loaded = transitionCustomProviderForm(loading, {
+    type: "edit.loaded",
+    attempt: loading.attempt,
+    list: {},
+  }).state
+
+  const opened = transitionCustomProviderForm(loaded, { type: "models.fetch.opened" }).state
+
+  const fetched = replay(
+    [
+      {
+        type: "models.fetch.succeeded",
+        attempt: opened.attempt,
+        models: [{ id: "model-a" }, { id: "model-b" }],
+      },
+      { type: "models.fetch.toggled", id: "model-a" },
+      { type: "models.fetch.toggled", id: "model-b" },
+    ],
+    opened,
+  )
+
+  const applied = transitionCustomProviderForm(fetched, { type: "models.fetch.applied" })
+
+  expect(applied.effects).toEqual([
+    { type: "suggest", id: "model-a", providerID: "acme" },
+    { type: "suggest", id: "model-b", providerID: "acme" },
+  ])
+
+  const suggested = transitionCustomProviderForm(applied.state, {
+    type: "model.suggested",
+    id: "model-b",
+    parameters: { context: 64000, levels: ["low", "high"] },
+  })
+
+  expect(suggested.state.draft.models.find((row) => row.id === "model-b")).toMatchObject({
+    context: "64000",
+    levels: ["low", "high"],
+  })
+  expect(suggested.state.draft.models.find((row) => row.id === "model-a")).toMatchObject({ context: "" })
 })
 
 function replay(events: CustomProviderFormEvent[], state = createCustomProviderFormState({ mode: "add" })) {
