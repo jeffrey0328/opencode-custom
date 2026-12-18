@@ -3310,6 +3310,68 @@ test("status groups stay hidden while they hold no conversation", async ({ page 
   await expect(sidebar.getByRole("group", { name: "Completed", exact: true })).toHaveCount(0)
 })
 
+test("sidebar section headings align when collapsed in both directions", async ({ page }) => {
+  await mockWorkspace(page, {
+    name: "HeadingSpacing",
+    sessions: [{ id: "ses_heading_running", title: "Running conversation", time: { created: T0, updated: T0 } }],
+    sessionStatus: { ses_heading_running: { type: "running" } },
+    seed: { tabs: [], settings: { appearance: { conversationSidebar: true, sidebarOpen: true } } },
+  })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+
+  const sidebar = page.locator("#vertical-tabs-sidebar")
+  const status = sidebar.getByRole("button", { name: "In progress", exact: true })
+  const row = sidebar.getByRole("group", { name: "In progress", exact: true }).getByRole("button", { name: "Running conversation", exact: true })
+  await row.click({ button: "right" })
+  await page.getByRole("menuitem", { name: "Pin conversation", exact: true }).click()
+
+  const pinned = sidebar.getByRole("button", { name: "Pin", exact: true })
+  const projects = sidebar.getByRole("button", { name: "Projects", exact: true })
+  await expect(pinned).toBeVisible()
+  await pinned.click()
+  await status.click()
+  await projects.click()
+  await expect(projects).toHaveAttribute("aria-expanded", "false")
+  await expect(row).toHaveCount(0)
+
+  for (const dir of ["ltr", "rtl"]) {
+    await page.locator("html").evaluate((element, value) => element.setAttribute("dir", value), dir)
+    await expect.poll(async () => {
+      const headings = await Promise.all([pinned, status, projects].map((heading) =>
+        heading.evaluate((element) => {
+          const label = element.querySelector("span, bdi")!.getBoundingClientRect()
+          const arrow = element.querySelector("svg")!.getBoundingClientRect()
+          const rtl = getComputedStyle(element).direction === "rtl"
+
+          return {
+            start: rtl ? label.right : label.left,
+            gap: rtl ? label.left - arrow.right : arrow.left - label.right,
+            top: label.top,
+          }
+        }),
+      ))
+
+      return {
+        aligned: headings.every((item) => Math.abs(item.start - headings[0].start) < 0.5),
+        gaps: headings.map((item) => Math.round(item.gap)),
+        rows: headings.slice(1).map((item, index) => Math.round(item.top - headings[index].top)),
+      }
+    }).toEqual({ aligned: true, gaps: [6, 6, 6], rows: [36, 36] })
+  }
+
+  await pinned.focus()
+  await page.keyboard.press("Tab")
+  await expect(status).toBeFocused()
+  await page.keyboard.press("Shift+Tab")
+  await expect(pinned).toBeFocused()
+  await projects.click()
+  await status.click()
+  await pinned.click()
+  await expect(row).toBeVisible()
+  await expect(pinned).toHaveAttribute("aria-expanded", "true")
+  await expect(projects).toHaveAttribute("aria-expanded", "true")
+})
+
 test("collapsed sidebar groups stay collapsed across a reload", async ({ page }) => {
   await mockWorkspace(page, {
     name: "RememberCollapse",

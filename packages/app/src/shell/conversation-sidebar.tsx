@@ -786,7 +786,7 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
                   const closed = () => !!prefs.collapsed[key()]
 
                   return (
-                    <section class="conversation-status mb-2" role="group" aria-label={language.t(statusKindLabels[group.kind])}>
+                    <section class="conversation-status" role="group" aria-label={language.t(statusKindLabels[group.kind])}>
                       <button type="button" aria-expanded={!closed()} onClick={() => setPrefs("collapsed", key(), !closed())}>
                         <bdi class="truncate">{language.t(statusKindLabels[group.kind])}</bdi>
                         <Icon name={closed() ? "phone-chevron-right" : "phone-chevron-down"} classList={{ "shrink-0": true, "rtl:rotate-180": closed() }} />
