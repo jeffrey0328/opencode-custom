@@ -1,0 +1,33 @@
+{
+  "task_id": 519,
+  "cwd": "../..",
+  "criteria_ids": [1803, 1804],
+  "checks": [
+    {
+      "name": "合格配置里的本地命令和远程地址都能连上并出现在已连接列表",
+      "type": "command",
+      "run": "cd packages/core && bun test test/plugin/portable-mcp.test.ts test/plugin/module.test.ts -t \"portable mcp: connects servers\"",
+      "criteria": [1803],
+      "stdout_regex": "(?m)^\\s*[1-9]\\d* pass"
+    },
+    {
+      "name": "缺传输类型或路径逃出包根的条目跳过，其他照连",
+      "type": "command",
+      "run": "cd packages/core && bun test test/plugin/portable-mcp.test.ts test/plugin/module.test.ts -t \"portable mcp: skips bad entries\"",
+      "criteria": [1804],
+      "stdout_regex": "(?m)^\\s*[1-9]\\d* pass"
+    },
+    {
+      "name": "插件与 MCP 相关测试通过",
+      "type": "command",
+      "run": "cd packages/core && bun test test/plugin/portable-mcp.test.ts test/plugin/portable.test.ts test/plugin/module.test.ts test/plugin/supervisor.test.ts test/mcp/config.test.ts",
+      "criteria": []
+    },
+    {
+      "name": "类型检查通过",
+      "type": "command",
+      "run": "cd packages/core && bun typecheck",
+      "criteria": []
+    }
+  ]
+}

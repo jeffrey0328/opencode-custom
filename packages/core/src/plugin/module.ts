@@ -15,6 +15,7 @@ import type { Generation } from "../plugin.js"
 import { PluginPromise } from "./promise.js"
 import { PluginPortable } from "./portable.js"
 import { PluginPortableHooks } from "./portable-hooks.js"
+import { PluginPortableMcp } from "./portable-mcp.js"
 import { Config } from "../config.js"
 import { ManagedPolicy } from "../managed-policy.js"
 import { Watcher } from "../filesystem/watcher.js"
@@ -131,8 +132,11 @@ const load = Effect.fn("PluginModule.load")(function* (
     yield* watch(portable.file)
     yield* watch(path.join(operation.target, "skills"))
     yield* watch(path.join(operation.target, "hooks", "hooks.json"))
+    yield* watch(path.join(operation.target, "mcp.json"))
+    yield* watch(path.join(operation.target, ".mcp.json"))
     const skills = yield* Effect.promise(() => PluginPortable.skills(operation.target))
     const hooks = yield* Effect.promise(() => PluginPortableHooks.config(operation.target))
+    const servers = yield* Effect.promise(() => PluginPortableMcp.servers(operation.target))
     return {
       id: portable.name,
       features: {},
@@ -140,6 +144,7 @@ const load = Effect.fn("PluginModule.load")(function* (
         operation,
         portable,
         skills.map((skill) => ({ id: skill.id, description: skill.description, content: skill.content })),
+        servers,
         hooks,
       ]),
       source: source(operation.target),
@@ -148,6 +153,10 @@ const load = Effect.fn("PluginModule.load")(function* (
           if (skills.length > 0)
             yield* host.skill.transform((editor) => {
               for (const skill of skills) editor.add(skill)
+            })
+          if (Object.keys(servers).length > 0)
+            yield* host.mcp.transform((editor) => {
+              for (const [name, config] of Object.entries(servers)) editor.set(name, config)
             })
           if (hooks.length > 0) yield* PluginPortableHooks.register(host, operation.target, hooks)
         }),

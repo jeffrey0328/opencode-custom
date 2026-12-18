@@ -23,6 +23,7 @@ import { Watcher } from "@opencode/core/filesystem/watcher"
 import { Location } from "@opencode/core/location"
 import { LocationServiceMap } from "@opencode/core/location-services"
 import { Plugin } from "@opencode/core/plugin"
+import { Mcp } from "@opencode/core/mcp/index"
 import { PluginHooks } from "@opencode/core/plugin/hooks"
 import { PluginModule } from "@opencode/core/plugin/module"
 import { Rpc } from "@opencode/core/rpc"
@@ -40,13 +41,23 @@ import { setOrganizationPolicy } from "../fixture/policy"
 import { tmpdirScoped } from "../fixture/tmpdir"
 import { testEffect } from "../lib/effect"
 import { noToolCalls } from "../lib/tool"
-import { PluginTestLayer } from "./fixture"
+import { eventually } from "../lib/eventually"
+import { serve } from "../mcp/fixture/http"
+import { makePluginTestLayer, PluginTestLayer } from "./fixture"
 
 ensurePluginRuntime()
 
 const it = testEffect(
   Layer.mergeAll(
     PluginTestLayer,
+    AppNodeBuilder.build(Npm.node, [Global.node.replace(tempGlobalLayer)]),
+    Watcher.layer().pipe(Layer.provide(Watcher.nativeLayer)),
+  ),
+)
+
+const itMcp = testEffect(
+  Layer.mergeAll(
+    makePluginTestLayer(undefined, undefined, [Mcp.node.replace(Mcp.node)]),
     AppNodeBuilder.build(Npm.node, [Global.node.replace(tempGlobalLayer)]),
     Watcher.layer().pipe(Layer.provide(Watcher.nativeLayer)),
   ),
@@ -682,6 +693,101 @@ it.live("portable plugin: coexists with code plugins", () =>
     )
   }),
 )
+
+itMcp.live("portable mcp: connects servers, lets mcp.json win a shared name, and drops them on removal", () =>
+  Effect.gen(function* () {
+    const directory = yield* tmpdirScoped()
+    const pack = path.join(directory.path, "acme-mcp")
+    const fixture = path.join(import.meta.dir, "../mcp/fixture/stdio.ts")
+    const remote = yield* serve({ era: "modern" })
+    yield* Effect.promise(() =>
+      writeFiles(directory.path, {
+        "acme-mcp/.blackbean-plugin/plugin.json": JSON.stringify({ name: "acme-mcp", version: "1.0.0" }),
+        "acme-mcp/stdio.ts": `await import(${JSON.stringify(fixture)})`,
+        "acme-mcp/mcp.json": JSON.stringify({
+          mcpServers: {
+            local: {
+              type: "local",
+              command: [process.execPath, "./stdio.ts"],
+              environment: { MCP_FIXTURE: JSON.stringify({ era: "modern" }) },
+            },
+            shared: { type: "remote", url: remote.url },
+          },
+        }),
+        "acme-mcp/.mcp.json": JSON.stringify({
+          mcpServers: {
+            shared: { type: "remote", url: "http://127.0.0.1:1/mcp" },
+            other: { type: "remote", url: remote.url },
+          },
+        }),
+      }),
+    )
+    const modules = yield* PluginModule.make()
+    const plugins = yield* Plugin.Service
+    const mcp = yield* Mcp.Service
+
+    const loaded = yield* modules.load({ type: "add", target: pack, options: {} })
+    if ("pending" in loaded || "blocked" in loaded) return yield* Effect.die(new Error("The plugin was not loaded"))
+    yield* plugins.activate([loaded])
+    yield* plugins.awaitActivation
+
+    const connected = yield* eventually(mcp.servers(), (servers) =>
+      ["local", "shared", "other"].every((name) =>
+        servers.some((server) => server.name === name && server.status.status === "connected"),
+      ),
+    )
+    expect(connected.map((server) => server.name).sort()).toEqual(["local", "other", "shared"])
+
+    yield* plugins.activate([])
+    yield* plugins.awaitActivation
+    yield* eventually(mcp.servers(), (servers) => servers.length === 0)
+  }),
+)
+
+itMcp.live("portable mcp: skips bad entries", () =>
+  Effect.gen(function* () {
+    const directory = yield* tmpdirScoped()
+    const pack = path.join(directory.path, "acme-bad")
+    const fixture = path.join(import.meta.dir, "../mcp/fixture/stdio.ts")
+    yield* Effect.promise(() =>
+      writeFiles(directory.path, {
+        "acme-bad/.blackbean-plugin/plugin.json": JSON.stringify({ name: "acme-bad", version: "1.0.0" }),
+        "acme-bad/stdio.ts": `await import(${JSON.stringify(fixture)})`,
+        "acme-bad/mcp.json": JSON.stringify({
+          mcpServers: {
+            "no-type": { command: [process.execPath, "./stdio.ts"] },
+            "unknown-type": { type: "stdio", command: [process.execPath, "./stdio.ts"] },
+            "command-string": { type: "local", command: "node" },
+            "cwd-escape": { type: "local", command: [process.execPath, "./stdio.ts"], cwd: "../outside" },
+            "command-escape": { type: "local", command: [process.execPath, "./../../outside.js"] },
+            ok: {
+              type: "local",
+              command: [process.execPath, "./stdio.ts"],
+              environment: { MCP_FIXTURE: JSON.stringify({ era: "modern" }) },
+            },
+          },
+        }),
+      }),
+    )
+    const modules = yield* PluginModule.make()
+    const plugins = yield* Plugin.Service
+    const mcp = yield* Mcp.Service
+
+    const loaded = yield* modules.load({ type: "add", target: pack, options: {} })
+    if ("pending" in loaded || "blocked" in loaded) return yield* Effect.die(new Error("The plugin was not loaded"))
+    yield* plugins.activate([loaded])
+    yield* plugins.awaitActivation
+
+    const servers = yield* eventually(mcp.servers(), (list) =>
+      list.some((server) => server.name === "ok" && server.status.status === "connected"),
+    )
+    expect(servers.map((server) => server.name)).toEqual(["ok"])
+    expect((yield* plugins.list()).filter((plugin) => plugin.source.type === "local")).toMatchObject([
+      { id: "acme-bad", state: { status: "active" } },
+    ])
+  }),
+)
+
 
 type RecordedHook = {
   readonly tag: string
