@@ -178,6 +178,7 @@ const VerifyBody = Schema.Struct({
     Schema.Array(
       Schema.Struct({
         message: Schema.optional(Schema.Struct({ content: Schema.optional(Schema.NullOr(Schema.String)) })),
+        finish_reason: Schema.optional(Schema.NullOr(Schema.String)),
       }),
     ),
   ),
@@ -324,7 +325,9 @@ export const verify = Effect.fnUntraced(function* (
       const value = parsed.value
       const valid =
         protocol === "openai"
-          ? value.choices?.some((choice) => !!choice.message?.content?.trim())
+          ? // A reasoning model can spend the whole 16-token limit thinking and answer with no text; a reply cut off
+            // by that limit still proves the model ran.
+            value.choices?.some((choice) => !!choice.message?.content?.trim() || choice.finish_reason === "length")
           : protocol === "openai-responses"
             ? value.output?.some(
                 (item) =>
@@ -344,8 +347,10 @@ export const verify = Effect.fnUntraced(function* (
   return Option.getOrElse(result, () => ({ status: "timeout" as const }))
 })
 
-export const suggest = Effect.fnUntraced(function* (input: { readonly providerID: string; readonly id: string }) {
-  const snapshots = yield* ModelsDev.bundledSnapshot(false).pipe(Effect.orDie)
+export const suggest = (
+  input: { readonly providerID: string; readonly id: string },
+  snapshots: readonly ModelsDev.Snapshot[],
+) => {
   const preferred = snapshots.find((snapshot) => snapshot.info.id === input.providerID)
   const model =
     preferred?.models.find((model) => model.id === input.id) ??
@@ -361,4 +366,4 @@ export const suggest = Effect.fnUntraced(function* (input: { readonly providerID
     input: model.capabilities.input,
     levels: model.variants.map((variant) => variant.id),
   } satisfies ConfigProvider.ModelSuggestion
-})
+}

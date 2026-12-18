@@ -98,6 +98,8 @@ const applicationServiceNodes = [
   PtyTicket.node,
   BrowserTunnelGateway.node,
   Credential.node,
+  // Read by model suggestions, which list the refreshed catalog rather than only the one bundled with the app.
+  ModelsDev.node,
   WellKnown.node,
   ServerPairing.node,
   SpaceStore.node,

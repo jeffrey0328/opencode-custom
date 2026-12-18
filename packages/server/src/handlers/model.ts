@@ -17,6 +17,7 @@ import { response } from "../location"
 export const ModelHandler = HttpApiBuilder.group(Api, "server.model", (handlers) =>
   Effect.gen(function* () {
     const credentials = yield* Credential.Service
+    const modelsDev = yield* ModelsDev.Service
     const resolve = Effect.fnUntraced(function* (input: ModelDiscovery.Input & { credentialID?: string; id?: string }) {
       const providers = yield* Provider.Service
       const integrations = yield* Integration.Service
@@ -219,7 +220,9 @@ export const ModelHandler = HttpApiBuilder.group(Api, "server.model", (handlers)
       .handle(
         "experimental.model.suggest",
         Effect.fnUntraced(function* (ctx) {
-          return yield* response(ModelDiscovery.suggest(ctx.payload))
+          return yield* response(
+            modelsDev.get(false).pipe(Effect.map((snapshots) => ModelDiscovery.suggest(ctx.payload, snapshots))),
+          )
         }),
       )
       .handle(

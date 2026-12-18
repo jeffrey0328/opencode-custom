@@ -501,7 +501,6 @@ export function transitionCustomProviderForm(
   }
 
   if (event.type === "model.suggested") {
-    if (state.connectionOnly || state.accountEdit) return same
     const next = { ...state, suggestions: { ...state.suggestions, [event.id]: event.parameters } }
 
     return {
@@ -594,9 +593,7 @@ export function transitionCustomProviderForm(
 
     if (event.field !== "id" || !event.value.trim()) return result
 
-    return state.connectionOnly || state.accountEdit
-      ? result
-      : { ...result, effects: [{ type: "suggest", id: event.value.trim(), providerID: state.draft.id.trim() }] }
+    return { ...result, effects: [{ type: "suggest", id: event.value.trim(), providerID: state.draft.id.trim() }] }
   }
 
   if (event.type === "model.level.toggled") {
@@ -715,10 +712,7 @@ export function transitionCustomProviderForm(
 
     return {
       ...result,
-      effects:
-        state.connectionOnly || state.accountEdit
-          ? []
-          : fetched.map((row) => ({ type: "suggest" as const, id: row.id, providerID: state.draft.id.trim() })),
+      effects: fetched.map((row) => ({ type: "suggest" as const, id: row.id, providerID: state.draft.id.trim() })),
     }
   }
 

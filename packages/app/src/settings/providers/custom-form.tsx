@@ -530,7 +530,7 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
     const [entries, results] = await Promise.all([
       serverSdk.api.config.get(location ? { location } : undefined, { signal: AbortSignal.timeout(15_000) }),
       Promise.all(
-        (untrack(machine).connectionOnly || props.account ? [] : models).map(async (row) => {
+        (props.account ? [] : models).map(async (row) => {
           const id = row.id.trim()
 
           const result = await serverSdk.api.experimental.model
@@ -559,7 +559,7 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
 
     const connectionOnly = untrack(machine).connectionOnly
     const library = connectionOnly ? {} : parameterLibrary(entries)
-    const suggestions = connectionOnly ? {} : Object.fromEntries(results)
+    const suggestions = Object.fromEntries(results)
     const existing = connectionOnly ? undefined : modelList(entries)[effect.id]
 
     const visibility: Record<string, ConfigProvider.ModelEntry> = Object.fromEntries(
