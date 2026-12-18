@@ -1,0 +1,60 @@
+{
+  "task_id": 521,
+  "cwd": "D:\\ProductDev\\opencode-custom\\.worktrees\\task-61",
+  "summary": {
+    "all_checks_passed": true,
+    "passed_criteria": [
+      1807,
+      1808
+    ],
+    "failed_criteria": [],
+    "uncovered_criteria": [],
+    "unknown_criteria": []
+  },
+  "checks": [
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 3.9,
+      "output_tail": "bun test v1.4.4 (38afee6c8)\n\n\n 1 pass\n 1 filtered out\n 0 fail\n 6 expect() calls\nRan 1 test across 1 file. [3.83s]",
+      "name": "关掉该包后技能不在列表、协议服务断开、钩子不再跑",
+      "type": "command",
+      "criteria": [
+        1807
+      ]
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 4.0,
+      "output_tail": "bun test v1.4.4 (38afee6c8)\n\n\n 1 pass\n 1 filtered out\n 0 fail\n 7 expect() calls\nRan 1 test across 1 file. [3.85s]",
+      "name": "再打开后技能、协议服务、钩子都恢复，其他插件不受影响",
+      "type": "command",
+      "criteria": [
+        1808
+      ]
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 23.2,
+      "output_tail": "  path: \"C:\\\\Users\\\\Administrator\\\\AppData\\\\Local\\\\Temp\\\\oc-IKUmjZ\\\\tmp\\\\opencode-core-test-ZzuqoO\\\\CLAUDE.md\",\n  type: \"file\",\n  ignores: 0,\n}\n[14:16:35.126] INFO (#9963): watcher subscribe {\n  path: \"C:\\\\Users\\\\Administrator\\\\AppData\\\\Local\\\\Temp\\\\oc-IKUmjZ\\\\tmp\\\\AGENTS.md\",\n  type: \"file\",\n  ignores: 0,\n}\n[14:16:35.128] INFO (#9963): watcher subscribe {\n  path: \"C:\\\\Users\\\\Administrator\\\\AppData\\\\Local\\\\Temp\\\\oc-IKUmjZ\\\\tmp\\\\CLAUDE.md\",\n  type: \"file\",\n  ignores: 0,\n}\n[14:16:35.128] INFO (#9963): watcher subscribe {\n  path: \"C:\\\\Users\\\\Administrator\\\\AppData\\\\Local\\\\Temp\\\\oc-IKUmjZ\\\\AGENTS.md\",\n  type: \"file\",\n  ignores: 0,\n}\n[14:16:35.130] INFO (#9963): watcher subscribe {\n  path: \"C:\\\\Users\\\\Administrator\\\\AppData\\\\Local\\\\Temp\\\\oc-IKUmjZ\\\\CLAUDE.md\",\n  type: \"file\",\n  ignores: 0,\n}\n[14:16:35.207] WARN (#10173): hook failed to start: Executable not found in $PATH: \"C:\\Users\\Administrator\\AppData\\Local\\Temp\\oc-IKUmjZ\\tmp\\opencode-core-test-ZzuqoO\\acme-hooks-reject\\hooks\\missing-command\" {\n  event: \"SessionStart\",\n  command: \"C:\\\\Users\\\\Administrator\\\\AppData\\\\Local\\\\Temp\\\\oc-IKUmjZ\\\\tmp\\\\opencode-core-test-ZzuqoO\\\\acme-hooks-reject\\\\hooks\\\\missing-command\",\n}\n[14:16:35.295] WARN (#10173): hook exited with 1 {\n  event: \"SessionStart\",\n  command: \"D:\\\\BleackBean-Env\\\\bun\\\\node_modules\\\\bun\\\\bin\\\\bun.exe\",\n}\n\n\ntest\\plugin\\module.test.ts:\n\n 37 pass\n 0 fail\n 183 expect() calls\nRan 37 tests across 4 files. [23.10s]",
+      "name": "插件与可移植包相关测试通过",
+      "type": "command",
+      "criteria": []
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 5.1,
+      "output_tail": "\n$ bun check --no-script -b -p tsconfig.tests.json\n✓ No type errors in 2,107 files across 2 projects [4.86s]",
+      "name": "类型检查通过",
+      "type": "command",
+      "criteria": []
+    }
+  ]
+}
