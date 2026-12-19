@@ -2886,6 +2886,202 @@
         "summary": "Wait for session"
       }
     },
+    "/api/experimental/session/{sessionID}/watch": {
+      "post": {
+        "tags": ["session"],
+        "operationId": "experimental.session.watch",
+        "parameters": [
+          {
+            "name": "sessionID",
+            "in": "path",
+            "schema": {
+              "$ref": "#/components/schemas/Session.ID"
+            },
+            "required": true
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/SessionWatch"
+                    }
+                  },
+                  "required": ["data"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "InvalidRequestError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidRequestErrorEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "SessionNotFoundError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionNotFoundErrorEncoded"
+                }
+              }
+            }
+          }
+        },
+        "description": "Arm a one-shot watch: when the watched session finishes a run (success, failure or interruption), the watcher receives one synthetic notice with the outcome and wakes. Durable across restarts; gone after it fires. Experimental: may change without compatibility guarantees.",
+        "summary": "Watch a session",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "watched": {
+                    "$ref": "#/components/schemas/Session.ID_1"
+                  }
+                },
+                "required": ["watched"],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": true
+        }
+      },
+      "delete": {
+        "tags": ["session"],
+        "operationId": "experimental.session.unwatch",
+        "parameters": [
+          {
+            "name": "sessionID",
+            "in": "path",
+            "schema": {
+              "$ref": "#/components/schemas/Session.ID"
+            },
+            "required": true
+          },
+          {
+            "name": "watched",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/Session.ID"
+            },
+            "required": true
+          }
+        ],
+        "security": [],
+        "responses": {
+          "204": {
+            "description": "<No Content>"
+          },
+          "400": {
+            "description": "InvalidRequestError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidRequestErrorEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorEncoded"
+                }
+              }
+            }
+          }
+        },
+        "description": "Remove the watcher's watch of a session, if any. Experimental: may change without compatibility guarantees.",
+        "summary": "Cancel a watch"
+      }
+    },
+    "/api/experimental/session/{sessionID}/watches": {
+      "get": {
+        "tags": ["session"],
+        "operationId": "experimental.session.watches",
+        "parameters": [
+          {
+            "name": "sessionID",
+            "in": "path",
+            "schema": {
+              "$ref": "#/components/schemas/Session.ID"
+            },
+            "required": true
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SessionWatch"
+                      }
+                    }
+                  },
+                  "required": ["data"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "InvalidRequestError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidRequestErrorEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorEncoded"
+                }
+              }
+            }
+          }
+        },
+        "description": "The session's armed watches. Experimental: may change without compatibility guarantees.",
+        "summary": "List watches"
+      }
+    },
     "/api/session/{sessionID}/revert/stage": {
       "post": {
         "tags": ["session"],
@@ -5115,6 +5311,463 @@
         },
         "description": "Retrieve the current snapshot of available models of the requested types, chat by default, ordered by release date within each type. The snapshot may precede initial plugin settlement.",
         "summary": "List models"
+      }
+    },
+    "/api/experimental/model/discover": {
+      "post": {
+        "tags": ["model"],
+        "operationId": "experimental.model.discover",
+        "parameters": [
+          {
+            "name": "location",
+            "in": "query",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "directory": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Absolute path of the directory."
+                }
+              },
+              "additionalProperties": false
+            },
+            "required": false,
+            "style": "deepObject",
+            "explode": true,
+            "description": "Location to run the request in, sent as location[directory]. Omit to use the server's default location."
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "location": {
+                      "$ref": "#/components/schemas/Location.PublicRef"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Config.Provider.ModelSuggestion"
+                      }
+                    }
+                  },
+                  "required": ["location", "data"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "InvalidRequestError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidRequestErrorEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "LocationNotFoundError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocationNotFoundErrorEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ServiceUnavailableError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceUnavailableErrorEncoded"
+                }
+              }
+            }
+          }
+        },
+        "description": "Experimental: may change without compatibility guarantees. Query the provider on demand.",
+        "summary": "Discover provider models",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "providerID": {
+                    "type": "string"
+                  },
+                  "baseURL": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "apiKey": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "credentialID": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "protocol": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": ["openai", "openai-responses", "anthropic", "google"]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": ["providerID"],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
+    "/api/experimental/model/verify": {
+      "post": {
+        "tags": ["model"],
+        "operationId": "experimental.model.verify",
+        "parameters": [
+          {
+            "name": "location",
+            "in": "query",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "directory": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Absolute path of the directory."
+                }
+              },
+              "additionalProperties": false
+            },
+            "required": false,
+            "style": "deepObject",
+            "explode": true,
+            "description": "Location to run the request in, sent as location[directory]. Omit to use the server's default location."
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "location": {
+                      "$ref": "#/components/schemas/Location.PublicRef"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "ok",
+                            "authentication",
+                            "permission",
+                            "not_found",
+                            "quota",
+                            "rate_limit",
+                            "timeout",
+                            "connection",
+                            "unsupported",
+                            "failed"
+                          ]
+                        }
+                      },
+                      "required": ["status"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["location", "data"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "InvalidRequestError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidRequestErrorEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "LocationNotFoundError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocationNotFoundErrorEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ServiceUnavailableError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceUnavailableErrorEncoded"
+                }
+              }
+            }
+          }
+        },
+        "description": "Experimental: may change without compatibility guarantees. Test a model with a minimal inference request.",
+        "summary": "Verify model access",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "providerID": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "baseURL": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "apiKey": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "credentialID": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "protocol": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": ["openai", "openai-responses", "anthropic", "google"]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": ["providerID", "id"],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
+    "/api/experimental/model/suggest": {
+      "post": {
+        "tags": ["model"],
+        "operationId": "experimental.model.suggest",
+        "parameters": [
+          {
+            "name": "location",
+            "in": "query",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "directory": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Absolute path of the directory."
+                }
+              },
+              "additionalProperties": false
+            },
+            "required": false,
+            "style": "deepObject",
+            "explode": true,
+            "description": "Location to run the request in, sent as location[directory]. Omit to use the server's default location."
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "location": {
+                      "$ref": "#/components/schemas/Location.PublicRef"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Config.Provider.ModelSuggestion"
+                    }
+                  },
+                  "required": ["location", "data"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "InvalidRequestError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidRequestErrorEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "LocationNotFoundError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocationNotFoundErrorEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ServiceUnavailableError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceUnavailableErrorEncoded"
+                }
+              }
+            }
+          }
+        },
+        "description": "Experimental: may change without compatibility guarantees. Look up catalog parameters by ID.",
+        "summary": "Suggest model parameters",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "providerID": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": ["providerID", "id"],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": true
+        }
       }
     },
     "/api/model/default": {
@@ -8433,7 +9086,7 @@
             }
           }
         },
-        "description": "Update a stored credential label.",
+        "description": "Update a stored credential label or experimentally replace an existing key.",
         "summary": "Update credential",
         "requestBody": {
           "content": {
@@ -8443,9 +9096,21 @@
                 "properties": {
                   "label": {
                     "type": "string"
+                  },
+                  "experimental": {
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string"
+                      },
+                      "baseURL": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["key"],
+                    "additionalProperties": false
                   }
                 },
-                "required": ["label"],
                 "additionalProperties": false
               }
             }
@@ -19635,6 +20300,16 @@
           },
           "path": {
             "$ref": "#/components/schemas/AbsolutePath"
+          },
+          "experimental": {
+            "type": "object",
+            "properties": {
+              "global": {
+                "type": "boolean"
+              }
+            },
+            "required": ["global"],
+            "additionalProperties": false
           }
         },
         "required": ["type", "path"],
@@ -20056,6 +20731,43 @@
           "experimental": {
             "type": "object",
             "properties": {
+              "model_list": {
+                "$ref": "#/components/schemas/Config.Provider.ModelList"
+              },
+              "connection_models": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "object",
+                    "properties": {
+                      "list": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "$ref": "#/components/schemas/Config.Provider.ModelEntry"
+                        }
+                      },
+                      "models": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "$ref": "#/components/schemas/Config.ModelEncoded"
+                        }
+                      },
+                      "base_url": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["list"],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "model_parameters": {
+                "type": "object",
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/Config.Provider.ModelParameters"
+                }
+              },
               "portable_shell_scanner": {
                 "type": "boolean"
               },
@@ -20111,6 +20823,12 @@
                 "type": "boolean"
               },
               "browser_stream_tunnel": {
+                "type": "boolean"
+              },
+              "draft_side_region": {
+                "type": "boolean"
+              },
+              "session_watch": {
                 "type": "boolean"
               },
               "video_generate": {
@@ -20568,6 +21286,50 @@
       "Config.Patch": {
         "type": "object",
         "properties": {
+          "experimental": {
+            "type": "object",
+            "properties": {
+              "model_list": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/Config.Provider.ModelEntry"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              },
+              "model_credential": {
+                "type": "string"
+              },
+              "model_reset": {
+                "type": "boolean"
+              },
+              "model_base_url": {
+                "type": "string"
+              },
+              "model_parameters": {
+                "type": "object",
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Config.Provider.ModelParameters"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            "additionalProperties": false
+          },
           "shell": {
             "anyOf": [
               {
@@ -20630,6 +21392,95 @@
           }
         },
         "required": ["package"],
+        "additionalProperties": false
+      },
+      "Config.Provider.ModelEntry": {
+        "type": "object",
+        "properties": {
+          "visible": {
+            "type": "boolean"
+          },
+          "parameters": {
+            "$ref": "#/components/schemas/Config.Provider.ModelParameters"
+          }
+        },
+        "required": ["visible"],
+        "additionalProperties": false
+      },
+      "Config.Provider.ModelList": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/components/schemas/Config.Provider.ModelEntry"
+          }
+        }
+      },
+      "Config.Provider.ModelParameters": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "context": {
+            "type": "integer",
+            "maximum": 9007199254740991,
+            "exclusiveMinimum": 0
+          },
+          "output": {
+            "type": "integer",
+            "maximum": 9007199254740991,
+            "exclusiveMinimum": 0
+          },
+          "input": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "levels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "Config.Provider.ModelSuggestion": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string"
+          },
+          "context": {
+            "type": "integer",
+            "maximum": 9007199254740991,
+            "exclusiveMinimum": 0
+          },
+          "output": {
+            "type": "integer",
+            "maximum": 9007199254740991,
+            "exclusiveMinimum": 0
+          },
+          "input": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "levels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": ["id"],
         "additionalProperties": false
       },
       "Config.Provider.Settings": {
@@ -21852,6 +22703,12 @@
         "properties": {
           "answer": {
             "$ref": "#/components/schemas/Form.Answer"
+          },
+          "ignored": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": ["answer"],
@@ -21879,6 +22736,12 @@
               },
               "answer": {
                 "$ref": "#/components/schemas/Form.Answer"
+              },
+              "ignored": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
               }
             },
             "required": ["status", "answer"],
@@ -24752,6 +25615,12 @@
             "properties": {
               "speed": {
                 "$ref": "#/components/schemas/Model.Speed"
+              },
+              "listed": {
+                "type": "boolean"
+              },
+              "builtinFree": {
+                "type": "boolean"
               }
             },
             "additionalProperties": false
@@ -26898,6 +27767,11 @@
         "type": "string",
         "pattern": "^ses"
       },
+      "Session.ID_1": {
+        "type": "string",
+        "pattern": "^ses",
+        "description": "The session to watch. Must differ from the watcher."
+      },
       "Session.Inbox.Compaction": {
         "type": "object",
         "properties": {
@@ -28737,6 +29611,30 @@
           }
         },
         "required": ["info", "messages"],
+        "additionalProperties": false
+      },
+      "SessionWatch": {
+        "type": "object",
+        "properties": {
+          "watcher": {
+            "$ref": "#/components/schemas/Session.ID"
+          },
+          "watched": {
+            "$ref": "#/components/schemas/Session.ID"
+          },
+          "armed": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string",
+                "enum": ["Infinity", "-Infinity", "NaN"]
+              }
+            ]
+          }
+        },
+        "required": ["watcher", "watched", "armed"],
         "additionalProperties": false
       },
       "SessionsCursor": {

@@ -1350,6 +1350,9 @@ declare module "opencode:plugin" {
   export type ConfigDirectoryEncoded = {
     type: "directory"
     path: AbsolutePath
+    experimental?: {
+      global: boolean
+    }
   }
 
   export type ConfigDocumentEncoded = {
@@ -1437,6 +1440,13 @@ declare module "opencode:plugin" {
     warming?: boolean | ConfigWarmingEncoded
     providers?: Record<string, ConfigProviderEncoded>
     experimental?: {
+      model_list?: ConfigProviderModelList
+      connection_models?: Record<string, Record<string, {
+        list: Record<string, ConfigProviderModelEntry>
+        models?: Record<string, ConfigModelEncoded>
+        base_url?: string
+      }>>
+      model_parameters?: Record<string, ConfigProviderModelParameters>
       portable_shell_scanner?: boolean
       codemode_vm?: boolean
       all_flags?: boolean
@@ -1456,6 +1466,8 @@ declare module "opencode:plugin" {
       sqlite_fts?: boolean
       google_ai_plan?: boolean
       browser_stream_tunnel?: boolean
+      draft_side_region?: boolean
+      session_watch?: boolean
       video_generate?: boolean | {
         model?: ConfigModelShort | {
           providerID: string
@@ -1556,6 +1568,8 @@ declare module "opencode:plugin" {
 
   export type ConfigModelVariantSettings = Record<string, unknown>
 
+  export type ConfigPatchProviders = Record<string, ConfigProviderEncoded | null>
+
   export type ConfigPluginEntryEncoded = {
     package: string
     options?: Record<string, unknown>
@@ -1571,6 +1585,30 @@ declare module "opencode:plugin" {
     headers?: Record<string, string>
     body?: Record<string, unknown>
     models?: Record<string, ConfigModelEncoded>
+  }
+
+  export type ConfigProviderModelEntry = {
+    visible: boolean
+    parameters?: ConfigProviderModelParameters
+  }
+
+  export type ConfigProviderModelList = Record<string, Record<string, ConfigProviderModelEntry>>
+
+  export type ConfigProviderModelParameters = {
+    name?: string
+    context?: number
+    output?: number
+    input?: string[]
+    levels?: string[]
+  }
+
+  export type ConfigProviderModelSuggestion = {
+    id: string
+    name?: string
+    context?: number
+    output?: number
+    input?: string[]
+    levels?: string[]
   }
 
   export type ConfigProviderSettings = Record<string, unknown>
@@ -1919,6 +1957,7 @@ declare module "opencode:plugin" {
   } | {
     status: "answered"
     answer: FormAnswer
+    ignored?: string[]
   } | {
     status: "cancelled"
     message?: string
@@ -2563,6 +2602,7 @@ declare module "opencode:plugin" {
     supportsPromptCacheKey?: boolean
     streamUsage?: boolean
     cacheFormat?: ModelCacheFormat
+    requireSignature?: boolean
     supportsThinkingBlockBinding?: boolean
     supportsEffortUpdates?: boolean
     supportsSystemUpdates?: boolean
@@ -2599,6 +2639,8 @@ declare module "opencode:plugin" {
     variants: ModelVariant[]
     experimental?: {
       speed?: ModelSpeed
+      listed?: boolean
+      builtinFree?: boolean
     }
     time: {
       released: number
@@ -2941,6 +2983,7 @@ declare module "opencode:plugin" {
     supportsPromptCacheKey?: boolean
     streamUsage?: boolean
     cacheFormat?: ModelCacheFormat
+    requireSignature?: boolean
     mediaInput?: ModelMediaInput
   }
 
@@ -3185,6 +3228,9 @@ declare module "opencode:plugin" {
   }>
 
   export type SessionID = string
+
+  /** The session to watch. Must differ from the watcher. */
+  export type SessionID1 = string
 
   export type SessionIdle = _Event1<"session.idle", {
     sessionID: SessionID
@@ -3936,6 +3982,12 @@ declare module "opencode:plugin" {
     idle: number
   }>
 
+  export type SessionWatch = {
+    watcher: SessionID
+    watched: SessionID
+    armed: number | "Infinity" | "-Infinity" | "NaN"
+  }
+
   /** Opaque pagination cursor returned as cursor.previous or cursor.next in the previous response. */
   export type SessionsCursor = string
 
@@ -4565,7 +4617,11 @@ declare module "opencode:plugin" {
       }) => Promise<void>
       update: (input: {
         credentialID: string
-        label: string
+        label?: string
+        experimental?: {
+          key: string
+          baseURL?: string
+        }
       }) => Promise<void>
     }
     debug: {
@@ -4674,6 +4730,9 @@ declare module "opencode:plugin" {
         resume: (input: {
           automationID: string
         }) => Promise<AutomationInfo>
+        run: (input: {
+          automationID: string
+        }) => Promise<AutomationInfo>
       }
       blob: {
         content: (input: {
@@ -4706,12 +4765,20 @@ declare module "opencode:plugin" {
       }
       config: {
         update: (input?: {
+          experimental?: {
+            model_list?: Record<string, Record<string, ConfigProviderModelEntry | null>>
+            model_credential?: string
+            model_reset?: boolean
+            model_base_url?: string
+            model_parameters?: Record<string, ConfigProviderModelParameters | null>
+          }
           shell?: string | null
           agents?: {
             title?: {
               model?: ConfigModelShort | null
             }
           }
+          providers?: ConfigPatchProviders
         }) => Promise<void>
       }
       file: {
@@ -4863,6 +4930,41 @@ declare module "opencode:plugin" {
           }>
         }
       }
+      model: {
+        discover: (input: {
+          location?: { directory?: string }
+          providerID: string
+          baseURL?: string | null
+          apiKey?: string | null
+          credentialID?: string | null
+          protocol?: "openai" | "openai-responses" | "anthropic" | "google" | null
+        }) => Promise<{
+          location: LocationPublicRef
+          data: ConfigProviderModelSuggestion[]
+        }>
+        suggest: (input: {
+          location?: { directory?: string }
+          providerID: string
+          id: string
+        }) => Promise<{
+          location: LocationPublicRef
+          data: ConfigProviderModelSuggestion
+        }>
+        verify: (input: {
+          location?: { directory?: string }
+          providerID: string
+          id: string
+          baseURL?: string | null
+          apiKey?: string | null
+          credentialID?: string | null
+          protocol?: "openai" | "openai-responses" | "anthropic" | "google" | null
+        }) => Promise<{
+          location: LocationPublicRef
+          data: {
+            status: "ok" | "authentication" | "permission" | "not_found" | "quota" | "rate_limit" | "timeout" | "connection" | "unsupported" | "failed"
+          }
+        }>
+      }
       persistentPty: {
         connectToken: (input: {
           ptyID: string
@@ -5003,9 +5105,20 @@ declare module "opencode:plugin" {
           timezone?: string
           tools?: "none" | "summary" | "detail"
         }) => Promise<SessionStatsInfo>
+        unwatch: (input: {
+          sessionID: string
+          watched: string
+        }) => Promise<void>
         wait: (input: {
           sessionID: string
         }) => Promise<void>
+        watch: (input: {
+          sessionID: string
+          watched: SessionID1
+        }) => Promise<SessionWatch>
+        watches: (input: {
+          sessionID: string
+        }) => Promise<SessionWatch[]>
       }
       skill: {
         file: (input: {
@@ -5476,6 +5589,7 @@ declare module "opencode:plugin" {
           sessionID: string
           formID: string
           answer: FormAnswer
+          ignored?: string[]
         }) => Promise<void>
       }
       generate: (input: {

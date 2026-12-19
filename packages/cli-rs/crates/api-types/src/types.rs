@@ -2800,6 +2800,8 @@ pub type FormAnswer = IndexMap<String, FormValue>;
 pub struct FormStateAnswered {
     pub status: tag::Answered,
     pub answer: FormAnswer,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ignored: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
@@ -2870,6 +2872,7 @@ pub struct SessionFormReplyInput {
     pub session_id: String,
     pub form_id: FormID,
     pub answer: FormAnswer,
+    pub ignored: Option<Vec<String>>,
 }
 
 /// Input of `Client::session_form_cancel`.
@@ -3123,6 +3126,40 @@ pub struct ExperimentalSessionSkillInput {
 pub struct ExperimentalSessionWaitInput {
     pub session_id: SessionID,
 }
+
+/// Input of `Client::experimental_session_watch`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ExperimentalSessionWatchInput {
+    pub session_id: SessionID,
+    pub watched: SessionID,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct SessionWatch {
+    pub watcher: SessionID,
+    pub watched: SessionID,
+    #[serde(serialize_with = "crate::ser::number")]
+    pub armed: f64,
+}
+
+/// Output of `Client::experimental_session_watch`.
+pub type ExperimentalSessionWatchOutput = SessionWatch;
+
+/// Input of `Client::experimental_session_unwatch`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ExperimentalSessionUnwatchInput {
+    pub session_id: SessionID,
+    pub watched: SessionID,
+}
+
+/// Input of `Client::experimental_session_watches`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ExperimentalSessionWatchesInput {
+    pub session_id: SessionID,
+}
+
+/// Output of `Client::experimental_session_watches`.
+pub type ExperimentalSessionWatchesOutput = Vec<SessionWatch>;
 
 /// Input of `Client::experimental_session_instructions_entry_list`.
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -5320,6 +5357,8 @@ pub struct ModelCompatibility {
     pub stream_usage: Option<bool>,
     #[serde(rename = "cacheFormat", default, skip_serializing_if = "Option::is_none")]
     pub cache_format: Option<ModelCacheFormat>,
+    #[serde(rename = "requireSignature", default, skip_serializing_if = "Option::is_none")]
+    pub require_signature: Option<bool>,
     #[serde(rename = "supportsThinkingBlockBinding", default, skip_serializing_if = "Option::is_none")]
     pub supports_thinking_block_binding: Option<bool>,
     #[serde(rename = "supportsEffortUpdates", default, skip_serializing_if = "Option::is_none")]
@@ -5394,6 +5433,10 @@ pub struct ModelSpeed {
 pub struct ModelInfoExperimental {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub speed: Option<ModelSpeed>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub listed: Option<bool>,
+    #[serde(rename = "builtinFree", default, skip_serializing_if = "Option::is_none")]
+    pub builtin_free: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
@@ -5499,6 +5542,99 @@ pub struct ModelDefaultOutput {
     pub location: LocationPublicRef,
     #[serde(default)]
     pub data: Option<ModelInfo>,
+}
+
+literal_enum! {
+ExperimentalModelDiscoverInputProtocol {
+    Openai => "openai",
+    OpenaiResponses => "openai-responses",
+    Anthropic => "anthropic",
+    Google => "google",
+}
+}
+
+/// Input of `Client::experimental_model_discover`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ExperimentalModelDiscoverInput {
+    pub location: Option<LocationQueryInput>,
+    pub provider_id: String,
+    pub base_url: Option<String>,
+    pub api_key: Option<String>,
+    pub credential_id: Option<String>,
+    pub protocol: Option<ExperimentalModelDiscoverInputProtocol>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct ConfigProviderModelSuggestion {
+    pub id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub context: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub output: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub input: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub levels: Option<Vec<String>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct ExperimentalModelDiscoverOutput {
+    pub location: LocationPublicRef,
+    pub data: Vec<ConfigProviderModelSuggestion>,
+}
+
+/// Input of `Client::experimental_model_verify`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ExperimentalModelVerifyInput {
+    pub location: Option<LocationQueryInput>,
+    pub provider_id: String,
+    pub id: String,
+    pub base_url: Option<String>,
+    pub api_key: Option<String>,
+    pub credential_id: Option<String>,
+    pub protocol: Option<ExperimentalModelDiscoverInputProtocol>,
+}
+
+literal_enum! {
+ExperimentalModelVerifyOutputDataStatus {
+    Ok => "ok",
+    Authentication => "authentication",
+    Permission => "permission",
+    NotFound => "not_found",
+    Quota => "quota",
+    RateLimit => "rate_limit",
+    Timeout => "timeout",
+    Connection => "connection",
+    Unsupported => "unsupported",
+    Failed => "failed",
+}
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ExperimentalModelVerifyOutputData {
+    pub status: ExperimentalModelVerifyOutputDataStatus,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ExperimentalModelVerifyOutput {
+    pub location: LocationPublicRef,
+    pub data: ExperimentalModelVerifyOutputData,
+}
+
+/// Input of `Client::experimental_model_suggest`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ExperimentalModelSuggestInput {
+    pub location: Option<LocationQueryInput>,
+    pub provider_id: String,
+    pub id: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct ExperimentalModelSuggestOutput {
+    pub location: LocationPublicRef,
+    pub data: ConfigProviderModelSuggestion,
 }
 
 /// Input of `Client::experimental_generate_text`.
@@ -6460,6 +6596,8 @@ pub struct ProviderCompatibility {
     pub stream_usage: Option<bool>,
     #[serde(rename = "cacheFormat", default, skip_serializing_if = "Option::is_none")]
     pub cache_format: Option<ModelCacheFormat>,
+    #[serde(rename = "requireSignature", default, skip_serializing_if = "Option::is_none")]
+    pub require_signature: Option<bool>,
     #[serde(rename = "mediaInput", default, skip_serializing_if = "Option::is_none")]
     pub media_input: Option<ModelMediaInput>,
 }
@@ -7580,11 +7718,19 @@ pub struct CredentialCreateInput {
 /// Output of `Client::credential_create`.
 pub type CredentialCreateOutput = CredentialEntry;
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct CredentialUpdateInputExperimental {
+    pub key: String,
+    #[serde(rename = "baseURL", default, skip_serializing_if = "Option::is_none")]
+    pub base_url: Option<String>,
+}
+
 /// Input of `Client::credential_update`.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct CredentialUpdateInput {
     pub credential_id: CredentialID,
-    pub label: String,
+    pub label: Option<String>,
+    pub experimental: Option<CredentialUpdateInputExperimental>,
 }
 
 /// Input of `Client::credential_activate`.
@@ -11466,6 +11612,15 @@ pub struct ExperimentalAutomationResumeInput {
 /// Output of `Client::experimental_automation_resume`.
 pub type ExperimentalAutomationResumeOutput = AutomationInfo;
 
+/// Input of `Client::experimental_automation_run`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ExperimentalAutomationRunInput {
+    pub automation_id: AutomationID,
+}
+
+/// Output of `Client::experimental_automation_run`.
+pub type ExperimentalAutomationRunOutput = AutomationInfo;
+
 /// Input of `Client::experimental_automation_delete`.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct ExperimentalAutomationDeleteInput {
@@ -13621,6 +13776,39 @@ pub struct ConfigEntryDocumentInfoProvidersValue {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct ConfigProviderModelParameters {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub context: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub output: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub input: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub levels: Option<Vec<String>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct ConfigProviderModelEntry {
+    pub visible: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parameters: Option<ConfigProviderModelParameters>,
+}
+
+/// `Config.Provider.ModelList`
+pub type ConfigProviderModelList = IndexMap<String, IndexMap<String, ConfigProviderModelEntry>>;
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct ConfigEntryDocumentInfoExperimentalConnectionModelsValueValue {
+    pub list: IndexMap<String, ConfigProviderModelEntry>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub models: Option<IndexMap<String, ConfigEntryDocumentInfoProvidersValueModelsValue>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base_url: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct ConfigEntryDocumentInfoExperimentalVideoGenerateObject {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<ConfigEntryDocumentInfoModel>,
@@ -13655,6 +13843,13 @@ impl ConfigEntryDocumentInfoExperimentalVideoGenerate {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct ConfigEntryDocumentInfoExperimental {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model_list: Option<ConfigProviderModelList>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub connection_models:
+        Option<IndexMap<String, IndexMap<String, ConfigEntryDocumentInfoExperimentalConnectionModelsValueValue>>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model_parameters: Option<IndexMap<String, ConfigProviderModelParameters>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub portable_shell_scanner: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -13693,6 +13888,10 @@ pub struct ConfigEntryDocumentInfoExperimental {
     pub google_ai_plan: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub browser_stream_tunnel: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub draft_side_region: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session_watch: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub video_generate: Option<ConfigEntryDocumentInfoExperimentalVideoGenerate>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -13782,9 +13981,16 @@ pub struct ConfigEntryDocument {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct ConfigEntryDirectoryExperimental {
+    pub global: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct ConfigEntryDirectory {
     pub r#type: tag::Directory,
     pub path: AbsolutePath,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub experimental: Option<ConfigEntryDirectoryExperimental>,
 }
 
 /// `Config.Entry`, tagged by `type`.
@@ -13838,6 +14044,20 @@ pub struct ConfigShellOption {
 pub type ConfigShellsOutput = Vec<ConfigShellOption>;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct ExperimentalConfigUpdateInputExperimental {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model_list: Option<IndexMap<String, IndexMap<String, Option<ConfigProviderModelEntry>>>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model_credential: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model_reset: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model_base_url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model_parameters: Option<IndexMap<String, Option<ConfigProviderModelParameters>>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct ExperimentalConfigUpdateInputAgentsTitle {
     #[serde(default, deserialize_with = "crate::de::double_option", skip_serializing_if = "Option::is_none")]
     pub model: Option<Option<ConfigModelShort>>,
@@ -13849,11 +14069,16 @@ pub struct ExperimentalConfigUpdateInputAgents {
     pub title: Option<ExperimentalConfigUpdateInputAgentsTitle>,
 }
 
+/// `Config.PatchProviders`
+pub type ConfigPatchProviders = IndexMap<String, Option<ConfigEntryDocumentInfoProvidersValue>>;
+
 /// Input of `Client::experimental_config_update`.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct ExperimentalConfigUpdateInput {
+    pub experimental: Option<ExperimentalConfigUpdateInputExperimental>,
     pub shell: Option<Option<String>>,
     pub agents: Option<ExperimentalConfigUpdateInputAgents>,
+    pub providers: Option<ConfigPatchProviders>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
