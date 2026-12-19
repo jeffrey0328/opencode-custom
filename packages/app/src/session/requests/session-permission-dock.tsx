@@ -1,11 +1,15 @@
 import { Option, Schema } from "effect"
-import { createEffect, For, on, Show } from "solid-js"
+import { Popover } from "@kobalte/core/popover"
+import { createEffect, For, on, onCleanup, Show } from "solid-js"
 import { createStore } from "solid-js/store"
 import type { PermissionRequest } from "@opencode/client/promise"
 import { Button } from "@opencode/ui/button"
+import { createOverlayFocus } from "@opencode/ui/context/overlay-focus"
 import { DockPrompt } from "@opencode/session-ui/dock-prompt"
 import { Icon } from "@opencode/ui/icon"
+import { IconButton } from "@opencode/ui/icon-button"
 import { useLanguage } from "@/runtime/i18n/language"
+import type { PermissionDecision } from "./permission-machine"
 import "./session-permission-dock.css"
 
 const decodeToolInput = Schema.decodeUnknownOption(Schema.Record(Schema.String, Schema.Unknown))
@@ -32,10 +36,212 @@ const denyKeys = {
 
 type ActionKind = keyof typeof alwaysKeys
 
+const actionKinds = new Map<string, ActionKind>([
+  ["read", "read"],
+  ["edit", "write"],
+  ["write", "write"],
+  ["patch", "write"],
+  ["shell", "shell"],
+  ["bash", "shell"],
+  ["external_directory", "directory"],
+  ["webfetch", "web"],
+  ["websearch", "web"],
+])
+
+const HOVER_CLOSE_DELAY_MS = 160
+
+// The trigger and the popover sit one gutter apart; this widens both hit zones so a slow pointer crossing the gap
+// never reads as leaving the pair.
+const HOVER_BRIDGE_PX = 16
+
+function PermissionDetailItem(props: {
+  text: string
+  icon?: boolean
+  title: string
+  closeLabel: string
+  open: boolean
+  hovered: boolean
+  onOpenChange: (open: boolean) => void
+  onHover: (hovered: boolean) => void
+}) {
+  const overlayFocus = createOverlayFocus()
+  let trigger: HTMLButtonElement | undefined
+  let content: HTMLElement | undefined
+  let closeTimer: ReturnType<typeof setTimeout> | undefined
+
+  const clearCloseTimer = () => {
+    if (closeTimer === undefined) return
+    clearTimeout(closeTimer)
+    closeTimer = undefined
+  }
+
+  const nearBridge = (x: number, y: number) => {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return false
+    const zones = [trigger?.getBoundingClientRect(), content?.getBoundingClientRect()]
+
+    return zones.some(
+      (rect) =>
+        rect !== undefined &&
+        x >= rect.left - HOVER_BRIDGE_PX &&
+        x <= rect.right + HOVER_BRIDGE_PX &&
+        y >= rect.top - HOVER_BRIDGE_PX &&
+        y <= rect.bottom + HOVER_BRIDGE_PX,
+    )
+  }
+
+  const scheduleClose = () => {
+    if (closeTimer !== undefined) return
+    closeTimer = setTimeout(() => {
+      closeTimer = undefined
+      props.onHover(false)
+    }, HOVER_CLOSE_DELAY_MS)
+  }
+
+  onCleanup(clearCloseTimer)
+
+  createEffect(() => {
+    if (!props.hovered) {
+      clearCloseTimer()
+
+      return
+    }
+
+    // Follow the pointer across the gap between trigger and popover; only a pointer outside both hit zones closes.
+    const move = (event: PointerEvent) => {
+      if (event.pointerType !== "mouse") return
+
+      if (nearBridge(event.clientX, event.clientY)) {
+        clearCloseTimer()
+
+        return
+      }
+
+      scheduleClose()
+    }
+
+    const leaveWindow = (event: PointerEvent) => {
+      if (event.pointerType === "mouse" && event.relatedTarget === null) scheduleClose()
+    }
+
+    window.addEventListener("pointermove", move)
+    window.addEventListener("pointerout", leaveWindow)
+    onCleanup(() => {
+      window.removeEventListener("pointermove", move)
+      window.removeEventListener("pointerout", leaveWindow)
+    })
+  })
+
+  const pointerEnter = (event: PointerEvent) => {
+    if (event.pointerType !== "mouse") return
+
+    clearCloseTimer()
+
+    if (!props.open) overlayFocus.openChanged(true)
+
+    props.onHover(true)
+  }
+
+  const pointerMove = (event: PointerEvent) => {
+    if (event.pointerType !== "mouse") return
+
+    if (nearBridge(event.clientX, event.clientY)) clearCloseTimer()
+  }
+
+  const pointerLeave = (event: PointerEvent) => {
+    if (event.pointerType !== "mouse") return
+
+    if (!nearBridge(event.clientX, event.clientY)) scheduleClose()
+  }
+
+  const toggle = () => {
+    if (props.open && props.hovered) return
+
+    if (!props.open) overlayFocus.openChanged(true)
+
+    props.onOpenChange(!props.open)
+  }
+
+  return (
+    <Popover
+      open={props.open}
+      onOpenChange={(open) => {
+        overlayFocus.openChanged(open)
+        props.onOpenChange(open)
+      }}
+      anchorRef={() => trigger}
+      placement="top"
+      gutter={8}
+    >
+      <button
+        ref={trigger}
+        type="button"
+        data-slot="permission-new-detail-trigger"
+        aria-haspopup="dialog"
+        aria-expanded={props.open}
+        onPointerEnter={pointerEnter}
+        onPointerMove={pointerMove}
+        onPointerLeave={pointerLeave}
+        onClick={toggle}
+      >
+        <Show when={props.icon}>
+          <Icon name="file-document" size="normal" />
+        </Show>
+        <code data-slot="permission-new-detail-preview">{props.text}</code>
+      </button>
+      <Popover.Portal>
+        <Popover.Content
+          ref={(element) => {
+            content = element
+          }}
+          data-slot="permission-new-detail-popover"
+          data-floating-overlay=""
+          onOpenAutoFocus={(event) => {
+            if (props.hovered) event.preventDefault()
+          }}
+          onPointerEnter={pointerEnter}
+          onPointerMove={pointerMove}
+          onPointerLeave={pointerLeave}
+          onInteractOutside={(event) => {
+            const target = event.detail.originalEvent.target
+
+            if (trigger && target instanceof Node && trigger.contains(target)) event.preventDefault()
+          }}
+          onCloseAutoFocus={(event) => {
+            const active = document.activeElement
+
+            // A hover-opened popover never took focus, so closing it leaves focus where the reader had it.
+            if (active && active !== document.body && active !== trigger && !content?.contains(active)) {
+              event.preventDefault()
+
+              return
+            }
+
+            overlayFocus.restore(event, trigger)
+          }}
+        >
+          <div data-slot="permission-new-detail-popover-header">
+            <Popover.Title data-slot="permission-new-detail-popover-title">{props.title}</Popover.Title>
+            <Popover.CloseButton
+              as={IconButton}
+              size="small"
+              variant="ghost"
+              icon={<Icon name="close" />}
+              aria-label={props.closeLabel}
+            />
+          </div>
+          <div data-slot="permission-new-detail-full" data-scrollable>
+            <code>{props.text}</code>
+          </div>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover>
+  )
+}
+
 export function SessionPermissionDock(props: {
   request: PermissionRequest
   responding: boolean
-  onDecide: (response: "once" | "always" | "reject") => void
+  onDecide: (response: PermissionDecision) => void
   newDesktop?: boolean
   active?: boolean
   onActivate?: () => void
@@ -44,11 +250,54 @@ export function SessionPermissionDock(props: {
 }) {
   const language = useLanguage()
 
-  const [store, setStore] = createStore<{ choice?: "once" | "always" | "reject"; collapsed: boolean }>({
+  const [store, setStore] = createStore<{
+    choice?: PermissionDecision
+    collapsed: boolean
+    preview?: string
+    previewHovered?: string
+  }>({
     collapsed: false,
   })
+
   const active = () => props.active !== false
   const collapsed = () => !active() || store.collapsed
+
+  const setDetailPreview = (key: string, open: boolean) => {
+    if (open) {
+      setStore("preview", key)
+
+      return
+    }
+
+    if (store.preview === key) setStore("preview", undefined)
+
+    if (store.previewHovered === key) setStore("previewHovered", undefined)
+  }
+
+  const setDetailHover = (key: string, hovered: boolean) => {
+    if (hovered) {
+      setStore({ preview: key, previewHovered: key })
+
+      return
+    }
+
+    if (store.previewHovered === key) setStore("previewHovered", undefined)
+
+    if (store.preview === key) setStore("preview", undefined)
+  }
+
+  const clearDetailPreview = () => setStore({ preview: undefined, previewHovered: undefined })
+
+  createEffect(on(() => props.request.id, clearDetailPreview, { defer: true }))
+  createEffect(
+    on(
+      collapsed,
+      (isCollapsed) => {
+        if (isCollapsed) clearDetailPreview()
+      },
+      { defer: true },
+    ),
+  )
 
   createEffect(
     on(
@@ -65,14 +314,7 @@ export function SessionPermissionDock(props: {
     props.onActivate?.()
   }
 
-  const actionKind = (): ActionKind => {
-    if (props.request.action === "read") return "read"
-    if (["edit", "write", "patch"].includes(props.request.action)) return "write"
-    if (["shell", "bash"].includes(props.request.action)) return "shell"
-    if (props.request.action === "external_directory") return "directory"
-    if (["webfetch", "websearch"].includes(props.request.action)) return "web"
-    return "generic"
-  }
+  const actionKind = (): ActionKind => actionKinds.get(props.request.action) ?? "generic"
 
   const heading = () => props.request.message || toolDescription() || props.request.action
 
@@ -86,25 +328,32 @@ export function SessionPermissionDock(props: {
     return value
   }
 
+  const saveable = () => !!props.request.save?.length
+
   const choices = () => [
     {
       value: "once" as const,
       label: language.t("ui.permission.allowOnce"),
       description: language.t("session.permission.onceOnly"),
+      disabled: false,
     },
-    ...(props.request.save?.length
-      ? [
-          {
-            value: "always" as const,
-            label: language.t("ui.permission.allowAlways"),
-            description: language.t(alwaysKeys[actionKind()]),
-          },
-        ]
-      : []),
+    {
+      value: "session" as const,
+      label: language.t("session.permission.allowInConversation"),
+      description: language.t(saveable() ? "session.permission.conversationOnly" : "session.permission.cannotSave"),
+      disabled: !saveable(),
+    },
+    {
+      value: "always" as const,
+      label: language.t("ui.permission.allowAlways"),
+      description: language.t(saveable() ? alwaysKeys[actionKind()] : "session.permission.cannotSave"),
+      disabled: !saveable(),
+    },
     {
       value: "reject" as const,
       label: language.t("ui.permission.deny"),
       description: language.t(denyKeys[actionKind()]),
+      disabled: false,
     },
   ]
 
@@ -202,7 +451,8 @@ export function SessionPermissionDock(props: {
                     data-picked={store.choice === choice.value}
                     role="radio"
                     aria-checked={store.choice === choice.value}
-                    disabled={props.responding}
+                    disabled={props.responding || choice.disabled}
+                    title={choice.description}
                     onClick={() => setStore("choice", choice.value)}
                   >
                     <span data-slot="permission-option-box" aria-hidden="true">
@@ -232,7 +482,9 @@ export function SessionPermissionDock(props: {
                 aria-label={language.t(collapsed() ? "session.permission.restore" : "session.permission.minimize")}
                 onClick={(event) => {
                   event.stopPropagation()
+
                   if (!active()) return activate()
+
                   setStore("collapsed", (value) => !value)
                 }}
               >
@@ -263,22 +515,58 @@ export function SessionPermissionDock(props: {
         <Show when={!collapsed()}>
           <div data-slot="permission-new-content" data-scrollable>
             <strong data-slot="permission-new-title">{heading()}</strong>
-            <div data-slot="permission-new-detail" aria-label={language.t("session.permission.resources")}>
+            <div
+              data-slot="permission-new-detail"
+              data-scrollable
+              aria-label={language.t("session.permission.resources")}
+            >
               <Show when={!props.request.resources.length}>
-                <div>
-                  <Icon name="file-document" size="normal" />
-                  <code>{props.request.action}</code>
-                </div>
+                <PermissionDetailItem
+                  text={props.request.action}
+                  icon
+                  title={language.t("session.permission.action")}
+                  closeLabel={language.t("ui.common.close")}
+                  open={store.preview === "action"}
+                  hovered={store.previewHovered === "action"}
+                  onOpenChange={(open) => setDetailPreview("action", open)}
+                  onHover={(hovered) => setDetailHover("action", hovered)}
+                />
               </Show>
               <For each={props.request.resources}>
-                {(resource) => (
-                  <div>
-                    <Icon name="file-document" size="normal" />
-                    <code>{resource}</code>
-                  </div>
-                )}
+                {(resource, index) => {
+                  const key = () => `resource:${index()}`
+
+                  return (
+                    <PermissionDetailItem
+                      text={resource}
+                      icon
+                      title={language.t("session.permission.resources")}
+                      closeLabel={language.t("ui.common.close")}
+                      open={store.preview === key()}
+                      hovered={store.previewHovered === key()}
+                      onOpenChange={(open) => setDetailPreview(key(), open)}
+                      onHover={(hovered) => setDetailHover(key(), hovered)}
+                    />
+                  )
+                }}
               </For>
-              <For each={input()}>{(line) => <code>{line}</code>}</For>
+              <For each={input()}>
+                {(line, index) => {
+                  const key = () => `input:${index()}`
+
+                  return (
+                    <PermissionDetailItem
+                      text={line}
+                      title={language.t("session.permission.action")}
+                      closeLabel={language.t("ui.common.close")}
+                      open={store.preview === key()}
+                      hovered={store.previewHovered === key()}
+                      onOpenChange={(open) => setDetailPreview(key(), open)}
+                      onHover={(hovered) => setDetailHover(key(), hovered)}
+                    />
+                  )
+                }}
+              </For>
             </div>
             <div
               data-slot="permission-new-options"
@@ -293,7 +581,7 @@ export function SessionPermissionDock(props: {
                       role="radio"
                       aria-checked={store.choice === choice.value}
                       aria-describedby={`${props.request.id}-${choice.value}-description`}
-                      disabled={props.responding}
+                      disabled={props.responding || choice.disabled}
                       onClick={() => setStore("choice", choice.value)}
                     >
                       <span data-slot="permission-new-radio" data-picked={store.choice === choice.value} />
@@ -309,7 +597,7 @@ export function SessionPermissionDock(props: {
                 )}
               </For>
             </div>
-            <Show when={props.request.save?.length}>
+            <Show when={saveable()}>
               <div data-slot="permission-new-save" aria-label={language.t("session.permission.scope")}>
                 <For each={props.request.save}>{(scope) => <code>{scope}</code>}</For>
               </div>
