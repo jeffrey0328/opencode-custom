@@ -236,8 +236,26 @@
     border-radius: 12px;
     font-size: 14px;
 
-    &:hover {
+    &:not(:has(button:disabled)):hover {
       background: var(--v2-background-bg-layer-01);
+    }
+
+    &:has(button:disabled) {
+      color: var(--v2-text-text-muted);
+      cursor: not-allowed;
+
+      button {
+        color: var(--v2-text-text-muted);
+        cursor: not-allowed;
+      }
+
+      [data-slot="permission-new-radio"] {
+        border-color: var(--v2-text-text-faint);
+      }
+
+      [data-slot="permission-new-scope"] {
+        color: var(--v2-text-text-faint);
+      }
     }
 
     &:has([aria-checked="true"]) {
