@@ -186,7 +186,10 @@ export const listed = Effect.fn("Model.listed")(function* (models: Interface, ty
     const entries = list[model.providerID]
     const base = model.experimental?.speed?.base ?? model.id
     const free = model.providerID === Provider.ID.opencode && !model.cost.some((cost) => cost.input > 0)
-    if (!builtinFree(model) && !(entries?.[base]?.visible ?? entries?.[model.id]?.visible ?? free)) continue
+    // A provider the library never touched keeps every available model, the way the catalog lists it without a library.
+    // Only a provider with library entries is curated, so a connected provider cannot vanish from the picker.
+    if (entries !== undefined && !builtinFree(model) && !(entries[base]?.visible ?? entries[model.id]?.visible ?? free))
+      continue
     const ids = bases.get(model.providerID) ?? new Set<string>()
     ids.add(base)
     bases.set(model.providerID, ids)
