@@ -284,6 +284,91 @@ test("unsaveable request disables conversation and always and still allows once 
   await expect(decisions(page)).toHaveText("once, reject")
 })
 
+test("unsaveable request styles disabled choices and blocks hover, click and keyboard selection", async ({
+  mount,
+  page,
+}) => {
+  await mount("session-permission-dock-verify--unsaveable")
+  const choices = page.locator('[data-slot="permission-new-choice"]')
+  const once = radios(page).nth(0)
+  const session = radios(page).nth(1)
+  const always = radios(page).nth(2)
+  const deny = radios(page).nth(3)
+  const confirmButton = confirm(page)
+
+  const styles = await page.evaluate(() =>
+    [...document.querySelectorAll<HTMLButtonElement>('[data-slot="permission-new-options"] [role="radio"]')].map(
+      (button) => {
+        const choice = button.closest<HTMLElement>('[data-slot="permission-new-choice"]')
+        const radio = button.querySelector<HTMLElement>('[data-slot="permission-new-radio"]')
+
+        if (!choice || !radio) throw new Error("missing permission choice elements")
+
+        return {
+          color: getComputedStyle(button).color,
+          cursor: getComputedStyle(button).cursor,
+          radioBorderColor: getComputedStyle(radio).borderTopColor,
+          choiceCursor: getComputedStyle(choice).cursor,
+        }
+      },
+    ),
+  )
+
+  expect(styles[1].color).not.toBe(styles[0].color)
+  expect(styles[2].color).not.toBe(styles[0].color)
+  expect(styles[1].color).toBe(styles[2].color)
+  expect(styles[3].color).toBe(styles[0].color)
+  expect(styles[1].radioBorderColor).not.toBe(styles[0].radioBorderColor)
+  expect(styles[2].radioBorderColor).not.toBe(styles[0].radioBorderColor)
+  expect(styles[1].cursor).toBe("not-allowed")
+  expect(styles[2].cursor).toBe("not-allowed")
+  expect(styles[1].choiceCursor).toBe("not-allowed")
+  expect(styles[2].choiceCursor).toBe("not-allowed")
+  expect(styles[0].cursor).not.toBe("not-allowed")
+  expect(styles[3].cursor).not.toBe("not-allowed")
+
+  const background = (index: number) =>
+    choices.nth(index).evaluate((element) => getComputedStyle(element).backgroundColor)
+
+  const disabledResting = await background(1)
+  await choices.nth(1).hover()
+  expect(await choices.nth(1).evaluate((element) => element.matches(":hover"))).toBe(true)
+  expect(await background(1)).toBe(disabledResting)
+  expect(await background(2)).toBe(disabledResting)
+
+  const enabledResting = await background(0)
+  await choices.nth(0).hover()
+  expect(await background(0)).not.toBe(enabledResting)
+  await page.mouse.move(4, 4)
+
+  // Disabled choices ignore forced clicks and keyboard activation.
+  await session.click({ force: true })
+  await always.click({ force: true })
+  await once.focus()
+  await page.keyboard.press("Tab")
+  await expect(deny).toBeFocused()
+  await page.keyboard.press("Shift+Tab")
+  await expect(once).toBeFocused()
+
+  await page.evaluate(() => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+  })
+  await session.evaluate((element) => {
+    if (element instanceof HTMLElement) element.focus()
+  })
+  expect(await session.evaluate((element) => document.activeElement === element)).toBe(false)
+  await page.keyboard.press("Space")
+  await page.keyboard.press("Enter")
+  await expect(session).toHaveAttribute("aria-checked", "false")
+  await expect(always).toHaveAttribute("aria-checked", "false")
+  await expect(confirmButton).toBeDisabled()
+
+  await once.focus()
+  await page.keyboard.press("Space")
+  await expect(once).toHaveAttribute("aria-checked", "true")
+  await expect(confirmButton).toBeEnabled()
+})
+
 test("an empty save list disables conversation and always too", async ({ mount, page }) => {
   await mount("session-permission-dock-verify--empty-save")
 
