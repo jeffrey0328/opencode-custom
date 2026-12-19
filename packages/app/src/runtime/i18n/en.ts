@@ -1832,6 +1832,8 @@ export const dict = {
   "settings.providers.connection.auth": "Authorization",
   "settings.providers.connection.auth.key": "Key",
   "settings.providers.connection.auth.account": "Account",
+  "settings.providers.connect.otherMethods": "Other sign-in methods",
+  "settings.providers.connect.unavailable": "No connection methods are available for this provider.",
   "settings.providers.status.signedIn": "Signed in",
   "settings.providers.account.remove.title": "Remove {{account}}?",
   "settings.providers.account.remove.description": "{{provider}} will no longer use this account.",

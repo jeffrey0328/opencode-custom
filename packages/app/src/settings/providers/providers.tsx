@@ -1007,6 +1007,7 @@ export const SettingsProviders: Component<{
                       <PresetProviderForm
                         directory={props.directory}
                         providerID={providerID}
+                        onCancel={() => setCombinedPage({ type: "add", tab: "preset" })}
                         onConnected={(id) => {
                           dispatch({ type: "provider.reconnected", providerID: id })
                           setPendingProvider(id)
