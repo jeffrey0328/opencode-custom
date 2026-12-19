@@ -22,7 +22,7 @@ import { SubagentDepth } from "../../session/subagent-depth.js"
 import { toSessionError } from "../../session/to-session-error.js"
 import { Skill } from "../../skill.js"
 import { CodeModeWorker } from "./codemode-worker.js"
-import { resolveModelRef } from "./subagent.js"
+import { resolveDispatchModel, resolveModelRef } from "./subagent.js"
 import skillContent from "./codemode-agents.md" with { type: "text" }
 
 /** The tool an agent() child with a schema returns its result through. Only those children see it. */
@@ -214,8 +214,7 @@ export const Plugin = {
           save: [info.id],
           ...Permission.invocation(execution),
         })
-        const model =
-          input.model === undefined ? (info.model ?? parent.model) : yield* resolveModelRef(models, input.model)
+        const model = yield* resolveDispatchModel(models, input.model)
         return { parent, info, model }
       })
 

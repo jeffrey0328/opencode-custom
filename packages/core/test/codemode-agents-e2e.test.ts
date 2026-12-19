@@ -147,6 +147,15 @@ const harness = Effect.fnUntraced(function* () {
   )
   const locations = Context.get(context, LocationServiceMap.Service)
   yield* Plugin.Service.use((plugins) => plugins.awaitActivation).pipe(Effect.provide(locations.get(location)))
+  yield* Provider.Service.use((providers) =>
+    providers.transform((editor) => {
+      for (const id of ["reviewer", "readonly"]) {
+        editor.models.update(Provider.ID.make("test"), Model.ID.make(id), (model) => {
+          model.variants = [{ id: Model.VariantID.make("low") }]
+        })
+      }
+    }),
+  ).pipe(Effect.provide(locations.get(location)))
   yield* Agent.Service.use((agents) =>
     agents.transform((editor) => {
       editor.update(Agent.ID.make("build"), (agent) => {
@@ -202,11 +211,28 @@ const toolNames = (request: LLMRequest) => request.tools.map((tool) => tool.name
 const text = (request: LLMRequest) => JSON.stringify(request.messages)
 
 describe("agent()", () => {
+  e2e.live("rejects missing model selections before either script entry point creates a child", () =>
+    Effect.gen(function* () {
+      const h = yield* harness()
+      const result = yield* h.run(
+        `const results = []
+         for (const start of [() => agent("Review this", { agent: "reviewer" }), () => agent.start({ agent: "reviewer", model: "test/reviewer" })]) {
+           try { await start() } catch (error) { results.push(error.message) }
+         }
+         return results`,
+        {},
+      )
+      expect(result).toContain("requires an explicit model and thinking level")
+      expect(result).toContain("requires an explicit thinking level")
+      expect((yield* h.sessions.list({ parentID: h.parent.id })).data).toHaveLength(0)
+    }),
+  )
+
   e2e.live("returns the value a child recorded through structured_output, after it fixed what failed the schema", () =>
     Effect.gen(function* () {
       const h = yield* harness()
       const result = yield* h.run(
-        `return await agent("Find bugs in src", { agent: "reviewer", label: "bug hunt", schema: { type: "object", properties: { bugs: { type: "array", items: { type: "string" } } }, required: ["bugs"], additionalProperties: false } })`,
+        `return await agent("Find bugs in src", { agent: "reviewer", model: "test/reviewer#low", label: "bug hunt", schema: { type: "object", properties: { bugs: { type: "array", items: { type: "string" } } }, required: ["bugs"], additionalProperties: false } })`,
         {
           reviewer: [
             TestLLM.toolCall("call-bad", "structured_output", { bugs: "off by one" }),
@@ -245,7 +271,7 @@ describe("agent()", () => {
     Effect.gen(function* () {
       const h = yield* harness()
       const result = yield* h.run(
-        `return await agent("Check auth", { agent: "readonly", schema: { type: "object", properties: { ok: { type: "boolean" } }, required: ["ok"], additionalProperties: false } })`,
+        `return await agent("Check auth", { agent: "readonly", model: "test/readonly#low", schema: { type: "object", properties: { ok: { type: "boolean" } }, required: ["ok"], additionalProperties: false } })`,
         {
           readonly: [
             TestLLM.toolCall("call-ok", "structured_output", { ok: true }),
@@ -283,7 +309,7 @@ describe("agent()", () => {
     Effect.gen(function* () {
       const h = yield* harness()
       const result = yield* h.run(
-        `return await Promise.all([1, 2].map((n) => agent("Say hi " + n, { agent: "reviewer" })))`,
+        `return await Promise.all([1, 2].map((n) => agent("Say hi " + n, { agent: "reviewer", model: "test/reviewer#low" })))`,
         {
           reviewer: [TestLLM.text("hi", "child-1"), TestLLM.text("hi", "child-2")],
         },
@@ -296,7 +322,7 @@ describe("agent()", () => {
     Effect.gen(function* () {
       const h = yield* harness()
       const result = yield* h.run(
-        `return await agent("Find bugs", { agent: "reviewer", retries: 1, schema: { type: "object", properties: { bugs: { type: "array", items: { type: "string" } } }, required: ["bugs"], additionalProperties: false } })`,
+        `return await agent("Find bugs", { agent: "reviewer", model: "test/reviewer#low", retries: 1, schema: { type: "object", properties: { bugs: { type: "array", items: { type: "string" } } }, required: ["bugs"], additionalProperties: false } })`,
         {
           reviewer: [
             TestLLM.text("I forgot", "miss-1"),
@@ -330,7 +356,7 @@ describe("agent()", () => {
         additionalProperties: false,
       })
       if (Result.isFailure(output)) throw new Error(output.failure)
-      const input = { prompt: "Find bugs", agent: "reviewer", output: output.success }
+      const input = { prompt: "Find bugs", agent: "reviewer", model: "test/reviewer#low", output: output.success }
       yield* h.llm.push(TestLLM.text("I forgot", "miss-1"), TestLLM.text("Still forgot", "miss-2"))
       const data = yield* implementation.agent.start(input, execution)
       const childID = Session.ID.make(data.childSessionID)
@@ -354,7 +380,7 @@ describe("agent()", () => {
     Effect.gen(function* () {
       const h = yield* harness()
       const result = yield* h.run(
-        `return await agent("Find bugs", { agent: "reviewer", retries: 1, schema: { type: "object", properties: { bugs: { type: "array", items: { type: "string" } } }, required: ["bugs"], additionalProperties: false } })`,
+        `return await agent("Find bugs", { agent: "reviewer", model: "test/reviewer#low", retries: 1, schema: { type: "object", properties: { bugs: { type: "array", items: { type: "string" } } }, required: ["bugs"], additionalProperties: false } })`,
         {
           reviewer: [
             TestLLM.text("I forgot", "miss-1"),
@@ -375,7 +401,7 @@ describe("agent()", () => {
   e2e.live("retries a failed child in the same session when retries remain", () =>
     Effect.gen(function* () {
       const h = yield* harness()
-      const result = yield* h.run(`return await agent("Say hi", { agent: "reviewer", retries: 1 })`, {
+      const result = yield* h.run(`return await agent("Say hi", { agent: "reviewer", model: "test/reviewer#low", retries: 1 })`, {
         reviewer: [
           TestLLM.failAfter(new AIError({ reason: new InvalidRequestError({ message: "provider exploded" }) })),
           TestLLM.text("hi", "child-retry"),
@@ -414,7 +440,7 @@ describe("agent()", () => {
           Stream.flatMap(() => Stream.fromIterable(TestLLM.text("resumed answer", "resumed-1"))),
         ),
       )
-      const input = { prompt: "Work across suspend", agent: "reviewer" }
+      const input = { prompt: "Work across suspend", agent: "reviewer", model: "test/reviewer#low" }
       const data = yield* implementation.agent.start(input, execution)
       const childID = Session.ID.make(data.childSessionID)
       yield* Deferred.await(started)
@@ -434,7 +460,7 @@ describe("agent()", () => {
       // 2. Real abort calls cancel(), which stops the child, cancels its jobs, and marks it durably closed.
       const abortStarted = yield* Deferred.make<void>()
       yield* h.llm.push(Stream.fromEffect(Deferred.succeed(abortStarted, undefined).pipe(Effect.andThen(Effect.never))))
-      const aborted = yield* implementation.agent.start({ prompt: "Hang forever", agent: "reviewer" }, execution)
+      const aborted = yield* implementation.agent.start({ prompt: "Hang forever", agent: "reviewer", model: "test/reviewer#low" }, execution)
       const abortedID = Session.ID.make(aborted.childSessionID)
       yield* Deferred.await(abortStarted)
       yield* h.jobs.start({
@@ -507,7 +533,7 @@ describe("agent.start() worker handles", () => {
       const h = yield* harness()
       const result = yield* h.run(
         [
-          `const w = await agent.start({ agent: "reviewer", label: "multi-turn" })`,
+          `const w = await agent.start({ agent: "reviewer", model: "test/reviewer#low", label: "multi-turn" })`,
           `const schema = { type: "object", properties: { n: { type: "integer" } }, required: ["n"], additionalProperties: false }`,
           `const [first, second, third] = await Promise.all([w.ask("Turn 1", { schema }), w.ask("Turn 2"), w.ask("Turn 3", { schema })])`,
           `await w.close()`,
@@ -543,7 +569,7 @@ describe("agent.start() worker handles", () => {
       expect(
         executePart?.type === "tool" && executePart.state.status === "completed" && executePart.state.metadata,
       ).toMatchObject({
-        toolCalls: [{ tool: "agent.start", status: "completed", input: { label: "multi-turn", agent: "reviewer" } }],
+        toolCalls: [{ tool: "agent.start", status: "completed", input: { label: "multi-turn", agent: "reviewer", model: "test/reviewer#low" } }],
       })
     }),
   )
@@ -566,7 +592,7 @@ describe("agent.start() worker handles", () => {
       const parsed = JSON.parse(
         yield* h.run(
           [
-            `const w = await agent.start({ agent: "reviewer" })`,
+            `const w = await agent.start({ agent: "reviewer", model: "test/reviewer#low" })`,
             `const first = w.ask("Slow").then(() => "ok", (e) => e.message)`,
             `const second = w.ask("Queued").then(() => "ok", (e) => e.message)`,
             `await tools.wait_turn_started({})`,
@@ -646,7 +672,7 @@ describe("agent.start() worker handles", () => {
 
       const parsed = JSON.parse(
         yield* h.run(
-          `const w = await agent.start({ agent: "reviewer" })\nawait tools.seed_worker_work({ workerID: w.id })\nreturn { id: w.id, jobs: await w.jobs() }`,
+          `const w = await agent.start({ agent: "reviewer", model: "test/reviewer#low" })\nawait tools.seed_worker_work({ workerID: w.id })\nreturn { id: w.id, jobs: await w.jobs() }`,
           {
             reviewer: [
               Stream.fromEffect(Deferred.succeed(grandchildStarted, undefined).pipe(Effect.andThen(Effect.never))),
@@ -685,7 +711,7 @@ describe("agent.start() worker handles", () => {
     Effect.gen(function* () {
       const h = yield* harness()
       const workerID = Session.ID.make(
-        yield* h.run(`const w = await agent.start({ agent: "reviewer" })\nawait w.ask("hi")\nreturn w.id`, {
+        yield* h.run(`const w = await agent.start({ agent: "reviewer", model: "test/reviewer#low" })\nawait w.ask("hi")\nreturn w.id`, {
           reviewer: [TestLLM.text("hello", "w-reply")],
         }),
       )

@@ -248,6 +248,15 @@ const prepareLocation = (
 ) =>
   Effect.gen(function* () {
     yield* Plugin.Service.use((plugins) => plugins.awaitActivation).pipe(Effect.provide(app.locations.get(location)))
+    yield* Provider.Service.use((providers) =>
+      providers.transform((editor) => {
+        for (const id of ["reviewer", "fallback"]) {
+          editor.models.update(Provider.ID.make("test"), Model.ID.make(id), (model) => {
+            model.variants = [{ id: Model.VariantID.make("low") }]
+          })
+        }
+      }),
+    ).pipe(Effect.provide(app.locations.get(location)))
     yield* Agent.Service.use((agents) =>
       agents.transform((editor) => {
         for (const id of ["build", "reviewer", "fallback"]) {
@@ -290,7 +299,7 @@ const harness = Effect.fnUntraced(function* (input?: HarnessInput) {
         type: "tool-call" as const,
         id,
         name: SubagentTool.name,
-        input: { agent: "reviewer", description: "review", prompt: "review this", ...input },
+        input: { agent: "reviewer", description: "review", prompt: "review this", model: "test/reviewer#low", ...input },
       },
     })
   return { ...base, ...app, registry, parent, call }
@@ -591,6 +600,7 @@ describe("subagent idle reports end to end", () => {
                 agent: "fallback",
                 description: "grandchild review",
                 prompt: "review the grandchild fixture",
+                model: "test/fallback#low",
               }),
               TestLLM.text("child launched grandchild", "child-turn-1"),
               TestLLM.text("child saw first grandchild report", "child-turn-2"),
@@ -773,7 +783,7 @@ describe("subagent idle reports end to end", () => {
             type: "tool-call",
             id: "call-launch",
             name: SubagentTool.name,
-            input: { agent: "reviewer", description: "restart review", prompt: "review this" },
+            input: { agent: "reviewer", description: "restart review", prompt: "review this", model: "test/reviewer#low" },
           },
         })
         const childID = outputSessionID(launched.metadata)

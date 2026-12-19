@@ -44,7 +44,7 @@ import { testEffect } from "./lib/effect"
 import { executeTool, registerToolPlugin, toolIdentity } from "./lib/tool"
 
 const childText = "child final response"
-const childModel = Model.Ref.make({ id: Model.ID.make("child"), providerID: Provider.ID.make("test") })
+const childModel = Model.Ref.parse("test/child#fast")
 const parentModel = Model.Ref.make({ id: Model.ID.make("parent"), providerID: Provider.ID.make("test") })
 const overrideModel = Model.Ref.make({
   id: Model.ID.make("override"),
@@ -189,6 +189,9 @@ const withSubagent = (location: Location.Ref) =>
     yield* Plugin.Service.use((plugins) => plugins.awaitActivation).pipe(Effect.provide(locations.get(location)))
     yield* Provider.Service.use((providers) =>
       providers.transform((editor) => {
+        editor.models.update(childModel.providerID, childModel.id, (model) => {
+          model.variants = [{ id: Model.VariantID.make("fast") }]
+        })
         editor.models.update(overrideModel.providerID, overrideModel.id, (model) => {
           model.variants = [{ id: Model.VariantID.make("fast") }]
         })
@@ -258,7 +261,7 @@ describe("SubagentTool", () => {
               type: "tool-call",
               id: "call-completion-replay",
               name: SubagentTool.name,
-              input: { agent: "reviewer", description: "background review", prompt: "review" },
+              input: { agent: "reviewer", description: "background review", prompt: "review", model: "test/child#fast" },
             },
           })
           const marker = yield* Deferred.await(admitted)
@@ -399,7 +402,7 @@ describe("SubagentTool", () => {
               type: "tool-call",
               id: "call-configured-nested-subagent",
               name: SubagentTool.name,
-              input: { agent: "reviewer", description: "nested", prompt: "should run" },
+              input: { agent: "reviewer", description: "nested", prompt: "should run", model: "test/child#fast" },
             },
           })
 
@@ -439,7 +442,7 @@ describe("SubagentTool", () => {
               type: "tool-call",
               id: "call-subagent",
               name: SubagentTool.name,
-              input: { agent: "reviewer", description: "review", prompt: "review this", model: "", sessionID: "" },
+              input: { agent: "reviewer", description: "review", prompt: "review this", model: "test/child#fast", sessionID: "" },
             },
           })
 
@@ -474,8 +477,8 @@ describe("SubagentTool", () => {
               input: { agent: "fallback", description: "fallback", prompt: "fallback" },
             },
           })
-          const fallbackChild = yield* sessions.get(outputSessionID(fallback.metadata))
-          expect(fallbackChild).toMatchObject({ parentID: parent.id, model: parentModel })
+          expect(fallback).toMatchObject({ status: "error", error: { message: expect.stringContaining("explicit model") } })
+          expect((yield* sessions.list({ parentID: parent.id })).data).toHaveLength(1)
         }),
       ),
     ),
@@ -499,7 +502,7 @@ describe("SubagentTool", () => {
               type: "tool-call",
               id: "call-subagent-first",
               name: SubagentTool.name,
-              input: { agent: "reviewer", description: "review", prompt: "review this" },
+              input: { agent: "reviewer", description: "review", prompt: "review this", model: "test/child#fast" },
             },
           })
           const childID = outputSessionID(first.metadata)
@@ -616,7 +619,7 @@ describe("SubagentTool", () => {
                 type: "tool-call",
                 id,
                 name: SubagentTool.name,
-                input: { agent: "reviewer", description: "review", prompt: id, ...input },
+                input: { agent: "reviewer", description: "review", prompt: id, model: "test/child#fast", ...input },
               },
             }).pipe(Effect.timeout("2 seconds"))
 
@@ -667,7 +670,7 @@ describe("SubagentTool", () => {
           yield* withSubagent(parent.location)
           const locations = yield* LocationServiceMap.Service
           const registry = yield* Tool.Service.pipe(Effect.provide(locations.get(parent.location)))
-          const call = (sessionID: Session.ID, id: string, agent = "reviewer") =>
+          const call = (sessionID: Session.ID, id: string, agent = "reviewer", model?: string) =>
             executeTool(registry, {
               sessionID: parent.id,
               ...toolIdentity,
@@ -675,7 +678,7 @@ describe("SubagentTool", () => {
                 type: "tool-call" as const,
                 id,
                 name: SubagentTool.name,
-                input: { agent, description: "follow up", prompt: "continue", sessionID },
+                input: { agent, description: "follow up", prompt: "continue", sessionID, ...(model === undefined ? {} : { model }) },
               },
             })
 
@@ -716,7 +719,11 @@ describe("SubagentTool", () => {
               message: `Session ${unrelated.id} is not a child of the current session`,
             },
           })
-          expect(yield* call(switched.id, "call-switched-child")).toMatchObject({
+          expect(yield* call(switched.id, "call-switched-without-model")).toMatchObject({
+            status: "error",
+            error: { message: expect.stringContaining("explicit model") },
+          })
+          expect(yield* call(switched.id, "call-switched-child", "reviewer", "test/child#fast")).toMatchObject({
             status: "completed",
             output: { status: "running" },
             metadata: { sessionID: switched.id, status: "running" },
@@ -725,8 +732,8 @@ describe("SubagentTool", () => {
             agent: "reviewer",
             model: childModel,
           })
-          // Switching to an agent without a configured model keeps the child's current model.
-          expect(yield* call(switched.id, "call-modelless-switch", "fallback")).toMatchObject({
+          // A switch can explicitly keep the child's selected model.
+          expect(yield* call(switched.id, "call-same-model-switch", "fallback", "test/child#fast")).toMatchObject({
             status: "completed",
             output: { status: "running" },
             metadata: { sessionID: switched.id, status: "running" },
@@ -773,19 +780,16 @@ describe("SubagentTool", () => {
           expect(child).toMatchObject({ agent: "reviewer", model: overrideModel })
 
           // Continuing with a model switches the existing child even when the agent is unchanged.
-          const continued = yield* call("call-override-continue", { sessionID: child.id, model: "test/override" })
+          const continued = yield* call("call-override-continue", { sessionID: child.id, model: "test/child#fast" })
           expect(continued).toMatchObject({
             status: "completed",
             output: { status: "running" },
             metadata: { sessionID: child.id, status: "running" },
           })
-          expect((yield* sessions.get(child.id)).model).toEqual({
-            id: overrideModel.id,
-            providerID: overrideModel.providerID,
-            variant: Model.VariantID.make("default"),
-          })
+          expect((yield* sessions.get(child.id)).model).toEqual(childModel)
 
           const failures = [
+            ["test/override", 'A subagent requires an explicit thinking level: "providerID/modelID#variant".'],
             ["not-a-ref", 'Invalid model "not-a-ref". Use "providerID/modelID" or "providerID/modelID#variant".'],
             ["test/missing", 'Model "test/missing" is not available. Use the models tool to see what is available.'],
             ["test/override#slow", 'Variant "slow" is not available for "test/override". Available: fast.'],
@@ -842,7 +846,7 @@ describe("SubagentTool", () => {
               type: "tool-call",
               id: "call-background-subagent",
               name: SubagentTool.name,
-              input: { agent: "reviewer", description: "background review", prompt: "review" },
+              input: { agent: "reviewer", description: "background review", prompt: "review", model: "test/child#fast" },
             },
           })
           const childID = outputSessionID(settled.metadata)
@@ -900,7 +904,7 @@ const reportingFixture = () =>
           type: "tool-call" as const,
           id,
           name: SubagentTool.name,
-          input: { agent: "reviewer", description: "review", prompt: "review this", ...input },
+          input: { agent: "reviewer", description: "review", prompt: "review this", model: "test/child#fast", ...input },
         },
       })
     // A notice is either still queued or already delivered to the parent; count both.
