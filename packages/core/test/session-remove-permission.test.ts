@@ -1,4 +1,5 @@
 import { describe, expect } from "bun:test"
+import { eq } from "drizzle-orm"
 import { Effect, Layer } from "effect"
 import { Agent } from "@opencode/core/agent"
 import { Bus } from "@opencode/core/bus"
@@ -8,6 +9,7 @@ import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
 import { Location } from "@opencode/core/location"
 import { Permission } from "@opencode/core/permission"
 import { PermissionSaved } from "@opencode/core/permission/saved"
+import { SessionPermissionTable } from "@opencode/core/permission/sql"
 import { PluginHooks } from "@opencode/core/plugin/hooks"
 import { Project } from "@opencode/core/project"
 import { AbsolutePath } from "@opencode/core/schema"
@@ -79,6 +81,55 @@ describe("Session.remove", () => {
       yield* sessions.remove(session.id)
 
       expect(yield* permission.forSession(session.id)).toEqual([])
+    }),
+  )
+
+  it.effect("clears the session's saved in-conversation approvals", () =>
+    Effect.gen(function* () {
+      const sessions = yield* Session.Service
+      const permission = yield* Permission.Service
+      const agents = yield* Agent.Service
+      yield* agents.transform((editor) =>
+        editor.update(Agent.ID.make("test"), (agent) => {
+          agent.permissions = []
+        }),
+      )
+      const session = yield* sessions.create({ location: sessionLocation, agent: Agent.ID.make("test") })
+
+      const asked = yield* permission.ask({
+        sessionID: session.id,
+        action: "read",
+        resources: ["src/a.ts"],
+        save: ["src/*"],
+      })
+      expect(asked.effect).toBe("ask")
+      yield* permission.reply({ requestID: asked.id, reply: "session" })
+      expect(yield* permission.ask({ sessionID: session.id, action: "read", resources: ["src/b.ts"] })).toMatchObject({
+        effect: "allow",
+      })
+
+      const child = yield* sessions.create({ parentID: session.id, agent: Agent.ID.make("test") })
+      const childAsked = yield* permission.ask({
+        sessionID: child.id,
+        action: "read",
+        resources: ["src/c.ts"],
+      })
+      expect(childAsked.effect).toBe("ask")
+      yield* permission.reply({ requestID: childAsked.id, reply: "once" })
+
+      const { db } = yield* Database.Service
+      const rows = () =>
+        db
+          .select()
+          .from(SessionPermissionTable)
+          .where(eq(SessionPermissionTable.session_id, session.id))
+          .all()
+          .pipe(Effect.orDie)
+      expect(yield* rows()).toHaveLength(1)
+
+      yield* sessions.remove(session.id)
+
+      expect(yield* rows()).toEqual([])
     }),
   )
 })

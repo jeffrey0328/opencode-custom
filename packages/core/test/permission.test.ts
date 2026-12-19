@@ -14,7 +14,7 @@ import { Location } from "@opencode/core/location"
 import { Machines } from "@opencode/core/machine/machines"
 import { Workspace } from "@opencode/core/workspace"
 import { Permission } from "@opencode/core/permission"
-import { PermissionTable } from "@opencode/core/permission/sql"
+import { PermissionTable, SessionPermissionTable } from "@opencode/core/permission/sql"
 import { PermissionSaved } from "@opencode/core/permission/saved"
 import { PluginHooks } from "@opencode/core/plugin/hooks"
 import { Project } from "@opencode/core/project"
@@ -29,6 +29,7 @@ import { Wildcard } from "@opencode/core/util/wildcard"
 import { eq } from "drizzle-orm"
 import { location } from "./fixture/location"
 import { makeWorker } from "./fixture/machine-worker"
+import { tmpdirScoped } from "./fixture/tmpdir"
 import { testEffect } from "./lib/effect"
 
 const current = Layer.succeed(
@@ -127,6 +128,15 @@ function waitForRequest(input: Partial<Permission.AssertInput> = {}) {
     const fiber = yield* service.assert(value).pipe(Effect.forkScoped)
     const request = yield* Deferred.await(asked)
     return { service, fiber, request }
+  })
+}
+
+function approveForSession(input: Partial<Permission.AssertInput> = {}) {
+  return Effect.gen(function* () {
+    const { service, fiber, request } = yield* waitForRequest({ save: ["src/*"], ...input })
+    yield* service.reply({ requestID: request.id, reply: "session" })
+    yield* Fiber.join(fiber)
+    return request
   })
 }
 
@@ -766,6 +776,274 @@ describe("Permission", () => {
     }),
   )
 
+  it.effect("saves a session reply's save patterns only for that session", () =>
+    Effect.gen(function* () {
+      yield* setup()
+      yield* approveForSession()
+      const { db } = yield* Database.Service
+      expect(yield* PermissionSaved.Service.use((saved) => saved.list())).toEqual([])
+      expect(
+        yield* db
+          .select()
+          .from(SessionPermissionTable)
+          .where(eq(SessionPermissionTable.session_id, Session.ID.make("ses_test")))
+          .all()
+          .pipe(Effect.orDie),
+      ).toMatchObject([{ session_id: "ses_test", action: "read", resource: "src/*" }])
+
+      const service = yield* Permission.Service
+      expect(
+        yield* service.ask(assertion({ id: Permission.ID.create("per_session_next"), resources: ["src/next.ts"] })),
+      ).toMatchObject({ effect: "allow" })
+      const outside = yield* service.ask(
+        assertion({ id: Permission.ID.create("per_session_outside"), resources: ["docs/readme.md"] }),
+      )
+      expect(outside.effect).toBe("ask")
+      yield* service.reply({ requestID: outside.id, reply: "once" })
+
+      const otherID = Session.ID.make("ses_other")
+      yield* setup([], otherID)
+      const other = yield* service.ask(
+        assertion({ id: Permission.ID.create("per_session_other"), sessionID: otherID, resources: ["src/next.ts"] }),
+      )
+      expect(other.effect).toBe("ask")
+      yield* service.reply({ requestID: other.id, reply: "once" })
+    }),
+  )
+
+  it.effect("settles matching pending requests in the same session after a session reply", () =>
+    Effect.gen(function* () {
+      yield* setup()
+      yield* setup([], Session.ID.make("ses_other"))
+      const first = yield* waitForRequest({ id: Permission.ID.create("per_first"), save: ["src/*"] })
+      const sibling = yield* waitForRequest({
+        id: Permission.ID.create("per_sibling"),
+        resources: ["src/sibling.ts"],
+      })
+      const other = yield* waitForRequest({
+        id: Permission.ID.create("per_other"),
+        sessionID: Session.ID.make("ses_other"),
+        resources: ["src/other.ts"],
+      })
+      yield* first.service.reply({ requestID: first.request.id, reply: "session" })
+      yield* Fiber.join(first.fiber)
+      yield* Fiber.join(sibling.fiber)
+      expect(yield* first.service.list()).toEqual([other.request])
+      yield* Fiber.interrupt(other.fiber)
+      expect(yield* first.service.list()).toEqual([])
+    }),
+  )
+
+  it.effect("does not inherit session approvals into forks or child sessions", () =>
+    Effect.gen(function* () {
+      yield* setup()
+      yield* approveForSession()
+      const childID = Session.ID.make("ses_child")
+      const forkID = Session.ID.make("ses_fork")
+      yield* setup([], childID)
+      yield* setup([], forkID)
+      const { db } = yield* Database.Service
+      yield* db
+        .update(SessionTable)
+        .set({ parent_id: Session.ID.make("ses_test") })
+        .where(eq(SessionTable.id, childID))
+        .run()
+        .pipe(Effect.orDie)
+      yield* db
+        .update(SessionTable)
+        .set({ fork_session_id: Session.ID.make("ses_test") })
+        .where(eq(SessionTable.id, forkID))
+        .run()
+        .pipe(Effect.orDie)
+
+      const service = yield* Permission.Service
+      for (const sessionID of [childID, forkID]) {
+        const id = Permission.ID.create(`per_${sessionID}`)
+        expect(yield* service.ask(assertion({ id, sessionID, resources: ["src/index.ts"] }))).toMatchObject({
+          effect: "ask",
+        })
+        yield* service.reply({ requestID: id, reply: "once" })
+      }
+      expect(
+        yield* service.ask(assertion({ id: Permission.ID.create("per_own"), resources: ["src/index.ts"] })),
+      ).toMatchObject({
+        effect: "allow",
+      })
+      expect(yield* db.select().from(SessionPermissionTable).all().pipe(Effect.orDie)).toEqual([
+        { session_id: Session.ID.make("ses_test"), action: "read", resource: "src/*" },
+      ])
+    }),
+  )
+
+  it.effect("clears session approvals when the session is deleted", () =>
+    Effect.gen(function* () {
+      yield* setup()
+      yield* approveForSession()
+      const { db } = yield* Database.Service
+      const rows = () => db.select().from(SessionPermissionTable).all().pipe(Effect.orDie)
+      expect(yield* rows()).toHaveLength(1)
+      yield* db
+        .delete(SessionTable)
+        .where(eq(SessionTable.id, Session.ID.make("ses_test")))
+        .run()
+        .pipe(Effect.orDie)
+      expect(yield* rows()).toEqual([])
+    }),
+  )
+
+  it.effect("keeps no session approval when a request has no save patterns", () =>
+    Effect.gen(function* () {
+      yield* setup()
+      const service = yield* Permission.Service
+      for (const [index, save] of [undefined, [] as readonly string[]].entries()) {
+        const id = Permission.ID.create(`per_nosave_${index}`)
+        const { fiber, request } = yield* waitForRequest(save === undefined ? { id } : { id, save })
+        expect(request.save ?? undefined).toEqual(save)
+        yield* service.reply({ requestID: request.id, reply: "session" })
+        yield* Fiber.join(fiber)
+      }
+      const { db } = yield* Database.Service
+      expect(yield* db.select().from(SessionPermissionTable).all().pipe(Effect.orDie)).toEqual([])
+      const next = yield* service.ask(assertion({ id: Permission.ID.create("per_after_nosave"), save: ["src/*"] }))
+      expect(next.effect).toBe("ask")
+      yield* service.reply({ requestID: next.id, reply: "once" })
+    }),
+  )
+
+  test("restores session approvals after the service and storage are rebuilt", async () => {
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const dir = yield* tmpdirScoped()
+          const file = path.join(dir.path, "permission.sqlite")
+          const build = () => {
+            const config = Config.testLayer()
+            return Layer.merge(
+              AppNodeBuilder.build(
+                LayerNode.group([
+                  Database.node,
+                  Bus.node,
+                  SessionStore.node,
+                  PermissionSaved.node,
+                  Agent.node,
+                  PluginHooks.node,
+                  Permission.node,
+                ]),
+                [
+                  Location.node.replace(current),
+                  Config.node.replace(config),
+                  Database.node.replace(Database.configured({ path: file })),
+                ],
+              ),
+              config,
+            )
+          }
+          yield* Effect.gen(function* () {
+            yield* setup()
+            yield* approveForSession()
+            expect(
+              yield* Permission.Service.use((service) =>
+                service.ask(assertion({ id: Permission.ID.create("per_before_restart"), resources: ["src/first.ts"] })),
+              ),
+            ).toMatchObject({ effect: "allow" })
+          }).pipe(Effect.provide(build()))
+          yield* Effect.gen(function* () {
+            yield* setup()
+            expect(yield* PermissionSaved.Service.use((saved) => saved.list())).toEqual([])
+            expect(
+              yield* Permission.Service.use((service) =>
+                service.ask(assertion({ id: Permission.ID.create("per_after_restart"), resources: ["src/next.ts"] })),
+              ),
+            ).toMatchObject({ effect: "allow" })
+          }).pipe(Effect.provide(build()))
+        }),
+      ),
+    )
+  })
+
+  it.live("keeps configured and managed denies ahead of session approvals", () =>
+    Effect.gen(function* () {
+      yield* setup()
+      yield* approveForSession()
+      const service = yield* Permission.Service
+      yield* setRules([{ action: "read", resource: "src/secret.ts", effect: "deny" }])
+      expect(
+        yield* service.ask(assertion({ id: Permission.ID.create("per_allow_narrow"), resources: ["src/index.ts"] })),
+      ).toMatchObject({ effect: "allow" })
+      expect(
+        yield* service.ask(assertion({ id: Permission.ID.create("per_deny_narrow"), resources: ["src/secret.ts"] })),
+      ).toMatchObject({ effect: "deny" })
+      yield* setPolicies({ action: "tool.use", resource: "read:src/managed.ts", effect: "deny" })
+      expect(
+        yield* service.ask(assertion({ id: Permission.ID.create("per_deny_managed"), resources: ["src/managed.ts"] })),
+      ).toMatchObject({ effect: "deny" })
+      yield* setRules([{ action: "read", resource: "*", effect: "deny" }])
+      expect(
+        yield* service.ask(assertion({ id: Permission.ID.create("per_deny_all"), resources: ["src/index.ts"] })),
+      ).toMatchObject({ effect: "deny" })
+    }),
+  )
+
+  it.live("requires a fresh decision for requests managed policy marks required", () =>
+    Effect.gen(function* () {
+      yield* setup()
+      yield* approveForSession({ action: "shell", resources: ["git push origin main"], save: ["git push *"] })
+      const service = yield* Permission.Service
+      expect(
+        yield* service.ask(
+          assertion({
+            id: Permission.ID.create("per_shell_allowed"),
+            action: "shell",
+            resources: ["git push origin main"],
+          }),
+        ),
+      ).toMatchObject({ effect: "allow" })
+      yield* setPolicies({ action: "experimental.tool.auto", resource: "shell:git push *", effect: "deny" })
+      const id = Permission.ID.create("per_shell_required")
+      const asked = yield* service.ask(
+        assertion({
+          id,
+          action: "shell",
+          resources: ["git push origin main"],
+          save: ["git push *"],
+        }),
+      )
+      expect(asked.effect).toBe("ask")
+      const pending = yield* service.get(id)
+      expect(pending?.metadata?.required).toBe(true)
+      expect(pending?.save).toBeUndefined()
+      yield* service.reply({ requestID: asked.id, reply: "once" })
+    }),
+  )
+
+  it.live("ignores session approvals when managed policy denies saving", () =>
+    Effect.gen(function* () {
+      yield* setup()
+      yield* approveForSession({ action: "shell", resources: ["ls -la"], save: ["ls *"] })
+      const service = yield* Permission.Service
+      expect(
+        yield* service.ask(
+          assertion({ id: Permission.ID.create("per_shell_saved"), action: "shell", resources: ["ls -la"] }),
+        ),
+      ).toMatchObject({ effect: "allow" })
+      yield* setPolicies({ action: "experimental.permission.save", resource: "*", effect: "deny" })
+      const id = Permission.ID.create("per_shell_save_denied")
+      const asked = yield* service.ask(assertion({ id, action: "shell", resources: ["ls -la"], save: ["ls *"] }))
+      expect(asked.effect).toBe("ask")
+      const pending = yield* service.get(id)
+      expect(pending?.save).toBeUndefined()
+      expect(pending?.metadata?.required).toBeUndefined()
+      yield* service.reply({ requestID: asked.id, reply: "once" })
+      const plain = yield* service.ask(
+        assertion({ id: Permission.ID.create("per_shell_save_denied_plain"), action: "shell", resources: ["ls -la"] }),
+      )
+      expect(plain.effect).toBe("ask")
+      yield* service.reply({ requestID: plain.id, reply: "once" })
+      const { db } = yield* Database.Service
+      expect(yield* db.select().from(SessionPermissionTable).all().pipe(Effect.orDie)).toHaveLength(1)
+    }),
+  )
+
   it.effect("shows a nested call's request on its parent's row until the scope closes", () =>
     Effect.gen(function* () {
       yield* setup()
@@ -894,6 +1172,7 @@ describe("Permission", () => {
       expect(
         yield* db.select().from(PermissionTable).where(eq(PermissionTable.project_id, Project.ID.global)).all(),
       ).toMatchObject([{ action: "read", resource: "src/*" }])
+      expect(yield* db.select().from(SessionPermissionTable).all().pipe(Effect.orDie)).toEqual([])
       const saved = yield* PermissionSaved.Service
       const id = (yield* saved.list())[0]!.id
       expect(yield* saved.list()).toMatchObject([
