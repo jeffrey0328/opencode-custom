@@ -2,12 +2,14 @@ export * as Permission from "./permission.js"
 
 import { makeLocationNode } from "@opencode/util/effect/app-node"
 import { isRecord } from "@opencode/util/record"
+import { eq } from "drizzle-orm"
 import path from "node:path"
 import { Context, Deferred, Effect, Layer, Option, Schema, Scope, Stream } from "effect"
 import { Permission } from "@opencode/schema/permission"
 import type { Tool } from "@opencode/schema/tool"
 import { Bus } from "./bus.js"
 import { Config } from "./config.js"
+import { Database } from "./database/database.js"
 import { Environment } from "./environment/index.js"
 import { Location } from "./location.js"
 import { Machines } from "./machine/machines.js"
@@ -20,6 +22,7 @@ import { SessionSchema } from "./session/schema.js"
 import { SessionStore } from "./session/store.js"
 import { PermissionPolicy } from "./permission/policy.js"
 import { PermissionSaved } from "./permission/saved.js"
+import { SessionPermissionTable } from "./permission/sql.js"
 import { PluginHooks } from "./plugin/hooks.js"
 
 export * as Policy from "./permission/policy.js"
@@ -184,6 +187,7 @@ const layer = Layer.effect(
     const agents = yield* Agent.Service
     const sessions = yield* SessionStore.Service
     const saved = yield* PermissionSaved.Service
+    const db = (yield* Database.Service).db
     const hooks = yield* PluginHooks.Service
     const options = yield* evaluateOptions
     const pending = new Map<ID, Pending>()
@@ -217,6 +221,24 @@ const layer = Layer.effect(
       )
     })
 
+    const sessionPolicy = Effect.fnUntraced(function* (sessionID: SessionSchema.ID) {
+      const rows = yield* db
+        .select()
+        .from(SessionPermissionTable)
+        .where(eq(SessionPermissionTable.session_id, sessionID))
+        .all()
+        .pipe(Effect.orDie)
+      return PermissionPolicy.fromRules(
+        rows.map(
+          (row): Permission.Rule => ({
+            action: row.action,
+            resource: row.resource,
+            effect: "allow",
+          }),
+        ),
+      )
+    })
+
     const configured = Effect.fnUntraced(function* (sessionID: SessionSchema.ID, agentID?: Agent.ID) {
       const session = yield* sessions.get(sessionID)
       if (!session) return yield* new SessionErrors.NotFoundError({ sessionID })
@@ -244,7 +266,12 @@ const layer = Layer.effect(
       const policy = ManagedPolicy.toolPolicy(statements, input, options)
       if (policy?.effect === "deny") return { effect: "deny" as const, message: policy.message, policy: base }
       const saveDenied = ManagedPolicy.saveDenied(statements, input, options)
-      const effective = saveDenied ? base : PermissionPolicy.fallback(base, yield* savedPolicy())
+      const effective = saveDenied
+        ? base
+        : PermissionPolicy.fallback(
+            base,
+            PermissionPolicy.fallback(yield* sessionPolicy(input.sessionID), yield* savedPolicy()),
+          )
       const effect = PermissionPolicy.evaluateAll(effective, input.action, input.resources, options)
       const event = yield* hooks.trigger("permission", "evaluate", {
         sessionID: input.sessionID,
@@ -413,18 +440,34 @@ const layer = Layer.effect(
             return
           }
 
-          if (input.reply === "always" && existing.request.save?.length) {
+          const save = existing.request.save
+          if (input.reply === "always" && save?.length) {
             yield* saved.add({
               projectID: location.project.id,
               action: existing.request.action,
-              resources: existing.request.save,
+              resources: save,
             })
+          }
+          if (input.reply === "session" && save?.length) {
+            yield* db
+              .insert(SessionPermissionTable)
+              .values(
+                save.map((resource) => ({
+                  session_id: existing.request.sessionID,
+                  action: existing.request.action,
+                  resource,
+                })),
+              )
+              .onConflictDoNothing()
+              .run()
+              .pipe(Effect.orDie)
           }
           yield* Deferred.succeed(existing.deferred, undefined)
           pending.delete(input.requestID)
-          if (input.reply !== "always" || !existing.request.save?.length) return
+          if ((input.reply !== "always" && input.reply !== "session") || !save?.length) return
 
           for (const [id, item] of pending) {
+            if (input.reply === "session" && item.request.sessionID !== existing.request.sessionID) continue
             if (item.request.metadata?.required === true) continue
             const result = yield* evaluateInput({ ...item.request, agent: item.agent }).pipe(
               Effect.catchTag("Session.NotFoundError", () => Effect.undefined),
@@ -433,7 +476,7 @@ const layer = Layer.effect(
             yield* bus.publish(Permission.Event.Replied, {
               sessionID: item.request.sessionID,
               requestID: item.request.id,
-              reply: "always",
+              reply: input.reply,
             })
             yield* Deferred.succeed(item.deferred, undefined)
             pending.delete(id)
@@ -488,6 +531,7 @@ export const node = makeLocationNode({
     Agent.node,
     SessionStore.node,
     PermissionSaved.node,
+    Database.node,
     PluginHooks.node,
   ],
 })
