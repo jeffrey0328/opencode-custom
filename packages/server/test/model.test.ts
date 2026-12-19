@@ -254,6 +254,47 @@ it.live("treats a reasoning model's reply cut off by the verification token limi
   }),
 )
 
+it.live("verifies an Anthropic-compatible reasoning model whose token limit is spent on thinking", () =>
+  Effect.gen(function* () {
+    const tmp = yield* Effect.acquireDisposable(Effect.promise(() => tmpdir("model-verify-anthropic-reasoning-")))
+    const remote = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      fetch() {
+        return Response.json({ type: "message", content: [], stop_reason: "max_tokens" })
+      },
+    })
+    yield* Effect.addFinalizer(() => Effect.sync(() => remote.stop(true)))
+    const server = yield* serveRoutes({
+      database: { path: ":memory:" },
+      config: { directory: tmp.path },
+      fs: { filewatcher: false },
+      models: { fetch: false },
+    })
+    const response = yield* Effect.promise(() =>
+      server.fetch(
+        new URL(
+          `/api/experimental/model/verify?location%5Bdirectory%5D=${encodeURIComponent(tmp.path)}`,
+          "http://opencode.local",
+        ),
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            providerID: "minimax-coding-plan",
+            id: "MiniMax-M2.1",
+            protocol: "anthropic",
+            baseURL: `http://127.0.0.1:${remote.port}/anthropic/v1`,
+            apiKey: "form-secret",
+          }),
+        },
+      ),
+    )
+    expect(response.status).toBe(200)
+    expect((yield* Effect.promise(() => response.json())).data).toEqual({ status: "ok" })
+  }),
+)
+
 it.live("classifies verification failures without exposing provider responses or following redirects", () =>
   Effect.gen(function* () {
     const tmp = yield* Effect.acquireDisposable(Effect.promise(() => tmpdir("model-verify-failures-")))
