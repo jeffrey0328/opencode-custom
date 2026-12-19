@@ -746,6 +746,26 @@ describe("Permission", () => {
     }),
   )
 
+  it.effect("accepts a session reply for a waiting request without saving a project approval", () =>
+    Effect.gen(function* () {
+      yield* setup()
+      const bus = yield* Bus.Service
+      const replied = yield* Deferred.make<Permission.Reply>()
+      const unsubscribe = yield* bus.listen((event) => {
+        if (event.type !== Permission.Event.Replied.type) return Effect.void
+        const data = event.data as { reply: Permission.Reply }
+        return Deferred.succeed(replied, data.reply).pipe(Effect.asVoid)
+      })
+      yield* Effect.addFinalizer(() => unsubscribe)
+      const { service, fiber, request } = yield* waitForRequest({ save: ["src/*"] })
+      yield* service.reply({ requestID: request.id, reply: "session" })
+      expect(yield* Deferred.await(replied)).toBe("session")
+      yield* Fiber.join(fiber)
+      expect(yield* service.list()).toEqual([])
+      expect(yield* PermissionSaved.Service.use((saved) => saved.list())).toEqual([])
+    }),
+  )
+
   it.effect("shows a nested call's request on its parent's row until the scope closes", () =>
     Effect.gen(function* () {
       yield* setup()

@@ -25868,7 +25868,7 @@
       },
       "Permission.Reply": {
         "type": "string",
-        "enum": ["once", "always", "reject"]
+        "enum": ["once", "session", "always", "reject"]
       },
       "Permission.Request": {
         "type": "object",

@@ -7941,6 +7941,7 @@ literal_enum! {
 /// `Permission.Reply`
 PermissionReply {
     Once => "once",
+    Session => "session",
     Always => "always",
     Reject => "reject",
 }

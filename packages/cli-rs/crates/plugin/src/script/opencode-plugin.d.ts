@@ -2724,7 +2724,7 @@ declare module "opencode:plugin" {
     reply: PermissionReply
   }>
 
-  export type PermissionReply = "once" | "always" | "reject"
+  export type PermissionReply = "once" | "session" | "always" | "reject"
 
   export type PermissionRequest = {
     id: PermissionID
