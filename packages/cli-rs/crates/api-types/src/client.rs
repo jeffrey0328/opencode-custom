@@ -485,6 +485,9 @@ pub fn session_form_reply(input: &SessionFormReplyInput) -> Call<()> {
     call.path = format!("/api/session/{}/form/{}/reply", call.param(&input.session_id), call.param(&input.form_id));
     call.object();
     call.field("answer", &input.answer);
+    if let Some(value) = &input.ignored {
+        call.field("ignored", value);
+    }
     call
 }
 
@@ -579,6 +582,30 @@ pub fn experimental_session_wait(input: &ExperimentalSessionWaitInput) -> Call<(
     call
 }
 
+/// `POST /api/experimental/session/:sessionID/watch` (`watch`)
+pub fn experimental_session_watch(input: &ExperimentalSessionWatchInput) -> Call<ExperimentalSessionWatchOutput> {
+    let mut call = Call::new("POST", String::new(), Reply::Data, 200, &[400, 401, 404]);
+    call.path = format!("/api/experimental/session/{}/watch", call.param(&input.session_id));
+    call.object();
+    call.field("watched", &input.watched);
+    call
+}
+
+/// `DELETE /api/experimental/session/:sessionID/watch` (`unwatch`)
+pub fn experimental_session_unwatch(input: &ExperimentalSessionUnwatchInput) -> Call<()> {
+    let mut call = Call::new("DELETE", String::new(), Reply::Empty, 204, &[400, 401]);
+    call.path = format!("/api/experimental/session/{}/watch", call.param(&input.session_id));
+    call.query("watched", &input.watched);
+    call
+}
+
+/// `GET /api/experimental/session/:sessionID/watches` (`watches`)
+pub fn experimental_session_watches(input: &ExperimentalSessionWatchesInput) -> Call<ExperimentalSessionWatchesOutput> {
+    let mut call = Call::new("GET", String::new(), Reply::Data, 200, &[400, 401]);
+    call.path = format!("/api/experimental/session/{}/watches", call.param(&input.session_id));
+    call
+}
+
 /// `GET /api/experimental/session/:sessionID/instructions/entries` (`instructions.entry.list`)
 pub fn experimental_session_instructions_entry_list(
     input: &ExperimentalSessionInstructionsEntryListInput,
@@ -664,6 +691,68 @@ pub fn model_default(input: &ModelDefaultInput) -> Call<ModelDefaultOutput> {
     if let Some(value) = &input.location {
         call.query("location", value);
     }
+    call
+}
+
+/// `POST /api/experimental/model/discover` (`discover`)
+pub fn experimental_model_discover(input: &ExperimentalModelDiscoverInput) -> Call<ExperimentalModelDiscoverOutput> {
+    let mut call =
+        Call::new("POST", "/api/experimental/model/discover".to_owned(), Reply::Json, 200, &[400, 401, 404, 503]);
+    call.object();
+    if let Some(value) = &input.location {
+        call.query("location", value);
+    }
+    call.field("providerID", &input.provider_id);
+    if let Some(value) = &input.base_url {
+        call.field("baseURL", value);
+    }
+    if let Some(value) = &input.api_key {
+        call.field("apiKey", value);
+    }
+    if let Some(value) = &input.credential_id {
+        call.field("credentialID", value);
+    }
+    if let Some(value) = &input.protocol {
+        call.field("protocol", value);
+    }
+    call
+}
+
+/// `POST /api/experimental/model/verify` (`verify`)
+pub fn experimental_model_verify(input: &ExperimentalModelVerifyInput) -> Call<ExperimentalModelVerifyOutput> {
+    let mut call =
+        Call::new("POST", "/api/experimental/model/verify".to_owned(), Reply::Json, 200, &[400, 401, 404, 503]);
+    call.object();
+    if let Some(value) = &input.location {
+        call.query("location", value);
+    }
+    call.field("providerID", &input.provider_id);
+    call.field("id", &input.id);
+    if let Some(value) = &input.base_url {
+        call.field("baseURL", value);
+    }
+    if let Some(value) = &input.api_key {
+        call.field("apiKey", value);
+    }
+    if let Some(value) = &input.credential_id {
+        call.field("credentialID", value);
+    }
+    if let Some(value) = &input.protocol {
+        call.field("protocol", value);
+    }
+    call
+}
+
+/// `POST /api/experimental/model/suggest` (`suggest`)
+pub fn experimental_model_suggest(input: &ExperimentalModelSuggestInput) -> Call<ExperimentalModelSuggestOutput> {
+    let mut call =
+        Call::new("POST", "/api/experimental/model/suggest".to_owned(), Reply::Json, 200, &[400, 401, 404, 503]);
+    call.object();
+    if let Some(value) = &input.location {
+        call.query("location", value);
+    }
+    call.field("providerID", &input.provider_id);
+    call.field("id", &input.id);
     call
 }
 
@@ -1091,7 +1180,12 @@ pub fn credential_update(input: &CredentialUpdateInput) -> Call<()> {
     let mut call = Call::new("PATCH", String::new(), Reply::Empty, 204, &[400, 401]);
     call.path = format!("/api/credential/{}", call.param(&input.credential_id));
     call.object();
-    call.field("label", &input.label);
+    if let Some(value) = &input.label {
+        call.field("label", value);
+    }
+    if let Some(value) = &input.experimental {
+        call.field("experimental", value);
+    }
     call
 }
 
@@ -1684,6 +1778,13 @@ pub fn experimental_automation_resume(
 ) -> Call<ExperimentalAutomationResumeOutput> {
     let mut call = Call::new("POST", String::new(), Reply::Data, 200, &[400, 401, 403, 404]);
     call.path = format!("/api/experimental/automation/{}/resume", call.param(&input.automation_id));
+    call
+}
+
+/// `POST /api/experimental/automation/:automationID/run` (`automation.run`)
+pub fn experimental_automation_run(input: &ExperimentalAutomationRunInput) -> Call<ExperimentalAutomationRunOutput> {
+    let mut call = Call::new("POST", String::new(), Reply::Data, 200, &[400, 401, 403, 404]);
+    call.path = format!("/api/experimental/automation/{}/run", call.param(&input.automation_id));
     call
 }
 
@@ -2297,11 +2398,17 @@ pub fn config_shells() -> Call<ConfigShellsOutput> {
 pub fn experimental_config_update(input: &ExperimentalConfigUpdateInput) -> Call<()> {
     let mut call = Call::new("PATCH", "/api/experimental/config".to_owned(), Reply::Empty, 204, &[400, 401, 404]);
     call.object();
+    if let Some(value) = &input.experimental {
+        call.field("experimental", value);
+    }
     if let Some(value) = &input.shell {
         call.field("shell", value);
     }
     if let Some(value) = &input.agents {
         call.field("agents", value);
+    }
+    if let Some(value) = &input.providers {
+        call.field("providers", value);
     }
     call
 }
@@ -2563,6 +2670,7 @@ pub fn probe(name: &str, input: &serde_json::Value) -> Option<Result<Call<serde_
                 session_id: field(input, "sessionID")?,
                 form_id: field(input, "formID")?,
                 answer: field(input, "answer")?,
+                ignored: field(input, "ignored")?,
             })
             .cast())
         })()),
@@ -2622,6 +2730,26 @@ pub fn probe(name: &str, input: &serde_json::Value) -> Option<Result<Call<serde_
             Ok(experimental_session_wait(&ExperimentalSessionWaitInput { session_id: field(input, "sessionID")? })
                 .cast())
         })()),
+        "experimental.session.watch" => Some((|| {
+            Ok(experimental_session_watch(&ExperimentalSessionWatchInput {
+                session_id: field(input, "sessionID")?,
+                watched: field(input, "watched")?,
+            })
+            .cast())
+        })()),
+        "experimental.session.unwatch" => Some((|| {
+            Ok(experimental_session_unwatch(&ExperimentalSessionUnwatchInput {
+                session_id: field(input, "sessionID")?,
+                watched: field(input, "watched")?,
+            })
+            .cast())
+        })()),
+        "experimental.session.watches" => Some((|| {
+            Ok(experimental_session_watches(&ExperimentalSessionWatchesInput {
+                session_id: field(input, "sessionID")?,
+            })
+            .cast())
+        })()),
         "experimental.session.instructions.entry.list" => Some((|| {
             Ok(experimental_session_instructions_entry_list(&ExperimentalSessionInstructionsEntryListInput {
                 session_id: field(input, "sessionID")?,
@@ -2668,6 +2796,37 @@ pub fn probe(name: &str, input: &serde_json::Value) -> Option<Result<Call<serde_
         "model.default" => {
             Some((|| Ok(model_default(&ModelDefaultInput { location: field(input, "location")? }).cast()))())
         }
+        "experimental.model.discover" => Some((|| {
+            Ok(experimental_model_discover(&ExperimentalModelDiscoverInput {
+                location: field(input, "location")?,
+                provider_id: field(input, "providerID")?,
+                base_url: field(input, "baseURL")?,
+                api_key: field(input, "apiKey")?,
+                credential_id: field(input, "credentialID")?,
+                protocol: field(input, "protocol")?,
+            })
+            .cast())
+        })()),
+        "experimental.model.verify" => Some((|| {
+            Ok(experimental_model_verify(&ExperimentalModelVerifyInput {
+                location: field(input, "location")?,
+                provider_id: field(input, "providerID")?,
+                id: field(input, "id")?,
+                base_url: field(input, "baseURL")?,
+                api_key: field(input, "apiKey")?,
+                credential_id: field(input, "credentialID")?,
+                protocol: field(input, "protocol")?,
+            })
+            .cast())
+        })()),
+        "experimental.model.suggest" => Some((|| {
+            Ok(experimental_model_suggest(&ExperimentalModelSuggestInput {
+                location: field(input, "location")?,
+                provider_id: field(input, "providerID")?,
+                id: field(input, "id")?,
+            })
+            .cast())
+        })()),
         "experimental.generate.text" => Some((|| {
             Ok(experimental_generate_text(&ExperimentalGenerateTextInput {
                 prompt: field(input, "prompt")?,
@@ -2886,6 +3045,7 @@ pub fn probe(name: &str, input: &serde_json::Value) -> Option<Result<Call<serde_
             Ok(credential_update(&CredentialUpdateInput {
                 credential_id: field(input, "credentialID")?,
                 label: field(input, "label")?,
+                experimental: field(input, "experimental")?,
             })
             .cast())
         })()),
@@ -3169,6 +3329,12 @@ pub fn probe(name: &str, input: &serde_json::Value) -> Option<Result<Call<serde_
         })()),
         "experimental.automation.resume" => Some((|| {
             Ok(experimental_automation_resume(&ExperimentalAutomationResumeInput {
+                automation_id: field(input, "automationID")?,
+            })
+            .cast())
+        })()),
+        "experimental.automation.run" => Some((|| {
+            Ok(experimental_automation_run(&ExperimentalAutomationRunInput {
                 automation_id: field(input, "automationID")?,
             })
             .cast())
@@ -3464,8 +3630,10 @@ pub fn probe(name: &str, input: &serde_json::Value) -> Option<Result<Call<serde_
         "config.shells" => Some((|| Ok(config_shells().cast()))()),
         "experimental.config.update" => Some((|| {
             Ok(experimental_config_update(&ExperimentalConfigUpdateInput {
+                experimental: field(input, "experimental")?,
                 shell: field(input, "shell")?,
                 agents: field(input, "agents")?,
+                providers: field(input, "providers")?,
             })
             .cast())
         })()),
