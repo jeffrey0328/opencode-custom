@@ -307,7 +307,7 @@ const CONSOLE_URL = "https://opencode.ai/console"
 const STEP_CLASS =
   "flex flex-col items-start gap-5 px-2 text-[13px] font-[440] leading-5 tracking-[-0.04px] text-v2-text-text-muted"
 
-const methodLabel = (language: ReturnType<typeof useLanguage>, value: ProviderConnectMethod) =>
+export const providerConnectMethodLabel = (language: ReturnType<typeof useLanguage>, value: ProviderConnectMethod) =>
   value.type === "key" ? (value.label ?? language.t("provider.connect.method.apiKey")) : value.label
 
 const METHOD_ICON = {
@@ -316,6 +316,8 @@ const METHOD_ICON = {
   command: "terminal",
   external: "server",
 } as const satisfies Record<ProviderConnectMethod["type"], string>
+
+export const providerConnectMethodIcon = (type: ProviderConnectMethod["type"]) => METHOD_ICON[type]
 
 const providerNote = (id: string) => {
   if (id === "opencode-go") return "dialog.provider.opencodeGo.tagline" as const
@@ -896,7 +898,7 @@ export function ProviderSteps(props: { provider: string; controller: ProviderDia
             >
               <Icon name={METHOD_ICON[item.type]} class="shrink-0 text-v2-icon-icon-muted" />
               <span class="min-w-0 flex-1 truncate font-[530] text-v2-text-text-base">
-                {methodLabel(language, item)}
+                {providerConnectMethodLabel(language, item)}
               </span>
               <Icon
                 name="chevron-right"

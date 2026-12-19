@@ -1362,16 +1362,212 @@ test("provider settings list every preset the server reports and search narrows 
   await settings.getByRole("tab", { name: "Providers and models", exact: true }).click()
   await settings.getByRole("button", { name: "Add provider", exact: true }).click()
 
-  // The catalog is the server's integration list, not a list kept in the page: every preset that takes an API key is
-  // offered directly, while sign-in-only and environment-only integrations stay out.
-  for (const name of ["Alpha AI", "Beta Cloud", "Gamma Labs"])
+  // The catalog is the server's integration list, not a list kept in the page: every preset that has a way to connect
+  // is offered directly, including sign-in-only providers, while environment-only integrations stay out.
+  for (const name of ["Alpha AI", "Beta Cloud", "Gamma Labs", "OAuth Only"])
     await expect(settings.getByText(name, { exact: true })).toBeVisible()
 
-  for (const name of ["OAuth Only", "Env Only"]) await expect(settings.getByText(name, { exact: true })).toHaveCount(0)
+  await expect(settings.getByText("Env Only", { exact: true })).toHaveCount(0)
 
   await settings.getByLabel("Search providers", { exact: true }).fill("gamma")
   await expect(settings.getByText("Gamma Labs", { exact: true })).toBeVisible()
   await expect(settings.getByText("Alpha AI", { exact: true })).toHaveCount(0)
+})
+
+test("adding an OpenAI preset offers Sign in with ChatGPT and API key, and cancelling returns to the choice", async ({
+  page,
+}) => {
+  const attempts: unknown[] = []
+  const cancelled: string[] = []
+  await mockWorkspace(page, {
+    name: "PresetSignInChoice",
+    provider: { all: [], connected: [], default: {} },
+    integrations: [
+      {
+        id: "openai",
+        name: "OpenAI",
+        methods: [
+          { type: "key", label: "API key" },
+          { id: "chatgpt-browser", type: "oauth", label: "Codex browser (legacy)" },
+          { id: "chatgpt-token-sharing", type: "oauth", label: "Sign in with ChatGPT" },
+        ],
+        connections: [],
+      },
+    ],
+    onIntegrationOAuth: (input) => {
+      attempts.push(input)
+
+      return { url: "https://auth.example.test/authorize" }
+    },
+    onIntegrationOAuthCancel: (id) => cancelled.push(id),
+    seed: { tabs: [], settings: { appearance: { conversationSidebar: true } } },
+  })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+  await expect(page.locator('[data-component="composer-editor"]')).toBeEditable({ timeout: APP_READY_TIMEOUT })
+  await page.keyboard.press("Control+,")
+  const settings = page.getByTestId("settings-screen")
+  await settings.getByRole("tab", { name: "Providers and models", exact: true }).click()
+  await settings.getByRole("button", { name: "Add provider", exact: true }).click()
+  await settings
+    .locator(".settings-provider-row", { hasText: "OpenAI" })
+    .getByRole("button", { name: "Add", exact: true })
+    .click()
+
+  // Both current ways are prominent; the legacy sign-in stays available below them.
+  await expect(settings.getByRole("button", { name: "Sign in with ChatGPT", exact: true })).toBeVisible()
+  await expect(settings.getByRole("button", { name: "API key", exact: true })).toBeVisible()
+  await expect(settings.getByText("Other sign-in methods", { exact: true })).toBeVisible()
+  await expect(settings.getByText("Codex browser (legacy)", { exact: true })).toBeVisible()
+
+  // The sign-in runs inside the Add provider page without opening another dialog.
+  await settings.getByRole("button", { name: "Sign in with ChatGPT", exact: true }).click()
+  await expect(settings.getByText("Waiting for authorization", { exact: true })).toBeVisible()
+  await expect(page.getByRole("dialog", { name: "Add provider", exact: true })).toHaveCount(0)
+  await expect
+    .poll(() => attempts)
+    .toEqual([
+      expect.objectContaining({
+        integrationID: "openai",
+        body: expect.objectContaining({ methodID: "chatgpt-token-sharing" }),
+      }),
+    ])
+
+  // Back cancels the pending attempt and returns to the method choice without leaving an error behind.
+  await settings.getByRole("button", { name: "OpenAI", exact: true }).click()
+  await expect(settings.getByRole("button", { name: "Sign in with ChatGPT", exact: true })).toBeVisible()
+  await expect(settings.getByText("Waiting for authorization", { exact: true })).toHaveCount(0)
+  await expect(settings.getByRole("alert")).toHaveCount(0)
+  await expect.poll(() => cancelled).toEqual(["con_mock_1"])
+
+  // The API key choice keeps the existing preset form, and cancelling it returns to the choice as well.
+  await settings.getByRole("button", { name: "API key", exact: true }).click()
+  await expect(settings.getByLabel("Name", { exact: true })).toHaveValue("OpenAI")
+  await expect(settings.getByLabel("API key", { exact: true })).toBeVisible()
+  await settings.getByRole("button", { name: "Cancel", exact: true }).click()
+  await expect(settings.getByRole("button", { name: "Sign in with ChatGPT", exact: true })).toBeVisible()
+})
+
+test("a sign-in-only preset is added from the provider settings and returns to its settings page", async ({
+  page,
+}) => {
+  const state = { signedIn: false }
+  const attempts: unknown[] = []
+  await mockWorkspace(page, {
+    name: "LoginOnlyPreset",
+    provider: () => ({
+      all: state.signedIn
+        ? [{ id: "github-copilot", name: "GitHub Copilot", models: { example: { id: "example", name: "Example" } } }]
+        : [],
+      connected: state.signedIn ? ["github-copilot"] : [],
+      default: {},
+    }),
+    integrations: () => [
+      {
+        id: "github-copilot",
+        name: "GitHub Copilot",
+        methods: [{ id: "device", type: "oauth", label: "Sign in with GitHub" }],
+        connections: state.signedIn
+          ? [{ type: "credential" as const, id: "cred_gh", label: "Work", method: "oauth" as const }]
+          : [],
+      },
+    ],
+    onIntegrationOAuth: (input) => {
+      attempts.push(input)
+
+      return { url: "https://auth.example.test/device?user_code=GH12-3456" }
+    },
+    onIntegrationOAuthStatus: () => (state.signedIn ? "complete" : "pending"),
+    seed: { tabs: [], settings: { appearance: { conversationSidebar: true } } },
+  })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+  await expect(page.locator('[data-component="composer-editor"]')).toBeEditable({ timeout: APP_READY_TIMEOUT })
+  await page.keyboard.press("Control+,")
+  const settings = page.getByTestId("settings-screen")
+  await settings.getByRole("tab", { name: "Providers and models", exact: true }).click()
+  await settings.getByRole("button", { name: "Add provider", exact: true }).click()
+  const row = settings.locator(".settings-provider-row", { hasText: "GitHub Copilot" })
+  await expect(row).toBeVisible()
+  await row.getByRole("button", { name: "Add", exact: true }).click()
+
+  // A lone sign-in method starts at once; there is no API key form in the way.
+  await expect(settings.getByText("Waiting for authorization", { exact: true })).toBeVisible()
+  await expect(settings.getByLabel("API key", { exact: true })).toHaveCount(0)
+  await expect
+    .poll(() => attempts)
+    .toEqual([
+      expect.objectContaining({
+        integrationID: "github-copilot",
+        body: expect.objectContaining({ methodID: "device" }),
+      }),
+    ])
+
+  state.signedIn = true
+  await expect(settings.getByRole("heading", { name: "GitHub Copilot", exact: true })).toBeVisible({
+    timeout: 10_000,
+  })
+  await expect(settings.getByRole("radio", { name: "Work", exact: true })).toBeVisible()
+  await expect(settings.getByRole("radio", { name: "Work", exact: true })).toBeChecked()
+})
+
+test("model picker add flow offers sign-in and API key, and a finished sign-in selects the new provider's model", async ({
+  page,
+}) => {
+  const state = { signedIn: false }
+  await mockWorkspace(page, {
+    name: "PickerSignInPreset",
+    provider: () => ({
+      all: [
+        { id: "alpha", name: "Alpha", models: { base: { id: "base", name: "Base Model" } } },
+        ...(state.signedIn
+          ? [{ id: "openai", name: "OpenAI", models: { example: { id: "example", name: "Example Model" } } }]
+          : []),
+      ],
+      connected: state.signedIn ? ["alpha", "openai"] : ["alpha"],
+      default: { providerID: "alpha", modelID: "base" },
+    }),
+    integrations: () => [
+      {
+        id: "openai",
+        name: "OpenAI",
+        methods: [
+          { type: "key", label: "API key" },
+          { id: "chatgpt-token-sharing", type: "oauth", label: "Sign in with ChatGPT" },
+        ],
+        connections: state.signedIn
+          ? [{ type: "credential" as const, id: "cred_chatgpt", label: "ChatGPT", method: "oauth" as const }]
+          : [],
+      },
+    ],
+    onIntegrationOAuth: () => ({ url: "https://auth.example.test/authorize" }),
+    onIntegrationOAuthStatus: () => (state.signedIn ? "complete" : "pending"),
+    seed: { tabs: [], settings: { appearance: { conversationSidebar: true } } },
+  })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+  const editor = page.locator('[data-component="composer-editor"]')
+  await expect(editor).toBeEditable({ timeout: APP_READY_TIMEOUT })
+  await editor.fill("Keep this draft")
+  await page.locator('[data-action="composer-model"]').click()
+  const picker = page.getByRole("dialog", { name: "Select model", exact: true })
+  await picker.getByRole("button", { name: "Add provider", exact: true }).click()
+  const add = page.getByRole("dialog", { name: "Add provider", exact: true })
+  await add
+    .locator(".settings-provider-row", { hasText: "OpenAI" })
+    .getByRole("button", { name: "Add", exact: true })
+    .click()
+
+  await expect(add.getByRole("button", { name: "Sign in with ChatGPT", exact: true })).toBeVisible()
+  await expect(add.getByRole("button", { name: "API key", exact: true })).toBeVisible()
+  await add.getByRole("button", { name: "Sign in with ChatGPT", exact: true }).click()
+  await expect(add.getByText("Waiting for authorization", { exact: true })).toBeVisible()
+
+  state.signedIn = true
+  await expect(add).toBeHidden({ timeout: 10_000 })
+  await expect(picker).toBeVisible()
+  await expect(editor).toHaveText("Keep this draft")
+  await page.keyboard.press("Escape")
+  const selected = page.locator('[data-action="composer-model"]')
+  await expect(selected).toContainText("OpenAI")
+  await expect(selected).toContainText("Example Model")
 })
 
 test("removing a provider asks first and removes only the connection it shows", async ({ page }) => {

@@ -497,6 +497,8 @@ function findMatchingPaths(root: string, query: string, type: string | null) {
 type DialogLabRuntimeOptions = {
   servers?: ServerConnection.Any[]
   platform?: Platform
+  /** Overrides the fixture fetch, for example to complete a sign-in or record requests. */
+  fetch?: typeof fetch
   /** Replaces fixture integrations with the same id. */
   integrations?: IntegrationInfo[]
   /** The Console usage limits the location reports; signed out (`null`) by default. */
@@ -803,7 +805,7 @@ export function DialogLabRuntime(props: ParentProps<DialogLabRuntimeOptions>) {
     restart: async () => {},
     notify: async () => {},
     storage: createMemoryStorage(),
-    fetch: createLabFetch(props.integrations, props.usageLimits),
+    fetch: props.fetch ?? createLabFetch(props.integrations, props.usageLimits),
   }
 
   const client = new QueryClient({

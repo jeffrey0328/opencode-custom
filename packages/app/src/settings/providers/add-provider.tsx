@@ -8,26 +8,12 @@ import { createMemo, createSignal, For, Show } from "solid-js"
 import { useLanguage } from "@/runtime/i18n/language"
 import { useIntegrations } from "@/providers/catalog/integrations"
 import { useProviderNames } from "@/providers/names"
-import { connectMethods } from "@/providers/connect/machine"
 import { CustomProviderForm } from "./custom-form"
+import { presetIntegrations } from "./preset-integrations"
 import { PresetProviderForm } from "./preset-form"
 import "@/settings/settings.css"
 
-/**
- * The presets a person can add, read from the server's integration list so a provider the catalog gains appears here
- * without a change to this page. Only integrations that accept an API key are listed: the add page fills in a key
- * directly and never starts an interactive sign-in. An account that exists for another method stays out of this list.
- */
-export function presetIntegrations(integrations: readonly IntegrationInfo[], query: string) {
-  const search = query.trim().toLowerCase()
-
-  return integrations
-    .filter((item) => item.metadata?.source !== "mcp")
-    .filter((item) => item.id !== "opencode-go" || item.connections.length > 0)
-    .filter((item) => connectMethods(item).some((method) => method.type === "key"))
-    .filter((item) => !search || `${item.id} ${item.name}`.toLowerCase().includes(search))
-    .toSorted((a, b) => a.name.localeCompare(b.name))
-}
+export { presetIntegrations }
 
 /** The preset list the provider page shows: every connectable preset, searchable by name. */
 export function PresetList(props: {
@@ -165,6 +151,7 @@ export function DialogAddProvider(props: { directory?: string; onConnected: (pro
             <PresetProviderForm
               directory={props.directory}
               providerID={providerID}
+              onCancel={() => setPreset(undefined)}
               onConnected={(id) => {
                 props.onConnected(id)
                 dialog.close()
