@@ -190,6 +190,7 @@ const VerifyBody = Schema.Struct({
   error: Schema.optional(Schema.Unknown),
   type: Schema.optional(Schema.String),
   status: Schema.optional(Schema.String),
+  stop_reason: Schema.optional(Schema.NullOr(Schema.String)),
   choices: Schema.optional(
     Schema.Array(
       Schema.Struct({
@@ -351,7 +352,8 @@ export const verify = Effect.fnUntraced(function* (
                   item.content?.some((part) => part.type === "output_text" && !!part.text?.trim()),
               )
             : protocol === "anthropic"
-              ? value.content?.some((part) => part.type === "text" && !!part.text?.trim())
+              ? value.content?.some((part) => part.type === "text" && !!part.text?.trim()) ||
+                value.stop_reason === "max_tokens"
               : value.candidates?.some((candidate) => candidate.content?.parts?.some((part) => !!part.text?.trim()))
       return { status: valid ? ("ok" as const) : ("failed" as const) }
     },
