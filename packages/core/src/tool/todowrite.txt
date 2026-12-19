@@ -6,7 +6,8 @@ Use it proactively when a task has 3 or more distinct steps, or when the user gi
 - List only the concrete work you will do. Never split acceptance, tracking, merging or reporting into separate items; fold them into the work they belong to.
 - Send the full list on every call; it replaces the previous one.
 - The list stays visible to the user until a newer list replaces it: an unfinished list survives new user messages, and a fully completed list stays visible in its finished state until the user's next message. Never assume a new message reset it.
-- When the user asks to add, remove or change an item, send the whole list again with their change.
-- When a request continues the same work, update the existing list and send it in full. When the user starts a new, unrelated request, rebuild the list and send the whole new list instead of adding to the old one.
+- Carry forward every `pending` and `in_progress` item unless the work is completed or the user explicitly says to stop it or accepts a proposal to stop it. To remove an unfinished item or mark it `cancelled`, attach the user's exact approving message in `cancellationEvidence`, identifying the affected item. If the reply only says yes, also identify the proposal it accepts. Silence, a new request, and the assistant's own proposal are not approval.
+- Apply additions and revisions to the existing list and send it in full. A new request, a change of topic, or regrouping the plan does not cancel unfinished items. Start a fresh list for unrelated work only after the previous list has no unfinished items.
+- Order unfinished items by intended execution order. Before starting an item ahead of an earlier pending item, reorder the list and send it in full. To start independent items together, place them next in the list and mark them `in_progress` in the same update before dispatching them. Keep dependencies ahead of the items they block.
 - Mark items `in_progress` when you start them and `completed` as soon as they're actually done.
 - Only call it when the list changes.

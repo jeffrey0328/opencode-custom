@@ -19,6 +19,10 @@ export type Info = typeof Info.Type
 
 export const Input = Schema.Struct({
   todos: Schema.Array(Info).annotate({ description: "The updated todo list" }),
+  cancellationEvidence: Schema.optional(Schema.String).annotate({
+    description:
+      "Required when an unfinished item is removed or cancelled: identify each item and quote the user's message explicitly stopping it or accepting a proposal to stop it.",
+  }),
 })
 
 export const Output = Schema.Struct({
@@ -42,8 +46,8 @@ export const summarize = (todos: ReadonlyArray<Info>) => {
 /**
  * Registers `todowrite`. The shipped description owns the task list's contract, so every agent follows it without
  * external memory: the list the user sees stays until a newer list replaces it — an unfinished list survives new
- * user messages, while a fully finished list hides once the user sends their next message. A request that continues
- * the same work updates the existing list; a new, unrelated request rebuilds it. The app's todo pill renders exactly
+ * user messages, while a fully finished list hides once the user sends their next message. New work keeps existing
+ * unfinished items unless the user explicitly cancels them. The app's todo pill renders exactly
  * this newest list, so keep the description and the pill's fold in `packages/app` consistent.
  */
 export const Plugin = {
