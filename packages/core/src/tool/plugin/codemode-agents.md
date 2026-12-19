@@ -4,8 +4,8 @@ Inside `execute`, `agent` and `llm` let one script run many model calls:
 
 | Call                      | What it does                                                                                   | Cost                |
 | ------------------------- | ---------------------------------------------------------------------------------------------- | ------------------- |
-| `agent(prompt, options?)` | Starts a subagent in its own child session, with tools, waits for its result, and closes it    | A full subagent run |
-| `agent.start(options?)`   | Starts a reusable worker handle for multi-turn `ask()` calls in one script, with clean closure | A full subagent run |
+| `agent(prompt, options)` | Starts a subagent in its own child session, with tools, waits for its result, and closes it    | A full subagent run |
+| `agent.start(options)`   | Starts a reusable worker handle for multi-turn `ask()` calls in one script, with clean closure | A full subagent run |
 | `llm(prompt, options?)`   | One model call: no tools, no conversation history                                              | One request         |
 
 Start agents only when the user asked for parallel agents, multi-agent work or a workflow. For anything else, describe what a script would do and roughly how many agents it would start, and ask. `llm()` is cheap enough to use whenever a script needs a model.
@@ -13,15 +13,15 @@ Start agents only when the user asked for parallel agents, multi-agent work or a
 ## agent()
 
 ```js
-const text = await agent("Summarize how auth works in src/auth. Cite files.")
-const review = await agent(`Review ${file} for bugs`, { schema: Findings, label: `review ${file}` })
+const text = await agent("Summarize how auth works in src/auth. Cite files.", { model })
+const review = await agent(`Review ${file} for bugs`, { model, schema: Findings, label: `review ${file}` })
 ```
 
 Options (anything else is an error):
 
 - `schema`: return a value checked against this schema instead of text. See Schemas.
 - `agent`: the subagent type, default `"general"`. Use `"explore"` for read-only research.
-- `model`: `"providerID/modelID"`, or `"providerID/modelID#variant"` to pick a variant (for example `#low` for fast mechanical workers). Look ids and variants up with `tools.opencode.models`. Omit it to use the agent's or the session's model.
+- `model` (required): `"providerID/modelID#variant"`, including the confirmed thinking level. Look ids and variants up with `tools.opencode.models`. Both `agent()` and `agent.start()` reject missing or unsupported selections before creating a child.
 - `label`: a short title for the child session and the progress row.
 - `retries`: 0 to 3 extra attempts after a failure that is not a usage or rate limit. Default 0.
 
@@ -34,7 +34,7 @@ Each child stays readable in history and the UI once closed, but cannot be promp
 Use `agent.start()` when one worker should keep its conversation history across several turns in the same script (for example implement, run tests in the script, and ask the same worker to fix failures):
 
 ```js
-const worker = await agent.start({ agent: "general", label: "fix auth" })
+const worker = await agent.start({ agent: "general", label: "fix auth", model })
 try {
   await worker.ask("Implement the fix in src/auth.ts")
   const check = await tools.shell({ command: "bun test test/auth.test.ts" })
@@ -124,7 +124,7 @@ Describe fields whose meaning is not obvious from the name: the model reads the 
 Calls run concurrently when you start them before awaiting:
 
 ```js
-const results = await Promise.all(files.map((file) => agent(`Review ${file}`, { schema: Findings })))
+const results = await Promise.all(files.map((file) => agent(`Review ${file}`, { model, schema: Findings })))
 ```
 
 - `Promise.all` rejects on the first failure. Use `Promise.allSettled` when some may fail and the rest are still useful.
@@ -135,13 +135,14 @@ Chain each item's steps inside one async function, so an item moves on as soon a
 ```js
 const verified = await Promise.all(
   files.map(async (file) => {
-    const review = await agent(`Review ${file} for bugs`, { schema: Findings })
+    const review = await agent(`Review ${file} for bugs`, { model, schema: Findings })
     return Promise.all(
       review.findings.map(async (finding) => ({
         ...finding,
         verdict: await agent(
           `Try to disprove this finding. Default to real: false if unsure.\n${JSON.stringify(finding)}`,
           {
+            model,
             schema: Verdict,
           },
         ),
@@ -158,7 +159,7 @@ Wait for every result first only when the next step needs all of them, such as d
 - **Fan out, then verify.** Finders return candidates; independent agents try to disprove each one; keep what survives. Verifiers that try to refute catch more than ones that confirm.
 - **Different lenses.** For one claim, ask a few agents to check it from different angles (correctness, security, does it reproduce) and take the majority.
 - **Several attempts, then judge.** Have a few agents solve the same problem different ways, then score them with `llm()` or an agent and keep the best.
-- **Iterative worker loop.** Start a worker with `agent.start()`, have it make a change, run tests in the script, and `ask()` the same worker to fix any failures before `close()`.
+- **Iterative worker loop.** Start a worker with `agent.start({ model })`, have it make a change, run tests in the script, and `ask()` the same worker to fix any failures before `close()`.
 - **Loop until nothing new.** Repeat a finding round until two rounds in a row find nothing you haven't seen. Deduplicate against everything seen, including rejected items, or the loop never ends.
 - **Cheap steps with llm().** Use `llm()` to triage, deduplicate or merge agent results instead of another agent.
 

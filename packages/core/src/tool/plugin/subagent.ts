@@ -36,7 +36,7 @@ export const Input = Schema.Struct({
   prompt: Schema.String.annotate({ description: "The task for the subagent to perform" }),
   model: Schema.optionalKey(Schema.String).annotate({
     description:
-      'NEVER set this unless the user explicitly asks for a particular model or variant. It must be a chat model; image and decision models can\'t run subagents. The value is written as "providerID/modelID", or "providerID/modelID#variant" to include a variant. Do not guess the ID: look the model up with the models tool, filtering to your own provider first.',
+      'Required when starting a new subagent or switching its agent: pass the confirmed chat model and thinking level as "providerID/modelID#variant". Look up the exact ID and supported variants with the models tool. For a follow-up with the same agent, omit this field to keep the existing selection, or pass a complete replacement.',
   }),
   sessionID: Schema.optionalKey(SessionSchema.ID).annotate({
     description: "Send a follow-up to an existing subagent, running or finished. Omit to start a new one.",
@@ -66,8 +66,6 @@ export const Plugin = {
     const permission = yield* Permission.Service
     const models = yield* Model.Service
     const subagents = yield* SubagentJob.Service
-
-    const resolveModel = (input: string) => resolveModelRef(models, input)
 
     yield* ctx.tool
       .transform((editor) =>
@@ -123,12 +121,12 @@ export const Plugin = {
                 return yield* new ToolFailure({
                   message: `Session ${existing.id} is not a child of the current session`,
                 })
-              const override = input.model === undefined ? undefined : yield* resolveModel(input.model)
-              // Continuing with a different agent switches the child, mirroring create semantics
-              // where an explicit model wins over the agent's configured model, which wins over the inherited one.
+              const model =
+                existing?.agent === agent.id && input.model === undefined
+                  ? undefined
+                  : yield* resolveDispatchModel(models, input.model)
               if (existing !== undefined) {
                 const switched = existing.agent !== agent.id
-                const model = override ?? (switched ? agent.model : undefined)
                 yield* Effect.all([
                   switched ? sessions.switchAgent({ sessionID: existing.id, agent: agent.id }) : Effect.void,
                   model === undefined ? Effect.void : sessions.switchModel({ sessionID: existing.id, model }),
@@ -139,7 +137,6 @@ export const Plugin = {
                 )
               }
 
-              const model = override ?? agent.model ?? parent.model
               const child =
                 existing ??
                 (yield* sessions
@@ -268,6 +265,22 @@ export const resolveModelRef = Effect.fn("SubagentTool.resolveModel")(function* 
         model.variants.length === 0
           ? `Model "${ref.providerID}/${ref.id}" has no variants. Omit the variant.`
           : `Variant "${ref.variant}" is not available for "${ref.providerID}/${ref.id}". Available: ${model.variants.map((variant) => variant.id).join(", ")}.`,
+    })
+  return ref
+})
+
+export const resolveDispatchModel = Effect.fn("SubagentTool.resolveDispatchModel")(function* (
+  models: Model.Interface,
+  input: string | undefined,
+) {
+  if (!input?.trim())
+    return yield* new ToolFailure({
+      message: 'A subagent requires an explicit model and thinking level: "providerID/modelID#variant".',
+    })
+  const ref = yield* resolveModelRef(models, input)
+  if (!ref.variant?.trim())
+    return yield* new ToolFailure({
+      message: 'A subagent requires an explicit thinking level: "providerID/modelID#variant".',
     })
   return ref
 })
