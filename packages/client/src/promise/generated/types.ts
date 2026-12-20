@@ -4415,6 +4415,7 @@ export type ExperimentalModelDiscoverInput = {
 export type ExperimentalModelDiscoverOutput = {
   location: LocationPublicRef
   data: Array<ConfigProviderModelSuggestion>
+  apiPath?: "/v1" | null
 }
 
 export type ExperimentalModelVerifyInput = {

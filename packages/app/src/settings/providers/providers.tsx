@@ -1109,6 +1109,7 @@ export const SettingsProviders: Component<{
                   providerID={page.provider.id}
                   integrationID={page.provider.integrationID ?? page.provider.id}
                   account={page.account}
+                  catalog={models.listed()}
                   definition={isCustom(page.provider) ? currentDefinition(page.provider, page.account) : undefined}
                   name={names.label(page.provider.id, page.provider.name)}
                   onCancel={() => returnFromEdit(page)}

@@ -4,7 +4,6 @@ import type { CustomProviderInfo } from "./custom"
 import type { ConfigProvider } from "@opencode/schema/config/provider"
 import { modelParameters } from "./model-parameters"
 import { isValidContext } from "./model-context-scale"
-import type { ModelVerificationStatus } from "./model-verification"
 
 /** What a config patch writes for one provider id. */
 type ProviderEntry = NonNullable<NonNullable<ExperimentalConfigUpdateInput["providers"]>[string]>
@@ -116,6 +115,7 @@ type CustomProviderFetch =
       readonly models: readonly ConfigProvider.ModelSuggestion[]
       readonly selected: readonly string[]
       readonly added: readonly string[]
+      readonly apiPath?: "/v1"
     }
 
 /**
@@ -148,7 +148,6 @@ type Base = {
   readonly savedRows?: readonly CustomProviderModelRow[]
   readonly savedBaseURL: string
   readonly credentialBefore?: readonly string[]
-  readonly verification: Readonly<Record<string, ModelVerificationStatus>>
   readonly storedKey?: string
   readonly discoveredExisting?: boolean
   readonly attempt: number
@@ -201,6 +200,7 @@ export type CustomProviderFormEvent =
       readonly attempt: number
       readonly list?: Readonly<Record<string, ConfigProvider.ModelEntry>>
       readonly credentialID?: string
+      readonly defaults?: Readonly<Record<string, ConfigProvider.ModelParameters>>
       readonly library?: Readonly<Record<string, ConfigProvider.ModelParameters>>
       readonly models?: CustomProviderInfo["models"]
       readonly baseURL?: string
@@ -213,6 +213,7 @@ export type CustomProviderFormEvent =
       readonly attempt: number
       readonly models: readonly ConfigProvider.ModelSuggestion[]
       readonly added?: readonly string[]
+      readonly apiPath?: "/v1"
     }
   | { readonly type: "models.fetch.failed"; readonly attempt: number; readonly error: unknown }
   | { readonly type: "models.fetch.toggled"; readonly id: string }
@@ -229,19 +230,11 @@ export type CustomProviderFormEvent =
     }
   | { readonly type: "relogin.cancelled"; readonly attempt: number }
   | { readonly type: "submitted" }
-  | {
-      readonly type: "verification"
-      readonly attempt: number
-      readonly id: string
-      readonly status: ModelVerificationStatus
-    }
-  | { readonly type: "verification.failed"; readonly attempt: number }
   | { readonly type: "credential.created"; readonly attempt: number; readonly credentialID: string }
   | { readonly type: "credential.creating"; readonly attempt: number; readonly ids: readonly string[] }
   | { readonly type: "credential.rejected"; readonly attempt: number }
   | { readonly type: "credential.models.saved"; readonly attempt: number }
   | { readonly type: "connection.detected"; readonly existing: boolean }
-  | { readonly type: "save.partial"; readonly attempt: number }
   | { readonly type: "save.succeeded"; readonly attempt: number }
   | {
       readonly type: "save.failed"
@@ -266,7 +259,6 @@ export type CustomProviderFormEffect =
   | { readonly type: "relogin.notify.failed"; readonly attempt: number; readonly error: unknown }
   | {
       readonly type: "save"
-      readonly verify: readonly string[]
       readonly connectionOnly: boolean
       readonly attempt: number
       readonly id: string
@@ -357,7 +349,6 @@ export function createCustomProviderFormState(input: CustomProviderFormInput): C
     modelsLoaded: input.mode !== "edit",
     modelsLoading: false,
     savedBaseURL: rawBaseURL,
-    verification: {},
     attempt: 0,
     original: definition,
     library: {},
@@ -410,18 +401,7 @@ export function transitionCustomProviderForm(
     return { state: { ...state, modelReset: true }, effects: [] }
   }
 
-  if (event.type === "verification" || event.type === "verification.failed") {
-    if (state.status !== "saving" || state.attempt !== event.attempt) return same
-
-    if (event.type === "verification.failed") return { state: { ...base(state), status: "editing" }, effects: [] }
-
-    return {
-      state: { ...state, verification: { ...state.verification, [event.id]: event.status } },
-      effects: [],
-    }
-  }
-
-  if (event.type === "save.succeeded" || event.type === "save.failed" || event.type === "save.partial") {
+  if (event.type === "save.succeeded" || event.type === "save.failed") {
     // The form moved on while the server worked. A provider it did save still has to reach the catalogs.
     if (state.status !== "saving" || state.attempt !== event.attempt) {
       const saved = event.type !== "save.failed" || event.stage === "key"
@@ -433,12 +413,6 @@ export function transitionCustomProviderForm(
       return {
         state: { ...base(state), status: "saved" },
         effects: [{ type: "saved", id: state.draft.id.trim() }],
-      }
-
-    if (event.type === "save.partial")
-      return {
-        state: { ...base(state), status: "editing", storedKey: state.draft.apiKey.trim() || undefined },
-        effects: [{ type: "catalog.refresh" }],
       }
 
     return {
@@ -469,7 +443,7 @@ export function transitionCustomProviderForm(
   if (event.type === "edit.loaded") {
     if (!state.modelsLoading || state.attempt !== event.attempt) return same
     const original = event.models === undefined ? state.original : { ...state.original, models: event.models }
-    const next = { ...state, original, library: state.accountEdit ? {} : (event.library ?? state.library) }
+    const next = { ...state, original, suggestions: event.defaults ?? state.suggestions, library: state.accountEdit ? {} : (event.library ?? state.library) }
 
     const rows =
       event.models === undefined
@@ -554,6 +528,7 @@ export function transitionCustomProviderForm(
     return {
       state: {
         ...next,
+        savedRows: next.savedRows?.map((row) => (row.id.trim() === event.id ? fillRow(row, next) : row)),
         draft: {
           ...next.draft,
           models: next.draft.models.map((row) => (row.id.trim() === event.id ? fillRow(row, next) : row)),
@@ -710,6 +685,7 @@ export function transitionCustomProviderForm(
           status: "ready",
           models: event.models,
           selected: [],
+          apiPath: event.apiPath,
           // Saved provider definitions can outlive a connection; only rows in this form belong to this selection.
           added: [...new Set(state.draft.models.map((row) => row.id.trim()).filter(Boolean))],
         },
@@ -766,7 +742,17 @@ export function transitionCustomProviderForm(
     const kept = state.draft.models.filter((row) => row.edited || row.id.trim() || row.name.trim())
     const models = [...kept, ...fetched]
 
-    const result = changed(state, { ...state.draft, models: models.length ? models : [blankModelRow()] })
+    const url = URL.canParse(state.draft.baseURL.trim()) ? new URL(state.draft.baseURL.trim()) : undefined
+
+    const adopt = fetched.length > 0 && state.fetch.apiPath === "/v1" && state.mode === "add" && !state.preset &&
+      !state.envMode && !state.connectionOnly && !state.accountEdit && !!state.draft.apiKey.trim() &&
+      state.draft.protocol === "openai" && url?.pathname === "/" && !url.search && !url.hash
+
+    const result = changed(state, {
+      ...state.draft,
+      baseURL: adopt ? new URL("/v1", state.draft.baseURL.trim()).href : state.draft.baseURL,
+      models: models.length ? models : [blankModelRow()],
+    })
 
     return {
       ...result,
@@ -844,8 +830,7 @@ export function transitionCustomProviderForm(
         status: "editing",
         attempt,
         replacedCredentialID: event.credentialID,
-        verification: {},
-        discoveredExisting: false,
+            discoveredExisting: false,
         draft: state.draft,
         issue: state.issue,
         fetch: { status: "loading", attempt },
@@ -935,7 +920,6 @@ export function customProviderFormView(state: CustomProviderFormState) {
 
   return {
     draft: state.draft,
-    verification: state.verification,
     stored: !!state.storedKey && state.storedKey === state.draft.apiKey.trim(),
     busy: customProviderFormBusy(state),
     disabled: state.status !== "editing" || !state.modelsLoaded,
@@ -943,8 +927,6 @@ export function customProviderFormView(state: CustomProviderFormState) {
     requestError: issue?.kind === "request" ? issue.error : undefined,
     fetch,
     relogin: state.relogin,
-    // A subscription connection whose per-model verification failed on credentials offers a fresh sign-in.
-    reloginOffer: state.subscription && Object.values(state.verification).includes("authentication"),
     rowErrors: issue?.kind === "validation" ? customProviderModelRowErrors(state.draft.models) : [],
   }
 }
@@ -1239,40 +1221,12 @@ function submit(state: Extract<CustomProviderFormState, { status: "editing" }>):
 
   const attempt = state.attempt + 1
   const apiKey = state.envMode ? "" : state.draft.apiKey.trim()
-  const envVar = state.envMode ? state.draft.envVar.trim() : ""
-
-  const unchanged =
-    !apiKey &&
-    !envVar &&
-    (state.googleEndpointChoice
-      ? !endpointChanged
-      : state.preset ||
-        (state.original?.settings?.baseURL === state.draft.baseURL.trim() &&
-          protocolOf(state.original.package) === state.draft.protocol))
-
-  const verify = (
-    state.subscription
-      ? []
-      : state.connectionOnly
-        ? state.draft.models.filter((row) => row.id.trim())
-        : connectionOnly
-          ? []
-          : state.draft.models
-  )
-    .map((row) => row.id.trim())
-    .filter(Boolean)
-    .filter((id) => {
-      if (unchanged && (state.original?.models?.[id] || state.savedList?.[id])) return false
-
-      return (!apiKey && !envVar) || state.verification[id] !== "ok"
-    })
 
   return {
     state: { ...base(state), status: "saving", attempt },
     effects: [
       {
         type: "save",
-        verify,
         connectionOnly,
         attempt,
         id: state.draft.id.trim(),
@@ -1313,7 +1267,6 @@ function changed(
       ...base(state),
       status: "editing",
       draft,
-      verification: reset ? {} : state.verification,
       discoveredExisting: reset ? false : state.discoveredExisting,
       storedKey: draft.id === state.draft.id ? state.storedKey : undefined,
     },
@@ -1342,7 +1295,6 @@ function base(state: Base): Base {
     savedList: state.savedList,
     savedRows: state.savedRows,
     savedBaseURL: state.savedBaseURL,
-    verification: state.verification,
     storedKey: state.storedKey,
     discoveredExisting: state.discoveredExisting,
     attempt: state.attempt,

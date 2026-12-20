@@ -15,13 +15,14 @@ import { useServerSDK } from "@/runtime/server/client"
 import { ServerProvider } from "@/runtime/server/current"
 import { useProviderNames } from "@/providers/names"
 import { useIntegrations } from "@/providers/catalog/integrations"
+import type { useModels } from "@/providers/models/models"
 import { activeProviderAccount, providerAccounts, type ProviderAccount } from "./accounts"
 import { formatServerError } from "@/runtime/server/errors"
 import { errorStatus } from "@/shell/errors/description"
 import { showToast } from "@/shell/notifications/toast"
 import { connectionModels, modelList, modelParameters, parameterLibrary } from "./model-parameters"
 import { ConfirmModelDelete } from "./model-library"
-import { ModelVerification, modelDiscoveryReason } from "./model-verification"
+import { modelDiscoveryReason } from "./model-verification"
 import { ModelFetchDialog } from "./model-fetch-dialog"
 import { ModelContextSlider } from "./model-context-slider"
 import { isValidContext } from "./model-context-scale"
@@ -70,6 +71,7 @@ type CustomProviderFormProps = {
   connectionOnly?: boolean
   integrationID?: string
   account?: ProviderAccount
+  catalog?: ReturnType<ReturnType<typeof useModels>["listed"]>
   onConnectionName?: (name: string) => void
   onBusyChange?: (busy: boolean) => void
   onSaved?: (id: string) => void
@@ -227,17 +229,28 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
 
           const definedBaseURL = customProviderDefinition(entries, props.providerID ?? "")?.settings?.baseURL
 
+          const list = props.account
+            ? (scoped?.list ?? (hasScoped ? {} : modelList(entries)[props.providerID ?? ""]))
+            : modelList(entries)[props.providerID ?? ""]
+
           dispatch({
             type: "edit.loaded",
             attempt: effect.attempt,
-            list: props.account
-              ? (scoped?.list ?? (hasScoped ? {} : modelList(entries)[props.providerID ?? ""]))
-              : modelList(entries)[props.providerID ?? ""],
+            list,
             credentialID,
             library: parameterLibrary(entries),
+            defaults: props.account && props.account.id === current
+              ? Object.fromEntries((props.catalog ?? []).filter((model) => model.provider.id === props.providerID).map((model) => [model.id, { context: model.limit?.context, levels: Object.keys(model.variants ?? {}).filter((level) => level !== "thinking") }]))
+              : {},
             models: props.account && scoped ? (scoped.models ?? {}) : undefined,
             baseURL: scoped?.base_url ?? (Predicate.isString(definedBaseURL) ? definedBaseURL : ""),
           })
+
+          if (props.account && props.account.id !== current) {
+            new Set([...Object.keys(list ?? {}), ...Object.keys(scoped?.models ?? {})]).forEach((id) =>
+              run({ type: "suggest", id, providerID: props.providerID ?? "" }),
+            )
+          }
         },
         (error) => dispatch({ type: "edit.failed", attempt: effect.attempt, error }),
       )
@@ -258,6 +271,7 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
             type: "models.fetch.succeeded",
             attempt: effect.attempt,
             models: result.data,
+            apiPath: result.apiPath ?? undefined,
             added: [
               ...protectedModels(input.providerID),
               ...(props.account
@@ -505,28 +519,6 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
       return state.status === "saving" && state.attempt === attempt
     }
 
-    const rejected = new Set<string>()
-
-    for (const id of effect.verify) {
-      dispatch({ type: "verification", attempt, id, status: "checking" })
-      const signal = AbortSignal.timeout(15_000)
-
-      const status = await serverSdk.api.experimental.model.verify({ ...target(effect.draft), id }, { signal }).then(
-        (result) => result.data.status,
-        () => (signal.aborted ? ("timeout" as const) : ("connection" as const)),
-      )
-
-      if (!current()) return
-      dispatch({ type: "verification", attempt, id, status })
-
-      if (status !== "ok") rejected.add(id)
-    }
-
-    if (rejected.size && rejected.size === effect.verify.length) {
-      dispatch({ type: "verification.failed", attempt })
-
-      return
-    }
 
     const googleChoice = untrack(machine).googleEndpointChoice
     const effectiveBaseURL = googleChoice ? effectiveGoogleBaseURL(effect.draft) : undefined
@@ -550,16 +542,16 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
 
       if (!current()) return
       await accountActions.refresh().catch(() => undefined)
-      dispatch({ type: rejected.size ? "save.partial" : "save.succeeded", attempt })
+      dispatch({ type: "save.succeeded", attempt })
 
       return
     }
 
     const models = untrack(machine).connectionOnly
-      ? effect.draft.models.filter((row) => row.id.trim() && !rejected.has(row.id.trim()))
+      ? effect.draft.models.filter((row) => row.id.trim())
       : effect.connectionOnly
         ? []
-        : effect.draft.models.filter((row) => row.id.trim() && !rejected.has(row.id.trim()))
+        : effect.draft.models.filter((row) => row.id.trim())
 
     const [entries, results] = await Promise.all([
       serverSdk.api.config.get(location ? { location } : undefined, { signal: AbortSignal.timeout(15_000) }),
@@ -596,9 +588,7 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
     const suggestions = Object.fromEntries(results)
     const existing = connectionOnly ? undefined : modelList(entries)[effect.id]
 
-    const visibility: Record<string, ConfigProvider.ModelEntry> = Object.fromEntries(
-      Object.entries(effect.visibility).filter(([id]) => !rejected.has(id)),
-    )
+    const visibility = Object.fromEntries<ConfigProvider.ModelEntry>(Object.entries(effect.visibility))
 
     if (!initial.preset) {
       models.forEach((row) => {
@@ -637,9 +627,8 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
 
       if (props.mode === "edit") {
         const entry = customProviderEditedEntry({ ...effect.draft, models }, original, untrack(machine).savedList ?? {})
-        const keep = Object.entries(original?.models ?? {}).filter(([id]) => rejected.has(id))
 
-        return { ...entry, models: { ...Object.fromEntries(keep), ...entry.models } }
+        return entry
       }
 
       const entry = customProviderPreparedEntry(
@@ -748,8 +737,8 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
 
       dispatch({ type: "credential.models.saved", attempt })
 
-      if (!rejected.size) await accountActions.refresh().catch(() => undefined)
-      dispatch({ type: rejected.size ? "save.partial" : "save.succeeded", attempt })
+      await accountActions.refresh().catch(() => undefined)
+      dispatch({ type: "save.succeeded", attempt })
 
       return
     }
@@ -760,12 +749,12 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
       const list = Object.fromEntries(
         Object.entries(
           customProviderModelListPatch(models, state.savedList ?? {}, props.definition ? effect.original : undefined),
-        ).filter(([id]) => !rejected.has(id)),
+        ),
       )
 
       const deleted = Object.fromEntries(
         [...new Set([...Object.keys(state.savedList ?? {}), ...Object.keys(effect.original?.models ?? {})])].flatMap(
-          (id) => (!effect.draft.models.some((row) => row.id.trim() === id) && !rejected.has(id) ? [[id, null]] : []),
+          (id) => (!effect.draft.models.some((row) => row.id.trim() === id) ? [[id, null]] : []),
         ),
       )
 
@@ -778,8 +767,6 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
             state.savedList ?? {},
           )
         : undefined
-
-      const kept = Object.fromEntries(Object.entries(definition?.models ?? {}).filter(([id]) => rejected.has(id)))
 
       const experimental = effect.apiKey
         ? {
@@ -803,7 +790,7 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
       await serverSdk.api.experimental.config.update(
         {
           providers: entry
-            ? { [effect.id]: { ...entry, name: definition?.name, models: { ...kept, ...entry.models } } }
+            ? { [effect.id]: { ...entry, name: definition?.name, models: entry.models } }
             : undefined,
           experimental: {
             model_credential: credentialID,
@@ -816,7 +803,7 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
 
       if (!current()) return
       await accountActions.refresh().catch(() => undefined)
-      dispatch({ type: rejected.size ? "save.partial" : "save.succeeded", attempt })
+      dispatch({ type: "save.succeeded", attempt })
 
       return
     }
@@ -849,8 +836,7 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
         untrack(machine).savedList ?? {},
       )
 
-      const keep = Object.entries(existingProvider.models).filter(([id]) => rejected.has(id))
-      const updated = { ...Object.fromEntries(keep), ...edited.models }
+      const updated = edited.models
 
       return {
         ...base,
@@ -890,7 +876,7 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
                   ? Object.fromEntries(
                       Object.entries(
                         customProviderModelListPatch(models, untrack(machine).savedList ?? {}, effect.original),
-                      ).filter(([id]) => !rejected.has(id)),
+                      ),
                     )
                   : initial.preset
                     ? preset()
@@ -906,9 +892,9 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
         names.save(effect.id, effect.draft.name)
 
       // The picker selects from the refreshed catalog as soon as onSaved runs.
-      if (!rejected.size) await accountActions.refresh().catch(() => undefined)
+      await accountActions.refresh().catch(() => undefined)
 
-      dispatch({ type: rejected.size ? "save.partial" : "save.succeeded", attempt })
+      dispatch({ type: "save.succeeded", attempt })
     }
 
     if (!effect.apiKey) return success()
@@ -1367,7 +1353,6 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
                         )}
                       </Index>
                     </div>
-                    <ModelVerification status={view().verification[row().id.trim()]} />
                     <Show when={view().rowErrors[index]}>
                       {(message) => (
                         <div role="alert" class="settings-custom-provider-error">
@@ -1397,20 +1382,6 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
                   {formatServerError(cause(), language.t)}
                 </div>
               )}
-            </Show>
-            <Show when={view().reloginOffer}>
-              <div role="alert" class="settings-custom-provider-error">
-                {language.t("settings.modelVerification.authentication")}
-                <Button
-                  type="button"
-                  variant="neutral"
-                  size="small"
-                  disabled={view().busy}
-                  onClick={() => dispatch({ type: "relogin.requested" })}
-                >
-                  {language.t("settings.modelVerification.relogin")}
-                </Button>
-              </div>
             </Show>
             <Show
               when={props.mode === "edit" && !machine().modelsLoaded && !machine().modelsLoading && view().requestError}

@@ -41,7 +41,10 @@ export const ModelGroup = HttpApiGroup.make("server.model")
         env: Schema.optional(Schema.String),
         protocol: Schema.optional(Schema.Literals(["openai", "openai-responses", "anthropic", "google"])),
       }),
-      success: Location.response(Schema.Array(ConfigProvider.ModelSuggestion)),
+      success: Schema.Struct({
+        ...Location.response(Schema.Array(ConfigProvider.ModelSuggestion)).fields,
+        apiPath: Schema.optional(Schema.Literal("/v1")),
+      }),
       error: [InvalidRequestError, ServiceUnavailableError],
     })
       .annotateMerge(locationQueryOpenApi)

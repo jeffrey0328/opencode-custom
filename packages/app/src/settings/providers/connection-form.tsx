@@ -5,6 +5,7 @@ import { TextInput } from "@opencode/ui/text-input"
 import { createSignal, For, onCleanup, Show, untrack } from "solid-js"
 import { createProviderDialogController } from "@/providers/connect/controller"
 import { ProviderSteps } from "@/providers/connect/dialog"
+import type { useModels } from "@/providers/models/models"
 import { useIntegrations } from "@/providers/catalog/integrations"
 import { useLanguage } from "@/runtime/i18n/language"
 import { useServerSDK } from "@/runtime/server/client"
@@ -24,6 +25,7 @@ export function EditConnectionForm(props: {
   providerID: string
   definition?: CustomProviderInfo
   account: ProviderAccount
+  catalog?: ReturnType<ReturnType<typeof useModels>["listed"]>
   name: string
   onCancel: () => void
   onSaved: () => void
@@ -53,6 +55,7 @@ export function EditConnectionForm(props: {
           integrationID={props.integrationID}
           definition={props.definition}
           account={props.account}
+          catalog={props.catalog}
           presetName={props.account.label}
           onBusyChange={setBusy}
           onCancel={props.onCancel}
