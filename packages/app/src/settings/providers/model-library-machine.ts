@@ -1,11 +1,6 @@
 import type { ConfigProvider } from "@opencode/schema/config/provider"
-import type { ModelVerificationStatus } from "./model-verification"
 
 type Parameters = ConfigProvider.ModelParameters
-
-export function unverifiedModels(ids: readonly string[], statuses: Readonly<Record<string, ModelVerificationStatus>>) {
-  return ids.filter((id) => statuses[id] !== "ok")
-}
 
 export type LibraryOperation =
   | { type: "discover"; providerID: string }

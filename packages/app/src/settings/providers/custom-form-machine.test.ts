@@ -21,6 +21,27 @@ import {
 
 const error = new Error("offline")
 
+test("account rows display catalog defaults without treating them as edits", () => {
+  const initial = createCustomProviderFormState({ mode: "edit", providerID: "openai", accountEdit: true })
+  const loading = transitionCustomProviderForm(initial, { type: "edit.loading" }).state
+
+  const loaded = transitionCustomProviderForm(loading, {
+    type: "edit.loaded",
+    attempt: loading.attempt,
+    list: { sol: { visible: true }, luna: { visible: true, parameters: { levels: [] } }, opus: { visible: true, parameters: { context: 1000000, levels: ["low", "medium", "high", "xhigh", "max"] } } },
+    models: {},
+    defaults: { sol: { context: 628000, levels: ["low", "high"] }, luna: { context: 400000, levels: ["high"] } },
+  }).state
+
+  expect(loaded.draft.models[0].context).toBe("628000")
+  expect(loaded.draft.models[0].levels).toEqual(["low", "high"])
+  expect(loaded.draft.models[1].context).toBe("400000")
+  expect(loaded.draft.models[1].levels).toEqual([])
+  expect(loaded.draft.models[2].context).toBe("1000000")
+  expect(loaded.draft.models[2].levels).toEqual(["low", "medium", "high", "xhigh", "max"])
+  expect(customProviderAccountConfigChanged(loaded)).toBe(false)
+})
+
 test("renaming or replacing the key leaves configuration alone but model changes do not", () => {
   const initial = createCustomProviderFormState({
     mode: "edit",
@@ -172,7 +193,6 @@ test("subscription account edits do not verify models with an API key", () => {
 
   expect(transitionCustomProviderForm(loaded, { type: "submitted" }).effects[0]).toMatchObject({
     type: "save",
-    verify: [],
   })
 })
 
@@ -197,7 +217,6 @@ test("a preset account rename retains its saved models without verifying them", 
 
   expect(transitionCustomProviderForm(renamed, { type: "submitted" }).effects[0]).toMatchObject({
     type: "save",
-    verify: [],
   })
 })
 
@@ -325,7 +344,7 @@ test("editing a connection loads its model list and preserves hidden and unchang
     alpha: { visible: false, parameters: { ...list.alpha.parameters, context: 128000 } },
   })
   const effect = transitionCustomProviderForm(changed, { type: "submitted" }).effects[0]
-  expect(effect).toMatchObject({ type: "save", verify: [] })
+  expect(effect).toMatchObject({ type: "save" })
 })
 
 test("editing a provider with an empty connection list does not require a model", () => {
@@ -345,7 +364,7 @@ test("editing a provider with an empty connection list does not require a model"
   }).state
 
   const result = transitionCustomProviderForm(loaded, { type: "submitted" })
-  expect(result.effects[0]).toMatchObject({ type: "save", verify: [] })
+  expect(result.effects[0]).toMatchObject({ type: "save" })
   expect(customProviderModelListPatch(loaded.draft.models, {})).toEqual({})
 })
 
@@ -412,7 +431,7 @@ test("a new custom connection keeps its provider and address but starts without 
 
   expect(edited.draft.id).toBe("acme")
   const result = transitionCustomProviderForm(edited, { type: "submitted" })
-  expect(result.effects[0]).toMatchObject({ type: "save", verify: [] })
+  expect(result.effects[0]).toMatchObject({ type: "save" })
 })
 
 test("an additional preset connection retries a rejected key and keeps the identified credential after a partial save", () => {
@@ -451,7 +470,7 @@ test("an additional preset connection retries a rejected key and keeps the ident
     attempt: again.attempt,
   }).state
 
-  const partial = transitionCustomProviderForm(written, { type: "save.partial", attempt: again.attempt }).state
+  const partial = transitionCustomProviderForm(written, { type: "save.failed", attempt: again.attempt, stage: "key", error }).state
   expect(partial.credentialID).toBe("new")
   expect(partial.modelReset).toBe(true)
   expect(transitionCustomProviderForm(partial, { type: "submitted" }).effects[0]).toMatchObject({
@@ -560,6 +579,24 @@ const ready = replay([
   { type: "field.changed", field: "baseURL", value: "https://acme.test/v1" },
   { type: "field.changed", field: "apiKey", value: " sk-secret " },
 ])
+
+test("discovery applies a fallback path only when selected models are added to a new root connection", () => {
+  const start = replay([
+    { type: "field.changed", field: "baseURL", value: "http://127.0.0.1:8788" },
+    { type: "field.changed", field: "apiKey", value: "secret" },
+    { type: "models.fetch.opened" },
+    { type: "models.fetch.succeeded", attempt: 1, models: [{ id: "claude" }], apiPath: "/v1" },
+  ])
+
+  expect(start.draft.baseURL).toBe("http://127.0.0.1:8788")
+
+  const applied = replay([{ type: "models.fetch.toggled", id: "claude" }, { type: "models.fetch.applied" }], start)
+  expect(applied.draft.baseURL).toBe("http://127.0.0.1:8788/v1")
+  const cancelled = replay([{ type: "models.fetch.cancelled" }], start)
+  expect(cancelled.draft.baseURL).toBe("http://127.0.0.1:8788")
+  const changed = replay([{ type: "field.changed", field: "apiKey", value: "other" }, { type: "models.fetch.applied" }], start)
+  expect(changed.draft.baseURL).toBe("http://127.0.0.1:8788")
+})
 
 test("context accepts exact values, blocks invalid drafts, and clears an old override", () => {
   const edit = loadEdit(
@@ -1006,36 +1043,6 @@ test("cancelling the sign-in keeps the connection and reports the fetch failure 
   )
 })
 
-test("a subscription connection with failed authentication verification offers re-login", () => {
-  const subscription = replay(
-    [
-      { type: "field.changed", field: "name", value: "Acme" },
-      { type: "model.changed", index: 0, field: "id", value: "acme-large" },
-      { type: "field.changed", field: "baseURL", value: "https://acme.test/v1" },
-      { type: "field.changed", field: "apiKey", value: "sk-secret" },
-    ],
-    createCustomProviderFormState({ mode: "add", subscription: true }),
-  )
-
-  expect(customProviderFormView(subscription).reloginOffer).toBe(false)
-
-  const saving = transitionCustomProviderForm(subscription, { type: "submitted" })
-
-  const checked = transitionCustomProviderForm(saving.state, {
-    type: "verification",
-    attempt: saving.state.attempt,
-    id: "acme-large",
-    status: "authentication",
-  })
-
-  const partial = transitionCustomProviderForm(checked.state, { type: "save.partial", attempt: saving.state.attempt })
-
-  expect(customProviderFormView(partial.state).reloginOffer).toBe(true)
-  // The offered re-login runs on the same subscription machine.
-  const requested = transitionCustomProviderForm(partial.state, { type: "relogin.requested" })
-  expect(requested.effects).toEqual([{ type: "relogin.open", attempt: 2 }])
-})
-
 test("an immediate save fills missing parameters without replacing manual values", () => {
   const typed = replay([{ type: "model.changed", index: 0, field: "output", value: "600" }], ready)
   const effect = transitionCustomProviderForm(typed, { type: "submitted" }).effects[0]
@@ -1214,7 +1221,7 @@ test("renaming a preset keeps its integration ID and uses the server's endpoint"
   )
 
   expect(transitionCustomProviderForm(named, { type: "submitted" }).effects).toMatchObject([
-    { type: "save", id: "openai", verify: ["small"] },
+    { type: "save", id: "openai" },
   ])
 })
 
@@ -1235,7 +1242,7 @@ test("a preset can save only a new connection after discovery finds an already s
   )
 
   expect(transitionCustomProviderForm(discovered, { type: "submitted" }).effects).toMatchObject([
-    { type: "save", connectionOnly: true, verify: [], apiKey: "new-key", visibility: {} },
+    { type: "save", connectionOnly: true, apiKey: "new-key", visibility: {} },
   ])
 
   for (const field of ["apiKey", "baseURL"] as const) {
@@ -1256,7 +1263,7 @@ test("a preset can save only a new connection after discovery finds an already s
 
   const newModel = replay([{ type: "model.changed", index: 0, field: "id", value: "new-model" }], discovered)
   expect(transitionCustomProviderForm(newModel, { type: "submitted" }).effects).toMatchObject([
-    { connectionOnly: false, verify: ["new-model"] },
+    { connectionOnly: false },
   ])
 })
 
@@ -1290,32 +1297,6 @@ test("discovery without a saved model, a stale result, or an edited custom provi
   )
 
   expect(transitionCustomProviderForm(edit, { type: "submitted" }).effects).toEqual([])
-})
-
-test("a partial save scopes verified models to the key and endpoint, ignoring stale checks", () => {
-  const partial = replay(
-    [
-      { type: "model.added" },
-      { type: "model.changed", index: 1, field: "id", value: "other" },
-      { type: "submitted" },
-      { type: "verification", attempt: 1, id: "acme-large", status: "ok" },
-      { type: "verification", attempt: 1, id: "other", status: "timeout" },
-      { type: "save.partial", attempt: 1 },
-    ],
-    ready,
-  )
-
-  const retry = transitionCustomProviderForm(partial, { type: "submitted" })
-  expect(retry.effects).toMatchObject([{ verify: ["other"], apiKey: undefined }])
-  expect(replay([{ type: "verification", attempt: 1, id: "other", status: "ok" }], retry.state)).toBe(retry.state)
-
-  for (const field of ["apiKey", "baseURL"] as const) {
-    const changed = replay([{ type: "field.changed", field, value: "https://new.test" }], partial)
-    expect(customProviderFormView(changed).verification).toEqual({})
-    expect(transitionCustomProviderForm(changed, { type: "submitted" }).effects).toMatchObject([
-      { verify: ["acme-large", "other"], apiKey: field === "apiKey" ? "https://new.test" : undefined },
-    ])
-  }
 })
 
 test("a result that is not for the running attempt, or that arrives after the dialog closed, only refreshes", () => {
@@ -1420,7 +1401,6 @@ test("editing an env-connected preset pre-fills the env var, loads model_list, a
       type: "save",
       id: "google",
       apiKey: undefined,
-      verify: ["gemini-2.5-pro"],
       draft: { envVar: "MY_GEMINI_KEY" },
     },
   ])
@@ -1435,7 +1415,7 @@ test("editing an env-connected preset pre-fills the env var, loads model_list, a
   )
 
   expect(transitionCustomProviderForm(emptyLoaded, { type: "submitted" }).effects).toMatchObject([
-    { type: "save", id: "google", apiKey: undefined, verify: [], draft: { envVar: "MY_GEMINI_KEY" } },
+    { type: "save", id: "google", apiKey: undefined, draft: { envVar: "MY_GEMINI_KEY" } },
   ])
 })
 
@@ -1586,7 +1566,6 @@ test("google account edit hydrates endpoint mode and requires a new API key when
   expect(accepted.effects[0]).toMatchObject({
     type: "save",
     apiKey: "AIza-new",
-    verify: ["gemini-2.5-pro"],
   })
 })
 

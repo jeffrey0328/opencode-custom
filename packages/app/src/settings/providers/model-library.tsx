@@ -7,7 +7,7 @@ import { TextInput } from "@opencode/ui/text-input"
 import type { ConfigEntry } from "@opencode/client/promise"
 import type { ConfigProvider } from "@opencode/schema/config/provider"
 import { createEffect, createMemo, createSignal, For, on, onCleanup, Show, untrack } from "solid-js"
-import { createStore, reconcile } from "solid-js/store"
+import { createStore } from "solid-js/store"
 import { useLanguage } from "@/runtime/i18n/language"
 import { useServerSDK } from "@/runtime/server/client"
 import { formatServerError } from "@/runtime/server/errors"
@@ -17,12 +17,11 @@ import { connectionModels, modelList, modelParameters, parameterLibrary } from "
 import { customProviderDefinition } from "./custom"
 import {
   transitionLibrary,
-  unverifiedModels,
   type LibraryEvent,
   type LibraryOperation,
   type LibraryState,
 } from "./model-library-machine"
-import { ModelVerification, modelDiscoveryReason, type ModelVerificationStatus } from "./model-verification"
+import { modelDiscoveryReason } from "./model-verification"
 import { ModelFetchDialog } from "./model-fetch-dialog"
 import { ModelContextSlider } from "./model-context-slider"
 import { isValidContext } from "./model-context-scale"
@@ -107,7 +106,6 @@ export function ModelLibrary(props: {
     suggestions: Suggestion[]
     selected: string[]
     fetchOpen: boolean
-    verification: Record<string, ModelVerificationStatus>
   }>({
     editing: false,
     existing: false,
@@ -118,7 +116,6 @@ export function ModelLibrary(props: {
     suggestions: [],
     selected: [],
     fetchOpen: false,
-    verification: {},
   })
 
   const [builtin, setBuiltin] = createSignal<Parameters>()
@@ -228,28 +225,6 @@ export function ModelLibrary(props: {
         const models: Array<readonly [string, ConfigProvider.ModelEntry]> = []
 
         for (const [id, item] of Object.entries(operation.models)) {
-          setForm("verification", id, "checking")
-
-          const signal = AbortSignal.timeout(15_000)
-
-          const verification = await sdk.api.experimental.model
-            .verify(
-              { providerID: operation.providerID, id, credentialID: target.credentialID, location: location() },
-              { signal: AbortSignal.any([controller.signal, signal]) },
-            )
-            .then(
-              (response) => response.data?.status ?? "failed",
-              () => (signal.aborted ? ("timeout" as const) : ("failed" as const)),
-            )
-
-          const active = untrack(machine)
-
-          if (active.status !== "running" || active.attempt !== attempt) return
-
-          setForm("verification", id, verification)
-
-          if (verification !== "ok") continue
-
           const result = await sdk.api.experimental.model
             .suggest(
               { providerID: operation.providerID, id, location: location() },
@@ -286,7 +261,7 @@ export function ModelLibrary(props: {
           )
         }
 
-        return { type: "resolved" as const, failed: unverifiedModels(Object.keys(operation.models), form.verification) }
+        return { type: "resolved" as const }
       }
 
       await sdk.api.experimental.config.update({
@@ -311,7 +286,6 @@ export function ModelLibrary(props: {
 
           if (result?.type === "discover") {
             setForm({ suggestions: result.data, selected: [], fetchOpen: true })
-            setForm("verification", reconcile({}))
           }
 
           if (result?.type === "suggest" && operation.type === "suggest" && form.value.id.trim() === operation.id)
@@ -320,12 +294,11 @@ export function ModelLibrary(props: {
           if (
             operation.type === "models.save" ||
             operation.type === "models.delete" ||
-            (operation.type === "models.resolve" && result?.type === "resolved" && !result.failed.length) ||
+            operation.type === "models.resolve" ||
             operation.type === "library.save"
           )
             setForm({ editing: false, fetchOpen: false })
 
-          if (result?.type === "resolved" && result.failed.length) setForm("selected", result.failed)
           dispatch({ type: "success", attempt })
         },
         (cause) => dispatch({ type: "failure", attempt, error: cause }),
@@ -346,7 +319,6 @@ export function ModelLibrary(props: {
 
         if (current.status === "running" && next !== current) controllers.get(current.attempt)?.abort()
         setForm({ editing: false, fetchOpen: false, suggestions: [], selected: [] })
-        setForm("verification", reconcile({}))
       },
       { defer: true },
     ),
@@ -430,7 +402,6 @@ export function ModelLibrary(props: {
       contextEdited: false,
       fetchOpen: false,
     })
-    setForm("verification", reconcile({}))
 
     if (id && props.providerID) start({ type: "suggest", providerID: props.providerID, id })
   }
@@ -492,7 +463,6 @@ export function ModelLibrary(props: {
 
     if (!providerID) return
     setForm({ suggestions: [], selected: [] })
-    setForm("verification", reconcile({}))
     start({ type: "discover", providerID })
   }
 
@@ -523,7 +493,6 @@ export function ModelLibrary(props: {
           models={form.suggestions}
           selected={form.selected}
           added={added}
-          verification={form.verification}
           disabled={busy() || !form.selected.some((id) => !added(id))}
           toggle={(id) =>
             setForm("selected", (ids) => (ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id]))
@@ -547,7 +516,6 @@ export function ModelLibrary(props: {
         }
 
         setForm({ fetchOpen: false, suggestions: [], selected: [] })
-        setForm("verification", reconcile({}))
       },
     )
     fetchModels()
@@ -594,7 +562,6 @@ export function ModelLibrary(props: {
                 disabled={busy() || form.existing}
                 onInput={(event) => {
                   setBuiltin(undefined)
-                  setForm("verification", reconcile({}))
                   setForm("value", "id", event.currentTarget.value)
                   suggest()
                 }}
@@ -630,7 +597,6 @@ export function ModelLibrary(props: {
               setForm("contextEdited", true)
             }}
           />
-          <ModelVerification status={form.verification[form.value.id.trim()]} />
           <fieldset>
             <legend>{language.t("settings.providers.custom.models.thinking.label")}</legend>
             <div class="model-library-choices">

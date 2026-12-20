@@ -43,6 +43,47 @@ it.live("normalizes and deduplicates discovered models", () =>
   }),
 )
 
+it.live("reports only the successful OpenAI root fallback as an API path", () =>
+  Effect.gen(function* () {
+    let rootWorks = true
+    const seen: Array<{ path: string; auth: string | null }> = []
+    const server = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      fetch(request) {
+        const path = new URL(request.url).pathname
+        seen.push({ path, auth: request.headers.get("authorization") })
+        if (request.headers.get("authorization") === "Bearer bad") return Response.json({}, { status: 401 })
+        if (path === "/models" && !rootWorks) return Response.json({}, { status: 404 })
+        return Response.json({ data: [{ id: "local" }] })
+      },
+    })
+    yield* Effect.addFinalizer(() => Effect.sync(() => server.stop(true)))
+    const baseURL = `http://127.0.0.1:${server.port}`
+    const input = { providerID: "custom", baseURL, apiKey: "fake", protocol: "openai" as const }
+    expect(yield* ModelDiscovery.discoverWithPath(input)).toEqual({ data: [{ id: "local" }] })
+    rootWorks = false
+    expect(yield* ModelDiscovery.discoverWithPath(input)).toEqual({ data: [{ id: "local" }], apiPath: "/v1" })
+    expect(yield* ModelDiscovery.discoverWithPath({ ...input, protocol: "openai-responses" })).toEqual({
+      data: [{ id: "local" }],
+      apiPath: "/v1",
+    })
+    expect(yield* ModelDiscovery.discoverWithPath({ ...input, baseURL: `${baseURL}/v1` })).toEqual({
+      data: [{ id: "local" }],
+    })
+    expect(yield* ModelDiscovery.discoverWithPath({ ...input, baseURL: `${baseURL}/prefix` })).toEqual({
+      data: [{ id: "local" }],
+    })
+    expect(yield* ModelDiscovery.discoverWithPath({ ...input, protocol: "anthropic" })).toEqual({
+      data: [{ id: "local" }],
+    })
+    expect((yield* ModelDiscovery.discoverWithPath({ ...input, apiKey: "bad" }).pipe(Effect.flip)).reason).toBe(
+      "authentication",
+    )
+    expect(seen.filter((request) => request.auth === "Bearer fake").length).toBeGreaterThan(0)
+  }),
+)
+
 it.effect("reports a discovery timeout when the provider does not respond", () =>
   Effect.gen(function* () {
     const arrived = yield* Deferred.make<void>()
@@ -146,7 +187,8 @@ it.live("discovers Anthropic pages without leaking credentials or following redi
           return Response.json({ data: [{ id: "same" }], has_more: true, last_id: "same" })
         if (url.pathname === "/bounded/models")
           return Response.json({ data: [], has_more: true, last_id: String(Number(cursor ?? "0") + 1) })
-        if (url.pathname === "/gateway/models") return Response.json({ object: "list", data: [{ id: "claude-gateway" }] })
+        if (url.pathname === "/gateway/models")
+          return Response.json({ object: "list", data: [{ id: "claude-gateway" }] })
         if (cursor)
           return Response.json({
             data: [{ id: "a" }, { id: "b", display_name: "secret" }, { id: "secret" }],
@@ -264,76 +306,78 @@ it.live("discovers Google models with x-goog-api-key, models/ stripping, filteri
   }),
 )
 
-it.live("falls back across Google model discovery paths and classifies HTTP 400 API_KEY_INVALID as authentication", () =>
-  Effect.gen(function* () {
-    const requests: string[] = []
-    const server = Bun.serve({
-      hostname: "127.0.0.1",
-      port: 0,
-      fetch(request) {
-        const url = new URL(request.url)
-        requests.push(url.pathname)
-        if (url.pathname === "/models" || url.pathname === "/proxy/v1beta/models")
-          return Response.json({ models: [{ name: "models/gemini-proxy" }] })
-        if (url.pathname === "/v1/models" || url.pathname === "/v1beta/models")
-          return new Response(null, { status: 404 })
-        if (url.pathname === "/proxy/models") return new Response(null, { status: 404 })
-        if (url.pathname === "/bad-key-reason/models" || url.pathname === "/bad-key-reason/v1beta/models")
-          return Response.json(
-            {
-              error: {
-                code: 400,
-                message: "Bad request.",
-                status: "INVALID_ARGUMENT",
-                details: [{ reason: "API_KEY_INVALID" }],
+it.live(
+  "falls back across Google model discovery paths and classifies HTTP 400 API_KEY_INVALID as authentication",
+  () =>
+    Effect.gen(function* () {
+      const requests: string[] = []
+      const server = Bun.serve({
+        hostname: "127.0.0.1",
+        port: 0,
+        fetch(request) {
+          const url = new URL(request.url)
+          requests.push(url.pathname)
+          if (url.pathname === "/models" || url.pathname === "/proxy/v1beta/models")
+            return Response.json({ models: [{ name: "models/gemini-proxy" }] })
+          if (url.pathname === "/v1/models" || url.pathname === "/v1beta/models")
+            return new Response(null, { status: 404 })
+          if (url.pathname === "/proxy/models") return new Response(null, { status: 404 })
+          if (url.pathname === "/bad-key-reason/models" || url.pathname === "/bad-key-reason/v1beta/models")
+            return Response.json(
+              {
+                error: {
+                  code: 400,
+                  message: "Bad request.",
+                  status: "INVALID_ARGUMENT",
+                  details: [{ reason: "API_KEY_INVALID" }],
+                },
               },
-            },
-            { status: 400 },
-          )
-        if (url.pathname === "/bad-key-message/models" || url.pathname === "/bad-key-message/v1beta/models")
-          return Response.json(
-            { error: { code: 400, message: "API key not valid. Please pass a valid API key." } },
-            { status: 400 },
-          )
-        return new Response(null, { status: 404 })
-      },
-    })
-    yield* Effect.addFinalizer(() => Effect.sync(() => server.stop(true)))
-    const origin = `http://127.0.0.1:${server.port}`
+              { status: 400 },
+            )
+          if (url.pathname === "/bad-key-message/models" || url.pathname === "/bad-key-message/v1beta/models")
+            return Response.json(
+              { error: { code: 400, message: "API key not valid. Please pass a valid API key." } },
+              { status: 400 },
+            )
+          return new Response(null, { status: 404 })
+        },
+      })
+      yield* Effect.addFinalizer(() => Effect.sync(() => server.stop(true)))
+      const origin = `http://127.0.0.1:${server.port}`
 
-    expect(
-      yield* ModelDiscovery.discover({ providerID: "google", protocol: "google", baseURL: origin }),
-    ).toEqual([{ id: "gemini-proxy" }])
-    expect(requests).toEqual(["/v1beta/models", "/models"])
+      expect(yield* ModelDiscovery.discover({ providerID: "google", protocol: "google", baseURL: origin })).toEqual([
+        { id: "gemini-proxy" },
+      ])
+      expect(requests).toEqual(["/v1beta/models", "/models"])
 
-    requests.splice(0)
-    expect(
-      yield* ModelDiscovery.discover({ providerID: "google", protocol: "google", baseURL: `${origin}/proxy` }),
-    ).toEqual([{ id: "gemini-proxy" }])
-    expect(requests).toEqual(["/proxy/models", "/proxy/v1beta/models"])
+      requests.splice(0)
+      expect(
+        yield* ModelDiscovery.discover({ providerID: "google", protocol: "google", baseURL: `${origin}/proxy` }),
+      ).toEqual([{ id: "gemini-proxy" }])
+      expect(requests).toEqual(["/proxy/models", "/proxy/v1beta/models"])
 
-    requests.splice(0)
-    yield* ModelDiscovery.discover({ providerID: "google", protocol: "google", baseURL: `${origin}/v1` }).pipe(
-      Effect.flip,
-    )
-    expect(requests).toEqual(["/v1/models"])
+      requests.splice(0)
+      yield* ModelDiscovery.discover({ providerID: "google", protocol: "google", baseURL: `${origin}/v1` }).pipe(
+        Effect.flip,
+      )
+      expect(requests).toEqual(["/v1/models"])
 
-    const reasonError = yield* ModelDiscovery.discover({
-      providerID: "google",
-      protocol: "google",
-      baseURL: `${origin}/bad-key-reason`,
-      apiKey: "invalid",
-    }).pipe(Effect.flip)
-    expect(reasonError.reason).toBe("authentication")
+      const reasonError = yield* ModelDiscovery.discover({
+        providerID: "google",
+        protocol: "google",
+        baseURL: `${origin}/bad-key-reason`,
+        apiKey: "invalid",
+      }).pipe(Effect.flip)
+      expect(reasonError.reason).toBe("authentication")
 
-    const messageError = yield* ModelDiscovery.discover({
-      providerID: "google",
-      protocol: "google",
-      baseURL: `${origin}/bad-key-message`,
-      apiKey: "invalid",
-    }).pipe(Effect.flip)
-    expect(messageError.reason).toBe("authentication")
-  }),
+      const messageError = yield* ModelDiscovery.discover({
+        providerID: "google",
+        protocol: "google",
+        baseURL: `${origin}/bad-key-message`,
+        apiKey: "invalid",
+      }).pipe(Effect.flip)
+      expect(messageError.reason).toBe("authentication")
+    }),
 )
 
 it.live("suggests bundled model parameters and leaves unknown IDs untouched", () =>

@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test"
-import { transitionLibrary, unverifiedModels, type LibraryState } from "./model-library-machine"
+import { transitionLibrary, type LibraryState } from "./model-library-machine"
 
 describe("model library operations", () => {
-  test("switching connections cancels a verification and rejects its late result", () => {
+  test("switching connections cancels a model save and rejects its late result", () => {
     const running = transitionLibrary(
       { status: "idle", next: 1 },
       {
@@ -21,9 +21,6 @@ describe("model library operations", () => {
 
     expect(switched).toEqual({ status: "idle", next: 3 })
     expect(transitionLibrary(switched, { type: "connection.changed" })).toBe(switched)
-  })
-  test("keeps only unsuccessful and unfinished models selected for retry", () => {
-    expect(unverifiedModels(["a", "b", "c"], { a: "ok", b: "quota" })).toEqual(["b", "c"])
   })
   test("saving immediately supersedes autocomplete and ignores its late failure", () => {
     const suggesting = transitionLibrary(

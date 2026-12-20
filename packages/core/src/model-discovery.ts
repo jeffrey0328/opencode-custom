@@ -83,7 +83,7 @@ const reasoning = Schema.decodeUnknownOption(
   ),
 )
 
-export const discover = Effect.fnUntraced(function* (
+export const discoverWithPath = Effect.fnUntraced(function* (
   input: Input,
   saved?: { baseURL: string; apiKey?: string; tokenSharing?: boolean },
 ) {
@@ -130,10 +130,7 @@ export const discover = Effect.fnUntraced(function* (
             const parsed = decodeGoogle(body)
             if (Option.isNone(parsed)) throw failure()
             for (const item of parsed.value.models) {
-              if (
-                item.supportedGenerationMethods &&
-                !item.supportedGenerationMethods.includes("generateContent")
-              )
+              if (item.supportedGenerationMethods && !item.supportedGenerationMethods.includes("generateContent"))
                 continue
               data.push({
                 id: item.name.replace(/^models\//, ""),
@@ -179,7 +176,15 @@ export const discover = Effect.fnUntraced(function* (
       }
       for (let index = 0; index < paths.length; index++) {
         try {
-          return await attempt(paths[index]!)
+          return {
+            data: await attempt(paths[index]!),
+            apiPath:
+              basePath === "" &&
+              (input.protocol === "openai" || input.protocol === "openai-responses") &&
+              paths[index] === "/v1/models"
+                ? ("/v1" as const)
+                : undefined,
+          }
         } catch (error) {
           if (index === paths.length - 1) throw error
         }
@@ -190,7 +195,7 @@ export const discover = Effect.fnUntraced(function* (
   }).pipe(Effect.timeoutOption("10 seconds"))
   if (Option.isNone(result)) return yield* failure("timeout")
   const seen = new Set<string>()
-  return result.value.flatMap((value) => {
+  const data = result.value.data.flatMap((value) => {
     const decoded = decodeFields(value)
     if (Option.isNone(decoded)) return []
     const model = decoded.value
@@ -226,7 +231,11 @@ export const discover = Effect.fnUntraced(function* (
       },
     ]
   })
+  return { data, ...(result.value.apiPath ? { apiPath: result.value.apiPath } : {}) }
 })
+
+export const discover = (input: Input, saved?: { baseURL: string; apiKey?: string; tokenSharing?: boolean }) =>
+  discoverWithPath(input, saved).pipe(Effect.map((result) => result.data))
 
 const VerifyBody = Schema.Struct({
   error: Schema.optional(Schema.Unknown),
@@ -292,9 +301,8 @@ function classify(status: number, data: unknown): Error["reason"] | undefined {
   const details = Option.isSome(error) ? error.value.error : undefined
   if (status >= 200 && status < 300 && !details) return
   const codes = [details?.code, details?.type, details?.status]
-  const invalidKeyReason = Option.exists(
-    decodeErrorDetails(details?.details),
-    (items) => items.some((item) => item.reason === "API_KEY_INVALID"),
+  const invalidKeyReason = Option.exists(decodeErrorDetails(details?.details), (items) =>
+    items.some((item) => item.reason === "API_KEY_INVALID"),
   )
   const message = typeof details?.message === "string" ? details.message : undefined
   if (

@@ -77,7 +77,12 @@ export const ModelHandler = HttpApiBuilder.group(Api, "server.model", (handlers)
       const oauthOption =
         credential?.value.type === "oauth" && credential.integrationID === integrationID
           ? yield* integrations.connection
-              .resolve({ type: "credential", id: credential.id, label: credential.label, method: credential.value.type })
+              .resolve({
+                type: "credential",
+                id: credential.id,
+                label: credential.label,
+                method: credential.value.type,
+              })
               .pipe(Effect.option)
           : undefined
       const resolved =
@@ -216,14 +221,19 @@ export const ModelHandler = HttpApiBuilder.group(Api, "server.model", (handlers)
               kind: "model_discovery",
               field: "unsupported",
             })
-          return yield* response(
-            ModelDiscovery.discover({ ...ctx.payload, protocol: resolved.protocol }, resolved.saved).pipe(
+          const result = yield* response(
+            ModelDiscovery.discoverWithPath({ ...ctx.payload, protocol: resolved.protocol }, resolved.saved).pipe(
               Effect.mapError(
                 (error) =>
                   new InvalidRequestError({ message: error.message, kind: "model_discovery", field: error.reason }),
               ),
             ),
           )
+          return {
+            location: result.location,
+            data: result.data.data,
+            ...(result.data.apiPath ? { apiPath: result.data.apiPath } : {}),
+          }
         }),
       )
       .handle(

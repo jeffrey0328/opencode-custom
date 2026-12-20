@@ -308,16 +308,7 @@ test("provider models are managed by source and a custom provider is added insid
   )
 
   await settings.getByRole("button", { name: "Add", exact: true }).click()
-  await expect
-    .poll(() => verified)
-    .toEqual([
-      expect.objectContaining({
-        providerID: "acme",
-        id: "acme-large",
-        baseURL: "https://acme.test/v1",
-        apiKey: "sk-acme",
-      }),
-    ])
+  expect(verified).toEqual([])
   expect((await saved).postDataJSON()).toEqual({
     experimental: { model_list: { acme: { "acme-large": { visible: true } } } },
     providers: {
@@ -495,14 +486,13 @@ test("searches fetched models and keeps selections across the list", async ({ pa
   await expect(settings.getByLabel("Model ID", { exact: true }).nth(2)).toHaveValue("model-12")
 })
 
-test("fetching custom models only lists them and failed verification preserves the selection for retry", async ({
+test("fetching custom models lists them and saves selected models without verification", async ({
   page,
 }) => {
   const discoveries: unknown[] = []
   const verified: { id: string }[] = []
   const updates: unknown[] = []
   const connections: unknown[] = []
-  const retry = { value: false }
 
   await mockWorkspace(page, {
     name: "CustomModelVerification",
@@ -515,7 +505,7 @@ test("fetching custom models only lists them and failed verification preserves t
     onModelVerify: (input) => {
       verified.push(input)
 
-      return input.id === "two" && !retry.value ? "permission" : "ok"
+      return "permission"
     },
     onConfigUpdate: (providers) => {
       if (Object.hasOwn(providers, "acme")) updates.push(providers)
@@ -581,23 +571,54 @@ test("fetching custom models only lists them and failed verification preserves t
   await expect(settings.getByLabel("Model ID", { exact: true })).toHaveCount(2)
   expect(verified).toEqual([])
   await settings.getByRole("button", { name: "Add", exact: true }).click()
-  await expect(settings.getByText("This connection does not have permission to use this model.")).toBeVisible()
-  await expect.poll(() => updates).toHaveLength(1)
-  expect(verified.map((item) => item.id).sort()).toEqual(["one", "two"])
-  expect(updates[0]).toMatchObject({ acme: { models: { one: expect.anything() } } })
-  expect(updates[0]).not.toHaveProperty("acme.models.two")
-  await expect(settings.getByLabel("API key", { exact: true })).toHaveValue("sk-acme")
-  await expect(settings.getByLabel("Model ID", { exact: true })).toHaveCount(2)
-  await expect(settings.getByLabel("Model ID", { exact: true }).nth(0)).toHaveValue("one")
-  await expect(settings.getByLabel("Model ID", { exact: true }).nth(1)).toHaveValue("two")
-  retry.value = true
-  await settings.getByRole("button", { name: "Add", exact: true }).click()
   await expect(settings.getByRole("heading", { name: "Acme", exact: true })).toBeVisible()
-  expect(updates).toHaveLength(2)
-  expect(updates[1]).toMatchObject({ acme: { models: { one: expect.anything(), two: expect.anything() } } })
-  expect(verified.map((item) => item.id).slice(2)).toEqual(["two"])
+  expect(updates).toHaveLength(1)
+  expect(updates[0]).toMatchObject({ acme: { models: { one: expect.anything(), two: expect.anything() } } })
+  expect(verified).toEqual([])
   expect(connections).toHaveLength(1)
-  expect(verified.some((item) => item.id === "unselected")).toBe(false)
+})
+
+test("saving discovered models does not call inference verification", async ({ page }) => {
+  const verified: unknown[] = []
+  const updates: unknown[] = []
+  await mockWorkspace(page, {
+    name: "GatewaySave",
+    configEntries: [
+      { type: "document", path: "/home/test/.config/opencode/opencode.jsonc", info: { providers: {} } },
+      { type: "directory", path: "/home/test/.config/opencode" },
+    ],
+    modelDiscovery: [{ id: "claude-fable-5-2" }, { id: "claude-haiku-5-5" }],
+    modelDiscoveryApiPath: "/v1",
+    onModelVerify: (input) => {
+      verified.push(input)
+
+      return "authentication"
+    },
+    onConfigUpdate: (providers) => { updates.push(providers) },
+    seed: { tabs: [], settings: { appearance: { conversationSidebar: true } } },
+  })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+  await expect(page.locator('[data-component="composer-editor"]')).toBeEditable({ timeout: APP_READY_TIMEOUT })
+  await page.keyboard.press("Control+,")
+  const settings = page.getByTestId("settings-screen")
+  await settings.getByRole("tab", { name: "Providers and models", exact: true }).click()
+  await settings.getByRole("button", { name: "Add provider", exact: true }).click()
+  await settings.getByRole("button", { name: "Custom", exact: true }).click()
+  await settings.getByLabel("Name", { exact: true }).fill("Gateway")
+  await settings.getByLabel("Request URL", { exact: true }).fill("http://127.0.0.1:8788")
+  await settings.getByLabel("API key", { exact: true }).fill("sk-gateway")
+  await settings.getByRole("button", { name: "Fetch models", exact: true }).click()
+  const fetched = page.getByRole("dialog", { name: "Fetched models", exact: true })
+  await fetched.getByRole("checkbox", { name: "claude-fable-5-2", exact: true }).check()
+  await fetched.getByRole("checkbox", { name: "claude-haiku-5-5", exact: true }).check()
+  await fetched.getByRole("button", { name: "Add selected", exact: true }).click()
+  await expect(settings.getByLabel("Request URL", { exact: true })).toHaveValue("http://127.0.0.1:8788/v1")
+  await settings.getByRole("button", { name: "Add", exact: true }).click()
+  await expect(settings.getByRole("heading", { name: "Gateway", exact: true })).toBeVisible()
+  expect(verified).toEqual([])
+  expect(updates.at(-1)).toMatchObject({ gateway: { settings: { baseURL: "http://127.0.0.1:8788/v1" } } })
+  await settings.getByRole("button", { name: "Edit", exact: true }).click()
+  await expect(page.getByLabel("Request URL", { exact: true })).toHaveValue("http://127.0.0.1:8788/v1")
 })
 
 test("a failed model list fetch reports outside the form and still permits a manually entered model", async ({
@@ -655,7 +676,7 @@ test("a failed model list fetch reports outside the form and still permits a man
   await settings.getByLabel("Model ID", { exact: true }).fill("manual-model")
   await settings.getByRole("button", { name: "Add", exact: true }).click()
   await expect(settings.getByRole("heading", { name: "Acme", exact: true })).toBeVisible()
-  expect(verified.map((item) => item.id)).toEqual(["manual-model"])
+  expect(verified).toEqual([])
 })
 
 test("personal model parameter library saves an entry", async ({ page }) => {
@@ -917,9 +938,7 @@ test("preset connection returns to settings and makes its model available in the
   await expect(contextInput).toHaveValue("")
   await expect(context).toHaveAttribute("aria-valuetext", "Default")
   await settings.getByRole("button", { name: "Add", exact: true }).click()
-  await expect
-    .poll(() => verified)
-    .toEqual([expect.objectContaining({ providerID: "openrouter", id: "example", apiKey: "example-test-key" })])
+  expect(verified).toEqual([])
   await expect
     .poll(() => attempts)
     .toEqual([
@@ -1807,9 +1826,7 @@ test("adding another custom provider connection uses a clean account form and ke
     ])
   await expect(settings.getByRole("heading", { name: "Acme", exact: true })).toBeVisible()
   await expect(group.getByRole("radio", { name: "Home", exact: true })).toBeChecked()
-  expect(verified).toContainEqual(
-    expect.objectContaining({ providerID: "acme", id: "home-model", baseURL: "https://home.acme.test/v1" }),
-  )
+  expect(verified).toEqual([])
   expect(patches).toContainEqual(
     expect.objectContaining({
       experimental: expect.objectContaining({
@@ -1993,7 +2010,7 @@ test("deleting configured models without a managed credential permits adding the
   expect((await readded).postDataJSON()).toMatchObject({
     experimental: { model_list: { acme: { alpha: { visible: true } } } },
   })
-  await expect.poll(() => verified).toContainEqual(expect.objectContaining({ providerID: "acme", id: "alpha" }))
+  expect(verified).toEqual([])
   await expect(settings.getByRole("switch", { name: "alpha", exact: true })).toBeChecked()
   await expect(settings.getByRole("switch", { name: "Beta", exact: true })).toHaveCount(0)
   await expect(settings.getByRole("heading", { name: "Acme", exact: true })).toBeVisible()
@@ -2250,6 +2267,110 @@ test("google account keeps its endpoint choice after saving a model", async ({ p
   await expect(settings.getByRole("textbox", { name: "Max context for model gemini", exact: true })).toHaveValue(
     "64000",
   )
+})
+
+test("model library saves fetched and manual models without inference verification", async ({ page }) => {
+  const verified: unknown[] = []
+  await mockWorkspace(page, {
+    name: "LibraryNoVerification",
+    provider: configurable("existing", "Existing"),
+    modelDiscovery: [{ id: "fetched" }],
+    onModelVerify: (input) => {
+      verified.push(input)
+
+      return "authentication"
+    },
+    configEntries: [
+      { type: "document", path: "/home/test/.blackbean/opencode.jsonc", info: {} },
+      { type: "directory", path: "/home/test/.blackbean", experimental: { global: true } },
+    ],
+    seed: { tabs: [], settings: { appearance: { conversationSidebar: true } } },
+  })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+  await expect(page.locator('[data-component="composer-editor"]')).toBeEditable({ timeout: APP_READY_TIMEOUT })
+  await page.keyboard.press("Control+,")
+  const settings = page.getByTestId("settings-screen")
+  await settings.getByRole("tab", { name: "Providers and models", exact: true }).click()
+  await settings.getByRole("button", { name: /Alpha/ }).click()
+  await settings.getByRole("button", { name: "Manage models", exact: true }).click()
+  const models = page.getByRole("dialog", { name: "Alpha", exact: true })
+  await models.getByRole("button", { name: "Fetch models", exact: true }).click()
+  const fetched = page.getByRole("dialog", { name: "Fetched models", exact: true })
+  await fetched.getByRole("checkbox", { name: "fetched", exact: true }).check()
+  await fetched.getByRole("button", { name: "Add selected", exact: true }).click()
+  await expect(fetched).toBeHidden()
+  await expect(models.getByRole("switch", { name: "fetched", exact: true })).toBeChecked()
+  await models.getByRole("button", { name: "Add model", exact: true }).click()
+  await models.getByPlaceholder("Model ID", { exact: true }).fill("manual")
+  await models.getByRole("button", { name: "Save", exact: true }).click()
+  await expect(models.getByRole("switch", { name: "manual", exact: true })).toBeChecked()
+  expect(verified).toEqual([])
+})
+
+test("OAuth accounts show their own model defaults and saved edits", async ({ page }) => {
+  const verified: unknown[] = []
+  const variants = { low: {}, medium: {}, high: {}, xhigh: {}, max: {} }
+
+  const models = Object.fromEntries(["astra", "luna", "sol", "terra"].map((id) => [id, {
+    id, name: id, limit: { context: id === "sol" || id === "terra" ? 628000 : 400000 }, variants,
+  }]))
+
+  await mockWorkspace(page, {
+    name: "OAuthModelDefaults",
+    provider: { all: [{ id: "openai", name: "OpenAI", models }], connected: ["openai"], default: { providerID: "openai", modelID: "sol" } },
+    integrations: [{ id: "openai", name: "OpenAI", methods: [{ type: "oauth", label: "OAuth" }], connections: [
+      { type: "credential", id: "cred_zoey", label: "Zoey", method: "oauth" },
+      { type: "credential", id: "cred_other", label: "Other", method: "oauth" },
+    ] }],
+    modelSuggestions: [{ id: "sol", context: 400000, levels: ["low"] }],
+    onModelVerify: (input) => {
+      verified.push(input)
+
+      return "ok"
+    },
+    configEntries: [{ type: "document", path: "/home/test/.blackbean/opencode.jsonc", info: { experimental: { connection_models: {
+      cred_zoey: { openai: { list: { astra: { visible: true }, luna: { visible: true }, sol: { visible: true }, terra: { visible: true } } } },
+      cred_other: { openai: { list: { sol: { visible: true } }, models: { sol: { limit: { context: 123000 } } } } },
+    } } } }, { type: "directory", path: "/home/test/.blackbean", experimental: { global: true } }],
+    seed: { tabs: [], settings: { appearance: { conversationSidebar: true } } },
+  })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+  await expect(page.locator('[data-component="composer-editor"]')).toBeEditable({ timeout: APP_READY_TIMEOUT })
+  await page.keyboard.press("Control+,")
+  const settings = page.getByTestId("settings-screen")
+  await settings.getByRole("tab", { name: "Providers and models", exact: true }).click()
+  await settings.getByRole("button", { name: /OpenAI/ }).click()
+  await settings.getByRole("button", { name: "Manage models", exact: true }).click()
+  const manage = page.getByRole("dialog", { name: "OpenAI", exact: true })
+  await expect(manage.locator(".settings-provider-row").filter({ hasText: "sol" })).toContainText("628000")
+  await expect(manage.locator(".settings-provider-row").filter({ hasText: "astra" })).toContainText("400000")
+  await page.keyboard.press("Escape")
+  await expect(manage).toBeHidden()
+  const group = settings.getByRole("radiogroup", { name: "OpenAI", exact: true })
+  const row = (name: string) => group.locator(".settings-provider-account-row").filter({ has: page.getByRole("radio", { name, exact: true }) })
+  await row("Zoey").getByRole("button", { name: "Edit", exact: true }).click()
+
+  for (const id of ["astra", "luna", "sol", "terra"]) {
+    await expect(settings.getByRole("textbox", { name: `Max context for model ${id}`, exact: true })).toHaveValue(id === "sol" || id === "terra" ? "628000" : "400000")
+    const thinking = settings.getByRole("group", { name: `Thinking strength for model ${id}`, exact: true })
+
+    for (const level of ["Low", "Medium", "High", "Extra high", "Max"]) await expect(thinking.getByRole("checkbox", { name: level, exact: true })).toBeChecked()
+  }
+
+  await settings.getByRole("textbox", { name: "Max context for model sol", exact: true }).fill("500000")
+  await settings.getByRole("group", { name: "Thinking strength for model sol", exact: true }).getByRole("checkbox", { name: "High", exact: true }).uncheck()
+  await settings.getByRole("button", { name: "Save", exact: true }).click()
+  await row("Zoey").getByRole("button", { name: "Edit", exact: true }).click()
+  await expect(settings.getByRole("textbox", { name: "Max context for model sol", exact: true })).toHaveValue("500000")
+  await expect(settings.getByRole("group", { name: "Thinking strength for model sol", exact: true }).getByRole("checkbox", { name: "High", exact: true })).not.toBeChecked()
+  await settings.getByRole("button", { name: "Cancel", exact: true }).click()
+  await settings.getByRole("button", { name: "Manage models", exact: true }).click()
+  await expect(manage.locator(".settings-provider-row").filter({ hasText: "sol" })).toContainText("500000")
+  await page.keyboard.press("Escape")
+  await expect(manage).toBeHidden()
+  await row("Other").getByRole("button", { name: "Edit", exact: true }).click()
+  await expect(settings.getByRole("textbox", { name: "Max context for model sol", exact: true })).toHaveValue("123000")
+  expect(verified).toEqual([])
 })
 
 test("built-in connection model settings survive save and reopening", async ({ page }) => {
@@ -2989,8 +3110,7 @@ test("editing an environment-variable connection works from both settings and ma
   })
   await expect(manage).toBeVisible()
   expect(keyConnects).toEqual([])
-  expect(verified).toContainEqual(expect.objectContaining({ env: "MY_GEMINI_KEY" }))
-  expect(verified).toContainEqual(expect.objectContaining({ env: "GOOGLE_ALT_KEY" }))
+  expect(verified).toEqual([])
 })
 
 test("google preset API key form toggles between official URL and custom request URL", async ({ page }) => {
@@ -3084,11 +3204,5 @@ test("google preset API key form toggles between official URL and custom request
       },
     },
   })
-  expect(verified).toContainEqual(
-    expect.objectContaining({
-      providerID: "google",
-      baseURL: "https://proxy.example/v1beta",
-      protocol: "google",
-    }),
-  )
+  expect(verified).toEqual([])
 })

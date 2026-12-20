@@ -1552,6 +1552,7 @@ export type ExperimentalModelDiscoverOutput = {
     readonly input?: ReadonlyArray<string> | undefined
     readonly levels?: ReadonlyArray<string> | undefined
   }>
+  readonly apiPath?: "/v1" | undefined
 }
 export type ExperimentalModelDiscoverOperation<E = never> = (
   input: ExperimentalModelDiscoverInput,

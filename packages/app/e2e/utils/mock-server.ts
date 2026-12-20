@@ -79,6 +79,7 @@ export interface MockServerConfig {
   configEntries?: unknown[]
   modelSuggestions?: readonly ConfigProvider.ModelSuggestion[]
   modelDiscovery?: Resolvable<readonly ConfigProvider.ModelSuggestion[] | undefined>
+  modelDiscoveryApiPath?: "/v1"
   // The reason one discovery attempt fails, mirroring the server's resolved-token check: a subscription
   // credential whose refresh fails answers authentication; any other credential discovers normally.
   modelDiscoverFailure?: (input: {
@@ -1212,7 +1213,7 @@ function mockHandlers(
 
           if (!data) return Effect.fail(new MockBadRequest({ message: "Model discovery failed" }))
 
-          return Effect.succeed({ location: location(config), data })
+          return Effect.succeed({ location: location(config), data, apiPath: config.modelDiscoveryApiPath })
         },
         modelVerify: (ctx) =>
           Effect.sync(() => ({
