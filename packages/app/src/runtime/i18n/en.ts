@@ -1279,6 +1279,7 @@ export const dict = {
   "sidebar.conversations.projects.closeSelected": "Close selected",
   "sidebar.conversations.projects.pin": "Pin project",
   "sidebar.conversations.projects.unpin": "Unpin project",
+  "sidebar.conversations.projects.showInFolder": "Show in Folder",
   "sidebar.conversations.session.pin": "Pin conversation",
   "sidebar.conversations.session.unpin": "Unpin conversation",
   "sidebar.conversations.session.archive": "Archive conversation",

@@ -27,12 +27,14 @@ export function mount(input: {
     const [store, setStore] = createStore<{
       actions: string[]
       opened: { path: string; app?: string }[]
+      revealed: string[]
       trafficLights?: { x: number; y: number }
       recordings: number[]
       smoothScrolling: boolean
     }>({
       actions: [],
       opened: [],
+      revealed: [],
       recordings: [],
       smoothScrolling: true,
     })
@@ -95,7 +97,11 @@ export function mount(input: {
         return input.holdOpen ? new Promise<void>(() => undefined) : Promise.resolve()
       }
 
-      platform.revealPath = async () => true
+      platform.revealPath = async (path) => {
+        setStore("revealed", (revealed) => [...revealed, path])
+
+        return true
+      }
     }
 
     return (
@@ -104,6 +110,9 @@ export function mount(input: {
           <output aria-label="Desktop menu actions">{store.actions.join(",")}</output>
           <output aria-label="Opened paths" class="sr-only">
             {JSON.stringify(store.opened)}
+          </output>
+          <output aria-label="Revealed paths" class="sr-only">
+            {JSON.stringify(store.revealed)}
           </output>
           <output aria-label="Traffic lights" class="sr-only">
             {JSON.stringify(store.trafficLights ?? null)}

@@ -14,7 +14,8 @@ import { useLanguage } from "@/runtime/i18n/language"
 import { createIpcClients } from "@/runtime/plugin/ipc"
 import { usePlatform } from "@/runtime/platform/platform"
 import { createPresence } from "@/runtime/presence"
-import { ServerConnection } from "@/runtime/server/registry"
+import { ServerConnection, useServers } from "@/runtime/server/registry"
+import { useRevealProject } from "@/home/projects/reveal"
 import { useGlobal } from "@/runtime/server/runtime"
 import { useSettingsCommand, useSettingsDialog } from "@/settings/command"
 import { useCommand } from "@/shell/commands/command"
@@ -139,6 +140,8 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
   const tabs = useTabs()
   const openSettings = useSettingsCommand()
   const customize = useSettingsDialog("extensions")
+  const servers = useServers()
+  const reveal = useRevealProject()
   const model = props.model
   const inbox = model.inbox
   const pluginPages = createPluginPages()
@@ -451,6 +454,12 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
       </>
     )
   }
+
+  const serverConnection = (key: ServerConnection.Key) =>
+    servers.list.find((item) => ServerConnection.key(item) === key)
+
+  const canRevealProject = (group: ConversationGroup) =>
+    !!group.directory && reveal.available(serverConnection(group.server))
 
   const startInProject = (key: string, group: ConversationGroup) => {
     const ctx = global.serverCtx(group.server)
@@ -979,6 +988,21 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
                           <Menu.Context.Portal>
                             <Menu.Context.Content class="bean-flyout">
                               {pinMenu("pinnedProjects", groupKey, projectKeys)}
+                              <Show when={canRevealProject(group())}>
+                                <Menu.Item
+                                  onSelect={() => {
+                                    const current = group()
+                                    reveal.revealDirectory(
+                                      serverConnection(current.server),
+                                      current.directory,
+                                      current.name,
+                                    )
+                                  }}
+                                >
+                                  <Icon name="folder" />
+                                  {language.t("sidebar.conversations.projects.showInFolder")}
+                                </Menu.Item>
+                              </Show>
                               <Menu.Separator />
                               <Menu.Item onSelect={() => closeProjects([groupKey])}>
                                 <Icon name="close" />
