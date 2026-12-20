@@ -15,7 +15,9 @@
 ## UI change recordings
 
 - After any change that affects what the user sees or does in the UI (`packages/app`, `packages/ui`, `packages/session-ui`, `packages/gui-plugins`, `packages/desktop`, TUI), record a short video of the changed flow and give the user its path before reporting the change done.
-- Record from a Lab story or the dev app with `jeffrey-agent-toolbox-skill` (browser capture). Show the start state, the action, and the result.
+- Choose the recording surface by feature type, and show the start state, the action, and the result:
+  - **General UI flows** (settings, provider setup, model picker, conversation views, layout, etc.): record from the full dev app (`packages/app` with real or mocked backend) using `jeffrey-agent-toolbox-skill` / `stride-toolbox` browser capture. Only use a Lab story when the change is purely a standalone component or story.
+  - **Desktop-native capabilities** (OS file manager reveal, system tray, native menus/dialogs, auto-updater, etc.): record from the isolated unpacked desktop app (`packages/desktop`) using desktop window capture, keeping it isolated from the user's installed app and data.
 
 ## Desktop updates
 
