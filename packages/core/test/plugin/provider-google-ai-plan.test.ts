@@ -71,8 +71,14 @@ const verify = async (proof: string | null) => {
   return { jwk: decoded.jwk, claims: JSON.parse(Buffer.from(payload ?? "", "base64url").toString()) }
 }
 
-it.effect("registers Sign in with Google (AI Ultra)", () =>
+it.effect("registers Sign in with Google (AI Ultra) and keeps the Google integration name", () =>
   Effect.gen(function* () {
+    const integrations = yield* Integration.Service
+    yield* integrations.transform((editor) => {
+      editor.update(Integration.ID.make("google"), (integration) => {
+        integration.name = "Google"
+      })
+    })
     const test = yield* fixture
     expect(ProviderPlugins).toContain(GoogleAIPlanPlugin)
     const integration = yield* test.integrations.get(integrationID)
@@ -82,6 +88,8 @@ it.effect("registers Sign in with Google (AI Ultra)", () =>
       type: "oauth",
       label: "Sign in with Google (AI Ultra)",
     })
+    const google = yield* test.integrations.get(Integration.ID.make("google"))
+    expect(google?.name).toBe("Google")
   }),
 )
 

@@ -97,12 +97,7 @@ export const GoogleAIPlanPlugin = define({
         authorize: () => authorize(http, ctx.storage),
         revoke: (value) => revoke(http, value),
       })
-      // Google's naming: the API-key option is "Gemini API key", kept apart from plan sign-in.
       const google = Integration.ID.make("google")
-      if (editor.get(google))
-        editor.update(google, (integration) => {
-          integration.name = "Gemini API key"
-        })
       const key = editor.method
         .list(google)
         .find((method): method is Extract<typeof method, { type: "key" }> => method.type === "key")

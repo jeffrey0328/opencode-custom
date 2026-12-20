@@ -671,6 +671,73 @@ function DialogManageProviderConnections() {
     void dialog.push(() => <EditDialog />)
   }
 
+  const editEnvConnection = async (item: IntegrationInfo, env: string) => {
+    const { CustomProviderForm } = await import("@/settings/providers/custom-form")
+
+    const EditEnvDialog = () => {
+      const pushed = useDialog()
+
+      return (
+        <Dialog fit>
+          <Show
+            when={configEntries.view().status === "ready"}
+            fallback={
+              <div class="flex flex-col items-start gap-3 p-4">
+                <Button variant="ghost-muted" icon="chevron-left" onClick={() => pushed.close()}>
+                  {names.label(item.id, item.name)}
+                </Button>
+                <Show
+                  when={configEntries.view().status !== "error"}
+                  fallback={
+                    <Button variant="neutral" onClick={() => configEntries.retry()}>
+                      {language.t("common.retry")}
+                    </Button>
+                  }
+                >
+                  <div role="status" class="flex items-center gap-2 text-13-regular text-v2-text-text-muted">
+                    <Loader class="size-4 shrink-0" />
+                    {language.t("common.loading")}
+                  </div>
+                </Show>
+              </div>
+            }
+          >
+            <Button
+              variant="ghost-muted"
+              size="normal"
+              icon="chevron-left"
+              class="settings-provider-back"
+              autofocus
+              onClick={() => pushed.close()}
+            >
+              {names.label(item.id, item.name)}
+            </Button>
+            <div class="settings-section">
+              <h3 class="settings-tab-title">{language.t("common.edit")}</h3>
+              <CustomProviderForm
+                directory={location().directory}
+                mode="edit"
+                envMode
+                defaultEnv={env}
+                providerID={item.id}
+                integrationID={item.id}
+                presetName={names.label(item.id, item.name)}
+                definition={customProviderDefinition(entries(), item.id)}
+                onCancel={() => pushed.close()}
+                onSaved={() => {
+                  configEntries.invalidate()
+                  pushed.close()
+                }}
+              />
+            </div>
+          </Show>
+        </Dialog>
+      )
+    }
+
+    void dialog.push(() => <EditEnvDialog />)
+  }
+
   const removeConnection = (item: IntegrationInfo, account: ProviderAccount, label: string) => {
     const current = () => providerAccounts(integrations.list().find((entry) => entry.id === item.id))
 
@@ -864,7 +931,7 @@ function DialogManageProviderConnections() {
                       </For>
                       <For each={envConnections()}>
                         {(env) => (
-                          <div class="flex min-h-10 items-center rounded-md pe-1">
+                          <div class="flex min-h-10 items-center rounded-md pe-1 hover:bg-v2-overlay-simple-overlay-hover focus-within:bg-v2-overlay-simple-overlay-hover">
                             <label class="flex min-w-0 flex-1 items-center gap-3 rounded-md ps-3 pe-2">
                               <input
                                 type="radio"
@@ -877,6 +944,13 @@ function DialogManageProviderConnections() {
                                 {language.t("settings.providers.connections.envItem", { name: env.name })}
                               </span>
                             </label>
+                            <Button
+                              variant="ghost-muted"
+                              size="normal"
+                              onClick={() => void editEnvConnection(item(), env.name)}
+                            >
+                              {language.t("common.edit")}
+                            </Button>
                           </div>
                         )}
                       </For>

@@ -168,8 +168,9 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
     if (next.state !== previous) setMachine(next.state)
 
     if (
-      (next.state.connectionOnly || !!props.account) &&
-      (!previous.connectionOnly || customProviderFormBusy(previous) !== customProviderFormBusy(next.state))
+      (next.state.connectionOnly || next.state.envMode || !!props.account) &&
+      (!(previous.connectionOnly || previous.envMode) ||
+        customProviderFormBusy(previous) !== customProviderFormBusy(next.state))
     )
       props.onBusyChange?.(customProviderFormBusy(next.state))
     next.effects.forEach(run)
@@ -177,10 +178,12 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
 
   const run = (effect: CustomProviderFormEffect) => {
     if (effect.type === "edit.load") {
-      const credentialID =
-        props.account?.id ??
-        activeProviderAccount(integrations.list().find((item) => item.id === (props.integrationID ?? props.providerID)))
-          ?.id
+      const credentialID = initial.envMode
+        ? undefined
+        : (props.account?.id ??
+          activeProviderAccount(
+            integrations.list().find((item) => item.id === (props.integrationID ?? props.providerID)),
+          )?.id)
 
       void serverSdk.api.config.get(location ? { location } : undefined, { signal: AbortSignal.timeout(15_000) }).then(
         (entries) => {
@@ -188,7 +191,7 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
             integrations.list().find((item) => item.id === (props.integrationID ?? props.providerID)),
           )?.id
 
-          if (!props.account && current !== credentialID) {
+          if (!props.account && !initial.envMode && current !== credentialID) {
             dispatch({
               type: "edit.failed",
               attempt: effect.attempt,
@@ -553,7 +556,7 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
     if (!current()) return
     const editCredentialID = untrack(machine).editCredentialID
 
-    if (props.mode === "edit" && editCredentialID && !props.account) {
+    if (props.mode === "edit" && editCredentialID && !props.account && !initial.envMode) {
       const integration = await serverSdk.api.integration.get(
         { integrationID: props.integrationID ?? effect.id, location },
         { signal: AbortSignal.timeout(15_000) },
@@ -792,29 +795,49 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
       return
     }
 
-    const activeCredential = props.mode === "edit" ? untrack(machine).editCredentialID : undefined
+    const activeCredential = props.mode === "edit" && !initial.envMode ? untrack(machine).editCredentialID : undefined
 
     const currentCredential =
-      props.mode === "edit"
+      props.mode === "edit" && !initial.envMode
         ? activeProviderAccount(integrations.list().find((item) => item.id === (props.integrationID ?? effect.id)))?.id
         : undefined
 
-    if (props.mode === "edit" && !props.account && currentCredential !== activeCredential)
+    if (props.mode === "edit" && !props.account && !initial.envMode && currentCredential !== activeCredential)
       throw new Error(language.t("common.requestFailed"))
 
     const envVar = initial.envMode ? effect.draft.envVar.trim() : undefined
 
     const existingProvider = initial.envMode ? customProviderDefinition(entries, effect.id) : undefined
 
+    const envProvider = () => {
+      const base = {
+        ...existingProvider,
+        env: envVar ? [envVar] : undefined,
+      }
+
+      if (props.mode !== "edit" || !existingProvider?.models) return base
+
+      const edited = customProviderEditedEntry(
+        { ...effect.draft, models },
+        existingProvider,
+        untrack(machine).savedList ?? {},
+      )
+
+      const keep = Object.entries(existingProvider.models).filter(([id]) => rejected.has(id))
+      const updated = { ...Object.fromEntries(keep), ...edited.models }
+
+      return {
+        ...base,
+        models: Object.keys(updated).length ? updated : undefined,
+      }
+    }
+
     if (!effect.connectionOnly)
       await serverSdk.api.experimental.config.update(
         {
           providers: initial.envMode
             ? {
-                [effect.id]: {
-                  ...existingProvider,
-                  env: envVar ? [envVar] : undefined,
-                },
+                [effect.id]: envProvider(),
               }
             : initial.preset
               ? undefined
@@ -903,7 +926,7 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
   onCleanup(() => {
     dispatch({ type: "disposed" })
 
-    if (untrack(machine).connectionOnly || props.account) props.onBusyChange?.(false)
+    if (untrack(machine).connectionOnly || untrack(machine).envMode || props.account) props.onBusyChange?.(false)
   })
 
   const protocols = createMemo<{ id: CustomProviderProtocol; label: string }[]>(() => [
