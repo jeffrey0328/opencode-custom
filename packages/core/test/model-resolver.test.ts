@@ -1,5 +1,5 @@
 import { describe, expect } from "bun:test"
-import { ai, LanguageModel, Message } from "@opencode/ai/effect"
+import { AI, ai, LanguageModel, Message } from "@opencode/ai/effect"
 import { OpenAIChat } from "@opencode/ai/protocols"
 import { compileRequest } from "@opencode/ai/testing"
 import { ConfigProvider, Effect, Layer, Schema } from "effect"
@@ -2001,72 +2001,151 @@ describe("ModelResolver", () => {
     }),
   )
 
+  const resolveWithModel = (input: {
+    selected: Info
+    providerSettings?: Provider.Settings
+    credential?: Credential.Value
+    entries?: readonly Entry[]
+  }) => {
+    const layer = ModelResolver.layer.pipe(
+      Layer.provide(Layer.mock(Config.Service, { entries: () => Effect.succeed([...(input.entries ?? [])]) })),
+      Layer.provide(
+        Layer.mock(Provider.Service, {
+          get: () =>
+            Effect.succeed({
+              ...Provider.Info.empty(input.selected.providerID),
+              settings: input.providerSettings,
+            }),
+        }),
+      ),
+      Layer.provide(Layer.mock(Model.Service, {})),
+      Layer.provide(
+        Layer.mock(Integration.Service, {
+          revision: () => 0,
+          connection: {
+            active: () =>
+              Effect.succeed(
+                input.credential
+                  ? {
+                      type: "credential",
+                      id: Credential.ID.make("cred_env"),
+                      label: "test",
+                      method: input.credential.type,
+                    }
+                  : undefined,
+              ),
+            resolve: () => Effect.succeed(input.credential),
+            key: () => Effect.die("unused"),
+            external: () => Effect.die("unused"),
+            activate: () => Effect.die("unused"),
+            remove: () => Effect.die("unused"),
+            status: () => Effect.die("unused"),
+          },
+          oauth: {
+            connect: () => Effect.die("unused"),
+            status: () => Effect.die("unused"),
+            complete: () => Effect.die("unused"),
+            cancel: () => Effect.die("unused"),
+          },
+          command: {
+            connect: () => Effect.die("unused"),
+            status: () => Effect.die("unused"),
+            cancel: () => Effect.die("unused"),
+          },
+        }),
+      ),
+      Layer.provide(
+        Layer.mock(AISDK.Service, {
+          hook: { sdk: () => Effect.die("unused"), language: () => Effect.die("unused") },
+        }),
+      ),
+      Layer.provide(Layer.mock(Npm.Service, {})),
+    )
+    return Effect.gen(function* () {
+      const resolver = yield* ModelResolver.Service
+      return (yield* resolver.resolveModel(input.selected)).model
+    }).pipe(Effect.provide(layer))
+  }
+
+  it.live("sends the scoped credential to the configured endpoint", () => {
+    const seen: Array<{ path: string; auth: string | null; google: string | null }> = []
+    const server = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      fetch(request) {
+        seen.push({
+          path: new URL(request.url).pathname,
+          auth: request.headers.get("authorization"),
+          google: request.headers.get("x-goog-api-key"),
+        })
+        if (new URL(request.url).pathname.includes("/google/"))
+          return new Response(
+            'data: {"candidates":[{"content":{"role":"model","parts":[{"text":"ok"}]},"finishReason":"STOP"}]}\n\n',
+            { headers: { "content-type": "text/event-stream" } },
+          )
+        return new Response(
+          'data: {"choices":[{"delta":{"content":"ok"}}]}\n\ndata: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n',
+          { headers: { "content-type": "text/event-stream" } },
+        )
+      },
+    })
+    const root = path.resolve("request-fixture")
+    const selected = model("@opencode/ai/providers/openai-compatible")
+    const credential = Credential.Key.make({ type: "key", key: "fake-key" })
+    return Effect.gen(function* () {
+      for (const suffix of ["first", "second"]) {
+        const baseURL = `http://127.0.0.1:${server.port}/${suffix}/v1`
+        const entries = Schema.decodeUnknownSync(Schema.Array(Entry))([
+          { type: "directory", path: root, experimental: { global: true } },
+          {
+            type: "document",
+            path: path.join(root, "opencode.json"),
+            info: {
+              experimental: {
+                connection_models: { cred_env: { "test-provider": { list: {}, models: {}, base_url: baseURL } } },
+              },
+            },
+          },
+        ])
+        const resolved = yield* resolveWithModel({
+          selected,
+          credential,
+          entries,
+          providerSettings: { baseURL: "http://127.0.0.1:1/unused" },
+        })
+        yield* ai.generate({ model: resolved, prompt: "hello" }).pipe(Effect.provide(AI.fetchLayer))
+      }
+      const googleURL = `http://127.0.0.1:${server.port}/google/v1beta`
+      const googleEntries = Schema.decodeUnknownSync(Schema.Array(Entry))([
+        { type: "directory", path: root, experimental: { global: true } },
+        {
+          type: "document",
+          path: path.join(root, "opencode.json"),
+          info: {
+            experimental: {
+              connection_models: { cred_env: { google: { list: {}, models: {}, base_url: googleURL } } },
+            },
+          },
+        },
+      ])
+      const google = yield* resolveWithModel({
+        selected: model("@opencode/ai/providers/google", { providerID: Provider.ID.google }),
+        credential,
+        entries: googleEntries,
+        providerSettings: { baseURL: "http://127.0.0.1:1/unused" },
+      })
+      yield* ai.generate({ model: google, prompt: "hello" }).pipe(Effect.provide(AI.fetchLayer))
+      expect(seen).toEqual([
+        { path: "/first/v1/chat/completions", auth: "Bearer fake-key", google: null },
+        { path: "/second/v1/chat/completions", auth: "Bearer fake-key", google: null },
+        { path: "/google/v1beta/models/api-test-model:streamGenerateContent", auth: null, google: "fake-key" },
+      ])
+    }).pipe(Effect.ensuring(Effect.sync(() => server.stop(true))))
+  })
+
   it.effect("respects provider base URL env vars without overriding explicit config or subscriptions", () => {
-    const resolveWith = (input: {
-      selected: Info
-      providerSettings?: Provider.Settings
-      credential?: Credential.Value
-      entries?: readonly Entry[]
-    }) => {
-      const layer = ModelResolver.layer.pipe(
-        Layer.provide(Layer.mock(Config.Service, { entries: () => Effect.succeed([...(input.entries ?? [])]) })),
-        Layer.provide(
-          Layer.mock(Provider.Service, {
-            get: () =>
-              Effect.succeed({
-                ...Provider.Info.empty(input.selected.providerID),
-                settings: input.providerSettings,
-              }),
-          }),
-        ),
-        Layer.provide(Layer.mock(Model.Service, {})),
-        Layer.provide(
-          Layer.mock(Integration.Service, {
-            revision: () => 0,
-            connection: {
-              active: () =>
-                Effect.succeed(
-                  input.credential
-                    ? {
-                        type: "credential",
-                        id: Credential.ID.make("cred_env"),
-                        label: "test",
-                        method: input.credential.type,
-                      }
-                    : undefined,
-                ),
-              resolve: () => Effect.succeed(input.credential),
-              key: () => Effect.die("unused"),
-              external: () => Effect.die("unused"),
-              activate: () => Effect.die("unused"),
-              remove: () => Effect.die("unused"),
-              status: () => Effect.die("unused"),
-            },
-            oauth: {
-              connect: () => Effect.die("unused"),
-              status: () => Effect.die("unused"),
-              complete: () => Effect.die("unused"),
-              cancel: () => Effect.die("unused"),
-            },
-            command: {
-              connect: () => Effect.die("unused"),
-              status: () => Effect.die("unused"),
-              cancel: () => Effect.die("unused"),
-            },
-          }),
-        ),
-        Layer.provide(
-          Layer.mock(AISDK.Service, {
-            hook: { sdk: () => Effect.die("unused"), language: () => Effect.die("unused") },
-          }),
-        ),
-        Layer.provide(Layer.mock(Npm.Service, {})),
-      )
-      return Effect.gen(function* () {
-        const resolver = yield* ModelResolver.Service
-        return (yield* resolver.resolveModel(input.selected)).model.route.endpoint.baseURL
-      }).pipe(Effect.provide(layer))
-    }
+    const resolveWith = (input: Parameters<typeof resolveWithModel>[0]) =>
+      resolveWithModel(input).pipe(Effect.map((model) => model.route.endpoint.baseURL))
 
     const googleModel = model("@opencode/ai/providers/google", { providerID: Provider.ID.google })
     const googleAIPlanModel = model("@opencode/ai/providers/google/interactions", {

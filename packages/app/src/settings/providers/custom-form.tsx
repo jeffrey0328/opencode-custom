@@ -758,9 +758,9 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
       const state = untrack(machine)
 
       const list = Object.fromEntries(
-        Object.entries(customProviderModelListPatch(models, state.savedList ?? {}, effect.original)).filter(
-          ([id]) => !rejected.has(id),
-        ),
+        Object.entries(
+          customProviderModelListPatch(models, state.savedList ?? {}, props.definition ? effect.original : undefined),
+        ).filter(([id]) => !rejected.has(id)),
       )
 
       const deleted = Object.fromEntries(

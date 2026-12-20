@@ -94,7 +94,10 @@ test("keeps built-in free models in the picker and out of provider settings desp
   await expect(settings.getByRole("button", { name: /OpenCode/ })).toHaveCount(0)
   await page.keyboard.press("Escape")
   await page.locator('[data-action="composer-model"]').click()
-  await page.getByRole("dialog", { name: "Select model" }).getByRole("option", { name: /OpenCode 1 model/ }).click()
+  await page
+    .getByRole("dialog", { name: "Select model" })
+    .getByRole("option", { name: /OpenCode 1 model/ })
+    .click()
   await expect(
     page.getByRole("dialog", { name: "Select model" }).getByRole("option", { name: /Free One/ }),
   ).toBeVisible()
@@ -1447,9 +1450,7 @@ test("adding an OpenAI preset offers Sign in with ChatGPT and API key, and cance
   await expect(settings.getByRole("button", { name: "Sign in with ChatGPT", exact: true })).toBeVisible()
 })
 
-test("a sign-in-only preset is added from the provider settings and returns to its settings page", async ({
-  page,
-}) => {
+test("a sign-in-only preset is added from the provider settings and returns to its settings page", async ({ page }) => {
   const state = { signedIn: false }
   const attempts: unknown[] = []
   await mockWorkspace(page, {
@@ -2179,6 +2180,147 @@ test("fetching models marks saved models including hidden ones without selecting
   await expect(fetched).toBeHidden()
 })
 
+test("google account keeps its endpoint choice after saving a model", async ({ page }) => {
+  await mockWorkspace(page, {
+    name: "GoogleSavedEndpoint",
+    provider: { all: [{ id: "google", name: "Google", models: {} }], connected: ["google"] },
+    integrations: [
+      {
+        id: "google",
+        name: "Google",
+        methods: [{ type: "key", label: "API key" }],
+        connections: [{ type: "credential", id: "cred_google", label: "Google work", method: "key" }],
+      },
+    ],
+    configEntries: [
+      {
+        type: "document",
+        path: "/home/test/.blackbean/opencode.jsonc",
+        info: {
+          providers: { google: { settings: { baseURL: "https://proxy.example/v1beta" } } },
+          experimental: {
+            connection_models: {
+              cred_google: {
+                google: {
+                  base_url: "https://proxy.example/v1beta",
+                  list: { gemini: { visible: true } },
+                  models: { gemini: { limit: { context: 32000 } } },
+                },
+              },
+            },
+          },
+        },
+      },
+      { type: "directory", path: "/home/test/.blackbean", experimental: { global: true } },
+    ],
+    seed: { tabs: [], settings: { appearance: { conversationSidebar: true } } },
+  })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+  await expect(page.locator('[data-component="composer-editor"]')).toBeEditable({ timeout: APP_READY_TIMEOUT })
+  await page.keyboard.press("Control+,")
+  const settings = page.getByTestId("settings-screen")
+  await settings.getByRole("tab", { name: "Providers and models", exact: true }).click()
+  await settings.getByRole("button", { name: /Google/ }).click()
+  const group = settings.getByRole("radiogroup", { name: "google", exact: true })
+
+  const row = group
+    .locator(".settings-provider-account-row")
+    .filter({ has: page.getByRole("radio", { name: "Google work", exact: true }) })
+
+  await row.getByRole("button", { name: "Edit", exact: true }).click()
+  const endpoint = settings.getByRole("group", { name: "Request URL", exact: true }).getByRole("button")
+  await expect(endpoint).toContainText("Custom request URL")
+  await expect(settings.getByRole("textbox", { name: "Request URL", exact: true })).toHaveValue(
+    "https://proxy.example/v1beta",
+  )
+  await settings.getByRole("textbox", { name: "Max context for model gemini", exact: true }).fill("64000")
+
+  const saved = page.waitForRequest(
+    (request) => request.method() === "PATCH" && new URL(request.url()).pathname === "/api/experimental/config",
+  )
+
+  await settings.getByRole("button", { name: "Save", exact: true }).click()
+  expect((await saved).postDataJSON()).toMatchObject({ providers: { google: { package: "@ai-sdk/google" } } })
+  await expect(group.getByRole("radio", { name: "Google work", exact: true })).toBeVisible()
+  await row.getByRole("button", { name: "Edit", exact: true }).click()
+  await expect(endpoint).toContainText("Custom request URL")
+  await expect(settings.getByRole("textbox", { name: "Request URL", exact: true })).toHaveValue(
+    "https://proxy.example/v1beta",
+  )
+  await expect(settings.getByRole("textbox", { name: "Max context for model gemini", exact: true })).toHaveValue(
+    "64000",
+  )
+})
+
+test("built-in connection model settings survive save and reopening", async ({ page }) => {
+  await mockWorkspace(page, {
+    name: "BuiltinConnectionSettings",
+    provider: {
+      all: [{ id: "openai", name: "OpenAI", models: {} }],
+      connected: ["openai"],
+      default: { providerID: "openai", modelID: "shared" },
+    },
+    integrations: [
+      {
+        id: "openai",
+        name: "OpenAI",
+        methods: [{ type: "key", label: "API key" }],
+        connections: [{ type: "credential", id: "cred_work", label: "Work", method: "key" }],
+      },
+    ],
+    configEntries: [
+      {
+        type: "document",
+        path: "/home/test/.blackbean/opencode.jsonc",
+        info: {
+          experimental: {
+            connection_models: {
+              cred_work: {
+                openai: {
+                  list: { shared: { visible: true } },
+                  models: {
+                    shared: {
+                      limit: { context: 32000 },
+                      capabilities: { reasoning: { supported: true, effort: ["low"] } },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+      { type: "directory", path: "/home/test/.blackbean", experimental: { global: true } },
+    ],
+    seed: { tabs: [], settings: { appearance: { conversationSidebar: true } } },
+  })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+  await expect(page.locator('[data-component="composer-editor"]')).toBeEditable({ timeout: APP_READY_TIMEOUT })
+  await page.keyboard.press("Control+,")
+  const settings = page.getByTestId("settings-screen")
+  await settings.getByRole("tab", { name: "Providers and models", exact: true }).click()
+  await settings.getByRole("button", { name: /OpenAI/ }).click()
+  const group = settings.getByRole("radiogroup", { name: "OpenAI", exact: true })
+
+  const row = group
+    .locator(".settings-provider-account-row")
+    .filter({ has: page.getByRole("radio", { name: "Work", exact: true }) })
+
+  await row.getByRole("button", { name: "Edit", exact: true }).click()
+  const context = settings.getByRole("textbox", { name: "Max context for model shared", exact: true })
+  const thinking = settings.getByRole("group", { name: "Thinking strength for model shared", exact: true })
+  await expect(context).toHaveValue("32000")
+  await expect(thinking.getByRole("checkbox", { name: "Low", exact: true })).toBeChecked()
+  await context.fill("64000")
+  await thinking.getByRole("checkbox", { name: "High", exact: true }).check()
+  await settings.getByRole("button", { name: "Save", exact: true }).click()
+  await expect(group.getByRole("radio", { name: "Work", exact: true })).toBeVisible()
+  await row.getByRole("button", { name: "Edit", exact: true }).click()
+  await expect(context).toHaveValue("64000")
+  await expect(thinking.getByRole("checkbox", { name: "Low", exact: true })).toBeChecked()
+  await expect(thinking.getByRole("checkbox", { name: "High", exact: true })).toBeChecked()
+})
+
 test("edits an inactive connection in place and confirms removal through the last connection", async ({ page }) => {
   const removed: string[] = []
   const state = { active: "cred_work", home: "Home", removed }
@@ -2224,14 +2366,14 @@ test("edits an inactive connection in place and confirms removal through the las
                 acme: {
                   base_url: "https://work.test/v1",
                   list: { "work-model": { visible: true } },
-                  models: { "work-model": { limit: { context: 32768 } } },
+                  models: { "work-model": { limit: { context: 32768 }, capabilities: { reasoning: { supported: true, effort: ["high"] } } } },
                 },
               },
               cred_home: {
                 acme: {
                   base_url: "https://home.test/v1",
                   list: { "home-model": { visible: true } },
-                  models: { "home-model": { limit: { context: 16384 } } },
+                  models: { "home-model": { limit: { context: 16384 }, capabilities: { reasoning: { supported: true, effort: ["low"] } } } },
                 },
               },
             },
@@ -2277,6 +2419,7 @@ test("edits an inactive connection in place and confirms removal through the las
   await expect(settings.getByRole("textbox", { name: "Max context for model home-model", exact: true })).toHaveValue(
     "16384",
   )
+  await expect(settings.getByRole("group", { name: "Thinking strength for model home-model" }).getByRole("checkbox", { name: "Low", exact: true })).toBeChecked()
   await name.fill("Discarded")
   await settings.getByRole("button", { name: "Cancel", exact: true }).click()
   await expect(group.getByRole("radio", { name: "Home", exact: true })).toBeVisible()
@@ -2296,6 +2439,7 @@ test("edits an inactive connection in place and confirms removal through the las
   await expect(settings.getByRole("textbox", { name: "Max context for model home-model", exact: true })).toHaveValue(
     "65536",
   )
+  await expect(settings.getByRole("group", { name: "Thinking strength for model home-model" }).getByRole("checkbox", { name: "Low", exact: true })).toBeChecked()
   await url.fill("https://home-new.test/v1")
   await key.fill("replacement-test-key")
   await settings.getByRole("button", { name: "Save", exact: true }).click()
@@ -2314,6 +2458,7 @@ test("edits an inactive connection in place and confirms removal through the las
   await expect(settings.getByRole("textbox", { name: "Max context for model work-model", exact: true })).toHaveValue(
     "32768",
   )
+  await expect(settings.getByRole("group", { name: "Thinking strength for model work-model" }).getByRole("checkbox", { name: "High", exact: true })).toBeChecked()
   await settings.getByRole("button", { name: "Cancel", exact: true }).click()
   await row("Home edited").getByRole("button", { name: "Delete", exact: true }).click()
   const confirm = page.getByRole("dialog", { name: "Remove Home edited?", exact: true })
@@ -2384,7 +2529,10 @@ test("editing a connection shows no model visibility switch and keeps each model
                 acme: {
                   base_url: "https://work.test/v1",
                   list: { "work-model": { visible: true }, "hidden-model": { visible: false } },
-                  models: { "work-model": { limit: { context: 32768 } }, "hidden-model": { limit: { context: 16384 } } },
+                  models: {
+                    "work-model": { limit: { context: 32768 } },
+                    "hidden-model": { limit: { context: 16384 } },
+                  },
                 },
               },
             },
