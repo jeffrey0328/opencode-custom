@@ -2844,3 +2844,103 @@ test("editing an environment-variable connection works from both settings and ma
   expect(verified).toContainEqual(expect.objectContaining({ env: "MY_GEMINI_KEY" }))
   expect(verified).toContainEqual(expect.objectContaining({ env: "GOOGLE_ALT_KEY" }))
 })
+
+test("google preset API key form toggles between official URL and custom request URL", async ({ page }) => {
+  const discoveries: unknown[] = []
+  const verified: unknown[] = []
+
+  await mockWorkspace(page, {
+    name: "GoogleEndpointToggle",
+    provider: {
+      all: [
+        {
+          id: "google",
+          name: "Google",
+          models: {
+            "gemini-2.5-pro": { id: "gemini-2.5-pro", name: "Gemini 2.5 Pro" },
+          },
+        },
+      ],
+      connected: [],
+    },
+    integrations: [
+      {
+        id: "google",
+        name: "Google",
+        methods: [{ type: "key", label: "Gemini API key" }],
+        connections: [],
+      },
+    ],
+    configEntries: [{ type: "directory", path: "/home/test/.blackbean", experimental: { global: true } }],
+    modelDiscovery: [{ id: "gemini-2.5-pro" }, { id: "gemini-2.5-flash" }],
+    onModelDiscover: (input) => discoveries.push(input),
+    onModelVerify: (input) => {
+      verified.push(input)
+
+      return "ok"
+    },
+    seed: { tabs: [], settings: { appearance: { conversationSidebar: true } } },
+  })
+
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+  await expect(page.locator('[data-component="composer-editor"]')).toBeEditable({ timeout: APP_READY_TIMEOUT })
+
+  await page.keyboard.press("Control+,")
+  const settings = page.getByTestId("settings-screen")
+  await settings.getByRole("tab", { name: "Providers and models", exact: true }).click()
+  await settings.getByRole("button", { name: "Add provider", exact: true }).click()
+  await settings
+    .locator(".settings-provider-row", { hasText: "Google" })
+    .getByRole("button", { name: "Add", exact: true })
+    .click()
+
+  const endpointSelect = settings.getByRole("group", { name: "Request URL", exact: true }).getByRole("button")
+  await expect(endpointSelect).toContainText("Use official URL")
+  await expect(settings.getByRole("textbox", { name: "Request URL", exact: true })).toBeHidden()
+
+  await endpointSelect.click()
+  await page.getByRole("option", { name: "Custom request URL", exact: true }).click()
+
+  const urlInput = settings.getByRole("textbox", { name: "Request URL", exact: true })
+  await expect(urlInput).toBeVisible()
+  await urlInput.fill("https://proxy.example/v1beta")
+  await settings.getByLabel("API key", { exact: true }).fill("AIza-custom-test")
+
+  await settings.getByRole("button", { name: "Fetch models", exact: true }).click()
+  const fetched = page.getByRole("dialog", { name: "Fetched models", exact: true })
+  await expect(fetched.getByRole("checkbox", { name: "gemini-2.5-pro", exact: true })).toBeVisible()
+  await fetched.getByRole("checkbox", { name: "gemini-2.5-pro", exact: true }).click()
+  await fetched.getByRole("button", { name: "Add selected", exact: true }).click()
+  await expect(fetched).toBeHidden()
+
+  expect(discoveries).toEqual([
+    expect.objectContaining({
+      providerID: "google",
+      apiKey: "AIza-custom-test",
+      baseURL: "https://proxy.example/v1beta",
+      protocol: "google",
+    }),
+  ])
+
+  const savedPatch = page.waitForRequest(
+    (request) => request.method() === "PATCH" && new URL(request.url()).pathname === "/api/experimental/config",
+  )
+
+  await settings.getByRole("button", { name: "Add", exact: true }).click()
+  expect((await savedPatch).postDataJSON()).toMatchObject({
+    providers: {
+      google: {
+        settings: {
+          baseURL: "https://proxy.example/v1beta",
+        },
+      },
+    },
+  })
+  expect(verified).toContainEqual(
+    expect.objectContaining({
+      providerID: "google",
+      baseURL: "https://proxy.example/v1beta",
+      protocol: "google",
+    }),
+  )
+})
