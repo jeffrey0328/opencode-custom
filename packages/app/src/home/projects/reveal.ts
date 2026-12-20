@@ -11,29 +11,34 @@ export function useRevealProject() {
   const platform = usePlatform()
   const servers = useServers()
 
-  const available = (conn: ServerConnection.Any) =>
-    platform.platform === "desktop" && !!platform.revealPath && servers.local(conn)
+  const available = (conn?: ServerConnection.Any) =>
+    platform.platform === "desktop" && !!platform.revealPath && !!conn && servers.local(conn)
+
+  const revealDirectory = (conn: ServerConnection.Any | undefined, directory: string, name: string) => {
+    if (!platform.revealPath || !directory || !available(conn)) return
+    void platform
+      .revealPath(directory)
+      .then((revealed) => {
+        if (revealed) return
+        showToast({
+          variant: "error",
+          title: language.t("home.project.missing.title"),
+          description: language.t("home.project.missing.description", { name }),
+        })
+      })
+      .catch((cause: unknown) =>
+        showToast({
+          title: language.t("common.requestFailed"),
+          description: errorMessage(cause, language.t("common.requestFailed")),
+        }),
+      )
+  }
 
   return {
     available,
+    revealDirectory,
     reveal(conn: ServerConnection.Any, project: LocalProject) {
-      if (!platform.revealPath || !available(conn)) return
-      void platform
-        .revealPath(project.worktree)
-        .then((revealed) => {
-          if (revealed) return
-          showToast({
-            variant: "error",
-            title: language.t("home.project.missing.title"),
-            description: language.t("home.project.missing.description", { name: displayName(project) }),
-          })
-        })
-        .catch((cause: unknown) =>
-          showToast({
-            title: language.t("common.requestFailed"),
-            description: errorMessage(cause, language.t("common.requestFailed")),
-          }),
-        )
+      revealDirectory(conn, project.worktree, displayName(project))
     },
   }
 }

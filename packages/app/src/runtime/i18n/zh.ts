@@ -1540,6 +1540,7 @@ export const dict = {
   "sidebar.conversations.projects.closeSelected": "关闭所选项目",
   "sidebar.conversations.projects.pin": "置顶项目",
   "sidebar.conversations.projects.unpin": "取消置顶项目",
+  "sidebar.conversations.projects.showInFolder": "在文件夹中显示",
   "sidebar.conversations.session.pin": "置顶对话",
   "sidebar.conversations.session.unpin": "取消置顶对话",
   "sidebar.conversations.session.archive": "归档对话",

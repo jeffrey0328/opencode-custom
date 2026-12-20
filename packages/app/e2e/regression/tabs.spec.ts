@@ -2795,6 +2795,33 @@ test("a conversation's and a project's context menu rows each carry their icon",
   await expect(projectMenu.getByRole("menuitem").locator('[data-slot="icon-svg"]')).toHaveCount(2)
 })
 
+test("a project's context menu reveals its folder when desktop revealPath is available", async ({ page }) => {
+  const alpha = project({ id: "proj_reveal_a", name: "Reveal Alpha", directory: "C:/OpenCode/RevealAlpha" })
+
+  await mockWorkspace(page, {
+    name: "RevealFolder",
+    project: alpha,
+    projects: () => [alpha],
+    sessions: [{ id: "ses_reveal_a", title: "Reveal conversation", time: { created: T0, updated: T0 } }],
+    seed: {
+      usedProjects: { local: [alpha.id] },
+      tabs: [],
+      settings: { appearance: { conversationSidebar: true, sidebarOpen: true } },
+    },
+  })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER, openApps: "1" })}`)
+
+  const sidebar = page.locator("#vertical-tabs-sidebar")
+
+  await sidebar.getByRole("button", { name: "Reveal Alpha", exact: true }).click({ button: "right" })
+  const projectMenu = page.getByRole("menu")
+  await expect(projectMenu.getByRole("menuitem")).toHaveText(["Pin project", "Show in Folder", "Close project"])
+  await expect(projectMenu.getByRole("menuitem").locator('[data-slot="icon-svg"]')).toHaveCount(3)
+
+  await projectMenu.getByRole("menuitem", { name: "Show in Folder", exact: true }).click()
+  await expect(page.getByLabel("Revealed paths")).toHaveText(JSON.stringify([alpha.worktree]))
+})
+
 test("the conversation sidebar bell gives each notification room for its two lines", async ({ page }) => {
   await mockWorkspace(page, {
     name: "NotificationRoom",
