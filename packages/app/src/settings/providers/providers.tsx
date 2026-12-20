@@ -45,12 +45,11 @@ import { AccountNameInput } from "./account-name"
 import { PresetList } from "./add-provider"
 import { PresetProviderForm } from "./preset-form"
 import { useProviderAccountActions } from "./account-actions"
-import { customProviderDefinition, customProviderIDs, projectProviderIDs } from "./custom"
+import { connectionDefinition, customProviderDefinition, customProviderIDs, projectProviderIDs } from "./custom"
 import { CustomProviderForm, DialogCustomProvider } from "./custom-form"
 import { ModelLibrary } from "./model-library"
 import { ConnectionForm, EditConnectionForm } from "./connection-form"
 import { DialogConfirmProviderRemoval } from "./confirm-removal"
-import { connectionModels } from "./model-parameters"
 import {
   availableProviders,
   connectedProviders,
@@ -305,23 +304,8 @@ export const SettingsProviders: Component<{
     return integrations.list().find((entry) => entry.id === id)
   }
 
-  const currentDefinition = (item: ProviderItem, account = activeProviderAccount(integration(item))) => {
-    const definition = customProviderDefinition(entries(), item.id)
-    const scoped = connectionModels(entries(), account?.id, item.id)
-
-    if (!definition || !scoped) return definition
-
-    const settings = { ...definition.settings }
-    delete settings.baseURL
-
-    if (scoped.base_url !== undefined) settings.baseURL = scoped.base_url
-
-    return {
-      ...definition,
-      models: scoped.models ?? {},
-      settings,
-    }
-  }
+  const currentDefinition = (item: ProviderItem, account = activeProviderAccount(integration(item))) =>
+    connectionDefinition(entries(), item.id, account?.id)
 
   // The muted line the list shows under a service: how its active connection is authorized, when it has one.
   const authStatus = (item: ProviderItem): string | undefined => {
@@ -1110,7 +1094,7 @@ export const SettingsProviders: Component<{
                   integrationID={page.provider.integrationID ?? page.provider.id}
                   account={page.account}
                   catalog={models.listed()}
-                  definition={isCustom(page.provider) ? currentDefinition(page.provider, page.account) : undefined}
+                  entries={entries()}
                   name={names.label(page.provider.id, page.provider.name)}
                   onCancel={() => returnFromEdit(page)}
                   onSaved={() => returnFromEdit(page)}
@@ -1142,31 +1126,17 @@ export const SettingsProviders: Component<{
                   </>
                 }
               >
-                <Button
-                  variant="ghost-muted"
-                  size="normal"
-                  icon="chevron-left"
-                  class="settings-provider-back"
-                  autofocus
-                  onClick={() => returnFromEditEnv(page)}
-                >
-                  {names.label(page.provider.id, page.provider.name)}
-                </Button>
-                <div class="settings-section">
-                  <h3 class="settings-tab-title">{language.t("common.edit")}</h3>
-                  <CustomProviderForm
-                    directory={props.directory}
-                    mode="edit"
-                    envMode
-                    defaultEnv={page.env}
-                    providerID={page.provider.id}
-                    integrationID={page.provider.integrationID ?? page.provider.id}
-                    presetName={names.label(page.provider.id, page.provider.name)}
-                    definition={customProviderDefinition(entries(), page.provider.id)}
-                    onCancel={() => returnFromEditEnv(page)}
-                    onSaved={() => returnFromEditEnv(page)}
-                  />
-                </div>
+                <EditConnectionForm
+                  directory={props.directory}
+                  providerID={page.provider.id}
+                  integrationID={page.provider.integrationID ?? page.provider.id}
+                  env={page.env}
+                  entries={entries()}
+                  catalog={models.listed()}
+                  name={names.label(page.provider.id, page.provider.name)}
+                  onCancel={() => returnFromEditEnv(page)}
+                  onSaved={() => returnFromEditEnv(page)}
+                />
               </Show>
             )}
           </Show>
@@ -1280,9 +1250,9 @@ export const SettingsProviders: Component<{
                           )}
                         </For>
                       </div>
-                      {/* The provider definition and its model list are managed from here; each connection keeps its own row-level edit. */}
+                      {/* A provider without connections still needs an editor for its definition. */}
                       <div class="settings-provider-remove gap-2">
-                        <Show when={isCustom(item())}>
+                        <Show when={isCustom(item()) && !providerAccounts(integration(item())).length && !providerEnvConnections(integration(item())).length}>
                           <Button variant="ghost-muted" size="normal" onClick={() => editCustom(item())}>
                             {language.t("common.edit")}
                           </Button>

@@ -239,7 +239,7 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
             list,
             credentialID,
             library: parameterLibrary(entries),
-            defaults: props.account && props.account.id === current
+            defaults: (props.account && props.account.id === current) || (initial.envMode && !current)
               ? Object.fromEntries((props.catalog ?? []).filter((model) => model.provider.id === props.providerID).map((model) => [model.id, { context: model.limit?.context, levels: Object.keys(model.variants ?? {}).filter((level) => level !== "thinking") }]))
               : {},
             models: props.account && scoped ? (scoped.models ?? {}) : undefined,

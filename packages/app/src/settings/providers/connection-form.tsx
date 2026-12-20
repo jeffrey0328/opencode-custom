@@ -6,6 +6,7 @@ import { createSignal, For, onCleanup, Show, untrack } from "solid-js"
 import { createProviderDialogController } from "@/providers/connect/controller"
 import { ProviderSteps } from "@/providers/connect/dialog"
 import type { useModels } from "@/providers/models/models"
+import type { ConfigEntry } from "@opencode/client/promise"
 import { useIntegrations } from "@/providers/catalog/integrations"
 import { useLanguage } from "@/runtime/i18n/language"
 import { useServerSDK } from "@/runtime/server/client"
@@ -18,18 +19,18 @@ import {
 } from "./connection-form-machine"
 import { CustomProviderForm } from "./custom-form"
 import type { CustomProviderInfo } from "./custom"
+import { connectionDefinition, customProviderDefinition, customProviderIDs } from "./custom"
 
 export function EditConnectionForm(props: {
   directory?: string
   integrationID: string
   providerID: string
-  definition?: CustomProviderInfo
-  account: ProviderAccount
-  catalog?: ReturnType<ReturnType<typeof useModels>["listed"]>
+  entries: readonly ConfigEntry[]
+  catalog: ReturnType<ReturnType<typeof useModels>["listed"]>
   name: string
   onCancel: () => void
   onSaved: () => void
-}) {
+} & ({ account: ProviderAccount; env?: never } | { env: string; account?: never })) {
   const language = useLanguage()
   const [busy, setBusy] = createSignal(false)
 
@@ -53,10 +54,12 @@ export function EditConnectionForm(props: {
           mode="edit"
           providerID={props.providerID}
           integrationID={props.integrationID}
-          definition={props.definition}
+          definition={props.env !== undefined ? customProviderDefinition(props.entries, props.providerID) : customProviderIDs(props.entries).includes(props.providerID) ? connectionDefinition(props.entries, props.providerID, props.account.id) : undefined}
           account={props.account}
+          envMode={props.env !== undefined}
+          defaultEnv={props.env}
           catalog={props.catalog}
-          presetName={props.account.label}
+          presetName={props.account?.label ?? props.name}
           onBusyChange={setBusy}
           onCancel={props.onCancel}
           onSaved={props.onSaved}
