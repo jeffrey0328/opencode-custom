@@ -24,6 +24,7 @@ import { Capabilities, Compatibility, ID, Info, Model, Ref, VariantID } from "./
 import type { RuntimeInfo } from "./model.js"
 import { Npm } from "@opencode/util/npm"
 import { Provider } from "./provider.js"
+import { GoogleEndpoint } from "./google-endpoint.js"
 
 export class VariantUnavailableError extends Schema.TaggedError<VariantUnavailableError>()(
   "SessionRunnerModel.VariantUnavailableError",
@@ -582,7 +583,23 @@ export const layer = Layer.effect(
           package: selected.package ?? "unknown",
           detail: "The credential endpoint does not match the configured model endpoint.",
         })
-      return { provider, credential, runtimeInfo }
+      if (selected.providerID !== Provider.ID.google || runtimeInfo.settings?.googleApiVersion === undefined)
+        return { provider, credential, runtimeInfo }
+
+      const effectiveBaseURL = GoogleEndpoint.versioned(
+        runtimeInfo.settings.baseURL,
+        Provider.packageName(runtimeInfo.package),
+        runtimeInfo.settings.googleApiVersion,
+      )
+
+      return {
+        provider,
+        credential,
+        runtimeInfo: {
+          ...runtimeInfo,
+          settings: { ...Struct.omit(runtimeInfo.settings, ["googleApiVersion"]), baseURL: effectiveBaseURL },
+        },
+      }
     })
     const load = Effect.fn("ModelResolver.resolveModel")(function* (selected: Info, variant?: VariantID) {
       const { provider, credential, runtimeInfo } = yield* prepare(selected, variant)

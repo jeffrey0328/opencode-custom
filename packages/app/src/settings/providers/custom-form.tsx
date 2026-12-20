@@ -9,7 +9,17 @@ import { Select } from "@opencode/ui/select"
 import { TextInput } from "@opencode/ui/text-input"
 import type { ConfigProvider } from "@opencode/schema/config/provider"
 import { Predicate } from "effect"
-import { batch, createEffect, createMemo, createResource, createSignal, Index, onCleanup, Show, untrack } from "solid-js"
+import {
+  batch,
+  createEffect,
+  createMemo,
+  createResource,
+  createSignal,
+  Index,
+  onCleanup,
+  Show,
+  untrack,
+} from "solid-js"
 import { useLanguage } from "@/runtime/i18n/language"
 import { useServerSDK } from "@/runtime/server/client"
 import { ServerProvider } from "@/runtime/server/current"
@@ -239,9 +249,20 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
             list,
             credentialID,
             library: parameterLibrary(entries),
-            defaults: (props.account && props.account.id === current) || (initial.envMode && !current)
-              ? Object.fromEntries((props.catalog ?? []).filter((model) => model.provider.id === props.providerID).map((model) => [model.id, { context: model.limit?.context, levels: Object.keys(model.variants ?? {}).filter((level) => level !== "thinking") }]))
-              : {},
+            defaults:
+              (props.account && props.account.id === current) || (initial.envMode && !current)
+                ? Object.fromEntries(
+                    (props.catalog ?? [])
+                      .filter((model) => model.provider.id === props.providerID)
+                      .map((model) => [
+                        model.id,
+                        {
+                          context: model.limit?.context,
+                          levels: Object.keys(model.variants ?? {}).filter((level) => level !== "thinking"),
+                        },
+                      ]),
+                  )
+                : {},
             models: props.account && scoped ? (scoped.models ?? {}) : undefined,
             baseURL: scoped?.base_url ?? (Predicate.isString(definedBaseURL) ? definedBaseURL : ""),
           })
@@ -519,7 +540,6 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
       return state.status === "saving" && state.attempt === attempt
     }
 
-
     const googleChoice = untrack(machine).googleEndpointChoice
     const effectiveBaseURL = googleChoice ? effectiveGoogleBaseURL(effect.draft) : undefined
 
@@ -758,11 +778,11 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
         ),
       )
 
-      const definition = props.definition ? effect.original : undefined
+      const definition = props.definition || effect.id === "google" ? effect.original : undefined
 
-      const entry = definition
+      const entry = definition || (effect.id === "google" && models.some((row) => row.googleEdited))
         ? customProviderEditedEntry(
-            { ...effect.draft, name: definition.name ?? effect.id, models },
+            { ...effect.draft, name: definition?.name ?? effect.id, models },
             definition,
             state.savedList ?? {},
           )
@@ -789,9 +809,7 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
       if (!current()) return
       await serverSdk.api.experimental.config.update(
         {
-          providers: entry
-            ? { [effect.id]: { ...entry, name: definition?.name, models: entry.models } }
-            : undefined,
+          providers: entry ? { [effect.id]: effect.id === "google" ? { ...customProviderDefinition(entries, effect.id), models: entry.models } : { ...entry, name: definition?.name, models: entry.models } } : undefined,
           experimental: {
             model_credential: credentialID,
             model_base_url: googleChoice ? effectiveBaseURL : definition ? effect.draft.baseURL.trim() : undefined,
@@ -828,7 +846,7 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
         env: envVar ? [envVar] : undefined,
       }
 
-      if (props.mode !== "edit" || !existingProvider?.models) return base
+      if (props.mode !== "edit") return base
 
       const edited = customProviderEditedEntry(
         { ...effect.draft, models },
@@ -1093,7 +1111,14 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
                     value={(option) => option.id}
                     label={(option) => option.label}
                     aria-label={language.t("settings.providers.custom.form.protocol.label")}
-                    disabled={view().disabled || machine().connectionOnly || !!props.account}
+                    disabled={
+                      view().disabled ||
+                      machine().connectionOnly ||
+                      (!!props.account &&
+                        (props.account.method !== "key" ||
+                          integrations.list().find((item) => item.id === (props.integrationID ?? props.providerID))
+                            ?.connections.length !== 1))
+                    }
                     onSelect={(option) => option && dispatch({ type: "protocol.changed", protocol: option.id })}
                   />
                 </div>
@@ -1313,6 +1338,31 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
                         }}
                       />
                     </div>
+                    <Show when={props.providerID === "google"}>
+                      <label>
+                        {language.t("settings.providers.custom.models.google.protocol")}
+                        <select value={row().googleProtocol ?? "auto"} disabled={view().disabled} onChange={(event) => { const protocol = event.currentTarget.value;
+
+                            if (protocol === "auto" || protocol === "generate" || protocol === "interactions") dispatch({ type: "model.google.changed", index, protocol }) }}>
+                          <option value="auto">{language.t("settings.providers.custom.models.google.auto")}</option>
+                          <option value="generate">GenerateContent</option>
+                          <option value="interactions">Interactions</option>
+                        </select>
+                      </label>
+                      <Show when={initial.envMode}>
+                        <label>
+                          {language.t("settings.providers.custom.models.google.baseURL")}
+                          <TextInput aria-label={language.t("settings.providers.custom.models.google.baseURL")} value={row().googleBaseURL ?? ""} disabled={view().disabled} onInput={(event) => dispatch({ type: "model.google.changed", index, baseURL: event.currentTarget.value })} />
+                          {error("baseURL")}
+                        </label>
+                      </Show>
+                      <Show when={row().googleProtocol === "generate"}>
+                        <label>
+                          <input type="checkbox" checked={row().googleVersion ?? false} disabled={view().disabled} onChange={(event) => dispatch({ type: "model.google.changed", index, version: event.currentTarget.checked })} />
+                          {language.t("settings.providers.custom.models.google.version")}
+                        </label>
+                      </Show>
+                    </Show>
                     <div class="settings-custom-provider-context">
                       <ModelContextSlider
                         value={

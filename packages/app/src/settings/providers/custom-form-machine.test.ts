@@ -42,6 +42,40 @@ test("account rows display catalog defaults without treating them as edits", () 
   expect(customProviderAccountConfigChanged(loaded)).toBe(false)
 })
 
+test("Google model protocol edits preserve other models and settings", () => {
+  const definition = { models: {
+    neon: { package: "@opencode/ai/providers/google", settings: { baseURL: "https://example.test/proxy/v1beta", extra: "keep" }, limit: { context: 64000 } },
+    other: { limit: { context: 32000 } },
+  } }
+
+  const initial = createCustomProviderFormState({ mode: "edit", providerID: "google", envMode: true, definition })
+  const loading = transitionCustomProviderForm(initial, { type: "edit.loading" }).state
+  const loaded = transitionCustomProviderForm(loading, { type: "edit.loaded", attempt: loading.attempt }).state
+  const edited = transitionCustomProviderForm(loaded, { type: "model.google.changed", index: 0, protocol: "generate", baseURL: "https://example.test/proxy", version: true }).state
+  const result = customProviderEditedEntry(edited.draft, definition, {})
+
+  expect(result.models.neon).toMatchObject({ package: "@opencode/ai/providers/google", settings: { baseURL: "https://example.test/proxy", googleApiVersion: "v1beta", extra: "keep" }, limit: { context: 64000 } })
+  expect(result.models.other).toEqual(definition.models.other)
+
+  const cleared = transitionCustomProviderForm(edited, { type: "model.google.changed", index: 0, protocol: "auto" }).state
+
+  const automatic = customProviderEditedEntry(cleared.draft, definition, {})
+  expect(automatic.models.neon.package).toBeUndefined()
+  expect(automatic.models.neon.settings).toEqual({ baseURL: "https://example.test/proxy", extra: "keep" })
+})
+
+test("editing a Google base preserves an existing package alias", () => {
+  const definition = { models: { neon: { package: "@ai-sdk/google", settings: { baseURL: "https://example.test/old", googleApiVersion: "v1beta", extra: "keep" } } } }
+  const initial = createCustomProviderFormState({ mode: "edit", providerID: "google", envMode: true, definition })
+  const loading = transitionCustomProviderForm(initial, { type: "edit.loading" }).state
+  const loaded = transitionCustomProviderForm(loading, { type: "edit.loaded", attempt: loading.attempt }).state
+  const edited = transitionCustomProviderForm(loaded, { type: "model.google.changed", index: 0, baseURL: "  https://example.test/new  " }).state
+  const result = customProviderEditedEntry(edited.draft, definition, {})
+
+  expect(result.models.neon.package).toBe("@ai-sdk/google")
+  expect(result.models.neon.settings).toEqual({ baseURL: "https://example.test/new", googleApiVersion: "v1beta", extra: "keep" })
+})
+
 test("renaming or replacing the key leaves configuration alone but model changes do not", () => {
   const initial = createCustomProviderFormState({
     mode: "edit",
@@ -1594,4 +1628,21 @@ test("google account retains its endpoint controls when only a saved URL is conf
 
   expect(reopened.googleEndpointChoice).toBe(true)
   expect(reopened.draft.endpointMode).toBe("custom")
+})
+
+test("account protocol changes save the provider package and require a key only for an endpoint change", () => {
+  const definition = { name: "Local", package: "@ai-sdk/anthropic", settings: { baseURL: "http://127.0.0.1:8788" }, models: { claude: { name: "Claude", limit: { context: 100000 } } } }
+  const initial = createCustomProviderFormState({ mode: "edit", providerID: "local", definition, accountEdit: true })
+  const loading = transitionCustomProviderForm(initial, { type: "edit.loading" }).state
+  const loaded = transitionCustomProviderForm(loading, { type: "edit.loaded", attempt: loading.attempt, credentialID: "cred", list: { claude: { visible: true } }, baseURL: "http://127.0.0.1:8788", models: definition.models }).state
+  const changed = transitionCustomProviderForm(loaded, { type: "protocol.changed", protocol: "openai" }).state
+  expect(customProviderAccountConfigChanged(changed)).toBe(true)
+  expect(transitionCustomProviderForm(changed, { type: "submitted" }).effects[0]).toMatchObject({ type: "save", draft: { package: "@ai-sdk/openai-compatible" } })
+  const moved = transitionCustomProviderForm(changed, { type: "field.changed", field: "baseURL", value: "http://127.0.0.1:8788/v1" }).state
+  expect(customProviderFormView(transitionCustomProviderForm(moved, { type: "submitted" }).state).errors.apiKey).toBe("settings.providers.custom.error.keyRequired")
+  const keyed = transitionCustomProviderForm(moved, { type: "field.changed", field: "apiKey", value: "fake" }).state
+  expect(transitionCustomProviderForm(keyed, { type: "submitted" }).effects[0]).toMatchObject({ type: "save", apiKey: "fake" })
+  const entry = customProviderEditedEntry(changed.draft, definition, { claude: { visible: true } })
+  expect(entry.package).toBe("@ai-sdk/openai-compatible")
+  expect(entry.models?.claude?.limit?.context).toBe(100000)
 })

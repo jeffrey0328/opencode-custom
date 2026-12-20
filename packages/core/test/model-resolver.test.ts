@@ -2006,6 +2006,7 @@ describe("ModelResolver", () => {
     providerSettings?: Provider.Settings
     credential?: Credential.Value
     entries?: readonly Entry[]
+    variant?: VariantID
   }) => {
     const layer = ModelResolver.layer.pipe(
       Layer.provide(Layer.mock(Config.Service, { entries: () => Effect.succeed([...(input.entries ?? [])]) })),
@@ -2063,16 +2064,20 @@ describe("ModelResolver", () => {
     )
     return Effect.gen(function* () {
       const resolver = yield* ModelResolver.Service
-      return (yield* resolver.resolveModel(input.selected)).model
+      return (yield* resolver.resolveModel(input.selected, input.variant)).model
     }).pipe(Effect.provide(layer))
   }
 
   it.live("sends the scoped credential to the configured endpoint", () => {
     const seen: Array<{ path: string; auth: string | null; google: string | null }> = []
+    const query: string[] = []
+    const bodies: string[] = []
     const server = Bun.serve({
       hostname: "127.0.0.1",
       port: 0,
-      fetch(request) {
+      async fetch(request) {
+        query.push(new URL(request.url).search)
+        bodies.push(await request.text())
         seen.push({
           path: new URL(request.url).pathname,
           auth: request.headers.get("authorization"),
@@ -2115,7 +2120,7 @@ describe("ModelResolver", () => {
         })
         yield* ai.generate({ model: resolved, prompt: "hello" }).pipe(Effect.provide(AI.fetchLayer))
       }
-      const googleURL = `http://127.0.0.1:${server.port}/google/v1beta`
+      const googleURL = `http://127.0.0.1:${server.port}/google`
       const googleEntries = Schema.decodeUnknownSync(Schema.Array(Entry))([
         { type: "directory", path: root, experimental: { global: true } },
         {
@@ -2129,8 +2134,9 @@ describe("ModelResolver", () => {
         },
       ])
       const google = yield* resolveWithModel({
-        selected: model("@opencode/ai/providers/google", { providerID: Provider.ID.google }),
-        credential,
+        selected: model("@opencode/ai/providers/google", { providerID: Provider.ID.google, settings: { googleApiVersion: "v1beta" }, variants: [{ id: VariantID.make("high"), settings: {}, headers: {}, body: {} }] }),
+        variant: VariantID.make("high"),
+        credential: Credential.Key.make({ type: "key", key: "fake-key", metadata: { modelBaseURL: googleURL } }),
         entries: googleEntries,
         providerSettings: { baseURL: "http://127.0.0.1:1/unused" },
       })
@@ -2140,6 +2146,8 @@ describe("ModelResolver", () => {
         { path: "/second/v1/chat/completions", auth: "Bearer fake-key", google: null },
         { path: "/google/v1beta/models/api-test-model:streamGenerateContent", auth: null, google: "fake-key" },
       ])
+      expect(query.at(-1)).toBe("?alt=sse")
+      expect(bodies.at(-1)).not.toContain("googleApiVersion")
     }).pipe(Effect.ensuring(Effect.sync(() => server.stop(true))))
   })
 

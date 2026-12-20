@@ -1004,6 +1004,30 @@ describe("ConfigProviderPlugin.Plugin", () => {
     }),
   )
 
+  it.effect("respells Gemini Interactions variants when a model selects GenerateContent", () =>
+    Effect.gen(function* () {
+      const providers = yield* Provider.Service
+      const models = yield* Model.Service
+      const providerID = Provider.ID.google
+      const modelID = Model.ID.make("gemini-4-neon")
+      yield* providers.transform((editor) => {
+        editor.models.update(providerID, modelID, (model) => {
+          model.package = "@opencode/ai/providers/google/interactions"
+          model.variants = [{ id: Model.VariantID.make("high"), settings: { generationConfig: { thinkingLevel: "high" } } }]
+        })
+      })
+      yield* addConnectedPlugin([new Document({ type: "document", info: decode({ providers: {
+        google: { models: { [modelID]: { package: "@opencode/ai/providers/google", settings: { googleApiVersion: "v1beta" } } } },
+      } }) })])
+      const result = required(yield* models.get(providerID, modelID))
+      expect(result.package).toBe("@opencode/ai/providers/google")
+      expect(result.variants.find((variant) => variant.id === "high")).toEqual({
+        id: Model.VariantID.make("high"),
+        settings: { thinkingConfig: { includeThoughts: true, thinkingLevel: "high" } },
+      })
+    }),
+  )
+
   it.effect("keeps a moved catalog model without reasoning variants free of variants", () =>
     Effect.gen(function* () {
       const providers = yield* Provider.Service

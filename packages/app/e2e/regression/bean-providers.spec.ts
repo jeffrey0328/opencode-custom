@@ -2413,6 +2413,49 @@ test("OAuth accounts show their own model defaults and saved edits", async ({ pa
   expect(verified).toEqual([])
 })
 
+test("single gateway connection can correct its protocol and address", async ({ page }) => {
+  const verified: unknown[] = []
+  const updates: unknown[] = []
+  await mockWorkspace(page, {
+    name: "GatewayProtocolCorrection",
+    provider: { all: [{ id: "gateway", name: "Gateway", models: { model: { id: "model", name: "Model" } } }], connected: ["gateway"] },
+    integrations: [{ id: "gateway", name: "Gateway", methods: [{ type: "key", label: "API key" }], connections: [{ type: "credential", id: "cred_gateway", label: "Gateway key", method: "key" }] }],
+    configEntries: [
+      { type: "document", path: "/home/test/.blackbean/opencode.jsonc", info: { providers: { gateway: { name: "Gateway", package: "@ai-sdk/anthropic", settings: { baseURL: "http://127.0.0.1:8788" }, models: { model: { limit: { context: 64000 }, capabilities: { reasoning: { supported: true, effort: ["high"] } } } } } }, experimental: { connection_models: { cred_gateway: { gateway: { base_url: "http://127.0.0.1:8788", list: { model: { visible: true } }, models: { model: { limit: { context: 64000 }, capabilities: { reasoning: { supported: true, effort: ["high"] } } } } } } } } } },
+      { type: "directory", path: "/home/test/.blackbean", experimental: { global: true } },
+    ],
+    onModelVerify: (input) => {
+      verified.push(input)
+
+      return "ok"
+    },
+    onCredentialUpdate: (id, body) => updates.push({ id, body }),
+    seed: { tabs: [], settings: { appearance: { conversationSidebar: true } } },
+  })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+  await expect(page.locator('[data-component="composer-editor"]')).toBeEditable({ timeout: APP_READY_TIMEOUT })
+  await page.keyboard.press("Control+,")
+  const settings = page.getByTestId("settings-screen")
+  await settings.getByRole("tab", { name: "Providers and models", exact: true }).click()
+  await settings.getByRole("button", { name: /Gateway/ }).click()
+  const group = settings.getByRole("radiogroup", { name: "Gateway", exact: true })
+  const row = group.locator(".settings-provider-account-row").filter({ has: page.getByRole("radio", { name: "Gateway key", exact: true }) })
+  await row.getByRole("button", { name: "Edit", exact: true }).click()
+  await settings.getByRole("group", { name: "Protocol type", exact: true }).getByRole("button").click()
+  await page.getByRole("option", { name: "OpenAI Chat Completions", exact: true }).click()
+  await settings.getByLabel("Request URL", { exact: true }).fill("http://127.0.0.1:8788/v1")
+  await settings.getByLabel("API key", { exact: true }).fill("fake-key")
+  const saved = page.waitForRequest((request) => request.method() === "PATCH" && new URL(request.url()).pathname === "/api/experimental/config")
+  await settings.getByRole("button", { name: "Save", exact: true }).click()
+  expect((await saved).postDataJSON()).toMatchObject({ providers: { gateway: { package: "@ai-sdk/openai-compatible" } } })
+  await row.getByRole("button", { name: "Edit", exact: true }).click()
+  await expect(settings.getByLabel("Request URL", { exact: true })).toHaveValue("http://127.0.0.1:8788/v1")
+  await expect(settings.getByRole("group", { name: "Protocol type", exact: true }).getByRole("button")).toContainText("OpenAI Chat Completions")
+  await expect(settings.getByRole("textbox", { name: "Max context for model model", exact: true })).toHaveValue("64000")
+  await expect(settings.getByRole("group", { name: "Thinking strength for model model", exact: true }).getByRole("checkbox", { name: "High", exact: true })).toBeChecked()
+  expect(verified).toEqual([])
+})
+
 test("built-in connection model settings survive save and reopening", async ({ page }) => {
   await mockWorkspace(page, {
     name: "BuiltinConnectionSettings",
@@ -3080,6 +3123,13 @@ test("editing an environment-variable connection works from both settings and ma
   await expect(settings.getByRole("textbox", { name: "Max context for model gemini-2.5-pro", exact: true })).toHaveValue("400000")
   await expect(settings.getByRole("group", { name: "Thinking strength for model gemini-2.5-pro", exact: true }).getByRole("checkbox", { name: "High", exact: true })).toBeChecked()
 
+  await settings.locator("select").selectOption("generate")
+  await settings.getByLabel("Model base URL", { exact: true }).fill("not a URL")
+  await settings.getByRole("button", { name: "Save", exact: true }).click()
+  await expect(settings.getByText("Enter an http or https URL.", { exact: true })).toBeVisible()
+  await settings.getByLabel("Model base URL", { exact: true }).fill("  https://example.test/antigravity  ")
+  await settings.getByLabel("Append /v1beta to a base URL without an API version", { exact: true }).check()
+
   await settings.getByRole("button", { name: "Fetch models", exact: true }).click()
   const fetched = page.getByRole("dialog", { name: "Fetched models", exact: true })
   await expect(fetched.getByRole("checkbox", { name: "gemini-2.5-flash", exact: true })).toBeVisible()
@@ -3099,6 +3149,7 @@ test("editing an environment-variable connection works from both settings and ma
     providers: {
       google: {
         env: ["MY_GEMINI_KEY"],
+        models: { "gemini-2.5-pro": { package: "@opencode/ai/providers/google", settings: { baseURL: "https://example.test/antigravity", googleApiVersion: "v1beta" } } },
       },
     },
     experimental: {
@@ -3129,6 +3180,10 @@ test("editing an environment-variable connection works from both settings and ma
   const editDialog = page.getByRole("dialog").last()
   const dialogEnvInput = editDialog.getByLabel("Environment variable", { exact: true })
   await expect(dialogEnvInput).toHaveValue("GEMINI_API_KEY")
+  const proRow = editDialog.locator(".settings-custom-provider-model-row").filter({ has: page.getByRole("textbox", { name: "Max context for model gemini-2.5-pro", exact: true }) })
+  await expect(proRow.locator("select")).toHaveValue("generate")
+  await expect(proRow.getByLabel("Model base URL", { exact: true })).toHaveValue("https://example.test/antigravity")
+  await expect(proRow.getByLabel("Append /v1beta to a base URL without an API version", { exact: true })).toBeChecked()
 
   await editDialog.getByRole("button", { name: "Fetch models", exact: true }).click()
   const dialogFetched = page.getByRole("dialog", { name: "Fetched models", exact: true })
