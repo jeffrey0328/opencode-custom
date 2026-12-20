@@ -61,3 +61,20 @@ test("an API-key-only preset opens its key form directly", async ({ page, mount 
   await expect(page.getByLabel("API key", { exact: true })).toBeVisible()
   await expect(page.getByRole("button", { name: "Sign in with ChatGPT", exact: true })).toHaveCount(0)
 })
+
+test("Google preset merges Google AI Ultra sign-in and environment variable connection", async ({ page, mount }) => {
+  await mount("app-settings-preset-provider--google-merged")
+
+  await expect(page.getByRole("button", { name: "Sign in with Google (AI Ultra)", exact: true })).toBeVisible()
+  await expect(page.getByRole("button", { name: "API key", exact: true })).toBeVisible()
+  await expect(page.getByRole("button", { name: "Connect via environment variable", exact: true })).toBeVisible()
+
+  await page.getByRole("button", { name: "Connect via environment variable", exact: true }).click()
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Google")
+  await expect(page.getByLabel("Environment variable", { exact: true })).toHaveValue("GEMINI_API_KEY")
+  await expect(page.getByLabel("API key", { exact: true })).toHaveCount(0)
+
+  await page.getByRole("button", { name: "Cancel", exact: true }).click()
+  await page.getByRole("button", { name: "Sign in with Google (AI Ultra)", exact: true }).click()
+  await expect.poll(() => page.getByTestId("preset-events").textContent()).toBe("connected:google-ai-plan")
+})

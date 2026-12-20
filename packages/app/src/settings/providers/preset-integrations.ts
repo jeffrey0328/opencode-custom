@@ -13,6 +13,7 @@ export function presetIntegrations(integrations: readonly IntegrationInfo[], que
 
   return integrations
     .filter((item) => item.metadata?.source !== "mcp")
+    .filter((item) => item.id !== "google-ai-plan")
     .filter((item) => item.id !== "opencode-go" || item.connections.length > 0)
     .filter((item) => connectMethods(item).length > 0 || providerAccounts(item).length > 0)
     .filter((item) => !search || `${item.id} ${item.name}`.toLowerCase().includes(search))

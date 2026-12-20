@@ -1539,6 +1539,7 @@ export type ExperimentalModelDiscoverInput = {
   readonly baseURL?: string | undefined
   readonly apiKey?: string | undefined
   readonly credentialID?: string | undefined
+  readonly env?: string | undefined
   readonly protocol?: "openai" | "openai-responses" | "anthropic" | "google" | undefined
 }
 export type ExperimentalModelDiscoverOutput = {
@@ -1563,6 +1564,7 @@ export type ExperimentalModelVerifyInput = {
   readonly baseURL?: string | undefined
   readonly apiKey?: string | undefined
   readonly credentialID?: string | undefined
+  readonly env?: string | undefined
   readonly protocol?: "openai" | "openai-responses" | "anthropic" | "google" | undefined
 }
 export type ExperimentalModelVerifyOutput = {

@@ -21,13 +21,16 @@ import {
   transitionPresetSetup,
   type PresetSetupChoice,
   type PresetSetupEvent,
+  type PresetSetupMethod,
   type PresetSetupState,
 } from "./preset-form-machine"
 
+const GOOGLE_AI_PLAN_INTEGRATION = "google-ai-plan"
+
 /**
- * Adds a preset provider either by signing in to a subscription or by entering an API key. A provider with a single
- * method goes straight to it; a provider with several methods lets the person choose, and a sign-in reuses the
- * connect dialog's steps inside this form.
+ * Adds a preset provider by signing in to a subscription, entering an API key, or connecting via an environment
+ * variable. A provider with a single method goes straight to it; a provider with several methods lets the person
+ * choose, and a sign-in reuses the connect dialog's steps inside this form.
  */
 export function PresetProviderForm(props: {
   directory?: string
@@ -38,12 +41,43 @@ export function PresetProviderForm(props: {
   const integrations = useIntegrations(() => props.directory)
   const names = useProviderNames()
   const service = () => integrations.list().find((item) => item.id === props.providerID)
+
+  const googlePlan = () =>
+    props.providerID === "google"
+      ? integrations.list().find((item) => item.id === GOOGLE_AI_PLAN_INTEGRATION)
+      : undefined
+
   const name = () => names.label(props.providerID, service()?.name ?? props.providerID)
 
-  const methods = () => {
+  const envNames = () => {
     const integration = service()
 
-    return integration ? connectMethods(integration) : []
+    if (!integration) return []
+
+    return [
+      ...new Set([
+        ...integration.connections.flatMap((connection) => (connection.type === "env" ? [connection.name] : [])),
+        ...integration.methods.flatMap((method) => (method.type === "env" ? method.names : [])),
+      ]),
+    ]
+  }
+
+  const methods = (): readonly PresetSetupMethod[] => {
+    const integration = service()
+
+    if (!integration) return []
+
+    const plan = googlePlan()
+
+    const planMethods: PresetSetupMethod[] = plan
+      ? connectMethods(plan).map((method) => ({ ...method, integrationID: GOOGLE_AI_PLAN_INTEGRATION }))
+      : []
+
+    const base: PresetSetupMethod[] = connectMethods(integration)
+    const env = envNames()
+    const envMethod: PresetSetupMethod[] = env.length > 0 ? [{ type: "env", names: env }] : []
+
+    return [...planMethods, ...base, ...envMethod]
   }
 
   return (
@@ -65,6 +99,7 @@ export function PresetProviderForm(props: {
         providerID={props.providerID}
         name={name()}
         methods={methods()}
+        defaultEnv={envNames()[0]}
         onConnected={props.onConnected}
         onCancel={props.onCancel}
       />
@@ -76,7 +111,8 @@ function PresetSetup(props: {
   directory?: string
   providerID: string
   name: string
-  methods: readonly ProviderConnectMethod[]
+  methods: readonly PresetSetupMethod[]
+  defaultEnv?: string
   onConnected: (providerID: string) => void
   onCancel?: () => void
 }) {
@@ -97,15 +133,18 @@ function PresetSetup(props: {
     dispatch({ type: "back" })
   }
 
-  const connected = () => {
-    dispatch({ type: "connected" })
-    props.onConnected(props.providerID)
-  }
-
   const signInMethod = () => {
     const current = view()
 
-    return current.status === "sign-in" ? current.method : undefined
+    return current.status === "sign-in" && current.method && current.method.type !== "env" ? current.method : undefined
+  }
+
+  const signInIntegrationID = () => signInMethod()?.integrationID ?? props.providerID
+
+  const connected = () => {
+    const targetID = signInIntegrationID()
+    dispatch({ type: "connected" })
+    props.onConnected(targetID)
   }
 
   return (
@@ -120,11 +159,23 @@ function PresetSetup(props: {
           onSaved={props.onConnected}
         />
       </Match>
+      <Match when={view().status === "env"}>
+        <CustomProviderForm
+          directory={props.directory}
+          mode="add"
+          providerID={props.providerID}
+          presetName={props.name}
+          envMode
+          defaultEnv={props.defaultEnv}
+          onCancel={back}
+          onSaved={props.onConnected}
+        />
+      </Match>
       <Match when={signInMethod()}>
         {(method) => (
           <PresetSignIn
             directory={props.directory}
-            providerID={props.providerID}
+            providerID={method().integrationID ?? props.providerID}
             name={props.name}
             method={method()}
             onBack={back}
@@ -203,6 +254,14 @@ function PresetMethodChoice(props: {
 function PresetMethodRow(props: { choice: PresetSetupChoice; muted?: boolean; onSelect: () => void }) {
   const language = useLanguage()
 
+  const icon = () =>
+    props.choice.method.type === "env" ? "terminal" : providerConnectMethodIcon(props.choice.method.type)
+
+  const label = () =>
+    props.choice.method.type === "env"
+      ? language.t("provider.connect.method.env")
+      : providerConnectMethodLabel(language, props.choice.method)
+
   return (
     <button
       type="button"
@@ -210,7 +269,7 @@ function PresetMethodRow(props: { choice: PresetSetupChoice; muted?: boolean; on
       class="group flex min-h-8 w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] leading-5 tracking-[-0.04px] hover:bg-v2-overlay-simple-overlay-hover focus-visible:-outline-offset-2"
       onClick={props.onSelect}
     >
-      <Icon name={providerConnectMethodIcon(props.choice.method.type)} class="shrink-0 text-v2-icon-icon-muted" />
+      <Icon name={icon()} class="shrink-0 text-v2-icon-icon-muted" />
       <span
         class="min-w-0 flex-1 truncate font-[530]"
         classList={{
@@ -218,7 +277,7 @@ function PresetMethodRow(props: { choice: PresetSetupChoice; muted?: boolean; on
           "text-v2-text-text-muted": !!props.muted,
         }}
       >
-        {providerConnectMethodLabel(language, props.choice.method)}
+        {label()}
       </span>
       <Icon
         name="chevron-right"

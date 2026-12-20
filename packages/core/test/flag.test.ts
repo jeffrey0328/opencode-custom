@@ -30,12 +30,11 @@ const document = (experimental?: ConstructorParameters<typeof ConfigExperimental
     info: new Info(experimental === undefined ? {} : { experimental: new ConfigExperimental.Info(experimental) }),
   })
 
-// todo, draft_side_region and session_watch default on in every build; opencode_api and google_ai_plan follow the
+// todo, draft_side_region and session_watch default on in every build; opencode_api follows the
 // local and dev builds.
 const every = (state: Flag.State, local: Flag.State = { enabled: false, source: "default" }): Record<Flag.Key, Flag.State> => ({
   ...Record.map(ConfigFlag.registry, () => state),
   opencode_api: local,
-  google_ai_plan: local,
 })
 
 describe("Flag.resolve", () => {

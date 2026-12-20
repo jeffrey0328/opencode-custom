@@ -18,7 +18,9 @@ export const ModelHandler = HttpApiBuilder.group(Api, "server.model", (handlers)
   Effect.gen(function* () {
     const credentials = yield* Credential.Service
     const modelsDev = yield* ModelsDev.Service
-    const resolve = Effect.fnUntraced(function* (input: ModelDiscovery.Input & { credentialID?: string; id?: string }) {
+    const resolve = Effect.fnUntraced(function* (
+      input: ModelDiscovery.Input & { credentialID?: string; env?: string; id?: string },
+    ) {
       const providers = yield* Provider.Service
       const integrations = yield* Integration.Service
       const config = yield* Config.Service
@@ -43,10 +45,19 @@ export const ModelHandler = HttpApiBuilder.group(Api, "server.model", (handlers)
       )
       const model = catalog?.models.find((item) => item.id === input.id)
       const integrationID = provider?.integrationID ?? Integration.ID.make(input.providerID)
+      const envName = input.apiKey === undefined && input.credentialID === undefined ? input.env?.trim() : undefined
       const connection =
-        input.apiKey === undefined && input.credentialID === undefined
+        input.apiKey === undefined && input.credentialID === undefined && input.env === undefined
           ? yield* integrations.connection.active(integrationID)
           : undefined
+      const envKey =
+        envName !== undefined
+          ? envName
+            ? process.env[envName]?.trim() || undefined
+            : undefined
+          : connection?.type === "env"
+            ? process.env[connection.name]?.trim() || undefined
+            : undefined
       const id =
         input.credentialID !== undefined
           ? Credential.ID.make(input.credentialID)
@@ -142,21 +153,24 @@ export const ModelHandler = HttpApiBuilder.group(Api, "server.model", (handlers)
           (baseURL !== OpenAISubscriptionCatalog.baseURL ||
             (!!input.baseURL && input.baseURL !== OpenAISubscriptionCatalog.baseURL)))
       const bearer =
-        credential?.value.type === "key"
-          ? credential.value.key
-          : resolved?.type === "oauth"
-            ? resolved.access
-            : undefined
+        envKey !== undefined
+          ? envKey
+          : credential?.value.type === "key"
+            ? credential.value.key
+            : resolved?.type === "oauth"
+              ? resolved.access
+              : undefined
       const endpointAllowed =
         (!input.baseURL || input.baseURL === baseURL) &&
-        credential?.integrationID === integrationID &&
-        (scoped?.type !== "unavailable" || noRoot)
+        (envKey !== undefined ||
+          (credential?.integrationID === integrationID && (scoped?.type !== "unavailable" || noRoot)))
       return {
         protocol,
         endpointMismatch,
         invalidCredential:
           input.apiKey === undefined &&
           (endpointMismatch ||
+            (input.env !== undefined && !envKey) ||
             (input.credentialID !== undefined &&
               (!credential ||
                 credential.integrationID !== integrationID ||

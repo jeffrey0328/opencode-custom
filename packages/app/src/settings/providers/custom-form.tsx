@@ -59,6 +59,8 @@ type CustomProviderFormProps = {
   mode: "add" | "edit"
   providerID?: string
   presetName?: string
+  envMode?: boolean
+  defaultEnv?: string
   definition?: CustomProviderInfo
   connectionOnly?: boolean
   integrationID?: string
@@ -128,6 +130,8 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
     mode: props.mode,
     providerID: props.providerID,
     presetName: props.presetName,
+    envMode: props.envMode,
+    defaultEnv: props.defaultEnv,
     definition: props.definition,
     connectionOnly: props.connectionOnly,
     accountEdit: !!props.account,
@@ -146,9 +150,13 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
   const target = (draft: CustomProviderDraft) => ({
     providerID: draft.id.trim(),
     location,
-    apiKey: draft.apiKey.trim() || undefined,
+    apiKey: initial.envMode ? undefined : draft.apiKey.trim() || undefined,
+    env: initial.envMode ? draft.envVar.trim() || undefined : undefined,
     // A completed re-login replaces the connection's credential; requests and saves follow the new one.
-    credentialID: draft.apiKey.trim() ? undefined : (untrack(machine).replacedCredentialID ?? props.account?.id),
+    credentialID:
+      initial.envMode || draft.apiKey.trim()
+        ? undefined
+        : (untrack(machine).replacedCredentialID ?? props.account?.id),
     baseURL: initial.preset ? undefined : draft.baseURL.trim(),
     protocol: initial.preset ? undefined : draft.protocol,
   })
@@ -794,10 +802,23 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
     if (props.mode === "edit" && !props.account && currentCredential !== activeCredential)
       throw new Error(language.t("common.requestFailed"))
 
+    const envVar = initial.envMode ? effect.draft.envVar.trim() : undefined
+
+    const existingProvider = initial.envMode ? customProviderDefinition(entries, effect.id) : undefined
+
     if (!effect.connectionOnly)
       await serverSdk.api.experimental.config.update(
         {
-          providers: initial.preset ? undefined : { [effect.id]: custom() },
+          providers: initial.envMode
+            ? {
+                [effect.id]: {
+                  ...existingProvider,
+                  env: envVar ? [envVar] : undefined,
+                },
+              }
+            : initial.preset
+              ? undefined
+              : { [effect.id]: custom() },
           experimental: {
             model_credential: activeCredential,
             model_list: {
@@ -926,9 +947,11 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
       !props.definition ||
       view().draft.baseURL.trim() === initial.draft.baseURL ||
       !!view().draft.apiKey.trim()) &&
-    (initial.preset
-      ? !!view().draft.apiKey.trim() || !!props.account
-      : customProviderFetchReady(view().draft, initial.mode === "edit" ? initial.draft.baseURL : undefined))
+    (initial.envMode
+      ? !!view().draft.envVar.trim()
+      : initial.preset
+        ? !!view().draft.apiKey.trim() || !!props.account
+        : customProviderFetchReady(view().draft, initial.mode === "edit" ? initial.draft.baseURL : undefined))
 
   // Fetching starts from the form: the button loads while the request runs, and the fetched-model list opens only
   // once the models arrive. A failure reports outside the form, with its retry and re-login entries.
@@ -1006,7 +1029,28 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
                 </Field>
               </Show>
 
-              <Show when={!props.account || props.account.method === "key"}>
+              <Show when={initial.envMode}>
+                <Field invalid={view().errors.envVar !== undefined}>
+                  <Field.Label>{language.t("settings.providers.custom.env.label")}</Field.Label>
+                  <TextInput
+                    class="!w-full"
+                    appearance="large"
+                    value={view().draft.envVar}
+                    placeholder={language.t("settings.providers.custom.env.placeholder")}
+                    disabled={view().disabled}
+                    invalid={view().errors.envVar !== undefined}
+                    autocomplete="off"
+                    spellcheck={false}
+                    onInput={(event) =>
+                      dispatch({ type: "field.changed", field: "envVar", value: event.currentTarget.value })
+                    }
+                  />
+                  <Field.Suffix>{language.t("settings.providers.custom.env.description")}</Field.Suffix>
+                  {error("envVar")}
+                </Field>
+              </Show>
+
+              <Show when={!initial.envMode && (!props.account || props.account.method === "key")}>
                 <Field invalid={view().errors.apiKey !== undefined}>
                   <Field.Label>{language.t("settings.providers.custom.key.label")}</Field.Label>
                   <TextInput
@@ -1062,11 +1106,13 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
                   title={language.t(
                     fetchReady()
                       ? "settings.providers.custom.models.fetch"
-                      : !initial.preset && !view().draft.baseURL.trim()
-                        ? "settings.providerModels.urlRequired"
-                        : !view().draft.apiKey.trim()
-                          ? "settings.providers.custom.error.keyRequired"
-                          : "settings.providers.custom.error.urlInvalid",
+                      : initial.envMode && !view().draft.envVar.trim()
+                        ? "settings.providers.custom.error.envRequired"
+                        : !initial.preset && !view().draft.baseURL.trim()
+                          ? "settings.providerModels.urlRequired"
+                          : !view().draft.apiKey.trim()
+                            ? "settings.providers.custom.error.keyRequired"
+                            : "settings.providers.custom.error.urlInvalid",
                   )}
                   onClick={openModels}
                 >

@@ -71,6 +71,7 @@ import {
   providerAccountLabels,
   providerAccounts,
   providerConnectionName,
+  providerEnvConnections,
   type ProviderAccount,
 } from "@/settings/providers/accounts"
 import { useProviderAccountActions } from "@/settings/providers/account-actions"
@@ -586,7 +587,12 @@ function DialogManageProviderConnections() {
   const names = useProviderNames()
   const serverSdk = useServerSDK()
   const [providerID, setProviderID] = createSignal<string>()
-  const providers = () => integrations.list().filter((item) => providerAccounts(item).length > 0)
+
+  const providers = () =>
+    integrations
+      .list()
+      .filter((item) => providerAccounts(item).length > 0 || providerEnvConnections(item).length > 0)
+
   const provider = () => providers().find((item) => item.id === providerID())
   const providerButtons = new Map<string, HTMLButtonElement>()
 
@@ -759,6 +765,7 @@ function DialogManageProviderConnections() {
           >
             {(item) => {
               const accounts = () => providerAccounts(item())
+              const envConnections = () => providerEnvConnections(item())
               const labels = () => providerAccountLabels(accounts())
 
               return (
@@ -854,6 +861,24 @@ function DialogManageProviderConnections() {
                             </div>
                           )
                         }}
+                      </For>
+                      <For each={envConnections()}>
+                        {(env) => (
+                          <div class="flex min-h-10 items-center rounded-md pe-1">
+                            <label class="flex min-w-0 flex-1 items-center gap-3 rounded-md ps-3 pe-2">
+                              <input
+                                type="radio"
+                                name="provider-connection"
+                                value={`env:${env.name}`}
+                                checked={accounts().length === 0}
+                                disabled
+                              />
+                              <span class="min-w-0 flex-1 truncate">
+                                {language.t("settings.providers.connections.envItem", { name: env.name })}
+                              </span>
+                            </label>
+                          </div>
+                        )}
                       </For>
                     </div>
                   </MenuScroll>
