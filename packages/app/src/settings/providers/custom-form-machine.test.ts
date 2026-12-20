@@ -1589,3 +1589,30 @@ test("google account edit hydrates endpoint mode and requires a new API key when
     verify: ["gemini-2.5-pro"],
   })
 })
+
+test("google account retains its endpoint controls when only a saved URL is configured", () => {
+  const state = createCustomProviderFormState({
+    mode: "edit",
+    providerID: "google",
+    presetName: "Google",
+    accountEdit: true,
+    definition: { settings: { baseURL: "https://proxy.example/v1beta" } },
+  })
+
+  expect(state.preset).toBe(true)
+  expect(state.googleEndpointChoice).toBe(true)
+  expect(state.draft.endpointMode).toBe("custom")
+  expect(state.draft.protocol).toBe("google")
+  expect(customProviderEditedEntry(state.draft, state.original, {}).package).toBe("@ai-sdk/google")
+
+  const reopened = createCustomProviderFormState({
+    mode: "edit",
+    providerID: "google",
+    presetName: "Google",
+    accountEdit: true,
+    definition: { package: "@ai-sdk/google", settings: { baseURL: "https://proxy.example/v1beta" } },
+  })
+
+  expect(reopened.googleEndpointChoice).toBe(true)
+  expect(reopened.draft.endpointMode).toBe("custom")
+})

@@ -14,6 +14,7 @@ import { Credential } from "@opencode/core/credential"
 import { WellKnown } from "@opencode/core/wellknown"
 import { Patch } from "@opencode/schema/config"
 import { Global } from "@opencode/util/global"
+import { makeGlobalNode } from "@opencode/util/effect/app-node"
 import { LayerNode } from "@opencode/util/effect/layer-node"
 import { emptyCredentialNode, emptyWellknownNode } from "./fixture/config-nodes"
 import { location } from "./fixture/location"
@@ -23,18 +24,23 @@ import { testEffect } from "./lib/effect"
 const it = testEffect(Layer.empty)
 const decodePatch = Schema.decodeUnknownSync(Patch)
 
-function testLayer(directory: string, global: string) {
+function testLayer(directory: string, global: string, credentials: Credential.Info[] = []) {
   return AppNodeBuilder.build(LayerNode.group([Config.node, Bus.node]), [
     Config.node.replace(Config.configured({ system: false, project: false, claude: false })),
     App.node.replace(App.configured({ channel: "dev" })),
     Location.node.replace(
-      Layer.succeed(
-        Location.Service,
-        Location.Service.of(location({ directory: AbsolutePath.make(directory) })),
-      ),
+      Layer.succeed(Location.Service, Location.Service.of(location({ directory: AbsolutePath.make(directory) }))),
     ),
     Global.node.replace(Global.layerWith({ config: global, home: path.join(global, "home") })),
-    Credential.node.replace(emptyCredentialNode),
+    Credential.node.replace(
+      credentials.length
+        ? makeGlobalNode({
+            service: Credential.Service,
+            layer: Layer.mock(Credential.Service, { all: () => Effect.succeed(credentials) }),
+            deps: [],
+          })
+        : emptyCredentialNode,
+    ),
     WellKnown.node.replace(emptyWellknownNode),
     Watcher.node.replace(Watcher.testLayer),
   ])
@@ -107,4 +113,63 @@ describe("Config.update providers", () => {
     expect(() => decodePatch({ providers: { foo: { name: 42 } } })).toThrow()
     expect(decodePatch({ providers: { foo: null } }).providers?.foo).toBeNull()
   })
+})
+
+describe("credential model configuration", () => {
+  it.live("persists scoped model parameters alongside legacy settings across reload", () =>
+    withTempDir((tmp) =>
+      Effect.gen(function* () {
+        const global = path.join(tmp.path, "global")
+        const file = path.join(global, "opencode.jsonc")
+        const credential = Schema.decodeUnknownSync(Credential.Info)({
+          id: "cred-one",
+          integrationID: "foo",
+          label: "One",
+          value: { type: "key", key: "test" },
+        })
+        yield* Effect.promise(() => fs.mkdir(global, { recursive: true }))
+        yield* Effect.promise(() =>
+          Bun.write(
+            file,
+            JSON.stringify({
+              experimental: {
+                model_parameters: { shared: { context: 1000 } },
+                model_list: {
+                  foo: { shared: { visible: true, parameters: { context: 2000 } } },
+                  bar: { shared: { visible: true, parameters: { context: 3000 } } },
+                },
+              },
+            }),
+          ),
+        )
+        yield* Effect.gen(function* () {
+          const config = yield* Config.Service
+          yield* config.update!(
+            decodePatch({
+              experimental: {
+                model_credential: "cred-one",
+                model_list: { foo: { shared: { visible: true, parameters: { context: 4000, levels: ["high"] } } } },
+              },
+            }),
+          )
+          const list = Config.modelList(yield* config.entries())
+          expect(list?.foo?.shared?.parameters?.context).toBe(4000)
+          expect(list?.foo?.shared?.parameters?.levels).toEqual(["high"])
+          expect(list?.bar?.shared?.parameters?.context).toBe(3000)
+          expect(json(yield* read(file))).toMatchObject({
+            experimental: {
+              model_parameters: { shared: { context: 1000 } },
+              connection_models: { "cred-one": { foo: { list: { shared: { parameters: { context: 4000 } } } } } },
+            },
+          })
+        }).pipe(Effect.provide(testLayer(tmp.path, global, [credential])))
+        yield* Effect.gen(function* () {
+          const config = yield* Config.Service
+          const list = Config.modelList(yield* config.entries())
+          expect(list?.foo?.shared?.parameters?.context).toBe(4000)
+          expect(list?.bar?.shared?.parameters?.context).toBe(3000)
+        }).pipe(Effect.provide(testLayer(tmp.path, global, [credential])))
+      }),
+    ),
+  )
 })

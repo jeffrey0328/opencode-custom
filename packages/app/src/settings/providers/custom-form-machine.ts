@@ -304,11 +304,17 @@ const PROVIDER_ID = /^[a-z0-9][a-z0-9._-]*$/
 
 export function createCustomProviderFormState(input: CustomProviderFormInput): CustomProviderFormState {
   const definition = input.definition
-  const protocol = protocolOf(definition?.package)
   const baseURL = definition?.settings?.baseURL
   const rawBaseURL = Predicate.isString(baseURL) ? baseURL : ""
-  const preset = input.presetName !== undefined && (!(input.connectionOnly || input.accountEdit) || !definition)
+
+  const preset =
+    input.presetName !== undefined &&
+    (!(input.connectionOnly || input.accountEdit) ||
+      !definition ||
+      (input.providerID === "google" && (!definition.package || protocolOf(definition.package) === "google")))
+
   const googleEndpointChoice = preset && !input.envMode && !input.subscription && input.providerID === "google"
+  const protocol = googleEndpointChoice ? "google" : protocolOf(definition?.package)
 
   const endpointMode: GoogleEndpointMode =
     googleEndpointChoice && rawBaseURL.trim() !== "" && !isOfficialGoogleURL(rawBaseURL) ? "custom" : "official"
