@@ -422,3 +422,53 @@ it.live("groups history after the catalog loads without overwriting user choices
     })
   }),
 )
+
+it.live("lists every model of a provider the library never touched", () =>
+  Effect.gen(function* () {
+    const tmp = yield* tmpdirScoped("model-list-untouched-")
+    const server = yield* serveRoutes(
+      { database: { path: path.join(tmp.path, "history.db") }, fs: { filewatcher: false }, models: { fetch: false } },
+      [Global.node.replace(tempGlobalLayer)],
+    )
+    const client = OpenCode.make({
+      baseUrl: "http://opencode.local",
+      fetch: Object.assign(
+        (input: string | URL | Request, init?: RequestInit) => server.handler(new Request(input, init)),
+        { preconnect: fetch.preconnect },
+      ),
+    })
+    const location = { directory: tmp.path }
+    yield* Effect.promise(() =>
+      client.experimental.config.update({
+        providers: {
+          curated: {
+            package: "@ai-sdk/openai-compatible",
+            settings: { apiKey: "test-only", baseURL: "http://127.0.0.1:1/curated" },
+            models: { kept: {}, dropped: {} },
+          },
+          untouched: {
+            package: "@ai-sdk/openai-compatible",
+            settings: { apiKey: "test-only", baseURL: "http://127.0.0.1:1/untouched" },
+            models: { first: {}, second: {} },
+          },
+        },
+        experimental: { model_list: { curated: { kept: { visible: true } } } },
+      }),
+    )
+    yield* server.pluginsLoaded(tmp.path)
+    const listed = (yield* Effect.promise(() => client.model.list({ location }))).data
+    expect(
+      listed
+        .filter((model) => model.providerID === "curated")
+        .map((model) => model.id)
+        .sort(),
+    ).toEqual(["kept"])
+    expect(
+      listed
+        .filter((model) => model.providerID === "untouched")
+        .map((model) => model.id)
+        .sort(),
+    ).toEqual(["first", "second"])
+  }),
+  20_000,
+)
