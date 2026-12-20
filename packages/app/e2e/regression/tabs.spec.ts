@@ -2795,7 +2795,7 @@ test("a conversation's and a project's context menu rows each carry their icon",
   await expect(projectMenu.getByRole("menuitem").locator('[data-slot="icon-svg"]')).toHaveCount(2)
 })
 
-test("a project's context menu reveals its folder when desktop revealPath is available", async ({ page }) => {
+test("a project's context menu opens its folder directly when desktop openPath is available", async ({ page }) => {
   const alpha = project({ id: "proj_reveal_a", name: "Reveal Alpha", directory: "C:/OpenCode/RevealAlpha" })
 
   await mockWorkspace(page, {
@@ -2819,7 +2819,8 @@ test("a project's context menu reveals its folder when desktop revealPath is ava
   await expect(projectMenu.getByRole("menuitem").locator('[data-slot="icon-svg"]')).toHaveCount(3)
 
   await projectMenu.getByRole("menuitem", { name: "Show in Folder", exact: true }).click()
-  await expect(page.getByLabel("Revealed paths")).toHaveText(JSON.stringify([alpha.worktree]))
+  await expect(page.getByLabel("Opened paths")).toHaveText(JSON.stringify([{ path: alpha.worktree }]))
+  await expect(page.getByLabel("Revealed paths")).toHaveText("[]")
 })
 
 test("the conversation sidebar bell gives each notification room for its two lines", async ({ page }) => {
