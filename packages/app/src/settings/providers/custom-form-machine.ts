@@ -52,6 +52,13 @@ export const CUSTOM_PROVIDER_THINKING_LEVELS = [
 
 export type CustomProviderModelRow = {
   readonly id: string
+  readonly googleProtocol?: "auto" | "generate" | "interactions"
+  readonly googleBaseURL?: string
+  readonly googleVersion?: boolean
+  readonly googleEdited?: boolean
+  readonly googleBaseEdited?: boolean
+  readonly googleProtocolEdited?: boolean
+  readonly googleVersionEdited?: boolean
   readonly name: string
   readonly context: string
   readonly output: string
@@ -192,6 +199,7 @@ export type CustomProviderFormEvent =
       readonly field: "id" | "name" | "context" | "output"
       readonly value: string
     }
+  | { readonly type: "model.google.changed"; readonly index: number; readonly protocol?: "auto" | "generate" | "interactions"; readonly baseURL?: string; readonly version?: boolean }
   | { readonly type: "model.level.toggled"; readonly index: number; readonly level: CustomProviderThinkingLevel }
   | { readonly type: "library.loaded"; readonly library: Readonly<Record<string, ConfigProvider.ModelParameters>> }
   | { readonly type: "edit.loading" }
@@ -315,6 +323,9 @@ export function createCustomProviderFormState(input: CustomProviderFormInput): C
     definition && !input.connectionOnly
       ? Object.entries(definition.models ?? {}).map(([id, model]) => ({
           id,
+          googleProtocol: ({ "@opencode/ai/providers/google": "generate", "@opencode/ai/providers/google/interactions": "interactions" } as const)[model.package ?? ""] ?? "auto",
+          googleBaseURL: Predicate.isString(model.settings?.baseURL) ? model.settings.baseURL : "",
+          googleVersion: model.settings?.googleApiVersion === "v1beta",
           name: model.name ?? "",
           context: model.limit?.context ? String(model.limit.context) : "",
           output: model.limit?.output ? String(model.limit.output) : "",
@@ -345,7 +356,8 @@ export function createCustomProviderFormState(input: CustomProviderFormInput): C
     connectionOnly: input.connectionOnly ?? false,
     accountEdit: input.accountEdit ?? false,
     subscription: input.subscription ?? false,
-    connectionChecked: !!input.envMode || !!input.connectionOnly || input.mode !== "add" || input.presetName === undefined,
+    connectionChecked:
+      !!input.envMode || !!input.connectionOnly || input.mode !== "add" || input.presetName === undefined,
     modelsLoaded: input.mode !== "edit",
     modelsLoading: false,
     savedBaseURL: rawBaseURL,
@@ -442,8 +454,15 @@ export function transitionCustomProviderForm(
 
   if (event.type === "edit.loaded") {
     if (!state.modelsLoading || state.attempt !== event.attempt) return same
+
     const original = event.models === undefined ? state.original : { ...state.original, models: event.models }
-    const next = { ...state, original, suggestions: event.defaults ?? state.suggestions, library: state.accountEdit ? {} : (event.library ?? state.library) }
+
+    const next = {
+      ...state,
+      original,
+      suggestions: event.defaults ?? state.suggestions,
+      library: state.accountEdit ? {} : (event.library ?? state.library),
+    }
 
     const rows =
       event.models === undefined
@@ -578,6 +597,12 @@ export function transitionCustomProviderForm(
     if (models.length === state.draft.models.length && !state.issue && !state.fetch) return same
 
     return changed(state, { ...state.draft, models: models.length ? models : [blankModelRow()] })
+  }
+
+  if (event.type === "model.google.changed") {
+    if (!state.draft.models[event.index]) return same
+
+    return changed(state, { ...state.draft, models: state.draft.models.map((row, index) => index === event.index ? { ...row, googleProtocol: event.protocol ?? row.googleProtocol, googleBaseURL: event.baseURL ?? row.googleBaseURL, googleVersion: event.version ?? row.googleVersion, googleEdited: true, googleVersionEdited: row.googleVersionEdited || event.version !== undefined, googleProtocolEdited: row.googleProtocolEdited || event.protocol !== undefined, googleBaseEdited: row.googleBaseEdited || event.baseURL !== undefined } : row) })
   }
 
   if (event.type === "model.changed") {
@@ -744,9 +769,19 @@ export function transitionCustomProviderForm(
 
     const url = URL.canParse(state.draft.baseURL.trim()) ? new URL(state.draft.baseURL.trim()) : undefined
 
-    const adopt = fetched.length > 0 && state.fetch.apiPath === "/v1" && state.mode === "add" && !state.preset &&
-      !state.envMode && !state.connectionOnly && !state.accountEdit && !!state.draft.apiKey.trim() &&
-      state.draft.protocol === "openai" && url?.pathname === "/" && !url.search && !url.hash
+    const adopt =
+      fetched.length > 0 &&
+      state.fetch.apiPath === "/v1" &&
+      state.mode === "add" &&
+      !state.preset &&
+      !state.envMode &&
+      !state.connectionOnly &&
+      !state.accountEdit &&
+      !!state.draft.apiKey.trim() &&
+      state.draft.protocol === "openai" &&
+      url?.pathname === "/" &&
+      !url.search &&
+      !url.hash
 
     const result = changed(state, {
       ...state.draft,
@@ -830,7 +865,7 @@ export function transitionCustomProviderForm(
         status: "editing",
         attempt,
         replacedCredentialID: event.credentialID,
-            discoveredExisting: false,
+        discoveredExisting: false,
         draft: state.draft,
         issue: state.issue,
         fetch: { status: "loading", attempt },
@@ -881,9 +916,7 @@ export function transitionCustomProviderForm(
         relogin: undefined,
       },
       effects:
-        fetch?.status === "failed"
-          ? [{ type: "models.fetch.notify", attempt: fetch.attempt, error: fetch.error }]
-          : [],
+        fetch?.status === "failed" ? [{ type: "models.fetch.notify", attempt: fetch.attempt, error: fetch.error }] : [],
     }
   }
 
@@ -933,9 +966,7 @@ export function customProviderFormView(state: CustomProviderFormState) {
 
 /** The form is occupied while it saves, or while a re-login signs in or hands its models over. */
 export function customProviderFormBusy(state: CustomProviderFormState) {
-  return (
-    state.status === "saving" || state.relogin?.status === "signing" || state.relogin?.status === "taking-over"
-  )
+  return state.status === "saving" || state.relogin?.status === "signing" || state.relogin?.status === "taking-over"
 }
 
 export function customProviderAccountConfigChanged(state: CustomProviderFormState) {
@@ -943,7 +974,11 @@ export function customProviderAccountConfigChanged(state: CustomProviderFormStat
     ? !isGoogleEndpointUnchanged(state.draft, state.savedBaseURL)
     : state.draft.baseURL.trim() !== state.savedBaseURL.trim()
 
-  return urlChanged || JSON.stringify(state.draft.models) !== JSON.stringify(state.savedRows)
+  return (
+    urlChanged ||
+    (!!state.original?.package && state.draft.package.trim() !== state.original.package.trim()) ||
+    JSON.stringify(state.draft.models) !== JSON.stringify(state.savedRows)
+  )
 }
 
 export function isOfficialGoogleURL(url: string) {
@@ -1144,14 +1179,34 @@ export function customProviderEditedEntry(
       const id = row.id.trim()
       const saved = original?.models?.[id]
 
-      if (!saved) return []
+      if (!saved && !row.googleEdited) return []
       const model: CustomProviderModelEntry = { ...saved }
       const parameters = list[id]?.parameters
+
+      if (row.googleEdited) {
+        if (row.googleProtocolEdited) {
+          model.package = row.googleProtocol === "generate" ? "@opencode/ai/providers/google" : undefined
+
+          if (row.googleProtocol === "interactions") model.package = "@opencode/ai/providers/google/interactions"
+        }
+
+        const settings = { ...saved?.settings }
+
+        if (row.googleProtocolEdited || row.googleVersionEdited) delete settings.googleApiVersion
+
+        if (row.googleBaseEdited) delete settings.baseURL
+
+        if ((row.googleProtocolEdited || row.googleVersionEdited) && row.googleProtocol === "generate" && row.googleVersion) settings.googleApiVersion = "v1beta"
+
+        if (row.googleBaseEdited && row.googleBaseURL?.trim()) settings.baseURL = row.googleBaseURL.trim()
+
+        model.settings = settings
+      }
 
       if (row.manualFields.includes("name") && parameters?.name === undefined) model.name = row.name.trim() || undefined
 
       if (row.manualFields.includes("context")) {
-        const limit = { ...saved.limit, context: Number(row.context) || undefined }
+        const limit = { ...saved?.limit, context: Number(row.context) || undefined }
         model.limit = limit
       }
 
@@ -1159,7 +1214,7 @@ export function customProviderEditedEntry(
         model.limit = { ...model.limit, output: Number(row.output) || undefined }
 
       if (row.levelsEdited && parameters?.levels === undefined)
-        model.capabilities = { ...saved.capabilities, reasoning: reasoningConfig(row.levels) }
+        model.capabilities = { ...saved?.capabilities, reasoning: reasoningConfig(row.levels) }
 
       return [[id, model] as const]
     }),
@@ -1173,6 +1228,9 @@ function submit(state: Extract<CustomProviderFormState, { status: "editing" }>):
 
   // A sign-in or a handover in flight owns the connection; a save now would write over it.
   if (customProviderFormBusy(state)) return { state, effects: [] }
+
+  if (state.draft.models.some((row) => row.googleBaseEdited && row.googleBaseURL?.trim() && !isRequestURL(row.googleBaseURL.trim())))
+    return { state: { ...state, issue: { kind: "validation", errors: { baseURL: "settings.providers.custom.error.urlInvalid" } } }, effects: [] }
 
   if (state.draft.models.some((row) => !isValidContext(row.context))) return { state, effects: [] }
 

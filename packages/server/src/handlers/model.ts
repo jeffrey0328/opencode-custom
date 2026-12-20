@@ -1,5 +1,6 @@
 import { Model } from "@opencode/core/model"
 import { ModelDiscovery } from "@opencode/core/model-discovery"
+import { GoogleEndpoint } from "@opencode/core/google-endpoint"
 import { OpenAISubscriptionCatalog } from "@opencode/core/openai-subscription-catalog"
 import { ModelsDev } from "@opencode/core/models-dev"
 import { Provider } from "@opencode/core/provider"
@@ -112,7 +113,10 @@ export const ModelHandler = HttpApiBuilder.group(Api, "server.model", (handlers)
           ? scoped.baseURL
           : scoped?.type === "unavailable" && !noRoot
             ? undefined
-            : global?.settings?.baseURL) ??
+            : (input.id ? global?.models?.[input.id]?.settings?.baseURL : undefined) ?? global?.settings?.baseURL) ??
+        (input.providerID === "google" && model?.settings?.baseURL === "https://generativelanguage.googleapis.com/v1beta"
+          ? envBaseURL
+          : undefined) ??
         model?.settings?.baseURL ??
         envBaseURL ??
         catalog?.info.settings?.baseURL ??
@@ -124,7 +128,14 @@ export const ModelHandler = HttpApiBuilder.group(Api, "server.model", (handlers)
               ? "https://generativelanguage.googleapis.com/v1beta"
               : undefined)
       const baseURL = typeof trusted === "string" ? trusted : undefined
-      const packageName = (global?.package ?? model?.package ?? catalog?.info.package ?? provider?.package)?.replace(
+      const modelID = input.id
+      const scopedModel = id && modelID && scoped?.type === "scoped"
+        ? entries.flatMap((entry) => entry.type === "document" && entry.path && directories.some((directory) => directory === path.dirname(entry.path!))
+            ? [entry.info.experimental?.connection_models?.[id]?.[input.providerID]?.models?.[modelID]]
+            : []).filter((value) => value !== undefined).at(-1)
+        : undefined
+      const configuredModel = scoped?.type === "scoped" ? scopedModel : input.id ? global?.models?.[input.id] : undefined
+      const packageName = (configuredModel?.package ?? global?.package ?? model?.package ?? catalog?.info.package ?? provider?.package)?.replace(
         /^aisdk:/,
         "",
       )
@@ -178,6 +189,10 @@ export const ModelHandler = HttpApiBuilder.group(Api, "server.model", (handlers)
         (!input.baseURL || input.baseURL === baseURL) &&
         (envKey !== undefined ||
           (credential?.integrationID === integrationID && (scoped?.type !== "unavailable" || noRoot)))
+      const versioned = input.providerID === "google" && input.id && !endpointMismatch &&
+        (endpointAllowed || (input.apiKey !== undefined && (!input.baseURL || input.baseURL === baseURL)))
+        ? GoogleEndpoint.versioned(baseURL, packageName, configuredModel?.settings?.googleApiVersion)
+        : baseURL
       return {
         protocol,
         endpointMismatch,
@@ -195,7 +210,8 @@ export const ModelHandler = HttpApiBuilder.group(Api, "server.model", (handlers)
                     !baseURL ||
                     (!!input.baseURL && input.baseURL !== baseURL))) ||
                 (credential.value.type !== "key" && credential.value.type !== "oauth")))),
-        saved: baseURL ? { baseURL, apiKey: endpointAllowed ? bearer : undefined, tokenSharing } : undefined,
+        effectiveBaseURL: input.baseURL && input.baseURL !== baseURL ? input.baseURL : typeof versioned === "string" ? versioned : undefined,
+        saved: baseURL ? { baseURL: typeof versioned === "string" ? versioned : baseURL, apiKey: endpointAllowed ? bearer : undefined, tokenSharing } : undefined,
       }
     })
     return handlers
@@ -247,7 +263,7 @@ export const ModelHandler = HttpApiBuilder.group(Api, "server.model", (handlers)
               field: "configuration",
             })
           if (resolved.invalidCredential) return yield* response(Effect.succeed({ status: "authentication" as const }))
-          return yield* response(ModelDiscovery.verify({ ...ctx.payload, protocol: resolved.protocol }, resolved.saved))
+          return yield* response(ModelDiscovery.verify({ ...ctx.payload, baseURL: resolved.effectiveBaseURL, protocol: resolved.protocol }, resolved.saved))
         }),
       )
       .handle(

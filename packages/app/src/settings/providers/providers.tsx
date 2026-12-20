@@ -946,11 +946,6 @@ export const SettingsProviders: Component<{
                   </For>
                 </Show>
               </SettingsList>
-              <ModelLibrary
-                directory={props.directory}
-                entries={entries()}
-                refresh={() => configEntries.invalidate()}
-              />
             </div>
           </Show>
           <Show when={combinedPage().type === "add"}>

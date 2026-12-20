@@ -714,6 +714,47 @@ it.live("keeps explicitly selected connection keys at their own discovery and ve
   }),
 )
 
+it.live("verifies the selected Google connection using its version marker after checking its bound URL", () =>
+  Effect.gen(function* () {
+    const global = yield* Effect.acquireDisposable(Effect.promise(() => tmpdir("model-google-scoped-")))
+    const seen: string[] = []
+    const remote = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      fetch(request) {
+        seen.push(`${new URL(request.url).pathname} ${request.headers.get("x-goog-api-key")}`)
+        return Response.json({ candidates: [{ content: { parts: [{ text: "ok" }] } }] })
+      },
+    })
+    yield* Effect.addFinalizer(() => Effect.sync(() => remote.stop(true)))
+    const address = `http://127.0.0.1:${remote.port}/antigravity`
+    yield* Effect.promise(() => fs.writeFile(path.join(global.path, "opencode.json"), JSON.stringify({
+      experimental: { connection_models: { cred_google: { google: { base_url: address, list: {}, models: {
+        "gemini-4-neon": { package: "@opencode/ai/providers/google", settings: { googleApiVersion: "v1beta" } },
+      } } } } },
+    })))
+    const server = yield* serveRoutes({ database: { path: ":memory:" }, config: { directory: global.path }, fs: { filewatcher: false }, models: { fetch: false } })
+    yield* server.pluginsLoaded(global.path)
+    const post = (route: string, payload: object) => server.fetch(
+      new URL(`${route}?location%5Bdirectory%5D=${encodeURIComponent(global.path)}`, "http://opencode.local"),
+      { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) },
+    )
+    const created = yield* Effect.promise(() => post("/api/credential", {
+      id: "cred_google", integrationID: "google", value: { type: "key", key: "scoped-secret", metadata: { modelBaseURL: address } },
+    }))
+    expect(created.status).toBe(200)
+    const verified = yield* Effect.promise(() => post("/api/experimental/model/verify", {
+      providerID: "google", id: "gemini-4-neon", credentialID: "cred_google", baseURL: address,
+    }))
+    expect((yield* Effect.promise(() => verified.json())).data).toEqual({ status: "ok" })
+    const rejected = yield* Effect.promise(() => post("/api/experimental/model/verify", {
+      providerID: "google", id: "gemini-4-neon", credentialID: "cred_google", baseURL: `${address}/other`,
+    }))
+    expect((yield* Effect.promise(() => rejected.json())).data).toEqual({ status: "authentication" })
+    expect(seen).toEqual(["/antigravity/v1beta/models/gemini-4-neon:generateContent scoped-secret"])
+  }),
+)
+
 it.live("discovers and verifies with an OAuth connection's resolved token, and fails a revoked refresh", () =>
   Effect.gen(function* () {
     const tmp = yield* Effect.acquireDisposable(Effect.promise(() => tmpdir("model-oauth-credential-")))
@@ -1256,6 +1297,10 @@ it.live("discovers Google models using GOOGLE_GEMINI_BASE_URL (with and without 
       fetch(request) {
         const url = new URL(request.url)
         seen.push(`${request.method} ${url.pathname} ${request.headers.get("x-goog-api-key")}`)
+        if (request.method === "POST" && url.pathname === "/proxy/v1beta/models/gemini-2.5-flash:generateContent")
+          return Response.json({ candidates: [{ content: { parts: [{ text: "ok" }] } }] })
+        if (request.method === "POST" && url.pathname === "/explicit/v1beta/models/gemini-4-neon:generateContent")
+          return Response.json({ candidates: [{ content: { parts: [{ text: "ok" }] } }] })
         if (url.pathname === "/proxy/v1beta/models")
           return Response.json({ models: [{ name: "models/gemini-2.5-flash", displayName: "Gemini 2.5 Flash" }] })
         if (url.pathname === "/proxy/models") return new Response(null, { status: 404 })
@@ -1263,6 +1308,9 @@ it.live("discovers Google models using GOOGLE_GEMINI_BASE_URL (with and without 
       },
     })
     yield* Effect.addFinalizer(() => Effect.sync(() => remote.stop(true)))
+    yield* Effect.promise(() => fs.writeFile(path.join(tmp.path, "opencode.json"), JSON.stringify({
+      providers: { google: { models: { "gemini-4-neon": { package: "@opencode/ai/providers/google", settings: { baseURL: `http://127.0.0.1:${remote.port}/explicit`, googleApiVersion: "v1beta" } } } } },
+    })))
     process.env.GEMINI_API_KEY = "env-gemini-key"
     const server = yield* serveRoutes({
       database: { path: ":memory:" },
@@ -1290,6 +1338,20 @@ it.live("discovers Google models using GOOGLE_GEMINI_BASE_URL (with and without 
     expect((yield* Effect.promise(() => withVersion.json())).data).toEqual([
       { id: "gemini-2.5-flash", name: "Gemini 2.5 Flash" },
     ])
+    const verified = yield* Effect.promise(() =>
+      server.fetch(
+        new URL(`/api/experimental/model/verify?location%5Bdirectory%5D=${encodeURIComponent(tmp.path)}`, "http://opencode.local"),
+        { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ providerID: "google", id: "gemini-2.5-flash", env: "GEMINI_API_KEY" }) },
+      ),
+    )
+    expect((yield* Effect.promise(() => verified.json())).data).toEqual({ status: "ok" })
+    const explicit = yield* Effect.promise(() =>
+      server.fetch(
+        new URL(`/api/experimental/model/verify?location%5Bdirectory%5D=${encodeURIComponent(tmp.path)}`, "http://opencode.local"),
+        { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ providerID: "google", id: "gemini-4-neon", env: "GEMINI_API_KEY" }) },
+      ),
+    )
+    expect((yield* Effect.promise(() => explicit.json())).data).toEqual({ status: "ok" })
 
     process.env.GOOGLE_GEMINI_BASE_URL = `http://127.0.0.1:${remote.port}/proxy`
     const withoutVersion = yield* Effect.promise(discover)
@@ -1300,6 +1362,8 @@ it.live("discovers Google models using GOOGLE_GEMINI_BASE_URL (with and without 
 
     expect(seen).toEqual([
       "GET /proxy/v1beta/models env-gemini-key",
+      "POST /proxy/v1beta/models/gemini-2.5-flash:generateContent env-gemini-key",
+      "POST /explicit/v1beta/models/gemini-4-neon:generateContent env-gemini-key",
       "GET /proxy/models env-gemini-key",
       "GET /proxy/v1beta/models env-gemini-key",
     ])
