@@ -19,6 +19,11 @@ type CustomProviderModelEntry = {
   -readonly [Key in keyof ModelConfig]: ModelConfig[Key] extends readonly (infer Item)[] ? Item[] : ModelConfig[Key]
 }
 
+/** Official Gemini API endpoint used when the user selects the official Google address. */
+export const GOOGLE_OFFICIAL_BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
+
+export type GoogleEndpointMode = "official" | "custom"
+
 /** The four request protocols a custom provider can speak. */
 export type CustomProviderProtocol = "openai" | "openai-responses" | "anthropic" | "google"
 
@@ -69,6 +74,7 @@ export type CustomProviderDraft = {
   readonly idEdited: boolean
   readonly protocol: CustomProviderProtocol
   readonly package: string
+  readonly endpointMode: GoogleEndpointMode
   readonly baseURL: string
   readonly models: readonly CustomProviderModelRow[]
   readonly apiKey: string
@@ -124,6 +130,7 @@ export type CustomProviderRelogin =
 type Base = {
   readonly mode: "add" | "edit"
   readonly preset: boolean
+  readonly googleEndpointChoice: boolean
   readonly envMode: boolean
   readonly connectionOnly: boolean
   readonly connectionChecked: boolean
@@ -176,6 +183,7 @@ export type CustomProviderFormEvent =
       readonly value: string
     }
   | { readonly type: "protocol.changed"; readonly protocol: CustomProviderProtocol }
+  | { readonly type: "endpoint.changed"; readonly mode: GoogleEndpointMode }
   | { readonly type: "model.added" }
   | { readonly type: "model.removed"; readonly index: number }
   | { readonly type: "model.visibility"; readonly index: number; readonly visible: boolean }
@@ -195,6 +203,7 @@ export type CustomProviderFormEvent =
       readonly credentialID?: string
       readonly library?: Readonly<Record<string, ConfigProvider.ModelParameters>>
       readonly models?: CustomProviderInfo["models"]
+      readonly baseURL?: string
     }
   | { readonly type: "edit.failed"; readonly attempt: number; readonly error: unknown }
   | { readonly type: "model.suggested"; readonly id: string; readonly parameters: ConfigProvider.ModelParameters }
@@ -297,6 +306,12 @@ export function createCustomProviderFormState(input: CustomProviderFormInput): C
   const definition = input.definition
   const protocol = protocolOf(definition?.package)
   const baseURL = definition?.settings?.baseURL
+  const rawBaseURL = Predicate.isString(baseURL) ? baseURL : ""
+  const preset = input.presetName !== undefined && (!(input.connectionOnly || input.accountEdit) || !definition)
+  const googleEndpointChoice = preset && !input.envMode && !input.subscription && input.providerID === "google"
+
+  const endpointMode: GoogleEndpointMode =
+    googleEndpointChoice && rawBaseURL.trim() !== "" && !isOfficialGoogleURL(rawBaseURL) ? "custom" : "official"
 
   const models: CustomProviderModelRow[] =
     definition && !input.connectionOnly
@@ -326,7 +341,8 @@ export function createCustomProviderFormState(input: CustomProviderFormInput): C
   return {
     status: "editing",
     mode: input.mode,
-    preset: input.presetName !== undefined && (!(input.connectionOnly || input.accountEdit) || !definition),
+    preset,
+    googleEndpointChoice,
     envMode: input.envMode ?? false,
     connectionOnly: input.connectionOnly ?? false,
     accountEdit: input.accountEdit ?? false,
@@ -334,7 +350,7 @@ export function createCustomProviderFormState(input: CustomProviderFormInput): C
     connectionChecked: !!input.envMode || !!input.connectionOnly || input.mode !== "add" || input.presetName === undefined,
     modelsLoaded: input.mode !== "edit",
     modelsLoading: false,
-    savedBaseURL: Predicate.isString(baseURL) ? baseURL : "",
+    savedBaseURL: rawBaseURL,
     verification: {},
     attempt: 0,
     original: definition,
@@ -346,7 +362,8 @@ export function createCustomProviderFormState(input: CustomProviderFormInput): C
       idEdited: input.mode === "edit" || !!input.presetName || !!input.connectionOnly,
       protocol,
       package: definition?.package ?? CUSTOM_PROVIDER_PACKAGES[protocol],
-      baseURL: Predicate.isString(baseURL) ? baseURL : "",
+      endpointMode,
+      baseURL: googleEndpointChoice && endpointMode === "official" ? "" : rawBaseURL,
       models,
       apiKey: "",
       envVar: input.defaultEnv ?? "",
@@ -470,15 +487,32 @@ export function transitionCustomProviderForm(
       )
     })
 
+    const endpointBase = state.googleEndpointChoice && event.baseURL !== undefined ? event.baseURL : undefined
+
+    const endpointMode: GoogleEndpointMode =
+      endpointBase === undefined
+        ? state.draft.endpointMode
+        : endpointBase.trim() === "" || isOfficialGoogleURL(endpointBase)
+          ? "official"
+          : "custom"
+
+    const baseURL = endpointBase === undefined ? state.draft.baseURL : endpointMode === "official" ? "" : endpointBase
+
     return {
       state: {
         ...next,
         modelsLoaded: true,
         modelsLoading: false,
         editCredentialID: event.credentialID,
+        savedBaseURL: endpointBase === undefined ? state.savedBaseURL : endpointBase,
         savedList: event.list,
         savedRows: models.length ? models : [blankModelRow()],
-        draft: { ...state.draft, models: models.length ? models : [blankModelRow()] },
+        draft: {
+          ...state.draft,
+          endpointMode,
+          baseURL,
+          models: models.length ? models : [blankModelRow()],
+        },
       },
       effects: [],
     }
@@ -533,6 +567,16 @@ export function transitionCustomProviderForm(
       protocol: event.protocol,
       package: CUSTOM_PROVIDER_PACKAGES[event.protocol],
     })
+  }
+
+  if (event.type === "endpoint.changed") {
+    if (!state.googleEndpointChoice) return same
+
+    if (state.draft.endpointMode === event.mode && !state.issue && !state.fetch) return same
+
+    const baseURL = event.mode === "custom" && isOfficialGoogleURL(state.draft.baseURL) ? "" : state.draft.baseURL
+
+    return changed(state, { ...state.draft, endpointMode: event.mode, baseURL })
   }
 
   if (event.type === "model.added")
@@ -907,10 +951,26 @@ export function customProviderFormBusy(state: CustomProviderFormState) {
 }
 
 export function customProviderAccountConfigChanged(state: CustomProviderFormState) {
-  return (
-    state.draft.baseURL.trim() !== state.savedBaseURL.trim() ||
-    JSON.stringify(state.draft.models) !== JSON.stringify(state.savedRows)
-  )
+  const urlChanged = state.googleEndpointChoice
+    ? !isGoogleEndpointUnchanged(state.draft, state.savedBaseURL)
+    : state.draft.baseURL.trim() !== state.savedBaseURL.trim()
+
+  return urlChanged || JSON.stringify(state.draft.models) !== JSON.stringify(state.savedRows)
+}
+
+export function isOfficialGoogleURL(url: string) {
+  return url.trim().replace(/\/+$/, "") === GOOGLE_OFFICIAL_BASE_URL
+}
+
+export function effectiveGoogleBaseURL(draft: Pick<CustomProviderDraft, "endpointMode" | "baseURL">) {
+  return draft.endpointMode === "official" ? GOOGLE_OFFICIAL_BASE_URL : draft.baseURL.trim()
+}
+
+export function isGoogleEndpointUnchanged(
+  draft: Pick<CustomProviderDraft, "endpointMode" | "baseURL">,
+  savedBaseURL: string,
+) {
+  return normalizeGoogleURL(effectiveGoogleBaseURL(draft)) === normalizeGoogleURL(savedBaseURL)
 }
 
 /** The server can reuse a saved key only at the provider's saved address. */
@@ -1147,6 +1207,13 @@ function submit(state: Extract<CustomProviderFormState, { status: "editing" }>):
   )
     delete errors.models
 
+  if (state.googleEndpointChoice) {
+    if (state.draft.endpointMode === "official") delete errors.baseURL
+
+    if (state.draft.endpointMode === "custom" && !state.draft.baseURL.trim())
+      errors.baseURL = "settings.providerModels.urlRequired"
+  }
+
   if (!state.preset && !state.draft.baseURL.trim()) errors.baseURL = "settings.providerModels.urlRequired"
 
   if (state.envMode && !state.draft.envVar.trim()) errors.envVar = "settings.providers.custom.error.envRequired"
@@ -1154,12 +1221,11 @@ function submit(state: Extract<CustomProviderFormState, { status: "editing" }>):
   if (!state.envMode && state.mode === "add" && !state.draft.apiKey.trim())
     errors.apiKey = "settings.providers.custom.error.keyRequired"
 
-  if (
-    state.accountEdit &&
-    !state.subscription &&
-    state.draft.baseURL.trim() !== (state.original?.settings?.baseURL ?? "") &&
-    !state.draft.apiKey.trim()
-  )
+  const endpointChanged = state.googleEndpointChoice
+    ? !isGoogleEndpointUnchanged(state.draft, state.savedBaseURL)
+    : state.draft.baseURL.trim() !== (state.original?.settings?.baseURL ?? "")
+
+  if (state.accountEdit && !state.subscription && endpointChanged && !state.draft.apiKey.trim())
     errors.apiKey = "settings.providers.custom.error.keyRequired"
 
   if (Object.keys(errors).length > 0)
@@ -1172,9 +1238,11 @@ function submit(state: Extract<CustomProviderFormState, { status: "editing" }>):
   const unchanged =
     !apiKey &&
     !envVar &&
-    (state.preset ||
-      (state.original?.settings?.baseURL === state.draft.baseURL.trim() &&
-        protocolOf(state.original.package) === state.draft.protocol))
+    (state.googleEndpointChoice
+      ? !endpointChanged
+      : state.preset ||
+        (state.original?.settings?.baseURL === state.draft.baseURL.trim() &&
+          protocolOf(state.original.package) === state.draft.protocol))
 
   const verify = (
     state.subscription
@@ -1229,6 +1297,7 @@ function changed(
   const reset =
     draft.id !== state.draft.id ||
     draft.protocol !== state.draft.protocol ||
+    draft.endpointMode !== state.draft.endpointMode ||
     draft.apiKey.trim() !== state.draft.apiKey.trim() ||
     draft.envVar.trim() !== state.draft.envVar.trim() ||
     draft.baseURL.trim() !== state.draft.baseURL.trim()
@@ -1250,6 +1319,7 @@ function base(state: Base): Base {
   return {
     mode: state.mode,
     preset: state.preset,
+    googleEndpointChoice: state.googleEndpointChoice,
     envMode: state.envMode,
     connectionOnly: state.connectionOnly,
     connectionChecked: state.connectionChecked,
@@ -1432,7 +1502,13 @@ function slugify(value: string) {
   return `provider-${Array.from(value.trim(), (char) => char.codePointAt(0)?.toString(16)).join("-")}`
 }
 
-function isRequestURL(value: string) {
+function normalizeGoogleURL(url: string) {
+  const trimmed = url.trim().replace(/\/+$/, "")
+
+  return trimmed === "" || trimmed === GOOGLE_OFFICIAL_BASE_URL ? GOOGLE_OFFICIAL_BASE_URL : trimmed
+}
+
+export function isRequestURL(value: string) {
   if (!URL.canParse(value)) return false
   const protocol = new URL(value).protocol
 

@@ -11,7 +11,10 @@ import {
   customProviderPreparedEntry,
   customProviderModelRowErrors,
   customProviderModelListPatch,
+  effectiveGoogleBaseURL,
+  isGoogleEndpointUnchanged,
   transitionCustomProviderForm,
+  GOOGLE_OFFICIAL_BASE_URL,
   type CustomProviderFormEvent,
   type CustomProviderFormState,
 } from "./custom-form-machine"
@@ -1434,4 +1437,155 @@ test("editing an env-connected preset pre-fills the env var, loads model_list, a
   expect(transitionCustomProviderForm(emptyLoaded, { type: "submitted" }).effects).toMatchObject([
     { type: "save", id: "google", apiKey: undefined, verify: [], draft: { envVar: "MY_GEMINI_KEY" } },
   ])
+})
+
+test("google preset API key form enables official/custom endpoint choice only for Google key connections", () => {
+  const google = createCustomProviderFormState({ mode: "add", providerID: "google", presetName: "Google" })
+  expect(google.googleEndpointChoice).toBe(true)
+  expect(google.draft.endpointMode).toBe("official")
+  expect(effectiveGoogleBaseURL(google.draft)).toBe(GOOGLE_OFFICIAL_BASE_URL)
+
+  const googleAddConnection = createCustomProviderFormState({
+    mode: "add",
+    providerID: "google",
+    presetName: "Google",
+    connectionOnly: true,
+  })
+
+  expect(googleAddConnection.googleEndpointChoice).toBe(true)
+
+  const googleEditAccount = createCustomProviderFormState({
+    mode: "edit",
+    providerID: "google",
+    presetName: "Google",
+    accountEdit: true,
+  })
+
+  expect(googleEditAccount.googleEndpointChoice).toBe(true)
+
+  expect(
+    createCustomProviderFormState({ mode: "add", providerID: "openai", presetName: "OpenAI" }).googleEndpointChoice,
+  ).toBe(false)
+  expect(
+    createCustomProviderFormState({ mode: "add", providerID: "google", presetName: "Google", envMode: true })
+      .googleEndpointChoice,
+  ).toBe(false)
+  expect(
+    createCustomProviderFormState({
+      mode: "edit",
+      providerID: "google",
+      presetName: "Google",
+      accountEdit: true,
+      subscription: true,
+    }).googleEndpointChoice,
+  ).toBe(false)
+  expect(createCustomProviderFormState({ mode: "add", providerID: "google" }).googleEndpointChoice).toBe(false)
+})
+
+test("google endpoint mode validates custom URLs, ignores stale invalid URLs on official, and resets verification", () => {
+  const initial = replay(
+    [
+      { type: "field.changed", field: "apiKey", value: "AIza-test" },
+      { type: "model.changed", index: 0, field: "id", value: "gemini-2.5-pro" },
+    ],
+    createCustomProviderFormState({ mode: "add", providerID: "google", presetName: "Google" }),
+  )
+
+  const customEmpty = transitionCustomProviderForm(initial, { type: "endpoint.changed", mode: "custom" }).state
+  expect(customEmpty.draft.endpointMode).toBe("custom")
+  expect(
+    customProviderFormView(transitionCustomProviderForm(customEmpty, { type: "submitted" }).state).errors.baseURL,
+  ).toBe("settings.providerModels.urlRequired")
+
+  const customInvalid = replay([{ type: "field.changed", field: "baseURL", value: "not-a-url" }], customEmpty)
+  expect(
+    customProviderFormView(transitionCustomProviderForm(customInvalid, { type: "submitted" }).state).errors.baseURL,
+  ).toBe("settings.providers.custom.error.urlInvalid")
+
+  const backToOfficial = transitionCustomProviderForm(customInvalid, {
+    type: "endpoint.changed",
+    mode: "official",
+  }).state
+
+  expect(backToOfficial.draft.endpointMode).toBe("official")
+  expect(effectiveGoogleBaseURL(backToOfficial.draft)).toBe(GOOGLE_OFFICIAL_BASE_URL)
+  expect(transitionCustomProviderForm(backToOfficial, { type: "submitted" }).state.status).toBe("saving")
+
+  const customValid = replay(
+    [
+      { type: "endpoint.changed", mode: "custom" },
+      { type: "field.changed", field: "baseURL", value: "https://proxy.example/v1beta" },
+    ],
+    backToOfficial,
+  )
+
+  expect(effectiveGoogleBaseURL(customValid.draft)).toBe("https://proxy.example/v1beta")
+  expect(transitionCustomProviderForm(customValid, { type: "submitted" }).state.status).toBe("saving")
+})
+
+test("google account edit hydrates endpoint mode and requires a new API key when changing the endpoint", () => {
+  const initial = createCustomProviderFormState({
+    mode: "edit",
+    providerID: "google",
+    presetName: "Work Gemini",
+    accountEdit: true,
+  })
+
+  const loading = transitionCustomProviderForm(initial, { type: "edit.loading" }).state
+
+  const loadedEmpty = transitionCustomProviderForm(loading, {
+    type: "edit.loaded",
+    attempt: loading.attempt,
+    credentialID: "cred-1",
+    list: { "gemini-2.5-pro": { visible: true } },
+    baseURL: "",
+  }).state
+
+  expect(loadedEmpty.draft.endpointMode).toBe("official")
+  expect(loadedEmpty.draft.baseURL).toBe("")
+  expect(isGoogleEndpointUnchanged(loadedEmpty.draft, loadedEmpty.savedBaseURL)).toBe(true)
+  expect(customProviderAccountConfigChanged(loadedEmpty)).toBe(false)
+
+  const loadedOfficial = transitionCustomProviderForm(loading, {
+    type: "edit.loaded",
+    attempt: loading.attempt,
+    credentialID: "cred-1",
+    list: { "gemini-2.5-pro": { visible: true } },
+    baseURL: `${GOOGLE_OFFICIAL_BASE_URL}/`,
+  }).state
+
+  expect(loadedOfficial.draft.endpointMode).toBe("official")
+  expect(loadedOfficial.draft.baseURL).toBe("")
+  expect(customProviderAccountConfigChanged(loadedOfficial)).toBe(false)
+
+  const loadedCustom = transitionCustomProviderForm(loading, {
+    type: "edit.loaded",
+    attempt: loading.attempt,
+    credentialID: "cred-1",
+    list: { "gemini-2.5-pro": { visible: true } },
+    baseURL: "https://proxy.example/v1beta",
+  }).state
+
+  expect(loadedCustom.draft.endpointMode).toBe("custom")
+  expect(loadedCustom.draft.baseURL).toBe("https://proxy.example/v1beta")
+  expect(customProviderAccountConfigChanged(loadedCustom)).toBe(false)
+
+  const changedToOfficial = transitionCustomProviderForm(loadedCustom, {
+    type: "endpoint.changed",
+    mode: "official",
+  }).state
+
+  expect(customProviderAccountConfigChanged(changedToOfficial)).toBe(true)
+  const rejected = transitionCustomProviderForm(changedToOfficial, { type: "submitted" })
+  expect(rejected.effects).toEqual([])
+  expect(customProviderFormView(rejected.state).errors.apiKey).toBe("settings.providers.custom.error.keyRequired")
+
+  const withKey = replay([{ type: "field.changed", field: "apiKey", value: "AIza-new" }], changedToOfficial)
+  const accepted = transitionCustomProviderForm(withKey, { type: "submitted" })
+  expect(accepted.state.status).toBe("saving")
+  expect(accepted.effects[0]).toMatchObject({
+    type: "save",
+    apiKey: "AIza-new",
+    verify: ["gemini-2.5-pro"],
+  })
 })

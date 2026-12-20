@@ -39,14 +39,19 @@ import {
   customProviderEditedEntry,
   customProviderModelListPatch,
   customProviderPreparedEntry,
+  effectiveGoogleBaseURL,
+  isGoogleEndpointUnchanged,
+  isRequestURL,
   transitionCustomProviderForm,
   CUSTOM_PROVIDER_THINKING_LEVELS,
+  GOOGLE_OFFICIAL_BASE_URL,
   type CustomProviderFormEffect,
   type CustomProviderFormErrors,
   type CustomProviderFormEvent,
   type CustomProviderDraft,
   type CustomProviderProtocol,
   type CustomProviderThinkingLevel,
+  type GoogleEndpointMode,
 } from "./custom-form-machine"
 import "@/settings/settings.css"
 
@@ -147,19 +152,28 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
   // The connections before a re-login's sign-in, so the handover can find the credential the sign-in added.
   let reloginBefore: Promise<readonly string[] | undefined> | undefined
 
-  const target = (draft: CustomProviderDraft) => ({
-    providerID: draft.id.trim(),
-    location,
-    apiKey: initial.envMode ? undefined : draft.apiKey.trim() || undefined,
-    env: initial.envMode ? draft.envVar.trim() || undefined : undefined,
-    // A completed re-login replaces the connection's credential; requests and saves follow the new one.
-    credentialID:
-      initial.envMode || draft.apiKey.trim()
+  const target = (draft: CustomProviderDraft) => {
+    const state = untrack(machine)
+    const apiKey = initial.envMode ? undefined : draft.apiKey.trim() || undefined
+
+    const googleBaseURL = state.googleEndpointChoice
+      ? props.account && !apiKey && isGoogleEndpointUnchanged(draft, state.savedBaseURL) && !state.savedBaseURL.trim()
         ? undefined
-        : (untrack(machine).replacedCredentialID ?? props.account?.id),
-    baseURL: initial.preset ? undefined : draft.baseURL.trim(),
-    protocol: initial.preset ? undefined : draft.protocol,
-  })
+        : effectiveGoogleBaseURL(draft)
+      : undefined
+
+    return {
+      providerID: draft.id.trim(),
+      location,
+      apiKey,
+      env: initial.envMode ? draft.envVar.trim() || undefined : undefined,
+      // A completed re-login replaces the connection's credential; requests and saves follow the new one.
+      credentialID:
+        initial.envMode || draft.apiKey.trim() ? undefined : (state.replacedCredentialID ?? props.account?.id),
+      baseURL: state.googleEndpointChoice ? googleBaseURL : initial.preset ? undefined : draft.baseURL.trim(),
+      protocol: state.googleEndpointChoice ? "google" : initial.preset ? undefined : draft.protocol,
+    }
+  }
 
   const dispatch = (event: CustomProviderFormEvent) => {
     const previous = untrack(machine)
@@ -211,6 +225,8 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
               ),
           )
 
+          const definedBaseURL = customProviderDefinition(entries, props.providerID ?? "")?.settings?.baseURL
+
           dispatch({
             type: "edit.loaded",
             attempt: effect.attempt,
@@ -220,6 +236,7 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
             credentialID,
             library: parameterLibrary(entries),
             models: props.account && scoped ? (scoped.models ?? {}) : undefined,
+            baseURL: scoped?.base_url ?? (Predicate.isString(definedBaseURL) ? definedBaseURL : ""),
           })
         },
         (error) => dispatch({ type: "edit.failed", attempt: effect.attempt, error }),
@@ -511,9 +528,15 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
       return
     }
 
+    const googleChoice = untrack(machine).googleEndpointChoice
+    const effectiveBaseURL = googleChoice ? effectiveGoogleBaseURL(effect.draft) : undefined
+
     if (props.account && !customProviderAccountConfigChanged(untrack(machine))) {
       const experimental = effect.apiKey
-        ? { key: effect.apiKey, baseURL: props.definition ? effect.draft.baseURL.trim() : undefined }
+        ? {
+            key: effect.apiKey,
+            baseURL: googleChoice ? effectiveBaseURL : props.definition ? effect.draft.baseURL.trim() : undefined,
+          }
         : undefined
 
       await serverSdk.api.credential.update(
@@ -707,7 +730,7 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
       const scoped = {
         model_credential: credentialID,
         model_reset: !untrack(machine).modelReset ? true : undefined,
-        model_base_url: !initial.preset ? effect.draft.baseURL.trim() : undefined,
+        model_base_url: googleChoice ? effectiveBaseURL : !initial.preset ? effect.draft.baseURL.trim() : undefined,
       }
 
       await serverSdk.api.experimental.config.update(
@@ -759,7 +782,10 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
       const kept = Object.fromEntries(Object.entries(definition?.models ?? {}).filter(([id]) => rejected.has(id)))
 
       const experimental = effect.apiKey
-        ? { key: effect.apiKey, baseURL: definition ? effect.draft.baseURL.trim() : undefined }
+        ? {
+            key: effect.apiKey,
+            baseURL: googleChoice ? effectiveBaseURL : definition ? effect.draft.baseURL.trim() : undefined,
+          }
         : undefined
 
       const credentialID = untrack(machine).replacedCredentialID ?? props.account.id
@@ -781,7 +807,7 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
             : undefined,
           experimental: {
             model_credential: credentialID,
-            model_base_url: definition ? effect.draft.baseURL.trim() : undefined,
+            model_base_url: googleChoice ? effectiveBaseURL : definition ? effect.draft.baseURL.trim() : undefined,
             model_list: { [effect.id]: { ...list, ...deleted } },
           },
         },
@@ -832,6 +858,18 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
       }
     }
 
+    const googleProvider = () => {
+      const existingGoogle = customProviderDefinition(entries, effect.id)
+
+      return {
+        ...existingGoogle,
+        settings: {
+          ...existingGoogle?.settings,
+          baseURL: effectiveGoogleBaseURL(effect.draft),
+        },
+      }
+    }
+
     if (!effect.connectionOnly)
       await serverSdk.api.experimental.config.update(
         {
@@ -839,9 +877,11 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
             ? {
                 [effect.id]: envProvider(),
               }
-            : initial.preset
-              ? undefined
-              : { [effect.id]: custom() },
+            : googleChoice
+              ? { [effect.id]: googleProvider() }
+              : initial.preset
+                ? undefined
+                : { [effect.id]: custom() },
           experimental: {
             model_credential: activeCredential,
             model_list: {
@@ -936,6 +976,11 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
     { id: "google", label: language.t("settings.providers.custom.protocol.googleGemini") },
   ])
 
+  const googleEndpoints = createMemo<{ id: GoogleEndpointMode; label: string }[]>(() => [
+    { id: "official", label: language.t("settings.providers.google.endpoint.official") },
+    { id: "custom", label: language.t("settings.providers.google.endpoint.custom") },
+  ])
+
   const error = (key: keyof CustomProviderFormErrors) => (
     <Show when={view().errors[key]}>
       {(message) => (
@@ -964,17 +1009,51 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
     return fetch?.status === "ready" ? fetch : undefined
   }
 
+  const googleFetchReady = () => {
+    const draft = view().draft
+    const urlValid = draft.endpointMode === "official" || isRequestURL(draft.baseURL.trim())
+
+    const keyReady =
+      !!draft.apiKey.trim() || (!!props.account && isGoogleEndpointUnchanged(draft, machine().savedBaseURL))
+
+    return urlValid && keyReady
+  }
+
   const fetchReady = () =>
     !view().disabled &&
-    (!props.account ||
-      !props.definition ||
-      view().draft.baseURL.trim() === initial.draft.baseURL ||
-      !!view().draft.apiKey.trim()) &&
-    (initial.envMode
-      ? !!view().draft.envVar.trim()
-      : initial.preset
-        ? !!view().draft.apiKey.trim() || !!props.account
-        : customProviderFetchReady(view().draft, initial.mode === "edit" ? initial.draft.baseURL : undefined))
+    (machine().googleEndpointChoice
+      ? googleFetchReady()
+      : (!props.account ||
+          !props.definition ||
+          view().draft.baseURL.trim() === initial.draft.baseURL ||
+          !!view().draft.apiKey.trim()) &&
+        (initial.envMode
+          ? !!view().draft.envVar.trim()
+          : initial.preset
+            ? !!view().draft.apiKey.trim() || !!props.account
+            : customProviderFetchReady(view().draft, initial.mode === "edit" ? initial.draft.baseURL : undefined)))
+
+  const fetchTitle = () => {
+    if (fetchReady()) return "settings.providers.custom.models.fetch"
+
+    if (initial.envMode && !view().draft.envVar.trim()) return "settings.providers.custom.error.envRequired"
+
+    if (machine().googleEndpointChoice) {
+      if (view().draft.endpointMode === "custom" && !view().draft.baseURL.trim())
+        return "settings.providerModels.urlRequired"
+
+      if (view().draft.endpointMode === "custom" && !isRequestURL(view().draft.baseURL.trim()))
+        return "settings.providers.custom.error.urlInvalid"
+
+      return "settings.providers.custom.error.keyRequired"
+    }
+
+    if (!initial.preset && !view().draft.baseURL.trim()) return "settings.providerModels.urlRequired"
+
+    if (!view().draft.apiKey.trim()) return "settings.providers.custom.error.keyRequired"
+
+    return "settings.providers.custom.error.urlInvalid"
+  }
 
   // Fetching starts from the form: the button loads while the request runs, and the fetched-model list opens only
   // once the models arrive. A failure reports outside the form, with its retry and re-login entries.
@@ -1052,6 +1131,45 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
                 </Field>
               </Show>
 
+              <Show when={machine().googleEndpointChoice}>
+                <div class="settings-custom-provider-field">
+                  <span class="settings-custom-provider-label">
+                    {language.t("settings.providers.google.endpoint.label")}
+                  </span>
+                  <Select
+                    class="!w-full"
+                    appearance="large"
+                    options={googleEndpoints()}
+                    current={googleEndpoints().find((option) => option.id === view().draft.endpointMode)}
+                    value={(option) => option.id}
+                    label={(option) => option.label}
+                    aria-label={language.t("settings.providers.google.endpoint.label")}
+                    disabled={view().disabled}
+                    onSelect={(option) => option && dispatch({ type: "endpoint.changed", mode: option.id })}
+                  />
+                </div>
+
+                <Show when={view().draft.endpointMode === "custom"}>
+                  <Field invalid={view().errors.baseURL !== undefined}>
+                    <Field.Label>{language.t("settings.providers.custom.url.label")}</Field.Label>
+                    <TextInput
+                      class="!w-full"
+                      appearance="large"
+                      value={view().draft.baseURL}
+                      placeholder={GOOGLE_OFFICIAL_BASE_URL}
+                      disabled={view().disabled}
+                      invalid={view().errors.baseURL !== undefined}
+                      autocomplete="off"
+                      spellcheck={false}
+                      onInput={(event) =>
+                        dispatch({ type: "field.changed", field: "baseURL", value: event.currentTarget.value })
+                      }
+                    />
+                    {error("baseURL")}
+                  </Field>
+                </Show>
+              </Show>
+
               <Show when={initial.envMode}>
                 <Field invalid={view().errors.envVar !== undefined}>
                   <Field.Label>{language.t("settings.providers.custom.env.label")}</Field.Label>
@@ -1126,17 +1244,7 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
                   icon={view().fetch?.status === "loading" ? undefined : "refresh"}
                   class="settings-provider-fetch"
                   disabled={!fetchReady()}
-                  title={language.t(
-                    fetchReady()
-                      ? "settings.providers.custom.models.fetch"
-                      : initial.envMode && !view().draft.envVar.trim()
-                        ? "settings.providers.custom.error.envRequired"
-                        : !initial.preset && !view().draft.baseURL.trim()
-                          ? "settings.providerModels.urlRequired"
-                          : !view().draft.apiKey.trim()
-                            ? "settings.providers.custom.error.keyRequired"
-                            : "settings.providers.custom.error.urlInvalid",
-                  )}
+                  title={language.t(fetchTitle())}
                   onClick={openModels}
                 >
                   <Show when={view().fetch?.status === "loading"}>
