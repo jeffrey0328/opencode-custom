@@ -458,8 +458,8 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
   const serverConnection = (key: ServerConnection.Key) =>
     servers.list.find((item) => ServerConnection.key(item) === key)
 
-  const canRevealProject = (group: ConversationGroup) =>
-    !!group.directory && reveal.available(serverConnection(group.server))
+  const canOpenProjectFolder = (group: ConversationGroup) =>
+    !!group.directory && reveal.canOpenDirectory(serverConnection(group.server))
 
   const startInProject = (key: string, group: ConversationGroup) => {
     const ctx = global.serverCtx(group.server)
@@ -988,15 +988,11 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
                           <Menu.Context.Portal>
                             <Menu.Context.Content class="bean-flyout">
                               {pinMenu("pinnedProjects", groupKey, projectKeys)}
-                              <Show when={canRevealProject(group())}>
+                              <Show when={canOpenProjectFolder(group())}>
                                 <Menu.Item
                                   onSelect={() => {
                                     const current = group()
-                                    reveal.revealDirectory(
-                                      serverConnection(current.server),
-                                      current.directory,
-                                      current.name,
-                                    )
+                                    reveal.openDirectory(serverConnection(current.server), current.directory)
                                   }}
                                 >
                                   <Icon name="folder" />
