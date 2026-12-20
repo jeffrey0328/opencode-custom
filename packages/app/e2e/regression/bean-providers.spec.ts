@@ -2684,3 +2684,163 @@ test("a subscription connection with a working credential fetches its models wit
   expect(signIns).toEqual([])
   expect(discoveries).toEqual([expect.objectContaining({ providerID: "acme", credentialID: "cred_ok" })])
 })
+
+test("editing an environment-variable connection works from both settings and manage added providers", async ({
+  page,
+}) => {
+  const discoveries: unknown[] = []
+  const verified: unknown[] = []
+  const keyConnects: unknown[] = []
+
+  page.on("request", (request) => {
+    const url = new URL(request.url())
+
+    if (request.method() === "POST" && url.pathname.endsWith("/connect/key")) keyConnects.push(url.pathname)
+  })
+
+  await mockWorkspace(page, {
+    name: "EnvConnectionEdit",
+    provider: {
+      all: [
+        {
+          id: "google",
+          name: "Google",
+          models: {
+            "gemini-2.5-pro": { id: "gemini-2.5-pro", name: "Gemini 2.5 Pro" },
+          },
+        },
+      ],
+      connected: ["google"],
+      default: { providerID: "google", modelID: "gemini-2.5-pro" },
+    },
+    integrations: [
+      {
+        id: "google",
+        name: "Google",
+        methods: [{ type: "key", label: "Gemini API key" }],
+        connections: [{ type: "env", name: "GEMINI_API_KEY" }],
+      },
+    ],
+    configEntries: [
+      {
+        type: "document",
+        path: "/home/test/.blackbean/opencode.jsonc",
+        info: {
+          experimental: {
+            model_list: {
+              google: {
+                "gemini-2.5-pro": { visible: true, parameters: { name: "Gemini 2.5 Pro", context: 1000000 } },
+              },
+            },
+          },
+        },
+      },
+      { type: "directory", path: "/home/test/.blackbean", experimental: { global: true } },
+    ],
+    modelDiscovery: [{ id: "gemini-2.5-pro" }, { id: "gemini-2.5-flash" }, { id: "gemini-2.5-flash-lite" }],
+    onModelDiscover: (input) => discoveries.push(input),
+    onModelVerify: (input) => {
+      verified.push(input)
+
+      return "ok"
+    },
+    seed: { tabs: [], settings: { appearance: { conversationSidebar: true } } },
+  })
+
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+  await expect(page.locator('[data-component="composer-editor"]')).toBeEditable({ timeout: APP_READY_TIMEOUT })
+
+  // 1. Settings → Providers and models → Google detail page → Edit env connection.
+  await page.keyboard.press("Control+,")
+  const settings = page.getByTestId("settings-screen")
+  await settings.getByRole("tab", { name: "Providers and models", exact: true }).click()
+  await settings.getByRole("button", { name: /Google/ }).click()
+
+  const group = settings.getByRole("radiogroup", { name: "Google", exact: true })
+
+  const envRow = group.locator(".settings-provider-account-row").filter({
+    has: page.getByRole("radio", { name: "Environment ($GEMINI_API_KEY)", exact: true }),
+  })
+
+  await expect(envRow).toBeVisible()
+  await envRow.getByRole("button", { name: "Edit", exact: true }).click()
+
+  const envInput = settings.getByLabel("Environment variable", { exact: true })
+  await expect(envInput).toHaveValue("GEMINI_API_KEY")
+  await expect(settings.getByLabel("Model ID", { exact: true })).toHaveValue("gemini-2.5-pro")
+
+  await settings.getByRole("button", { name: "Fetch models", exact: true }).click()
+  const fetched = page.getByRole("dialog", { name: "Fetched models", exact: true })
+  await expect(fetched.getByRole("checkbox", { name: "gemini-2.5-flash", exact: true })).toBeVisible()
+  await fetched.getByRole("checkbox", { name: "gemini-2.5-flash", exact: true }).click()
+  await fetched.getByRole("button", { name: "Add selected", exact: true }).click()
+  await expect(fetched).toBeHidden()
+  expect(discoveries).toEqual([expect.objectContaining({ providerID: "google", env: "GEMINI_API_KEY" })])
+
+  await envInput.fill("MY_GEMINI_KEY")
+
+  const savedFromSettings = page.waitForRequest(
+    (request) => request.method() === "PATCH" && new URL(request.url()).pathname === "/api/experimental/config",
+  )
+
+  await settings.getByRole("button", { name: "Save", exact: true }).click()
+  expect((await savedFromSettings).postDataJSON()).toMatchObject({
+    providers: {
+      google: {
+        env: ["MY_GEMINI_KEY"],
+      },
+    },
+    experimental: {
+      model_list: {
+        google: {
+          "gemini-2.5-pro": expect.objectContaining({ visible: true }),
+          "gemini-2.5-flash": expect.objectContaining({ visible: true }),
+        },
+      },
+    },
+  })
+  await expect(settings.getByRole("heading", { name: /^Google$/i })).toBeVisible()
+  await expect(settings.getByRole("button", { name: "Add connection", exact: true })).toBeVisible()
+  expect(keyConnects).toEqual([])
+
+  // 2. Model picker → Manage added providers → Google → Edit env connection.
+  await settings.getByRole("button", { name: "Close", exact: true }).click()
+  await expect(settings).toBeHidden()
+  await page.locator('[data-action="composer-model"]').click()
+  const picker = page.getByRole("dialog", { name: "Select model", exact: true })
+  await picker.getByRole("button", { name: "Manage added providers", exact: true }).click()
+  const manage = page.getByRole("dialog", { name: "Manage added providers", exact: true })
+  await manage.getByRole("button", { name: "Google", exact: true }).click()
+
+  const manageGroup = manage.getByRole("radiogroup", { name: "Google", exact: true })
+  await expect(manageGroup.getByRole("radio", { name: "Environment ($GEMINI_API_KEY)", exact: true })).toBeChecked()
+  await manageGroup.getByRole("button", { name: "Edit", exact: true }).click()
+  const editDialog = page.getByRole("dialog").last()
+  const dialogEnvInput = editDialog.getByLabel("Environment variable", { exact: true })
+  await expect(dialogEnvInput).toHaveValue("GEMINI_API_KEY")
+
+  await editDialog.getByRole("button", { name: "Fetch models", exact: true }).click()
+  const dialogFetched = page.getByRole("dialog", { name: "Fetched models", exact: true })
+  await expect(dialogFetched.getByRole("checkbox", { name: "gemini-2.5-flash-lite", exact: true })).toBeVisible()
+  await dialogFetched.getByRole("button", { name: "Cancel", exact: true }).click()
+  await expect(dialogFetched).toBeHidden()
+
+  await dialogEnvInput.fill("GOOGLE_ALT_KEY")
+
+  const savedFromManage = page.waitForRequest(
+    (request) => request.method() === "PATCH" && new URL(request.url()).pathname === "/api/experimental/config",
+  )
+
+  await editDialog.getByRole("button", { name: "Save", exact: true }).click()
+  expect((await savedFromManage).postDataJSON()).toMatchObject({
+    providers: {
+      google: {
+        env: ["GOOGLE_ALT_KEY"],
+      },
+    },
+  })
+  await expect(manage).toBeVisible()
+  expect(keyConnects).toEqual([])
+  expect(verified).toContainEqual(expect.objectContaining({ env: "MY_GEMINI_KEY" }))
+  expect(verified).toContainEqual(expect.objectContaining({ env: "GOOGLE_ALT_KEY" }))
+})

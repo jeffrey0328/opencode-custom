@@ -1373,3 +1373,65 @@ test("a save keeps what the form does not ask about and drops a cleared request 
     },
   })
 })
+
+test("editing an env-connected preset pre-fills the env var, loads model_list, and saves without creating a key credential", () => {
+  const initial = createCustomProviderFormState({
+    mode: "edit",
+    envMode: true,
+    defaultEnv: "GEMINI_API_KEY",
+    providerID: "google",
+    presetName: "Google",
+  })
+
+  expect(initial.preset).toBe(true)
+  expect(initial.envMode).toBe(true)
+  expect(initial.connectionChecked).toBe(true)
+  expect(initial.draft.envVar).toBe("GEMINI_API_KEY")
+  expect(initial.draft.name).toBe("Google")
+
+  const loaded = replay(
+    [
+      { type: "edit.loading" },
+      {
+        type: "edit.loaded",
+        attempt: 1,
+        list: { "gemini-2.5-pro": { visible: true, parameters: { name: "Gemini 2.5 Pro", context: 1000000 } } },
+      },
+    ],
+    initial,
+  )
+
+  expect(loaded.draft.models).toHaveLength(1)
+  expect(loaded.draft.models[0]).toMatchObject({ id: "gemini-2.5-pro", name: "Gemini 2.5 Pro", context: "1000000" })
+
+  const cleared = replay([{ type: "field.changed", field: "envVar", value: "" }], loaded)
+  expect(
+    customProviderFormView(transitionCustomProviderForm(cleared, { type: "submitted" }).state).errors,
+  ).toMatchObject({ envVar: "settings.providers.custom.error.envRequired" })
+
+  const renamed = replay([{ type: "field.changed", field: "envVar", value: "MY_GEMINI_KEY" }], loaded)
+  const submitted = transitionCustomProviderForm(renamed, { type: "submitted" })
+  expect(submitted.state.status).toBe("saving")
+  expect(submitted.effects).toMatchObject([
+    {
+      type: "save",
+      id: "google",
+      apiKey: undefined,
+      verify: ["gemini-2.5-pro"],
+      draft: { envVar: "MY_GEMINI_KEY" },
+    },
+  ])
+
+  const emptyLoaded = replay(
+    [
+      { type: "edit.loading" },
+      { type: "edit.loaded", attempt: 1, list: undefined },
+      { type: "field.changed", field: "envVar", value: "MY_GEMINI_KEY" },
+    ],
+    initial,
+  )
+
+  expect(transitionCustomProviderForm(emptyLoaded, { type: "submitted" }).effects).toMatchObject([
+    { type: "save", id: "google", apiKey: undefined, verify: [], draft: { envVar: "MY_GEMINI_KEY" } },
+  ])
+})

@@ -72,6 +72,7 @@ type CombinedPage =
   | { type: "provider"; id: string }
   | { type: "connection"; provider: ProviderItem }
   | { type: "edit-connection"; provider: ProviderItem; account: ProviderAccount }
+  | { type: "edit-env"; provider: ProviderItem; env: string }
 
 const PROVIDER_NOTES = [
   { match: (id: string) => id === "opencode-go", key: "dialog.provider.opencodeGo.tagline" },
@@ -771,6 +772,12 @@ export const SettingsProviders: Component<{
       return page.type === "edit-connection" ? page : undefined
     }
 
+    const editedEnv = () => {
+      const page = combinedPage()
+
+      return page.type === "edit-env" ? page : undefined
+    }
+
     const editButtons = new Map<string, HTMLButtonElement>()
 
     const returnFromEdit = (page: Extract<CombinedPage, { type: "edit-connection" }>) => {
@@ -778,6 +785,13 @@ export const SettingsProviders: Component<{
       void accountActions.refresh().catch(() => undefined)
       setCombinedPage({ type: "provider", id: page.provider.id })
       queueMicrotask(() => editButtons.get(page.account.id)?.focus({ preventScroll: true }))
+    }
+
+    const returnFromEditEnv = (page: Extract<CombinedPage, { type: "edit-env" }>) => {
+      configEntries.invalidate()
+      void accountActions.refresh().catch(() => undefined)
+      setCombinedPage({ type: "provider", id: page.provider.id })
+      queueMicrotask(() => editButtons.get(`env:${page.env}`)?.focus({ preventScroll: true }))
     }
 
     const pendingDetailID = () => {
@@ -870,7 +884,8 @@ export const SettingsProviders: Component<{
             when={
               combinedPage().type !== "list" &&
               combinedPage().type !== "connection" &&
-              combinedPage().type !== "edit-connection"
+              combinedPage().type !== "edit-connection" &&
+              combinedPage().type !== "edit-env"
             }
           >
             <Button
@@ -1102,6 +1117,58 @@ export const SettingsProviders: Component<{
               </Show>
             )}
           </Show>
+          <Show when={editedEnv()} keyed>
+            {(page) => (
+              <Show
+                when={configEntries.view().status === "ready"}
+                fallback={
+                  <>
+                    <Button variant="ghost-muted" icon="chevron-left" onClick={() => returnFromEditEnv(page)}>
+                      {language.t("settings.providerModels.back")}
+                    </Button>
+                    <Show
+                      when={configEntries.view().status !== "error"}
+                      fallback={
+                        <Button variant="neutral" onClick={() => configEntries.retry()}>
+                          {language.t("common.retry")}
+                        </Button>
+                      }
+                    >
+                      <div role="status">
+                        <Loader class="size-4" /> {language.t("common.loading")}
+                      </div>
+                    </Show>
+                  </>
+                }
+              >
+                <Button
+                  variant="ghost-muted"
+                  size="normal"
+                  icon="chevron-left"
+                  class="settings-provider-back"
+                  autofocus
+                  onClick={() => returnFromEditEnv(page)}
+                >
+                  {names.label(page.provider.id, page.provider.name)}
+                </Button>
+                <div class="settings-section">
+                  <h3 class="settings-tab-title">{language.t("common.edit")}</h3>
+                  <CustomProviderForm
+                    directory={props.directory}
+                    mode="edit"
+                    envMode
+                    defaultEnv={page.env}
+                    providerID={page.provider.id}
+                    integrationID={page.provider.integrationID ?? page.provider.id}
+                    presetName={names.label(page.provider.id, page.provider.name)}
+                    definition={customProviderDefinition(entries(), page.provider.id)}
+                    onCancel={() => returnFromEditEnv(page)}
+                    onSaved={() => returnFromEditEnv(page)}
+                  />
+                </div>
+              </Show>
+            )}
+          </Show>
           <Show when={combinedPage().type === "provider"}>
             <Show
               when={selectedProvider()}
@@ -1199,6 +1266,15 @@ export const SettingsProviders: Component<{
                                   {language.t("settings.providers.connections.envItem", { name: env.name })}
                                 </bdi>
                               </label>
+                              <Button
+                                variant="ghost-muted"
+                                size="normal"
+                                disabled={accountView().busy}
+                                ref={(element: HTMLButtonElement) => editButtons.set(`env:${env.name}`, element)}
+                                onClick={() => setCombinedPage({ type: "edit-env", provider: item(), env: env.name })}
+                              >
+                                {language.t("common.edit")}
+                              </Button>
                             </div>
                           )}
                         </For>

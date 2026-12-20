@@ -87,6 +87,7 @@ export interface MockServerConfig {
     baseURL?: string
     apiKey?: string
     credentialID?: string
+    env?: string
   }) => { field: string } | undefined
   onModelDiscover?: (input: {
     providerID: string
@@ -94,6 +95,7 @@ export interface MockServerConfig {
     baseURL?: string
     apiKey?: string
     credentialID?: string
+    env?: string
   }) => void
   onModelVerify?: (input: {
     providerID: string
@@ -102,6 +104,7 @@ export interface MockServerConfig {
     baseURL?: string
     apiKey?: string
     credentialID?: string
+    env?: string
   }) =>
     | "ok"
     | "authentication"
