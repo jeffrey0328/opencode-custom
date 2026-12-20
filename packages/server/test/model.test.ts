@@ -1236,6 +1236,76 @@ it.live("discovers and verifies Google models using an explicit env variable", (
   }),
 )
 
+it.live("discovers Google models using GOOGLE_GEMINI_BASE_URL (with and without /v1beta) and GEMINI_API_KEY", () =>
+  Effect.gen(function* () {
+    const tmp = yield* Effect.acquireDisposable(Effect.promise(() => tmpdir("model-google-base-url-env-")))
+    const prevBaseURL = process.env.GOOGLE_GEMINI_BASE_URL
+    const prevKey = process.env.GEMINI_API_KEY
+    yield* Effect.addFinalizer(() =>
+      Effect.sync(() => {
+        if (prevBaseURL === undefined) delete process.env.GOOGLE_GEMINI_BASE_URL
+        else process.env.GOOGLE_GEMINI_BASE_URL = prevBaseURL
+        if (prevKey === undefined) delete process.env.GEMINI_API_KEY
+        else process.env.GEMINI_API_KEY = prevKey
+      }),
+    )
+    const seen: string[] = []
+    const remote = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      fetch(request) {
+        const url = new URL(request.url)
+        seen.push(`${request.method} ${url.pathname} ${request.headers.get("x-goog-api-key")}`)
+        if (url.pathname === "/proxy/v1beta/models")
+          return Response.json({ models: [{ name: "models/gemini-2.5-flash", displayName: "Gemini 2.5 Flash" }] })
+        if (url.pathname === "/proxy/models") return new Response(null, { status: 404 })
+        return new Response(null, { status: 404 })
+      },
+    })
+    yield* Effect.addFinalizer(() => Effect.sync(() => remote.stop(true)))
+    process.env.GEMINI_API_KEY = "env-gemini-key"
+    const server = yield* serveRoutes({
+      database: { path: ":memory:" },
+      config: { directory: tmp.path },
+      fs: { filewatcher: false },
+      models: { fetch: false },
+    })
+    yield* server.pluginsLoaded(tmp.path)
+    const discover = () =>
+      server.fetch(
+        new URL(
+          `/api/experimental/model/discover?location%5Bdirectory%5D=${encodeURIComponent(tmp.path)}`,
+          "http://opencode.local",
+        ),
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ providerID: "google", env: "GEMINI_API_KEY" }),
+        },
+      )
+
+    process.env.GOOGLE_GEMINI_BASE_URL = `http://127.0.0.1:${remote.port}/proxy/v1beta`
+    const withVersion = yield* Effect.promise(discover)
+    expect(withVersion.status).toBe(200)
+    expect((yield* Effect.promise(() => withVersion.json())).data).toEqual([
+      { id: "gemini-2.5-flash", name: "Gemini 2.5 Flash" },
+    ])
+
+    process.env.GOOGLE_GEMINI_BASE_URL = `http://127.0.0.1:${remote.port}/proxy`
+    const withoutVersion = yield* Effect.promise(discover)
+    expect(withoutVersion.status).toBe(200)
+    expect((yield* Effect.promise(() => withoutVersion.json())).data).toEqual([
+      { id: "gemini-2.5-flash", name: "Gemini 2.5 Flash" },
+    ])
+
+    expect(seen).toEqual([
+      "GET /proxy/v1beta/models env-gemini-key",
+      "GET /proxy/models env-gemini-key",
+      "GET /proxy/v1beta/models env-gemini-key",
+    ])
+  }),
+)
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
 }
