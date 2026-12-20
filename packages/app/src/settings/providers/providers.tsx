@@ -38,6 +38,7 @@ import {
   providerAccountLabels,
   providerAccounts,
   providerConnectionName,
+  providerEnvConnections,
   type ProviderAccount,
 } from "./accounts"
 import { AccountNameInput } from "./account-name"
@@ -1133,7 +1134,12 @@ export const SettingsProviders: Component<{
                         </Button>
                       </div>
                       <div role="radiogroup" aria-label={names.label(item().id, item().name)} data-focus-scope>
-                        <Show when={providerAccounts(integration(item())).length === 0}>
+                        <Show
+                          when={
+                            providerAccounts(integration(item())).length === 0 &&
+                            providerEnvConnections(integration(item())).length === 0
+                          }
+                        >
                           <div class="settings-provider-empty">{language.t("settings.providers.connections.empty")}</div>
                         </Show>
                         <For each={providerAccounts(integration(item())).toSorted((a, b) => a.id.localeCompare(b.id))}>
@@ -1177,6 +1183,24 @@ export const SettingsProviders: Component<{
                               </div>
                             )
                           }}
+                        </For>
+                        <For each={providerEnvConnections(integration(item()))}>
+                          {(env) => (
+                            <div class="settings-provider-account-row">
+                              <label class="settings-provider-account-choice">
+                                <input
+                                  type="radio"
+                                  name={`provider-${item().id}-connection`}
+                                  checked={providerAccounts(integration(item())).length === 0}
+                                  disabled
+                                  value={`env:${env.name}`}
+                                />
+                                <bdi dir="auto">
+                                  {language.t("settings.providers.connections.envItem", { name: env.name })}
+                                </bdi>
+                              </label>
+                            </div>
+                          )}
                         </For>
                       </div>
                       {/* The provider definition and its model list are managed from here; each connection keeps its own row-level edit. */}

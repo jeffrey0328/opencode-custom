@@ -1145,6 +1145,97 @@ it.live("aihubmix: discovery and verification use the OpenAI protocol", () =>
   }),
 )
 
+it.live("discovers and verifies Google models using an explicit env variable", () =>
+  Effect.gen(function* () {
+    const tmp = yield* Effect.acquireDisposable(Effect.promise(() => tmpdir("model-google-env-")))
+    const envVar = "OPENCODE_TEST_GEMINI_KEY"
+    const previous = process.env[envVar]
+    process.env[envVar] = "env-google-secret"
+    yield* Effect.addFinalizer(() =>
+      Effect.sync(() => {
+        if (previous === undefined) delete process.env[envVar]
+        else process.env[envVar] = previous
+      }),
+    )
+    const seen: string[] = []
+    const remote = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      async fetch(request) {
+        const url = new URL(request.url)
+        seen.push(`${request.method} ${url.pathname} ${request.headers.get("x-goog-api-key")}`)
+        if (url.pathname.endsWith(":generateContent"))
+          return Response.json({ candidates: [{ content: { role: "model", parts: [{ text: "ok" }] } }] })
+        return Response.json({
+          models: [
+            {
+              name: "models/gemini-2.5-pro",
+              displayName: "Gemini 2.5 Pro",
+              inputTokenLimit: 1048576,
+              outputTokenLimit: 65536,
+              supportedGenerationMethods: ["generateContent"],
+            },
+          ],
+        })
+      },
+    })
+    yield* Effect.addFinalizer(() => Effect.sync(() => remote.stop(true)))
+    yield* Effect.promise(() =>
+      fs.writeFile(
+        path.join(tmp.path, "opencode.json"),
+        JSON.stringify({
+          providers: { google: { settings: { baseURL: `http://127.0.0.1:${remote.port}/v1beta` } } },
+        }),
+      ),
+    )
+    const server = yield* serveRoutes({
+      database: { path: ":memory:" },
+      config: { directory: tmp.path },
+      fs: { filewatcher: false },
+      models: { fetch: false },
+    })
+    yield* server.pluginsLoaded(tmp.path)
+    const post = (route: string, payload: object) =>
+      server.fetch(
+        new URL(`${route}?location%5Bdirectory%5D=${encodeURIComponent(tmp.path)}`, "http://opencode.local"),
+        { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) },
+      )
+    const discovered = yield* Effect.promise(() =>
+      post("/api/experimental/model/discover", { providerID: "google", env: envVar }),
+    )
+    expect(discovered.status).toBe(200)
+    expect((yield* Effect.promise(() => discovered.json())).data).toEqual([
+      { id: "gemini-2.5-pro", name: "Gemini 2.5 Pro", context: 1048576, output: 65536 },
+    ])
+    const verified = yield* Effect.promise(() =>
+      post("/api/experimental/model/verify", { providerID: "google", id: "gemini-2.5-pro", env: envVar }),
+    )
+    expect(verified.status).toBe(200)
+    expect((yield* Effect.promise(() => verified.json())).data).toEqual({ status: "ok" })
+    expect(seen).toEqual([
+      "GET /v1beta/models env-google-secret",
+      "POST /v1beta/models/gemini-2.5-pro:generateContent env-google-secret",
+    ])
+    const missing = yield* Effect.promise(() =>
+      post("/api/experimental/model/discover", { providerID: "google", env: "OPENCODE_TEST_UNSET_KEY" }),
+    )
+    expect(missing.status).toBe(400)
+    expect(yield* Effect.promise(() => missing.json())).toMatchObject({
+      kind: "model_discovery",
+      field: "authentication",
+    })
+    const missingVerify = yield* Effect.promise(() =>
+      post("/api/experimental/model/verify", {
+        providerID: "google",
+        id: "gemini-2.5-pro",
+        env: "OPENCODE_TEST_UNSET_KEY",
+      }),
+    )
+    expect(missingVerify.status).toBe(200)
+    expect((yield* Effect.promise(() => missingVerify.json())).data).toEqual({ status: "authentication" })
+  }),
+)
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
 }

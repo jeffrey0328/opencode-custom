@@ -2,8 +2,14 @@ import type { ConnectionInfo, IntegrationInfo } from "@opencode/client/promise"
 
 export type ProviderAccount = Extract<ConnectionInfo, { type: "credential" }>
 
+export type ProviderEnvConnection = Extract<ConnectionInfo, { type: "env" }>
+
 export function providerAccounts(integration: IntegrationInfo | undefined) {
   return integration?.connections.filter((connection): connection is ProviderAccount => connection.type === "credential") ?? []
+}
+
+export function providerEnvConnections(integration: IntegrationInfo | undefined) {
+  return integration?.connections.filter((connection): connection is ProviderEnvConnection => connection.type === "env") ?? []
 }
 
 export function activeProviderAccount(integration: IntegrationInfo | undefined) {

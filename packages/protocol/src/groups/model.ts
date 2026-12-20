@@ -38,6 +38,7 @@ export const ModelGroup = HttpApiGroup.make("server.model")
         baseURL: Schema.optional(Schema.String),
         apiKey: Schema.optional(Schema.String),
         credentialID: Schema.optional(Schema.String),
+        env: Schema.optional(Schema.String),
         protocol: Schema.optional(Schema.Literals(["openai", "openai-responses", "anthropic", "google"])),
       }),
       success: Location.response(Schema.Array(ConfigProvider.ModelSuggestion)),
@@ -61,6 +62,7 @@ export const ModelGroup = HttpApiGroup.make("server.model")
         baseURL: Schema.optional(Schema.String),
         apiKey: Schema.optional(Schema.String),
         credentialID: Schema.optional(Schema.String),
+        env: Schema.optional(Schema.String),
         protocol: Schema.optional(Schema.Literals(["openai", "openai-responses", "anthropic", "google"])),
       }),
       success: Location.response(

@@ -90,9 +90,6 @@ it.live("queries only the explicit address with its own key and does not follow 
     yield* ModelDiscovery.discover({ providerID: "custom" }, saved)
     expect(requests[2]).toEqual({ path: "/saved/models", authorization: "Bearer saved-secret" })
     yield* ModelDiscovery.discover({ providerID: "custom", baseURL: `${origin}/redirect` }, saved).pipe(Effect.flip)
-    yield* ModelDiscovery.discover({ providerID: "custom", baseURL: `${origin}/v1`, protocol: "google" }).pipe(
-      Effect.flip,
-    )
     expect(requests.map((request) => request.path)).toEqual([
       "/v1/models",
       "/v1/models",
@@ -195,6 +192,75 @@ it.live("discovers Anthropic pages without leaking credentials or following redi
     )
     expect(requests.filter((request) => request.path === "/bounded/models")).toHaveLength(100)
     expect(requests.some((request) => request.path === "/target/models")).toBeFalse()
+  }),
+)
+
+it.live("discovers Google models with x-goog-api-key, models/ stripping, filtering, and pagination", () =>
+  Effect.gen(function* () {
+    const requests: { path: string; pageToken: string | null; key: string | null }[] = []
+    const server = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      fetch(request) {
+        const url = new URL(request.url)
+        const pageToken = url.searchParams.get("pageToken")
+        requests.push({ path: url.pathname, pageToken, key: request.headers.get("x-goog-api-key") })
+        if (url.pathname === "/cycle/models")
+          return Response.json({ models: [{ name: "models/same" }], nextPageToken: "loop" })
+        if (pageToken === "page-2")
+          return Response.json({
+            models: [
+              {
+                name: "models/gemini-2.5-flash",
+                displayName: "Gemini 2.5 Flash",
+                inputTokenLimit: 1048576,
+                outputTokenLimit: 65536,
+                supportedGenerationMethods: ["generateContent"],
+              },
+              {
+                name: "models/text-embedding-004",
+                displayName: "Embedding",
+                supportedGenerationMethods: ["embedContent"],
+              },
+            ],
+          })
+        return Response.json({
+          models: [
+            {
+              name: "models/gemini-2.5-pro",
+              displayName: "Gemini 2.5 Pro",
+              inputTokenLimit: 1048576,
+              outputTokenLimit: 65536,
+              supportedGenerationMethods: ["generateContent", "countTokens"],
+            },
+          ],
+          nextPageToken: "page-2",
+        })
+      },
+    })
+    yield* Effect.addFinalizer(() => Effect.sync(() => server.stop(true)))
+    const origin = `http://127.0.0.1:${server.port}`
+    expect(
+      yield* ModelDiscovery.discover({
+        providerID: "google",
+        protocol: "google",
+        baseURL: origin,
+        apiKey: "google-secret",
+      }),
+    ).toEqual([
+      { id: "gemini-2.5-pro", name: "Gemini 2.5 Pro", context: 1048576, output: 65536 },
+      { id: "gemini-2.5-flash", name: "Gemini 2.5 Flash", context: 1048576, output: 65536 },
+    ])
+    expect(requests).toEqual([
+      { path: "/v1beta/models", pageToken: null, key: "google-secret" },
+      { path: "/v1beta/models", pageToken: "page-2", key: "google-secret" },
+    ])
+    yield* ModelDiscovery.discover({
+      providerID: "google",
+      protocol: "google",
+      baseURL: `${origin}/cycle`,
+      apiKey: "google-secret",
+    }).pipe(Effect.flip)
   }),
 )
 

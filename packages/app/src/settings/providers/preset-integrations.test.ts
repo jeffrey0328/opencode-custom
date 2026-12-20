@@ -39,6 +39,7 @@ test("preset list keeps login-only providers and saved credentials, and excludes
       }),
       integration({ id: "mcp-server", name: "MCP Server", methods: [key], metadata: { source: "mcp" } }),
       integration({ id: "opencode-go", name: "OpenCode Go", methods: [oauth] }),
+      integration({ id: "google-ai-plan", name: "Google AI Ultra plan", methods: [oauth] }),
     ],
     "",
   )

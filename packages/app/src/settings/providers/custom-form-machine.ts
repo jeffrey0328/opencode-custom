@@ -72,6 +72,7 @@ export type CustomProviderDraft = {
   readonly baseURL: string
   readonly models: readonly CustomProviderModelRow[]
   readonly apiKey: string
+  readonly envVar: string
 }
 
 export type CustomProviderFormErrorKey =
@@ -81,6 +82,7 @@ export type CustomProviderFormErrorKey =
   | "settings.providers.custom.error.packageRequired"
   | "settings.providers.custom.error.urlInvalid"
   | "settings.providers.custom.error.keyRequired"
+  | "settings.providers.custom.error.envRequired"
   | "settings.providers.custom.error.modelRequired"
   | "settings.providers.custom.error.modelDuplicate"
   | "settings.providerModels.urlRequired"
@@ -92,6 +94,7 @@ export type CustomProviderFormErrors = {
   readonly baseURL?: CustomProviderFormErrorKey
   readonly models?: CustomProviderFormErrorKey
   readonly apiKey?: CustomProviderFormErrorKey
+  readonly envVar?: CustomProviderFormErrorKey
 }
 
 export type CustomProviderFormIssue =
@@ -121,6 +124,7 @@ export type CustomProviderRelogin =
 type Base = {
   readonly mode: "add" | "edit"
   readonly preset: boolean
+  readonly envMode: boolean
   readonly connectionOnly: boolean
   readonly connectionChecked: boolean
   readonly accountEdit: boolean
@@ -168,7 +172,7 @@ export type CustomProviderFormState =
 export type CustomProviderFormEvent =
   | {
       readonly type: "field.changed"
-      readonly field: "name" | "id" | "package" | "baseURL" | "apiKey"
+      readonly field: "name" | "id" | "package" | "baseURL" | "apiKey" | "envVar"
       readonly value: string
     }
   | { readonly type: "protocol.changed"; readonly protocol: CustomProviderProtocol }
@@ -277,6 +281,8 @@ export type CustomProviderFormTransition = {
 
 export type CustomProviderFormInput = {
   readonly mode: "add" | "edit"
+  readonly envMode?: boolean
+  readonly defaultEnv?: string
   readonly connectionOnly?: boolean
   readonly accountEdit?: boolean
   readonly subscription?: boolean
@@ -321,10 +327,11 @@ export function createCustomProviderFormState(input: CustomProviderFormInput): C
     status: "editing",
     mode: input.mode,
     preset: input.presetName !== undefined && (!(input.connectionOnly || input.accountEdit) || !definition),
+    envMode: input.envMode ?? false,
     connectionOnly: input.connectionOnly ?? false,
     accountEdit: input.accountEdit ?? false,
     subscription: input.subscription ?? false,
-    connectionChecked: !!input.connectionOnly || input.mode !== "add" || input.presetName === undefined,
+    connectionChecked: !!input.envMode || !!input.connectionOnly || input.mode !== "add" || input.presetName === undefined,
     modelsLoaded: input.mode !== "edit",
     modelsLoading: false,
     savedBaseURL: Predicate.isString(baseURL) ? baseURL : "",
@@ -342,6 +349,7 @@ export function createCustomProviderFormState(input: CustomProviderFormInput): C
       baseURL: Predicate.isString(baseURL) ? baseURL : "",
       models,
       apiKey: "",
+      envVar: input.defaultEnv ?? "",
     },
   }
 }
@@ -1141,7 +1149,10 @@ function submit(state: Extract<CustomProviderFormState, { status: "editing" }>):
 
   if (!state.preset && !state.draft.baseURL.trim()) errors.baseURL = "settings.providerModels.urlRequired"
 
-  if (state.mode === "add" && !state.draft.apiKey.trim()) errors.apiKey = "settings.providers.custom.error.keyRequired"
+  if (state.envMode && !state.draft.envVar.trim()) errors.envVar = "settings.providers.custom.error.envRequired"
+
+  if (!state.envMode && state.mode === "add" && !state.draft.apiKey.trim())
+    errors.apiKey = "settings.providers.custom.error.keyRequired"
 
   if (
     state.accountEdit &&
@@ -1155,10 +1166,12 @@ function submit(state: Extract<CustomProviderFormState, { status: "editing" }>):
     return { state: { ...base(state), status: "editing", issue: { kind: "validation", errors } }, effects: [] }
 
   const attempt = state.attempt + 1
-  const apiKey = state.draft.apiKey.trim()
+  const apiKey = state.envMode ? "" : state.draft.apiKey.trim()
+  const envVar = state.envMode ? state.draft.envVar.trim() : ""
 
   const unchanged =
     !apiKey &&
+    !envVar &&
     (state.preset ||
       (state.original?.settings?.baseURL === state.draft.baseURL.trim() &&
         protocolOf(state.original.package) === state.draft.protocol))
@@ -1177,7 +1190,7 @@ function submit(state: Extract<CustomProviderFormState, { status: "editing" }>):
     .filter((id) => {
       if (unchanged && (state.original?.models?.[id] || state.savedList?.[id])) return false
 
-      return !apiKey || state.verification[id] !== "ok"
+      return (!apiKey && !envVar) || state.verification[id] !== "ok"
     })
 
   return {
@@ -1217,6 +1230,7 @@ function changed(
     draft.id !== state.draft.id ||
     draft.protocol !== state.draft.protocol ||
     draft.apiKey.trim() !== state.draft.apiKey.trim() ||
+    draft.envVar.trim() !== state.draft.envVar.trim() ||
     draft.baseURL.trim() !== state.draft.baseURL.trim()
 
   return {
@@ -1236,6 +1250,7 @@ function base(state: Base): Base {
   return {
     mode: state.mode,
     preset: state.preset,
+    envMode: state.envMode,
     connectionOnly: state.connectionOnly,
     connectionChecked: state.connectionChecked,
     accountEdit: state.accountEdit,

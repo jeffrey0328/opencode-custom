@@ -99,3 +99,31 @@ test("a single method stays put on Back, and a completed sign-in finishes once",
   expect(done).toEqual({ status: "done" })
   expect(selectPresetSetupView(done)).toMatchObject({ status: "done", method: undefined, canGoBack: false })
 })
+
+test("Google preset offers Google AI Ultra sign-in, API key, and environment variable choices", () => {
+  const googleUltra = {
+    type: "oauth" as const,
+    id: "google",
+    label: "Sign in with Google (AI Ultra)",
+    integrationID: "google-ai-plan",
+  }
+
+  const googleEnv = { type: "env" as const, names: ["GEMINI_API_KEY", "GOOGLE_GENERATIVE_AI_API_KEY"] }
+  const methods = [googleUltra, key, googleEnv]
+
+  const choosing = createPresetSetupState(methods)
+  expect(choosing.status).toBe("choosing")
+  expect(selectPresetSetupView(choosing).primary.map((choice) => choice.kind)).toEqual(["login", "key", "env"])
+
+  const envState = transitionPresetSetup(choosing, { type: "method.selected", index: 2 })
+  expect(envState).toEqual({ status: "env", methods })
+  expect(selectPresetSetupView(envState)).toMatchObject({ status: "env", canGoBack: true })
+  expect(transitionPresetSetup(envState, { type: "back" })).toEqual({ status: "choosing", methods })
+
+  const signInState = transitionPresetSetup(choosing, { type: "method.selected", index: 0 })
+  expect(selectPresetSetupView(signInState)).toMatchObject({
+    status: "sign-in",
+    method: googleUltra,
+    canGoBack: true,
+  })
+})

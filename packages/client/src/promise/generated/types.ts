@@ -3019,7 +3019,6 @@ export type ConfigEntry =
           mcp_skills?: boolean
           compaction_jobs?: boolean
           sqlite_fts?: boolean
-          google_ai_plan?: boolean
           browser_stream_tunnel?: boolean
           draft_side_region?: boolean
           session_watch?: boolean
@@ -4409,6 +4408,7 @@ export type ExperimentalModelDiscoverInput = {
   readonly baseURL?: string | undefined
   readonly apiKey?: string | undefined
   readonly credentialID?: string | undefined
+  readonly env?: string | undefined
   readonly protocol?: "openai" | "openai-responses" | "anthropic" | "google" | undefined
 }
 
@@ -4424,6 +4424,7 @@ export type ExperimentalModelVerifyInput = {
   readonly baseURL?: string | undefined
   readonly apiKey?: string | undefined
   readonly credentialID?: string | undefined
+  readonly env?: string | undefined
   readonly protocol?: "openai" | "openai-responses" | "anthropic" | "google" | undefined
 }
 

@@ -29,11 +29,6 @@ export class Error extends Schema.TaggedError<Error>()("ModelDiscovery.Error", {
 
 const failure = (reason: Error["reason"] = "failed") =>
   new Error({ reason, message: "Model discovery failed. Check the address and credentials, or enter models manually." })
-const unsupported = () =>
-  new Error({
-    reason: "unsupported",
-    message: "Model discovery is not supported for this provider. Enter models manually.",
-  })
 const List = Schema.Struct({ data: Schema.Array(Schema.Unknown) })
 const decode = Schema.decodeUnknownOption(List)
 const decodeUnpaginated = Schema.decodeUnknownOption(
@@ -44,6 +39,20 @@ const decodeAnthropic = Schema.decodeUnknownOption(
     data: Schema.Array(Schema.Unknown),
     has_more: Schema.Boolean,
     last_id: Schema.NullOr(Schema.String),
+  }),
+)
+const decodeGoogle = Schema.decodeUnknownOption(
+  Schema.Struct({
+    models: Schema.Array(
+      Schema.Struct({
+        name: Schema.NonEmptyString,
+        displayName: Schema.optional(Schema.String),
+        inputTokenLimit: Schema.optional(Schema.Number),
+        outputTokenLimit: Schema.optional(Schema.Number),
+        supportedGenerationMethods: Schema.optional(Schema.Array(Schema.String)),
+      }),
+    ),
+    nextPageToken: Schema.optional(Schema.String),
   }),
 )
 const fields = Schema.Struct({
@@ -78,7 +87,6 @@ export const discover = Effect.fnUntraced(function* (
   input: Input,
   saved?: { baseURL: string; apiKey?: string; tokenSharing?: boolean },
 ) {
-  if (input.protocol === "google") return yield* unsupported()
   const baseURL = input.baseURL || saved?.baseURL
   if (!baseURL || !URL.canParse(baseURL)) return yield* failure("connection")
   const url = new URL(baseURL)
@@ -88,7 +96,12 @@ export const discover = Effect.fnUntraced(function* (
   const basePath = url.pathname.replace(/\/+$/, "")
   // An address with only a host (`https://gateway.example`) often serves its API under `/v1`; try that for
   // discovery too, without changing the saved address used for conversation requests.
-  const paths = basePath === "" ? ["/models", "/v1/models"] : [`${basePath}/models`]
+  const paths =
+    input.protocol === "google"
+      ? [basePath === "" ? "/v1beta/models" : `${basePath}/models`]
+      : basePath === ""
+        ? ["/models", "/v1/models"]
+        : [`${basePath}/models`]
   const apiKey = input.apiKey ?? (!input.baseURL || input.baseURL === saved?.baseURL ? saved?.apiKey : undefined)
   const result = yield* Effect.tryPromise({
     try: async (signal) => {
@@ -96,6 +109,8 @@ export const discover = Effect.fnUntraced(function* (
       if (input.protocol === "anthropic") {
         headers["anthropic-version"] = "2023-06-01"
         if (apiKey) headers["x-api-key"] = apiKey
+      } else if (input.protocol === "google") {
+        if (apiKey) headers["x-goog-api-key"] = apiKey
       } else if (apiKey) headers.authorization = `Bearer ${apiKey}`
       const data: unknown[] = []
       const cursors = new Set<string>()
@@ -107,6 +122,29 @@ export const discover = Effect.fnUntraced(function* (
           const body: unknown = await response.json().catch(() => undefined)
           const reason = classify(response.status, body)
           if (reason) throw failure(reason)
+          if (input.protocol === "google") {
+            const parsed = decodeGoogle(body)
+            if (Option.isNone(parsed)) throw failure()
+            for (const item of parsed.value.models) {
+              if (
+                item.supportedGenerationMethods &&
+                !item.supportedGenerationMethods.includes("generateContent")
+              )
+                continue
+              data.push({
+                id: item.name.replace(/^models\//, ""),
+                name: item.displayName,
+                context: item.inputTokenLimit,
+                output: item.outputTokenLimit,
+              })
+            }
+            const next = parsed.value.nextPageToken
+            if (!next) return data
+            if (cursors.has(next)) throw failure()
+            cursors.add(next)
+            target.searchParams.set("pageToken", next)
+            continue
+          }
           if (saved?.tokenSharing) {
             const parsed = Schema.decodeUnknownOption(OpenAISubscriptionCatalog.Listed)(body)
             if (Option.isNone(parsed)) throw failure()

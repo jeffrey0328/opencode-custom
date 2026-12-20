@@ -29,6 +29,23 @@ const openrouter: IntegrationInfo = {
   connections: [],
 }
 
+const google: IntegrationInfo = {
+  id: "google",
+  name: "Google",
+  methods: [
+    { type: "key", label: "API key" },
+    { type: "env", names: ["GEMINI_API_KEY", "GOOGLE_GENERATIVE_AI_API_KEY"] },
+  ],
+  connections: [],
+}
+
+const googleAiPlan: IntegrationInfo = {
+  id: "google-ai-plan",
+  name: "Google AI Ultra plan",
+  methods: [{ type: "oauth", id: "google", label: "Sign in with Google (AI Ultra)" }],
+  connections: [],
+}
+
 function PresetLab(props: { providerID: string; integrations: IntegrationInfo[]; completeSignIn?: boolean }) {
   const [open, setOpen] = createSignal(true)
   const [events, setEvents] = createSignal<string[]>([])
@@ -111,4 +128,8 @@ export const LoginOnly = {
 
 export const KeyOnly = {
   render: () => <PresetLab providerID="openrouter" integrations={[openrouter]} />,
+}
+
+export const GoogleMerged = {
+  render: () => <PresetLab providerID="google" integrations={[google, googleAiPlan]} completeSignIn />,
 }
