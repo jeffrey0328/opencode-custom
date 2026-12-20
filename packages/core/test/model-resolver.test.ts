@@ -2000,4 +2000,246 @@ describe("ModelResolver", () => {
       expect(ModelResolver.hasPackage(model(undefined))).toBe(false)
     }),
   )
+
+  it.effect("respects provider base URL env vars without overriding explicit config or subscriptions", () => {
+    const resolveWith = (input: {
+      selected: Info
+      providerSettings?: Provider.Settings
+      credential?: Credential.Value
+      entries?: readonly Entry[]
+    }) => {
+      const layer = ModelResolver.layer.pipe(
+        Layer.provide(Layer.mock(Config.Service, { entries: () => Effect.succeed([...(input.entries ?? [])]) })),
+        Layer.provide(
+          Layer.mock(Provider.Service, {
+            get: () =>
+              Effect.succeed({
+                ...Provider.Info.empty(input.selected.providerID),
+                settings: input.providerSettings,
+              }),
+          }),
+        ),
+        Layer.provide(Layer.mock(Model.Service, {})),
+        Layer.provide(
+          Layer.mock(Integration.Service, {
+            revision: () => 0,
+            connection: {
+              active: () =>
+                Effect.succeed(
+                  input.credential
+                    ? {
+                        type: "credential",
+                        id: Credential.ID.make("cred_env"),
+                        label: "test",
+                        method: input.credential.type,
+                      }
+                    : undefined,
+                ),
+              resolve: () => Effect.succeed(input.credential),
+              key: () => Effect.die("unused"),
+              external: () => Effect.die("unused"),
+              activate: () => Effect.die("unused"),
+              remove: () => Effect.die("unused"),
+              status: () => Effect.die("unused"),
+            },
+            oauth: {
+              connect: () => Effect.die("unused"),
+              status: () => Effect.die("unused"),
+              complete: () => Effect.die("unused"),
+              cancel: () => Effect.die("unused"),
+            },
+            command: {
+              connect: () => Effect.die("unused"),
+              status: () => Effect.die("unused"),
+              cancel: () => Effect.die("unused"),
+            },
+          }),
+        ),
+        Layer.provide(
+          Layer.mock(AISDK.Service, {
+            hook: { sdk: () => Effect.die("unused"), language: () => Effect.die("unused") },
+          }),
+        ),
+        Layer.provide(Layer.mock(Npm.Service, {})),
+      )
+      return Effect.gen(function* () {
+        const resolver = yield* ModelResolver.Service
+        return (yield* resolver.resolveModel(input.selected)).model.route.endpoint.baseURL
+      }).pipe(Effect.provide(layer))
+    }
+
+    const googleModel = model("@opencode/ai/providers/google", { providerID: Provider.ID.google })
+    const googleAIPlanModel = model("@opencode/ai/providers/google/interactions", {
+      providerID: Provider.ID.make("google-ai-plan"),
+    })
+    const openaiModel = model("@opencode/ai/providers/openai", { providerID: Provider.ID.openai })
+    const anthropicModel = model("@opencode/ai/providers/anthropic", { providerID: Provider.ID.anthropic })
+    const key = Credential.Key.make({ type: "key", key: "secret" })
+    const oauth = Credential.OAuth.make({
+      type: "oauth",
+      methodID: Integration.MethodID.make("chatgpt-token-sharing"),
+      access: "access",
+      refresh: "refresh",
+      expires: Date.now() + 3_600_000,
+    })
+    const googleDefault = { baseURL: "https://generativelanguage.googleapis.com/v1beta" }
+    const openaiDefault = { baseURL: "https://api.openai.com/v1" }
+    const anthropicDefault = { baseURL: "https://api.anthropic.com/v1" }
+    const root = path.resolve("env-base-url-fixture")
+    const explicitGoogleEntries = Schema.decodeUnknownSync(Schema.Array(Entry))([
+      { type: "directory", path: root, experimental: { global: true } },
+      {
+        type: "document",
+        path: path.join(root, "opencode.json"),
+        info: { providers: { google: { settings: { baseURL: "https://explicit.example/v1beta" } } } },
+      },
+    ])
+    const explicitGoogleOfficialEntries = Schema.decodeUnknownSync(Schema.Array(Entry))([
+      { type: "directory", path: root, experimental: { global: true } },
+      {
+        type: "document",
+        path: path.join(root, "opencode.json"),
+        info: { providers: { google: { settings: { baseURL: googleDefault.baseURL } } } },
+      },
+    ])
+    const scopedGoogleEntries = Schema.decodeUnknownSync(Schema.Array(Entry))([
+      { type: "directory", path: root, experimental: { global: true } },
+      {
+        type: "document",
+        path: path.join(root, "opencode.json"),
+        info: {
+          experimental: {
+            connection_models: {
+              cred_env: { google: { list: {}, models: {}, base_url: "https://scoped.example/v1beta" } },
+            },
+          },
+        },
+      },
+    ])
+    const explicitOpenAIEntries = Schema.decodeUnknownSync(Schema.Array(Entry))([
+      { type: "directory", path: root, experimental: { global: true } },
+      {
+        type: "document",
+        path: path.join(root, "opencode.json"),
+        info: { providers: { openai: { settings: { baseURL: "https://explicit-openai.example/v1" } } } },
+      },
+    ])
+    const explicitAnthropicEntries = Schema.decodeUnknownSync(Schema.Array(Entry))([
+      { type: "directory", path: root, experimental: { global: true } },
+      {
+        type: "document",
+        path: path.join(root, "opencode.json"),
+        info: { providers: { anthropic: { settings: { baseURL: "https://explicit-anthropic.example/v1" } } } },
+      },
+    ])
+
+    return Effect.gen(function* () {
+      expect(
+        yield* withEnv({ GOOGLE_GEMINI_BASE_URL: "https://proxy.test" }, () =>
+          resolveWith({ selected: googleModel, providerSettings: googleDefault, credential: key }),
+        ),
+      ).toBe("https://proxy.test/v1beta")
+
+      expect(
+        yield* withEnv({ GOOGLE_GEMINI_BASE_URL: "https://proxy.test/" }, () =>
+          resolveWith({ selected: googleModel, providerSettings: googleDefault, credential: key }),
+        ),
+      ).toBe("https://proxy.test/v1beta")
+
+      expect(
+        yield* withEnv({ GOOGLE_GEMINI_BASE_URL: "https://proxy.test/v1beta/" }, () =>
+          resolveWith({ selected: googleModel, providerSettings: googleDefault, credential: key }),
+        ),
+      ).toBe("https://proxy.test/v1beta")
+
+      expect(
+        yield* withEnv({ GOOGLE_GEMINI_BASE_URL: "https://proxy.test/custom/" }, () =>
+          resolveWith({ selected: googleModel, providerSettings: googleDefault, credential: key }),
+        ),
+      ).toBe("https://proxy.test/custom")
+
+      expect(
+        yield* withEnv({ GOOGLE_GEMINI_BASE_URL: "https://proxy.test" }, () =>
+          resolveWith({
+            selected: googleModel,
+            providerSettings: { baseURL: "https://explicit.example/v1beta" },
+            credential: key,
+            entries: explicitGoogleEntries,
+          }),
+        ),
+      ).toBe("https://explicit.example/v1beta")
+
+      expect(
+        yield* withEnv({ GOOGLE_GEMINI_BASE_URL: "https://proxy.test" }, () =>
+          resolveWith({
+            selected: googleModel,
+            providerSettings: googleDefault,
+            credential: key,
+            entries: explicitGoogleOfficialEntries,
+          }),
+        ),
+      ).toBe(googleDefault.baseURL)
+
+      expect(
+        yield* withEnv({ GOOGLE_GEMINI_BASE_URL: "https://proxy.test" }, () =>
+          resolveWith({
+            selected: googleModel,
+            providerSettings: googleDefault,
+            credential: key,
+            entries: scopedGoogleEntries,
+          }),
+        ),
+      ).toBe("https://scoped.example/v1beta")
+
+      expect(
+        yield* withEnv({ GOOGLE_GEMINI_BASE_URL: "https://proxy.test" }, () =>
+          resolveWith({ selected: googleAIPlanModel, providerSettings: googleDefault, credential: oauth }),
+        ),
+      ).toBe(googleDefault.baseURL)
+
+      expect(
+        yield* withEnv({ OPENAI_BASE_URL: "https://openai-proxy.test/v1/" }, () =>
+          resolveWith({ selected: openaiModel, providerSettings: openaiDefault, credential: key }),
+        ),
+      ).toBe("https://openai-proxy.test/v1")
+
+      expect(
+        yield* withEnv({ OPENAI_BASE_URL: "https://openai-proxy.test/v1" }, () =>
+          resolveWith({
+            selected: openaiModel,
+            providerSettings: { baseURL: "https://explicit-openai.example/v1" },
+            credential: key,
+            entries: explicitOpenAIEntries,
+          }),
+        ),
+      ).toBe("https://explicit-openai.example/v1")
+
+      expect(
+        yield* withEnv({ OPENAI_BASE_URL: "https://openai-proxy.test/v1" }, () =>
+          resolveWith({
+            selected: openaiModel,
+            providerSettings: { baseURL: "https://chatgpt.com/backend-api/codex" },
+            credential: oauth,
+          }),
+        ),
+      ).toBe("https://chatgpt.com/backend-api/codex")
+
+      expect(
+        yield* withEnv({ ANTHROPIC_BASE_URL: "https://anthropic-proxy.test/v1/" }, () =>
+          resolveWith({ selected: anthropicModel, providerSettings: anthropicDefault, credential: key }),
+        ),
+      ).toBe("https://anthropic-proxy.test/v1")
+
+      expect(
+        yield* withEnv({ ANTHROPIC_BASE_URL: "https://anthropic-proxy.test/v1" }, () =>
+          resolveWith({
+            selected: anthropicModel,
+            providerSettings: { baseURL: "https://explicit-anthropic.example/v1" },
+            credential: key,
+            entries: explicitAnthropicEntries,
+          }),
+        ),
+      ).toBe("https://explicit-anthropic.example/v1")
+    })
+  })
 })

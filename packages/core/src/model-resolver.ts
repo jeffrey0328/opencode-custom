@@ -16,6 +16,7 @@ import { Auth, mergeTransport, type ProviderPackage } from "@opencode/ai/route"
 import { Context, Effect, Layer, Option, Schema, Struct } from "effect"
 import { AISDK } from "./aisdk.js"
 import { Credential } from "./credential.js"
+import type { Entry } from "@opencode/schema/config"
 import { Config } from "./config.js"
 import { Integration } from "./integration.js"
 import { ModelsDev } from "./models-dev.js"
@@ -532,8 +533,11 @@ export const layer = Layer.effect(
       )
       const credential = connection ? yield* integrations.connection.resolve(connection) : undefined
       const selectedVariant = yield* withVariant(selected, variant)
+      const envBaseURL = resolveEnvBaseURL(selected.providerID, credential)
       const entries =
-        config && connection?.type === "credential" && credential?.type === "key" ? yield* config.entries() : []
+        config && (envBaseURL !== undefined || (connection?.type === "credential" && credential?.type === "key"))
+          ? yield* config.entries()
+          : []
       const scoped =
         connection?.type === "credential" && credential?.type === "key"
           ? Config.credentialBaseURL(entries, selected.providerID, connection.id)
@@ -555,17 +559,20 @@ export const layer = Layer.effect(
               (item) => item.info.id === selected.providerID,
             )
           : undefined
+      const settings = Provider.mergeOverlay(provider?.settings, Provider.modelSettings(selectedVariant.settings))
       const baseURL = isolate
         ? (scoped.baseURL ??
           catalog?.models.find((item) => item.id === selected.id)?.settings?.baseURL ??
+          envBaseURL ??
           catalog?.info.settings?.baseURL)
-        : undefined
-      const settings = Provider.mergeOverlay(provider?.settings, Provider.modelSettings(selectedVariant.settings))
+        : applyEnvBaseURL(selected.providerID, settings?.baseURL, envBaseURL, entries, selected.id)
       const runtimeInfo: RuntimeInfo = {
         ...selectedVariant,
         settings: isolate
           ? { ...Struct.omit(settings ?? {}, ["baseURL"]), ...(baseURL === undefined ? {} : { baseURL }) }
-          : settings,
+          : baseURL === settings?.baseURL
+            ? settings
+            : { ...settings, baseURL },
       }
       const boundURL = credential?.type === "key" ? credential.metadata?.modelBaseURL : undefined
       if (typeof boundURL === "string" && runtimeInfo.settings?.baseURL !== boundURL)
@@ -713,6 +720,65 @@ function usesAPIKeyAuth(packageName: string | undefined) {
     name.startsWith("@opencode/ai/providers/openai/") ||
     name.startsWith("@opencode/ai/providers/azure/")
   )
+}
+
+const DEFAULT_PROVIDER_BASE_URLS = new Map<string, string>([
+  [Provider.ID.google, "https://generativelanguage.googleapis.com/v1beta"],
+  [Provider.ID.openai, "https://api.openai.com/v1"],
+  [Provider.ID.anthropic, "https://api.anthropic.com/v1"],
+])
+
+function resolveEnvBaseURL(providerID: Provider.ID, credential: Credential.Value | undefined): string | undefined {
+  if (providerID === Provider.ID.google) {
+    const raw = process.env.GOOGLE_GEMINI_BASE_URL?.trim()
+    return raw ? normalizeGoogleBaseURL(raw) : undefined
+  }
+  if (providerID === Provider.ID.openai && credential?.type !== "oauth") {
+    const raw = process.env.OPENAI_BASE_URL?.trim()
+    return raw ? raw.replace(/\/+$/, "") : undefined
+  }
+  if (providerID === Provider.ID.anthropic) {
+    const raw = process.env.ANTHROPIC_BASE_URL?.trim()
+    return raw ? raw.replace(/\/+$/, "") : undefined
+  }
+  return undefined
+}
+
+function normalizeGoogleBaseURL(raw: string): string {
+  const trimmed = raw.replace(/\/+$/, "")
+  if (!URL.canParse(trimmed)) return trimmed
+  const url = new URL(trimmed)
+  if (url.pathname === "/" || url.pathname === "") {
+    url.pathname = "/v1beta"
+    return url.toString().replace(/\/+$/, "")
+  }
+  return trimmed
+}
+
+function applyEnvBaseURL(
+  providerID: Provider.ID,
+  current: unknown,
+  envBaseURL: string | undefined,
+  entries: readonly Entry[],
+  modelID: string,
+) {
+  if (envBaseURL === undefined) return current
+  if (hasExplicitBaseURL(entries, providerID, modelID)) return current
+  if (current === undefined) return envBaseURL
+  const fallback = DEFAULT_PROVIDER_BASE_URLS.get(providerID)
+  if (typeof current === "string" && fallback !== undefined && current.replace(/\/+$/, "") === fallback)
+    return envBaseURL
+  return current
+}
+
+function hasExplicitBaseURL(entries: readonly Entry[], providerID: string, modelID: string): boolean {
+  return entries.some((entry) => {
+    if (entry.type !== "document") return false
+    const provider = entry.info.providers?.[providerID]
+    return (
+      typeof provider?.settings?.baseURL === "string" || typeof provider?.models?.[modelID]?.settings?.baseURL === "string"
+    )
+  })
 }
 
 export const node = makeLocationNode({
