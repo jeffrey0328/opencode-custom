@@ -98,7 +98,11 @@ export const discover = Effect.fnUntraced(function* (
   // discovery too, without changing the saved address used for conversation requests.
   const paths =
     input.protocol === "google"
-      ? [basePath === "" ? "/v1beta/models" : `${basePath}/models`]
+      ? basePath === ""
+        ? ["/v1beta/models", "/models"]
+        : /\/v1(?:beta)?$/.test(basePath)
+          ? [`${basePath}/models`]
+          : [`${basePath}/models`, `${basePath}/v1beta/models`]
       : basePath === ""
         ? ["/models", "/v1/models"]
         : [`${basePath}/models`]
@@ -263,12 +267,21 @@ const VerifyBody = Schema.Struct({
   ),
 })
 const decodeVerify = Schema.decodeUnknownOption(VerifyBody)
+const decodeErrorDetails = Schema.decodeUnknownOption(
+  Schema.Array(
+    Schema.Struct({
+      reason: Schema.optional(Schema.Unknown),
+    }),
+  ),
+)
 const ErrorBody = Schema.Struct({
   error: Schema.optional(
     Schema.Struct({
       code: Schema.optional(Schema.Unknown),
       type: Schema.optional(Schema.Unknown),
       status: Schema.optional(Schema.Unknown),
+      message: Schema.optional(Schema.Unknown),
+      details: Schema.optional(Schema.Unknown),
     }),
   ),
 })
@@ -279,6 +292,11 @@ function classify(status: number, data: unknown): Error["reason"] | undefined {
   const details = Option.isSome(error) ? error.value.error : undefined
   if (status >= 200 && status < 300 && !details) return
   const codes = [details?.code, details?.type, details?.status]
+  const invalidKeyReason = Option.exists(
+    decodeErrorDetails(details?.details),
+    (items) => items.some((item) => item.reason === "API_KEY_INVALID"),
+  )
+  const message = typeof details?.message === "string" ? details.message : undefined
   if (
     status === 402 ||
     codes.some(
@@ -295,8 +313,11 @@ function classify(status: number, data: unknown): Error["reason"] | undefined {
         code === "401" ||
         code === "authentication_error" ||
         code === "invalid_api_key" ||
-        code === "UNAUTHENTICATED",
-    )
+        code === "UNAUTHENTICATED" ||
+        code === "API_KEY_INVALID",
+    ) ||
+    invalidKeyReason ||
+    (message !== undefined && /api key not valid/i.test(message))
   )
     return "authentication"
   if (

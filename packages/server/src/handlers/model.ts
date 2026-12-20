@@ -72,6 +72,36 @@ export const ModelHandler = HttpApiBuilder.group(Api, "server.model", (handlers)
           ? Config.credentialBaseURL(entries, input.providerID, id)
           : undefined
       const noRoot = directories.length === 0
+      // An OAuth credential carries its bearer in the resolved token: resolving refreshes an expiring token the way
+      // runtime model resolution does, and a failed or revoked refresh is an authentication failure.
+      const oauthOption =
+        credential?.value.type === "oauth" && credential.integrationID === integrationID
+          ? yield* integrations.connection
+              .resolve({ type: "credential", id: credential.id, label: credential.label, method: credential.value.type })
+              .pipe(Effect.option)
+          : undefined
+      const resolved =
+        credential?.value.type === "oauth"
+          ? oauthOption !== undefined && Option.isSome(oauthOption)
+            ? oauthOption.value
+            : undefined
+          : credential?.value
+      const tokenSharing =
+        input.apiKey === undefined &&
+        input.providerID === "openai" &&
+        credential?.integrationID === integrationID &&
+        credential.value.type === "oauth" &&
+        credential.value.methodID === OpenAISubscriptionCatalog.tokenSharingMethod &&
+        resolved?.type === "oauth" &&
+        resolved.methodID === OpenAISubscriptionCatalog.tokenSharingMethod
+      const envBaseURL =
+        input.providerID === "google"
+          ? process.env.GOOGLE_GEMINI_BASE_URL?.trim() || undefined
+          : input.providerID === "openai" && !tokenSharing
+            ? process.env.OPENAI_BASE_URL?.trim() || undefined
+            : input.providerID === "anthropic"
+              ? process.env.ANTHROPIC_BASE_URL?.trim() || undefined
+              : undefined
       const trusted =
         (scoped?.type === "scoped"
           ? scoped.baseURL
@@ -79,6 +109,7 @@ export const ModelHandler = HttpApiBuilder.group(Api, "server.model", (handlers)
             ? undefined
             : global?.settings?.baseURL) ??
         model?.settings?.baseURL ??
+        envBaseURL ??
         catalog?.info.settings?.baseURL ??
         (input.providerID === "openai"
           ? OpenAISubscriptionCatalog.baseURL
@@ -124,29 +155,7 @@ export const ModelHandler = HttpApiBuilder.group(Api, "server.model", (handlers)
                     : entrypoint === "chat"
                       ? "openai"
                       : undefined)
-      // An OAuth credential carries its bearer in the resolved token: resolving refreshes an expiring token the way
-      // runtime model resolution does, and a failed or revoked refresh is an authentication failure.
-      const oauthOption =
-        credential?.value.type === "oauth" && credential.integrationID === integrationID
-          ? yield* integrations.connection
-              .resolve({ type: "credential", id: credential.id, label: credential.label, method: credential.value.type })
-              .pipe(Effect.option)
-          : undefined
-      const resolved =
-        credential?.value.type === "oauth"
-          ? oauthOption !== undefined && Option.isSome(oauthOption)
-            ? oauthOption.value
-            : undefined
-          : credential?.value
       const boundURL = credential?.value.type === "key" ? credential.value.metadata?.modelBaseURL : undefined
-      const tokenSharing =
-        input.apiKey === undefined &&
-        input.providerID === "openai" &&
-        credential?.integrationID === integrationID &&
-        credential.value.type === "oauth" &&
-        credential.value.methodID === OpenAISubscriptionCatalog.tokenSharingMethod &&
-        resolved?.type === "oauth" &&
-        resolved.methodID === OpenAISubscriptionCatalog.tokenSharingMethod
       const endpointMismatch =
         (typeof boundURL === "string" && boundURL !== baseURL) ||
         (tokenSharing &&
