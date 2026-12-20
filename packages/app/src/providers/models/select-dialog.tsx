@@ -76,8 +76,6 @@ import {
 } from "@/settings/providers/accounts"
 import { useProviderAccountActions } from "@/settings/providers/account-actions"
 import { DialogConfirmProviderRemoval } from "@/settings/providers/confirm-removal"
-import { customProviderDefinition } from "@/settings/providers/custom"
-import { connectionModels } from "@/settings/providers/model-parameters"
 import { createExtensionLoad } from "@/settings/extension-load"
 import { signInAccounts, type PickerSection } from "./picker-sections"
 import { ProviderAccountMenu, WorkspaceHeader } from "./picker-header"
@@ -578,7 +576,7 @@ function ChatgptPlanFooter() {
   )
 }
 
-function DialogManageProviderConnections() {
+function DialogManageProviderConnections(props: { catalog: ModelState["list"] }) {
   const dialog = useDialog()
   const language = useLanguage()
   const location = useWorkspaceLocation()
@@ -658,7 +656,8 @@ function DialogManageProviderConnections() {
               providerID={item.id}
               integrationID={item.id}
               account={account}
-              definition={connectionDefinition(item, account)}
+              catalog={props.catalog()}
+              entries={entries()}
               name={names.label(item.id, item.name)}
               onCancel={() => pushed.close()}
               onSaved={() => pushed.close()}
@@ -672,7 +671,7 @@ function DialogManageProviderConnections() {
   }
 
   const editEnvConnection = async (item: IntegrationInfo, env: string) => {
-    const { CustomProviderForm } = await import("@/settings/providers/custom-form")
+    const { EditConnectionForm } = await import("@/settings/providers/connection-form")
 
     const EditEnvDialog = () => {
       const pushed = useDialog()
@@ -702,34 +701,20 @@ function DialogManageProviderConnections() {
               </div>
             }
           >
-            <Button
-              variant="ghost-muted"
-              size="normal"
-              icon="chevron-left"
-              class="settings-provider-back"
-              autofocus
-              onClick={() => pushed.close()}
-            >
-              {names.label(item.id, item.name)}
-            </Button>
-            <div class="settings-section">
-              <h3 class="settings-tab-title">{language.t("common.edit")}</h3>
-              <CustomProviderForm
-                directory={location().directory}
-                mode="edit"
-                envMode
-                defaultEnv={env}
-                providerID={item.id}
-                integrationID={item.id}
-                presetName={names.label(item.id, item.name)}
-                definition={customProviderDefinition(entries(), item.id)}
-                onCancel={() => pushed.close()}
-                onSaved={() => {
-                  configEntries.invalidate()
-                  pushed.close()
-                }}
-              />
-            </div>
+            <EditConnectionForm
+              directory={location().directory}
+              providerID={item.id}
+              integrationID={item.id}
+              env={env}
+              entries={entries()}
+              catalog={props.catalog()}
+              name={names.label(item.id, item.name)}
+              onCancel={() => pushed.close()}
+              onSaved={() => {
+                configEntries.invalidate()
+                pushed.close()
+              }}
+            />
           </Show>
         </Dialog>
       )
@@ -762,20 +747,6 @@ function DialogManageProviderConnections() {
         }
       />
     ))
-  }
-
-  const connectionDefinition = (item: IntegrationInfo, account: ProviderAccount) => {
-    const definition = customProviderDefinition(entries(), item.id)
-    const scoped = connectionModels(entries(), account.id, item.id)
-
-    if (!definition || !scoped) return definition
-
-    const settings = { ...definition.settings }
-    delete settings.baseURL
-
-    if (scoped.base_url !== undefined) settings.baseURL = scoped.base_url
-
-    return { ...definition, models: scoped.models ?? {}, settings }
   }
 
   return (
@@ -1069,6 +1040,7 @@ function ModelPickerDialog(props: {
   providers: () => ProviderRow[]
   sections: () => PickerSection<ModelItem>[]
 }) {
+  const model = props.model ?? useLocal().model
   const dialog = useDialog()
   const language = useLanguage()
   const data = useData()
@@ -1151,7 +1123,7 @@ function ModelPickerDialog(props: {
     ))
   }
 
-  const manageConnections = () => void dialog.push(() => <DialogManageProviderConnections />)
+  const manageConnections = () => void dialog.push(() => <DialogManageProviderConnections catalog={model.list} />)
 
   // Add account signs in to another OpenCode account; Manage accounts opens OpenCode's accounts.
   const connectOpenCode = async (accounts: boolean) => {

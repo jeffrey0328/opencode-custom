@@ -1781,6 +1781,12 @@ test("adding another custom provider connection uses a clean account form and ke
     })
 
   await expect(group.getByRole("radio", { name: "Work", exact: true })).toBeChecked()
+  await expect(settings.getByRole("button", { name: "Edit", exact: true })).toHaveCount(1)
+  await expect(settings.getByRole("button", { name: "Manage models", exact: true })).toBeVisible()
+  await row("Work").getByRole("button", { name: "Edit", exact: true }).click()
+  await expect(settings.getByRole("heading", { name: "Edit", exact: true })).toBeVisible()
+  await settings.getByRole("button", { name: "Cancel", exact: true }).click()
+  await expect(group.getByRole("radio", { name: "Work", exact: true })).toBeChecked()
   await settings.getByRole("button", { name: "Add connection", exact: true }).click()
   await expect(settings.getByRole("heading", { name: "Add connection", exact: true })).toBeVisible()
   await expect(page.getByRole("dialog", { name: "Edit custom provider", exact: true })).toHaveCount(0)
@@ -2370,6 +2376,40 @@ test("OAuth accounts show their own model defaults and saved edits", async ({ pa
   await expect(manage).toBeHidden()
   await row("Other").getByRole("button", { name: "Edit", exact: true }).click()
   await expect(settings.getByRole("textbox", { name: "Max context for model sol", exact: true })).toHaveValue("123000")
+  await settings.getByRole("button", { name: "Cancel", exact: true }).click()
+  await settings.getByRole("button", { name: "Close", exact: true }).click()
+  await page.locator('[data-action="composer-model"]').click()
+  const picker = page.getByRole("dialog", { name: "Select model", exact: true })
+  await picker.getByRole("button", { name: "Manage added providers", exact: true }).click()
+  const providers = page.getByRole("dialog", { name: "Manage added providers", exact: true })
+  await providers.getByRole("button", { name: "OpenAI", exact: true }).click()
+  await providers.getByRole("button", { name: "Zoey options", exact: true }).click()
+  await page.getByRole("menuitem", { name: "Edit", exact: true }).click()
+  const edit = page.getByRole("dialog").last()
+  await expect(edit.getByRole("textbox", { name: "Max context for model astra", exact: true })).toHaveValue("400000")
+  await expect(edit.getByRole("textbox", { name: "Max context for model terra", exact: true })).toHaveValue("628000")
+  await expect(edit.getByRole("textbox", { name: "Max context for model sol", exact: true })).toHaveValue("500000")
+
+  for (const level of ["Low", "Medium", "High", "Extra high", "Max"]) {
+    await expect(edit.getByRole("group", { name: "Thinking strength for model terra", exact: true }).getByRole("checkbox", { name: level, exact: true })).toBeChecked()
+  }
+
+  await edit.getByRole("textbox", { name: "Max context for model terra", exact: true }).fill("600000")
+  await edit.getByRole("button", { name: "Save", exact: true }).click()
+  await providers.getByRole("button", { name: "Zoey options", exact: true }).click()
+  await page.getByRole("menuitem", { name: "Edit", exact: true }).click()
+  await expect(page.getByRole("dialog").last().getByRole("textbox", { name: "Max context for model terra", exact: true })).toHaveValue("600000")
+  await page.getByRole("dialog").last().getByRole("button", { name: "Cancel", exact: true }).click()
+  await page.keyboard.press("Escape")
+  await page.keyboard.press("Escape")
+  await picker.getByRole("button", { name: "Close", exact: true }).click()
+  await expect(picker).toBeHidden()
+  await page.keyboard.press("Control+,")
+  await expect(settings).toBeVisible()
+  await settings.getByRole("tab", { name: "Providers and models", exact: true }).click()
+  await settings.getByRole("button", { name: /OpenAI/ }).click()
+  await row("Zoey").getByRole("button", { name: "Edit", exact: true }).click()
+  await expect(settings.getByRole("textbox", { name: "Max context for model terra", exact: true })).toHaveValue("600000")
   expect(verified).toEqual([])
 })
 
@@ -2975,7 +3015,7 @@ test("editing an environment-variable connection works from both settings and ma
           id: "google",
           name: "Google",
           models: {
-            "gemini-2.5-pro": { id: "gemini-2.5-pro", name: "Gemini 2.5 Pro" },
+            "gemini-2.5-pro": { id: "gemini-2.5-pro", name: "Gemini 2.5 Pro", limit: { context: 400000 }, variants: { low: {}, high: {} } },
           },
         },
       ],
@@ -2998,7 +3038,7 @@ test("editing an environment-variable connection works from both settings and ma
           experimental: {
             model_list: {
               google: {
-                "gemini-2.5-pro": { visible: true, parameters: { name: "Gemini 2.5 Pro", context: 1000000 } },
+                "gemini-2.5-pro": { visible: true, parameters: { name: "Gemini 2.5 Pro" } },
               },
             },
           },
@@ -3037,6 +3077,8 @@ test("editing an environment-variable connection works from both settings and ma
   const envInput = settings.getByLabel("Environment variable", { exact: true })
   await expect(envInput).toHaveValue("GEMINI_API_KEY")
   await expect(settings.getByLabel("Model ID", { exact: true })).toHaveValue("gemini-2.5-pro")
+  await expect(settings.getByRole("textbox", { name: "Max context for model gemini-2.5-pro", exact: true })).toHaveValue("400000")
+  await expect(settings.getByRole("group", { name: "Thinking strength for model gemini-2.5-pro", exact: true }).getByRole("checkbox", { name: "High", exact: true })).toBeChecked()
 
   await settings.getByRole("button", { name: "Fetch models", exact: true }).click()
   const fetched = page.getByRole("dialog", { name: "Fetched models", exact: true })

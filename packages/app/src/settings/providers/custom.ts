@@ -1,4 +1,5 @@
 import type { ConfigEntry } from "@opencode/client/promise"
+import { connectionModels } from "./model-parameters"
 
 type ConfigDocument = Extract<ConfigEntry, { type: "document" }>
 
@@ -47,4 +48,18 @@ export function customProviderDefinition(entries: readonly ConfigEntry[], id: st
   const models = declared.flatMap((info) => Object.entries(info.models ?? {}))
 
   return models.length ? { ...merged, models: Object.fromEntries(models) } : merged
+}
+
+export function connectionDefinition(entries: readonly ConfigEntry[], id: string, credentialID?: string) {
+  const definition = customProviderDefinition(entries, id)
+  const scoped = connectionModels(entries, credentialID, id)
+
+  if (!definition || !scoped) return definition
+
+  const settings = { ...definition.settings }
+  delete settings.baseURL
+
+  if (scoped.base_url !== undefined) settings.baseURL = scoped.base_url
+
+  return { ...definition, models: scoped.models ?? {}, settings }
 }
