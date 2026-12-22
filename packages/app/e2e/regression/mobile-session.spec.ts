@@ -95,6 +95,43 @@ test.describe("phone", () => {
     await expect(rows).toHaveCount(2)
   })
 
+  test("the question card hides its number badges on the phone and keeps the keyboard hints", async ({ page }) => {
+    await mockWorkspace(page, {
+      name: "Phone question",
+      sessions: [{ id: "ses_phone_question", title: "Pick a direction" }],
+      forms: [
+        {
+          id: "frm_phone_question",
+          sessionID: "ses_phone_question",
+          title: "Questions",
+          metadata: { kind: "question" },
+          fields: [
+            {
+              key: "q0",
+              type: "string",
+              title: "Direction",
+              options: [
+                { value: "minimal", label: "Minimal" },
+                { value: "dense", label: "Dense" },
+              ],
+              custom: true,
+            },
+          ],
+        },
+      ],
+      seed: { tabs: [] },
+    })
+    await page.goto(sessionHref("ses_phone_question"))
+    await expect(page.locator('[data-slot="mobile-header"]')).toHaveAttribute("data-kind", "conversation")
+
+    const dock = page.locator('[data-component="dock-prompt"][data-kind="question"]')
+    const minimal = dock.getByRole("option", { name: /Minimal/ })
+    await expect(minimal).toBeVisible()
+    await expect(minimal).toHaveAttribute("aria-keyshortcuts", "1")
+    await expect(dock.locator('[data-slot="question-option-shortcut"]')).toHaveCount(2)
+    await expect(dock.locator('[data-slot="question-option-shortcut"]:visible')).toHaveCount(0)
+  })
+
   test("the device menu lists the device, closes on Escape and returns focus", async ({ page }) => {
     await mockWorkspace(page, { name: "Phone menu", seed: { tabs: [] } })
     await page.goto("/")

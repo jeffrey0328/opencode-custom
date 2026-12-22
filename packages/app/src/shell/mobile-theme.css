@@ -223,6 +223,11 @@
     --v2-border-border-focus: var(--phone-accent);
   }
 
+  /* The number badges are keyboard hints; a phone has no keyboard to press them with. The keys still work. */
+  [data-component="dock-prompt"][data-kind="question"] [data-slot="question-option-shortcut"] {
+    display: none;
+  }
+
   /* Dock prompts' primary actions (permission Confirm, question Send) use the phone's accent fill: flat, no gradient,
      border or shadow, and faded when disabled, as the phone settings' accent controls are. */
   [data-component="dock-prompt"] [data-component="button-v2"]:is([data-variant="submit"], [data-variant="contrast"]) {
