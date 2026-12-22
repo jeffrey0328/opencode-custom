@@ -279,7 +279,7 @@ function ComposerModelControl(props: {
             icon={
               <Icon
                 name="phone-bolt"
-                class={speedFaster() ? "fill-current text-v2-icon-icon-accent" : "text-v2-text-text-muted"}
+                class={`shrink-0 ${speedFaster() ? "fill-current text-v2-icon-icon-accent" : "text-v2-text-text-muted"}`}
               />
             }
             onMouseDown={(event: MouseEvent) => event.preventDefault()}

@@ -27,6 +27,9 @@ test("a model with other speeds shows a speed button that cycles them without op
 
   await expect(speed).toHaveAccessibleName("Model speed: standard")
   const standard = await icon.evaluate((element) => getComputedStyle(element).color)
+  // The button is a flex row; without shrink-0 the icon was squeezed to a 6px-wide dot.
+  const iconBox = await icon.boundingBox()
+  expect(iconBox?.width).toBeCloseTo(iconBox?.height ?? 0, 0)
 
   await speed.click()
   await expect(speed).toHaveAccessibleName("Model speed: fast")
