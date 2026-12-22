@@ -22,9 +22,7 @@ export default Runtime.handler(
     const config = yield* Config.Service
     const global = yield* Global.Service
     const info = yield* config.get()
-    const discovered = yield* Effect.promise(() =>
-      localPluginDirectories(process.cwd(), global.config).then(discoverPluginTargets),
-    )
+    const discovered = yield* Effect.promise(() => discoverPluginTargets(localPluginDirectories(global.config)))
     const npm = yield* Npm.Service
     const configured = yield* Effect.forEach([...(info.plugins ?? []), ...discovered], (entry) =>
       Effect.gen(function* () {

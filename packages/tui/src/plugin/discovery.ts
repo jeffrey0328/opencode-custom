@@ -1,24 +1,13 @@
 import { readdir, stat } from "node:fs/promises"
 import path from "node:path"
 import { localSource } from "@opencode/plugin/source"
-import { isMissingPath, localProjectDirectory, projectConfigDirectories } from "../util/config-directories"
+import { isMissingPath } from "../util/config-directories"
 
 export { localSource }
 
-export async function localPluginDirectories(cwd: string, configDirectory: string) {
-  const projectDirectory = await localProjectDirectory(cwd)
-  const projectConfig = path.join(projectDirectory, ".opencode")
-  const directories = [configDirectory, ...projectConfigDirectories(projectDirectory, cwd, configDirectory)]
-  const exists = await Promise.all(
-    directories.map(async (directory) => {
-      if (directory === configDirectory || directory === projectConfig) return true
-      return await stat(directory).then(
-        (info) => info.isDirectory(),
-        (error) => (isMissingPath(error) ? false : Promise.reject(error)),
-      )
-    }),
-  )
-  return directories.filter((_, index) => exists[index]).map((directory) => path.join(directory, "plugins"))
+// Project directories never supply terminal plugins; only the global config directory does.
+export function localPluginDirectories(configDirectory: string) {
+  return [path.join(configDirectory, "plugins")]
 }
 
 export async function discoverPluginTargets(directories: string[]) {

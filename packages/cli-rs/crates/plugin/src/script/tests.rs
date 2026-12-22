@@ -111,8 +111,8 @@ fn answer_fetch(host: &TestHost, result: Result<serde_json::Value, String>) {
     host.app.advance(Duration::from_millis(1));
 }
 
-fn loader(config: &Path, cwd: &Path) -> Loader {
-    Loader::new(config.to_path_buf(), cwd.to_path_buf(), Vec::<Configured>::new()).with_script(|| {})
+fn loader(config: &Path) -> Loader {
+    Loader::new(config.to_path_buf(), Vec::<Configured>::new()).with_script(|| {})
 }
 
 fn cpu<R>(f: impl FnOnce() -> R) -> (Duration, R) {
@@ -1150,7 +1150,7 @@ fn no_vm_is_made_without_a_script_plugin() {
     fs::create_dir_all(config.join("plugins").join("not-script")).unwrap();
     fs::write(config.join("plugins").join("not-script").join("package.json"), "{}").unwrap();
     let (h, reg) = (host(), Registry::define(Vec::new(), []));
-    let loader = loader(&config, temp.path());
+    let loader = loader(&config);
     let before = vm::made();
     settle_script(&loader, &h, &reg);
     assert_eq!(vm::made(), before, "a VM without a script plugin");
@@ -1289,7 +1289,7 @@ fn a_big_plugin_compiles_off_the_ui_thread() {
     let dir = config.join("plugins").join("big");
     big_plugin(&dir, (SOURCES as usize - 1024) / 2);
     let (h, reg) = (host(), Registry::define(Vec::new(), []));
-    let loader = loader(&config, temp.path());
+    let loader = loader(&config);
     loader.reconcile(&dynamic(&h), &reg);
     while loader.script_walking() {
         std::thread::yield_now();
@@ -1309,7 +1309,7 @@ fn a_plugin_past_the_source_limit_is_refused() {
     let dir = config.join("plugins").join("big");
     big_plugin(&dir, SOURCES as usize / 2 + 1);
     let (h, reg) = (host(), Registry::define(Vec::new(), []));
-    settle_script(&loader(&config, temp.path()), &h, &reg);
+    settle_script(&loader(&config), &h, &reg);
     let entries = reg.entries();
     let Status::Failed(error) = &entry(&entries, &dir.to_string_lossy()).status else { panic!("{entries:?}") };
     assert!(error.contains("sources larger than 1 MiB"), "{error}");
@@ -1366,7 +1366,7 @@ fn a_build_for_a_plugin_that_went_is_dropped() {
     let dir = config.join("plugins").join("big");
     big_plugin(&dir, (SOURCES as usize - 1024) / 2);
     let (h, reg) = (host(), Registry::define(Vec::new(), []));
-    let loader = loader(&config, temp.path());
+    let loader = loader(&config);
     loader.reconcile(&dynamic(&h), &reg);
     while loader.script_walking() {
         std::thread::yield_now();

@@ -53,8 +53,8 @@ Collect these values when possible:
   or release if the version output or environment reveals it.
 - Active plugins: the snapshot lists plugins from opencode config only. Also
   check `plugins` in `~/.blackbean/cli.json` for terminal plugins, and
-  local plugin files under `.blackbean/plugin/` or `.blackbean/plugins/` (also legacy `.opencode/`). Record
-  plugin names and versions, and note if plugin status could not be determined.
+  local plugin files under `~/.blackbean/plugin/` or `~/.blackbean/plugins/`. Plugins in a project are not loaded, so
+  do not list them as active. Record plugin names and versions, and note if plugin status could not be determined.
 
 If a diagnostic command fails, include `Unavailable` with the reason instead of
 guessing.

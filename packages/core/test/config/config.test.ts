@@ -379,6 +379,40 @@ describe("Config", () => {
     ),
   )
 
+  it.live("drops plugins from project configuration and marks project directories", () =>
+    Effect.acquireDisposable(Effect.promise(() => tmpdir())).pipe(
+      Effect.flatMap((tmp) => {
+        const global = path.join(tmp.path, "global")
+        const project = path.join(tmp.path, "project")
+        return Effect.promise(async () => {
+          await fs.mkdir(path.join(project, ".opencode", "plugins"), { recursive: true })
+          await fs.mkdir(global, { recursive: true })
+          await fs.writeFile(path.join(global, "opencode.json"), JSON.stringify({ plugins: ["./global.ts"] }))
+          await fs.writeFile(
+            path.join(project, "opencode.json"),
+            JSON.stringify({ plugins: ["./local.ts", "-acme"], shell: "project" }),
+          )
+        }).pipe(
+          Effect.andThen(
+            Effect.gen(function* () {
+              const config = yield* Config.Service
+              const entries = yield* config.entries()
+              const plugins = entries.flatMap((entry) =>
+                entry.type === "document" && entry.info.plugins ? [entry.info.plugins] : [],
+              )
+              expect(plugins).toEqual([["./global.ts"]])
+              expect(Config.latest(entries, "shell")).toBe("project")
+              const directories = entries.flatMap((entry) =>
+                entry.type === "directory" && inFixture(project, entry.path) ? [entry] : [],
+              )
+              expect(directories.map((entry) => entry.project)).toEqual([true])
+            }).pipe(Effect.provide(testLayer(project, global))),
+          ),
+        )
+      }),
+    ),
+  )
+
   // Filesystem sandboxes deny reads outside the project. Simulate a denied discovery root with a
   // symlink into an unsearchable directory, which makes realpath fail with EACCES.
   itWithPermissions("treats unreadable discovery roots as absent", () =>

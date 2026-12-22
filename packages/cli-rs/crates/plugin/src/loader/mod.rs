@@ -116,7 +116,6 @@ pub struct Loader {
     /// The global config directory, whose `plugins` directory is always searched and which relative
     /// `plugins` paths start from (TS `path.dirname(config.path)`).
     config_dir: PathBuf,
-    cwd: PathBuf,
     configured: RefCell<Vec<Configured>>,
     seen: RefCell<HashMap<String, Seen>>,
     /// The targets of the last reconcile, so a removed one leaves the registry whatever its status.
@@ -190,10 +189,9 @@ fn package_name(dir: &Path) -> Option<String> {
 pub const STARTING: &str = "starting on the JS host";
 
 impl Loader {
-    pub fn new(config_dir: PathBuf, cwd: PathBuf, configured: Vec<Configured>) -> Self {
+    pub fn new(config_dir: PathBuf, configured: Vec<Configured>) -> Self {
         Self {
             config_dir,
-            cwd,
             configured: RefCell::new(configured),
             seen: RefCell::default(),
             listed: RefCell::default(),
@@ -376,13 +374,13 @@ impl Loader {
 
     /// Merges discovered and configured targets by local path. Later entries replace earlier ones in place.
     pub fn targets(&self) -> Vec<Target> {
-        let directories = plugin_directories(&self.config_dir, &self.cwd);
-        let discovered = directories.iter().enumerate().flat_map(|(index, directory)| {
+        let directories = plugin_directories(&self.config_dir);
+        let discovered = directories.iter().flat_map(|directory| {
             discover(std::slice::from_ref(directory)).into_iter().map(move |path| Target {
                 target: path.to_string_lossy().into_owned(),
                 local: Some(path),
                 options: None,
-                project: index > 0,
+                project: false,
             })
         });
         // Later entries take precedence: discovery, server parts, then `cli.json`.
@@ -485,13 +483,10 @@ impl Loader {
         self.configured.replace(configured);
     }
 
-    /// The directories whose changes can change the targets: the `plugins` directories and `cwd`'s (or, while
-    /// one is missing, the nearest of its `.opencode` directory and the one above that exists), each local
-    /// target's directory,
-    /// and the directory of each configured library. Missing ones are left out.
+    /// The directories whose changes can change the targets: the global `plugins` directory, each local target's
+    /// directory, and the directory of each configured library. Missing ones are left out.
     pub fn watch_dirs(&self) -> Vec<PathBuf> {
-        let mut directories = plugin_directories(&self.config_dir, &self.cwd);
-        directories.push(self.cwd.join(".opencode/plugins"));
+        let directories = plugin_directories(&self.config_dir);
         let mut dirs: Vec<PathBuf> = directories
             .iter()
             .filter_map(|dir| dir.ancestors().take(3).find(|dir| dir.is_dir()).map(Path::to_path_buf))
@@ -1074,33 +1069,9 @@ fn identity(file: &Path) -> Option<(u64, u64)> {
     }
 }
 
-/// The `plugins` directories to search: the global config directory's, then each `.opencode` directory from the
-/// project root ([`project_root`]) down to `cwd`. Directories other than the global one and the project's that do not
-/// exist are left out.
-pub fn plugin_directories(config_dir: &Path, cwd: &Path) -> Vec<PathBuf> {
-    let ancestors: Vec<PathBuf> = {
-        let mut ancestors: Vec<PathBuf> = cwd.ancestors().map(Path::to_path_buf).collect();
-        ancestors.reverse();
-        ancestors
-    };
-    let root = project_root(cwd);
-    let project = ancestors.iter().position(|dir| *dir == root).unwrap_or(ancestors.len().saturating_sub(1));
-    let project_config = ancestors.get(project).map(|dir| dir.join(".opencode"));
-    let mut directories = vec![config_dir.to_path_buf()];
-    directories.extend(
-        ancestors
-            .iter()
-            .skip(project)
-            .map(|dir| dir.join(".opencode"))
-            .filter(|dir| Some(dir) == project_config.as_ref() || dir.is_dir()),
-    );
-    let mut unique: Vec<PathBuf> = Vec::new();
-    for dir in directories {
-        if !unique.contains(&dir) {
-            unique.push(dir);
-        }
-    }
-    unique.into_iter().map(|dir| dir.join("plugins")).collect()
+/// The `plugins` directory to search: only the global config directory's. Project directories never supply plugins.
+pub fn plugin_directories(config_dir: &Path) -> Vec<PathBuf> {
+    vec![config_dir.join("plugins")]
 }
 
 /// The plugin directories inside `directories`: every subdirectory, or symlink to one, by name in each.

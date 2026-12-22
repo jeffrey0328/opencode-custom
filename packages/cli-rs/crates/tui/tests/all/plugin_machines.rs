@@ -69,7 +69,7 @@ impl Life {
                 .collect(),
             false => Vec::new(),
         };
-        let loader = Rc::new(Loader::new(config, root.path().to_path_buf(), configured).with_script(|| {}));
+        let loader = Rc::new(Loader::new(config, configured).with_script(|| {}));
         harness.tui.plugins.set_loader(loader.clone());
         let target = dir.to_string_lossy().into_owned();
         let life = Self { harness, loader, init: dir.join("init.ts"), target, builds: Cell::new(1), _root: root };

@@ -45,27 +45,21 @@ another.
 
 ## Discover
 
-OpenCode also loads direct `.ts` and `.js` files and immediate plugin package directories from every discovered
-`.opencode/plugins/` directory.
-
-```text
-.opencode/
-└── plugins/
-    ├── concise.ts
-    ├── reviewer.js
-    └── acme-package/
-```
-
-Global plugins use the same discovery layout under the OpenCode config directory.
+OpenCode loads direct `.ts` and `.js` files and immediate plugin package directories from the global `plugins/` directory
+under the OpenCode config directory.
 
 ```text
 ~/.config/opencode/plugins/
+├── concise.ts
+├── reviewer.js
+└── acme-package/
 ```
 
-A `plugins/` directory beside a project-root `opencode.json(c)` is not discovered automatically; configure its plugin
-directories explicitly or move it under `.opencode/`.
+Plugins in a project are not loaded. OpenCode ignores the `.opencode/plugins/` directories of a project and the
+`plugins` field of its `opencode.json(c)`, and logs a warning when it finds one. Install a plugin globally, or list it in
+the global `opencode.json(c)`.
 
-```jsonc title="opencode.jsonc"
+```jsonc title="~/.config/opencode/opencode.jsonc"
 {
   "plugins": ["./plugins/local"]
 }
@@ -138,7 +132,7 @@ full Git commit hashes stay pinned. Changes to unwatched local dependencies
 may still require restarting OpenCode.
 
 ```sh
-touch .opencode/plugins/concise/index.ts
+touch ~/.config/opencode/plugins/concise/index.ts
 opencode service restart
 ```
 
