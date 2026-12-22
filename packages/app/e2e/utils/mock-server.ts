@@ -2348,7 +2348,13 @@ const decodeModel = Schema.decodeUnknownOption(
     limit: lenient(Schema.Struct({ context: lenient(Schema.Number), output: lenient(Schema.Number) })),
     cost: lenient(Schema.Struct({ input: lenient(Schema.Number), output: lenient(Schema.Number) })),
     capabilities: lenient(Model.Capabilities),
-    experimental: lenient(Schema.Struct({ listed: Schema.Boolean, builtinFree: lenient(Schema.Boolean) })),
+    experimental: lenient(
+      Schema.Struct({
+        listed: Schema.Boolean,
+        builtinFree: lenient(Schema.Boolean),
+        speed: lenient(Schema.Struct({ base: Schema.String, id: Schema.String, faster: Schema.Boolean })),
+      }),
+    ),
     variants: lenient(Schema.Record(Schema.String, Schema.Unknown)),
     time: lenient(Schema.Struct({ released: Schema.Number })),
   }),

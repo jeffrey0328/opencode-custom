@@ -9,6 +9,8 @@ export const dict = {
   "phoneHub.confirmRemove": "确认移除",
   "phoneHub.empty": "还没有配对的设备",
   "model.thinking.custom": "自定义思考强度",
+  "composer.speed.button": "模型速度：{{speed}}",
+  "composer.speed.standard": "标准",
   "model.thinking.label": "思考",
   "model.phone.empty": "这台设备还没有可用模型，请先连接提供商再发送消息。",
   "phone.draft.title": "新对话",

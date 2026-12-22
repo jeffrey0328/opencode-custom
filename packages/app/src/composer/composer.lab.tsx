@@ -474,17 +474,6 @@ export const PromptHistory = {
 
 export const SpeedModel = { args: { speed: true } }
 
-export const SpeedComparison = {
-  render: () => (
-    <FlowEnvironment windowsDesktop={false}>
-      <div class="flex flex-col gap-6">
-        <ComposerLab speed label="带快速档的模型" />
-        <ComposerLab label="不带快速档的模型" />
-      </div>
-    </FlowEnvironment>
-  ),
-}
-
 export const FreeModel = { args: { badge: { kind: "free" } } }
 
 export const LowBudget = { args: { badge: { kind: "left", left: 2.5, danger: false } } }
