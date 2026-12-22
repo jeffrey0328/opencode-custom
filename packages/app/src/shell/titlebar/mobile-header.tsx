@@ -221,7 +221,7 @@ export function MobileHeader(props: {
             type="button"
             data-action="mobile-back"
             class={iconButton}
-            aria-label={backLabel()}
+            aria-label={props.backLabel ?? backLabel()}
             onClick={props.onBack}
           >
             <Icon name="phone-arrow-left" class="size-6 rtl:-scale-x-100" />
