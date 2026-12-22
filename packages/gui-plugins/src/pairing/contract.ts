@@ -5,14 +5,15 @@ import { Ipc } from "@opencode/plugin/gui"
  * Why turning phone access on could not complete. Each reason has its own retry or guidance copy in the page:
  * - `network`: the relay could not be reached at all.
  * - `rate-limited`: the relay's open enrollment is throttled for this computer; trying again later works.
- * - `enroll-disabled`: open self-registration is off and this computer has no working credential; an administrator
- *   must issue a device code. This is the normal path for a fresh installation.
+ * - `device-limit`: the network already holds as many computers as the relay allows; an administrator must free one.
+ * - `enroll-disabled`: the relay's open self-registration is off; an administrator must issue a device code.
  * - `revoked`: the relay no longer accepts this computer's device credential; an administrator must issue a new one.
  * - `relay-unavailable`: the relay is reachable but did not serve the computer.
  */
 export const RemoteFailure = Schema.Union([
   Schema.Literal("network"),
   Schema.Literal("rate-limited"),
+  Schema.Literal("device-limit"),
   Schema.Literal("enroll-disabled"),
   Schema.Literal("revoked"),
   Schema.Literal("relay-unavailable"),
@@ -48,8 +49,8 @@ export const Pairing = Ipc.define({
     remote: { output: Schema.Boolean },
     /**
      * Starts or stops this desktop's outbound relay connection, then waits for it. A computer without a working
-     * credential cannot register itself: the result names the failure, and an administrator must issue a device
-     * code for it.
+     * credential registers one with the relay's open enrollment first; the result names the failure when the relay
+     * refuses it, and a revoked credential is never replaced by itself.
      */
     setRemote: { input: Schema.Boolean, output: RemoteResult },
     /** The phone site's base URL while this computer is online, otherwise an empty string. */

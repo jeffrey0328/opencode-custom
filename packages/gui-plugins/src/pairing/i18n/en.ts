@@ -18,6 +18,7 @@ export default {
   "setup.error": "Could not set up remote access. Try again.",
   "enroll.network": "Could not reach the relay. Check this computer’s network and try again.",
   "enroll.rateLimited": "Registration is rate-limited right now. Try again later.",
+  "enroll.deviceLimit": "This network already has as many computers as the relay allows. Ask the relay administrator to free a slot or issue a device code.",
   "enroll.disabled": "Self-registration is turned off. Ask the relay administrator for a device code.",
   "enroll.revoked": "This computer’s device credential was revoked. Ask the relay administrator for a new device code.",
   "relay.unavailable": "The relay is unavailable right now. Try again later.",

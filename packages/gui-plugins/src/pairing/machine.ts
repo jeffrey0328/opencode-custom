@@ -928,6 +928,8 @@ export function failureKey(reason: RemoteFailure) {
 
   if (reason === "rate-limited") return "enroll.rateLimited"
 
+  if (reason === "device-limit") return "enroll.deviceLimit"
+
   if (reason === "enroll-disabled") return "enroll.disabled"
 
   if (reason === "revoked") return "enroll.revoked"

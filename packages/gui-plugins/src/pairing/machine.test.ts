@@ -734,6 +734,7 @@ describe("registration and credential failures", () => {
   test("every failure reason names its own copy key", () => {
     expect(failureKey("network")).toBe("enroll.network")
     expect(failureKey("rate-limited")).toBe("enroll.rateLimited")
+    expect(failureKey("device-limit")).toBe("enroll.deviceLimit")
     expect(failureKey("enroll-disabled")).toBe("enroll.disabled")
     expect(failureKey("revoked")).toBe("enroll.revoked")
     expect(failureKey("relay-unavailable")).toBe("relay.unavailable")

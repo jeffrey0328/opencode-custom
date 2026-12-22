@@ -560,7 +560,7 @@ A built-in always runs, whatever setting is saved under its id, so Extensions �
 
 Pairing connects a phone to this computer through a self-hosted relay. The main entry owns the outgoing connection and the display sleep blocker. The window adds a settings page and a command. It asks main for a single-use invitation, which it shows as a QR code or copies as a link. Each block below is its shipping source.
 
-1. **Define the contract.** `contract.ts` holds the tokens other code may import, here the Ipc between pairing's main and window entries. It exposes phone access, invitations and the display sleep blocker. Turning remote access on can fail because the computer has no working credential — open self-registration is off, so an administrator issues device codes — so its result carries the reason, and main reports a credential the relay revoked as an event. A redemption no longer grants at once either: main tells the windows about each pairing request (`pairRequest`) and how it ended (`pairEnded`), and the windows answer through `approvePairing` and `rejectPairing`. The schemas type both sides and encode every value.
+1. **Define the contract.** `contract.ts` holds the tokens other code may import, here the Ipc between pairing's main and window entries. It exposes phone access, invitations and the display sleep blocker. Turning remote access on registers the computer's device key first when it has none, and can fail for the reason the relay gives (for example a full network or open self-registration turned off), so its result carries the reason, and main reports a credential the relay revoked as an event. A redemption no longer grants at once either: main tells the windows about each pairing request (`pairRequest`) and how it ended (`pairEnded`), and the windows answer through `approvePairing` and `rejectPairing`. The schemas type both sides and encode every value.
 
 <!-- source: src/pairing/contract.ts -->
 
@@ -572,14 +572,15 @@ import { Ipc } from "@opencode/plugin/gui"
  * Why turning phone access on could not complete. Each reason has its own retry or guidance copy in the page:
  * - `network`: the relay could not be reached at all.
  * - `rate-limited`: the relay's open enrollment is throttled for this computer; trying again later works.
- * - `enroll-disabled`: open self-registration is off and this computer has no working credential; an administrator
- *   must issue a device code. This is the normal path for a fresh installation.
+ * - `device-limit`: the network already holds as many computers as the relay allows; an administrator must free one.
+ * - `enroll-disabled`: the relay's open self-registration is off; an administrator must issue a device code.
  * - `revoked`: the relay no longer accepts this computer's device credential; an administrator must issue a new one.
  * - `relay-unavailable`: the relay is reachable but did not serve the computer.
  */
 export const RemoteFailure = Schema.Union([
   Schema.Literal("network"),
   Schema.Literal("rate-limited"),
+  Schema.Literal("device-limit"),
   Schema.Literal("enroll-disabled"),
   Schema.Literal("revoked"),
   Schema.Literal("relay-unavailable"),
@@ -615,8 +616,8 @@ export const Pairing = Ipc.define({
     remote: { output: Schema.Boolean },
     /**
      * Starts or stops this desktop's outbound relay connection, then waits for it. A computer without a working
-     * credential cannot register itself: the result names the failure, and an administrator must issue a device
-     * code for it.
+     * credential registers one with the relay's open enrollment first; the result names the failure when the relay
+     * refuses it, and a revoked credential is never replaced by itself.
      */
     setRemote: { input: Schema.Boolean, output: RemoteResult },
     /** The phone site's base URL while this computer is online, otherwise an empty string. */
@@ -692,14 +693,14 @@ import pair from "./icons/pair.svg?raw"
 export default Plugin.define({ icons: { pair }, i18n: builtinCatalog({ en, zh: () => import("./i18n/zh") }) })
 ```
 
-3. **Provide it from main.** Main reads the display preference synchronously and imports its previous value once through `builtinMainContext`. The relay connector resolves the current local endpoint through `ctx.serverEndpoints` for each request. The enrollment key stays on this computer, and open self-registration is off: when the key file is missing, malformed or revoked, main does not register anything — `setRemote` answers with the failure reason and an administrator must issue a device code. Pairing requests queue here, one confirmation at a time: main emits each to the windows, settles it on the window's decision or when the hub ends it, and ends them all when the connection drops or the credential is revoked. `ctx.onCleanup` disconnects the relay and releases the display blocker.
+3. **Provide it from main.** Main reads the display preference synchronously and imports its previous value once through `builtinMainContext`. The relay connector resolves the current local endpoint through `ctx.serverEndpoints` for each request. The enrollment key stays on this computer. When the key file is missing or malformed, main registers one through the relay's open enrollment and `setRemote` answers with the failure reason if the relay refuses; a key the relay revoked is never replaced by itself, and an administrator must issue a new one. Pairing requests queue here, one confirmation at a time: main emits each to the windows, settles it on the window's decision or when the hub ends it, and ends them all when the connection drops or the credential is revoked. `ctx.onCleanup` disconnects the relay and releases the display blocker.
 
 <!-- source: src/pairing/main.ts -->
 
 ```ts
-import { existsSync, readFileSync } from "node:fs"
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { homedir, hostname } from "node:os"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 import { powerSaveBlocker, safeStorage } from "electron"
 import { Schema } from "effect"
 import { builtinMainContext } from "@opencode/plugin/gui/builtin"
@@ -707,6 +708,7 @@ import type { Plugin } from "@opencode/plugin/gui/main"
 import type { RemoteFailure } from "./contract"
 import { Computer, Computers, Pairing } from "./contract"
 import { computerConnections } from "./computers"
+import { ensureDeviceKey } from "./enroll"
 import { phoneRelay, type PairOutcome, type PairRequest } from "./phone-relay"
 
 const KEY_FILE = join(homedir(), ".local", "share", "opencode-phone", "device.key")
@@ -824,17 +826,26 @@ const setup: Plugin.MainSetup = (ctx) => {
     return KEY.test(key) ? key : undefined
   }
 
+  function saveKey(code: string) {
+    mkdirSync(dirname(KEY_FILE), { recursive: true })
+    writeFileSync(KEY_FILE, code)
+    // The key belongs to this installation; keep it owner-only.
+    chmodSync(KEY_FILE, 0o600)
+  }
+
   /**
-   * The relay needs a credential this installation can use. Open self-registration is off, so a missing or
-   * malformed key file ends the attempt with the governed-registration guidance instead of registering one; a key
-   * the hub rejected fails as revoked until an administrator issues a new one. The connection still starts and
-   * waits, so turning remote access on answers with the reason it failed instead of leaving the page to poll a
-   * socket that will never connect.
+   * The relay needs a credential this installation can use. A missing or malformed key file registers a new one
+   * through the relay's open enrollment, which the governed refusals may still turn down; a key the hub rejected
+   * fails as revoked until an administrator issues a new one. The connection still starts and waits, so turning
+   * remote access on answers with the reason it failed instead of leaving the page to poll a socket that will never
+   * connect.
    */
   async function connect(signal: AbortSignal): Promise<RemoteFailure | undefined> {
     signal.throwIfAborted()
 
-    if (storedKey() === undefined) return "enroll-disabled"
+    const failed = await ensureDeviceKey({ entry, name: hostname(), stored: storedKey, save: saveKey, signal })
+
+    if (failed) return failed
     // A rejected key may have been replaced by hand since; the connection tries it and reports the truth.
     revoked = false
 
