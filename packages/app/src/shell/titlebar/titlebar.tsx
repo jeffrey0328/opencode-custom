@@ -963,6 +963,11 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement }; conver
 
                                     return key ? (global.serverCtx(key)?.data.session.message.list(current().id) ?? []) : []
                                   }}
+                                  partial={() => {
+                                    const key = routeServer()
+
+                                    return key ? (global.serverCtx(key)?.data.session.message.more(current().id) ?? false) : false
+                                  }}
                                 />
                               )}
                             </Show>

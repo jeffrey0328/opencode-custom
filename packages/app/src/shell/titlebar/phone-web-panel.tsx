@@ -18,6 +18,8 @@ export function PhoneWebPanel(props: {
   onOpenChange: (open: boolean) => void
   conversation: string
   messages: () => readonly SessionMessageInfo[]
+  /** Whether older messages are still unloaded, so the list covers only the loaded part. */
+  partial: () => boolean
 }) {
   const language = useLanguage()
   const [opened, setOpened] = persisted(Persist.global("phone-web-opened"), OpenedWebLinks, {})
@@ -37,6 +39,7 @@ export function PhoneWebPanel(props: {
         <PanelBody
           conversation={props.conversation}
           links={createMemo(() => conversationWebLinks(props.messages()))}
+          partial={props.partial}
           opened={() => opened[props.conversation] ?? []}
           onOpen={openLink}
         />
@@ -48,6 +51,7 @@ export function PhoneWebPanel(props: {
 function PanelBody(props: {
   conversation: string
   links: () => readonly string[]
+  partial: () => boolean
   opened: () => readonly { url: string }[]
   onOpen: (url: string) => void
 }) {
@@ -57,6 +61,11 @@ function PanelBody(props: {
     <div data-slot="phone-web-panel" class="flex flex-col gap-3 p-4 text-[length:var(--phone-font-size)] text-[color:var(--phone-fg)]">
       <section class="flex flex-col gap-2">
         <h3 class={sectionHead}>{language.t("titlebar.mobile.web.conversation")}</h3>
+        <Show when={props.partial()}>
+          <p data-slot="phone-web-partial" class="px-1.5 text-[0.87em] text-[color:var(--phone-muted)]">
+            {language.t("titlebar.mobile.web.partialHistory")}
+          </p>
+        </Show>
         <Show
           when={props.links().length > 0}
           fallback={<p class="px-1.5 text-[color:var(--phone-muted)]">{language.t("titlebar.mobile.web.emptyConversation")}</p>}

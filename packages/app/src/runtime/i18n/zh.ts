@@ -28,6 +28,7 @@ export const dict = {
   "titlebar.mobile.web.conversation": "本对话中的网页",
   "titlebar.mobile.web.opened": "本手机上打开过的",
   "titlebar.mobile.web.emptyConversation": "本对话还没有网页。",
+  "titlebar.mobile.web.partialHistory": "更早的消息还没有加载，这里只列出已加载消息中的网页。",
   "titlebar.mobile.web.emptyOpened": "本手机上还没有打开过网页。",
   "titlebar.mobile.web.localOnly": "仅能在电脑上查看：这是电脑本机或局域网地址，手机打不开。",
   "automations.empty.title": "暂无自动化",

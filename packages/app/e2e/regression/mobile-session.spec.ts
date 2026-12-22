@@ -143,6 +143,36 @@ test.describe("phone", () => {
     await expect(page.getByRole("button", { name: "Web pages", exact: true })).toHaveCount(0)
   })
 
+  test("the web pages panel says when only the loaded messages are listed", async ({ page }) => {
+    await mockWorkspace(page, {
+      name: "Phone partial",
+      sessions: [{ id: "ses_phone_partial", title: "A long conversation" }],
+      pageMessages: () => ({
+        items: [
+          {
+            id: "msg_partial_reply",
+            type: "assistant",
+            agent: "build",
+            model: { id: "test", providerID: "opencode" },
+            content: [{ type: "text", text: "Read https://docs.example.com/recent" }],
+            time: { created: 2, completed: 3 },
+          },
+        ],
+        cursor: "older-page",
+      }),
+      seed: { tabs: [] },
+    })
+    await page.goto(sessionHref("ses_phone_partial"))
+    await expect(page.locator('[data-slot="mobile-header"]')).toHaveAttribute("data-kind", "conversation")
+
+    await page.getByRole("button", { name: "Web pages", exact: true }).click()
+    const panel = page.locator('[data-slot="phone-web-panel"]')
+    await expect(panel.getByRole("button", { name: "https://docs.example.com/recent", exact: true })).toHaveCount(1)
+    await expect(panel.locator('[data-slot="phone-web-partial"]')).toHaveText(
+      "Older messages are not loaded yet, so only the loaded messages are listed.",
+    )
+  })
+
   test("the device menu lists the device, closes on Escape and returns focus", async ({ page }) => {
     await mockWorkspace(page, { name: "Phone menu", seed: { tabs: [] } })
     await page.goto("/")

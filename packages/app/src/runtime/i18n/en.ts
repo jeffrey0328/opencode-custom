@@ -1026,6 +1026,7 @@ export const dict = {
   "titlebar.mobile.web.conversation": "In this conversation",
   "titlebar.mobile.web.opened": "Opened on this phone",
   "titlebar.mobile.web.emptyConversation": "No web pages in this conversation yet.",
+  "titlebar.mobile.web.partialHistory": "Older messages are not loaded yet, so only the loaded messages are listed.",
   "titlebar.mobile.web.emptyOpened": "No web pages opened from this phone yet.",
   "titlebar.mobile.web.localOnly": "Only on the computer. This address is local to it, so the phone cannot open it.",
   "titlebar.mobile.devices": "Choose a device",
