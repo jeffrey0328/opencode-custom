@@ -755,7 +755,6 @@ export const dict = {
   "project.settings.extensions.empty.mcps.title": "MCPs puudub veel",
   "project.settings.extensions.empty.mcps.description": "MCPs, mis on saadaval OpenCode jaoks, kuvatakse siin",
   "project.settings.extensions.empty.plugins.title": "Pluginaid pole veel",
-  "project.settings.extensions.empty.plugins.description": "OpenCode jaoks saadaolevad pistikprogrammid kuvatakse siin",
   "project.settings.extensions.empty.skills.title": "Oskusi veel pole",
   "project.settings.extensions.empty.skills.description": "Siin kuvatakse OpenCode jaoks saadaolevad oskused",
   "project.settings.extensions.lsp.configured": "Konfigureeritud keeleserverid",

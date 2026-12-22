@@ -842,7 +842,6 @@ export const dict = {
   "project.settings.extensions.empty.mcps.title": "Belum ada MCP",
   "project.settings.extensions.empty.mcps.description": "MCP yang tersedia untuk OpenCode akan muncul di sini",
   "project.settings.extensions.empty.plugins.title": "Belum ada plugin",
-  "project.settings.extensions.empty.plugins.description": "Plugin yang tersedia untuk OpenCode akan muncul di sini",
   "project.settings.extensions.empty.skills.title": "Belum ada keahlian",
   "project.settings.extensions.empty.skills.description": "Keahlian yang tersedia untuk OpenCode akan muncul di sini",
   "project.settings.extensions.lsp.configured": "Server bahasa yang dikonfigurasi",

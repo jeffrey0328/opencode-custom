@@ -775,7 +775,6 @@ export const dict = {
   "project.settings.extensions.empty.mcps.title": "Մինչ այժմ MCP-ներ չկան",
   "project.settings.extensions.empty.mcps.description": "OpenCode-ում հասանելի MCP-ները կցուցադրվեն այստեղ",
   "project.settings.extensions.empty.plugins.title": "Ավելացումներ դեռ չկան",
-  "project.settings.extensions.empty.plugins.description": "OpenCode-ի համար հասանելի ավելացումները կհայտնվեն այստեղ",
   "project.settings.extensions.empty.skills.title": "Կառավարվում հաստատված հմտություններ չունի",
   "project.settings.extensions.empty.skills.description": "OpenCode-ի համար հասանելի կարողությունները կհայտնվեն այստեղ",
   "project.settings.extensions.lsp.configured": "Պատրաստված լեզվական սերվերներ",

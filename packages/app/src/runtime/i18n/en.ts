@@ -1611,7 +1611,6 @@ export const dict = {
   "project.settings.extensions.empty.mcps.title": "No MCPs yet",
   "project.settings.extensions.empty.mcps.description": "MCPs available to OpenCode will appear here",
   "project.settings.extensions.empty.plugins.title": "No plugins yet",
-  "project.settings.extensions.empty.plugins.description": "Plugins available to OpenCode will appear here",
   "project.settings.extensions.empty.skills.title": "No skills yet",
   "project.settings.extensions.empty.skills.description": "Skills available to OpenCode will appear here",
   "project.settings.extensions.lsp.description": "Auto-detected from file types",

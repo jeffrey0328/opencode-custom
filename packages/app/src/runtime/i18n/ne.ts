@@ -780,7 +780,6 @@ export const dict = {
   "project.settings.extensions.empty.mcps.title": "अहिलेसम्म कुनै MCP हरू छैनन्",
   "project.settings.extensions.empty.mcps.description": "OpenCode मा उपलब्ध MCPs यहाँ देखा पर्नेछ",
   "project.settings.extensions.empty.plugins.title": "अहिलेसम्म कुनै प्लगइनहरू छैनन्",
-  "project.settings.extensions.empty.plugins.description": "OpenCode मा उपलब्ध प्लगइनहरू यहाँ देखिनेछन्",
   "project.settings.extensions.empty.skills.title": "अझै सीप छैन",
   "project.settings.extensions.empty.skills.description": "OpenCode मा उपलब्ध सीपहरू यहाँ देखिनेछन्",
   "project.settings.extensions.lsp.configured": "कन्फिगर गरिएको भाषा सर्भर",

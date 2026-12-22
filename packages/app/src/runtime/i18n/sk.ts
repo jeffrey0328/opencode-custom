@@ -800,7 +800,6 @@ export const dict = {
   "project.settings.extensions.empty.mcps.title": "Zatiaľ žiadne MCP",
   "project.settings.extensions.empty.mcps.description": "MCP dostupné v OpenCode sa tu zobrazia",
   "project.settings.extensions.empty.plugins.title": "Zatiaľ žiadne pluginy",
-  "project.settings.extensions.empty.plugins.description": "Pluginy dostupné v OpenCode sa tu zobrazia",
   "project.settings.extensions.empty.skills.title": "Zatiaľ žiadne schopnosti",
   "project.settings.extensions.empty.skills.description": "Schopnosti dostupné v OpenCode sa tu zobrazia",
   "project.settings.extensions.lsp.configured": "Nakonfigurované jazykové servery",

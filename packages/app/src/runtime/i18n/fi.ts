@@ -68,7 +68,6 @@ export const dict = {
   "project.settings.extensions.empty.mcps.title": "Ei vielä MCPs:tä",
   "project.settings.extensions.empty.mcps.description": "MCPs saatavilla OpenCode näkyy tässä",
   "project.settings.extensions.empty.plugins.title": "Ei vielä lisäosia",
-  "project.settings.extensions.empty.plugins.description": "OpenCode:lle saatavilla olevat laajennukset näkyvät täällä",
   "project.settings.extensions.empty.skills.title": "Ei taitoja vielä",
   "project.settings.extensions.empty.skills.description": "OpenCode:n käytettävissä olevat taidot näkyvät täällä",
   "project.settings.extensions.lsp.configured": "Konfiguroidut kielipalvelimet",

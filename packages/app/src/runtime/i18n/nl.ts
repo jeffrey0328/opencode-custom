@@ -71,8 +71,6 @@ export const dict = {
   "project.settings.extensions.empty.mcps.title": "Nog geen MCPs",
   "project.settings.extensions.empty.mcps.description": "MCPs beschikbaar voor OpenCode wordt hier weergegeven",
   "project.settings.extensions.empty.plugins.title": "Nog geen plug-ins",
-  "project.settings.extensions.empty.plugins.description":
-    "Plug-ins die beschikbaar zijn voor OpenCode verschijnen hier",
   "project.settings.extensions.empty.skills.title": "Nog geen vaardigheden",
   "project.settings.extensions.empty.skills.description":
     "Vaardigheden die beschikbaar zijn voor OpenCode worden hier weergegeven",

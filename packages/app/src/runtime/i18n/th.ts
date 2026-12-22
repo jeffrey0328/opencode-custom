@@ -829,7 +829,6 @@ export const dict = {
   "project.settings.extensions.empty.mcps.title": "ยังไม่มี MCP",
   "project.settings.extensions.empty.mcps.description": "MCP ที่สามารถใช้ได้กับ OpenCode จะปรากฏที่นี่",
   "project.settings.extensions.empty.plugins.title": "ยังไม่มีปลั๊กอิน",
-  "project.settings.extensions.empty.plugins.description": "ปลั๊กอินที่สามารถใช้ได้กับ OpenCode จะปรากฏที่นี่",
   "project.settings.extensions.empty.skills.title": "ยังไม่มีทักษะ",
   "project.settings.extensions.empty.skills.description": "ทักษะที่สามารถใช้ได้กับ OpenCode จะปรากฏที่นี่",
   "project.settings.extensions.lsp.configured": "เซิร์ฟเวอร์ภาษา ที่ตั้งค่าแล้ว",

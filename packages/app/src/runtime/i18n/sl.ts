@@ -799,7 +799,6 @@ export const dict = {
   "project.settings.extensions.empty.mcps.title": "Še ni MCP-jev",
   "project.settings.extensions.empty.mcps.description": "MCP-ji, na voljo za OpenCode, se bodo prikazali tukaj",
   "project.settings.extensions.empty.plugins.title": "Še ni vtičnikov",
-  "project.settings.extensions.empty.plugins.description": "Vtičniki, na voljo za OpenCode, se bodo prikazali tukaj",
   "project.settings.extensions.empty.skills.title": "Še ni veščin",
   "project.settings.extensions.empty.skills.description": "Veščine, na voljo za OpenCode, se bodo prikazale tukaj",
   "project.settings.extensions.lsp.configured": "Konfigurirani jezikovni strežniki",

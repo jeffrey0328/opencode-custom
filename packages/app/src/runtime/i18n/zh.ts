@@ -1151,7 +1151,6 @@ export const dict = {
   "project.settings.extensions.empty.mcps.title": "尚无 MCP",
   "project.settings.extensions.empty.mcps.description": "可用于 OpenCode 的 MCP 将显示在这里",
   "project.settings.extensions.empty.plugins.title": "尚无插件",
-  "project.settings.extensions.empty.plugins.description": "可用于 OpenCode 的插件将显示在这里",
   "project.settings.extensions.empty.skills.title": "尚无技能",
   "project.settings.extensions.empty.skills.description": "可用于 OpenCode 的技能将显示在这里",
   "project.settings.extensions.lsp.configured": "已配置的语言服务器",
