@@ -95,6 +95,33 @@ test.describe("phone", () => {
     await expect(rows).toHaveCount(2)
   })
 
+  test("the permission card shows its command once, without the command key", async ({ page }) => {
+    await mockWorkspace(page, {
+      name: "Phone command",
+      sessions: [{ id: "ses_phone_command", title: "Check the tree" }],
+      sessionPermissions: {
+        ses_phone_command: [
+          {
+            id: "perm_phone_command",
+            sessionID: "ses_phone_command",
+            action: "shell",
+            resources: ["git status"],
+            metadata: { input: { command: "git status" } },
+            save: [],
+          },
+        ],
+      },
+      seed: { tabs: [] },
+    })
+    await page.goto(sessionHref("ses_phone_command"))
+    await expect(page.locator('[data-slot="mobile-header"]')).toHaveAttribute("data-kind", "conversation")
+
+    const dock = page.locator('[data-component="dock-prompt"][data-kind="permission"]')
+    await expect(dock.getByRole("radio", { name: "Allow once", exact: true })).toBeVisible()
+    await expect(dock.getByText("git status", { exact: true })).toHaveCount(1)
+    await expect(dock.getByText("command:", { exact: false })).toHaveCount(0)
+  })
+
   test("the question card hides its number badges on the phone and keeps the keyboard hints", async ({ page }) => {
     await mockWorkspace(page, {
       name: "Phone question",
