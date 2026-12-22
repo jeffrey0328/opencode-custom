@@ -222,4 +222,28 @@
     --v2-border-border-strong: var(--phone-line);
     --v2-border-border-focus: var(--phone-accent);
   }
+
+  /* Dock prompts' primary actions (permission Confirm, question Send) use the phone's accent fill: flat, no gradient,
+     border or shadow, and faded when disabled, as the phone settings' accent controls are. */
+  [data-component="dock-prompt"] [data-component="button-v2"]:is([data-variant="submit"], [data-variant="contrast"]) {
+    border: 0;
+    border-radius: 999px;
+    background-image: none;
+    background-color: var(--phone-accent);
+    color: var(--phone-on-accent);
+    box-shadow: none;
+    text-shadow: none;
+    font-weight: 600;
+  }
+
+  [data-component="dock-prompt"] [data-component="button-v2"]:is([data-variant="submit"], [data-variant="contrast"]):is(:hover, [data-state="hover"], :active, [data-state="pressed"]):not(:disabled) {
+    background-image: none;
+    background-color: var(--phone-accent);
+  }
+
+  [data-component="dock-prompt"] [data-component="button-v2"]:is([data-variant="submit"], [data-variant="contrast"]):is(:disabled, [data-state="disabled"]) {
+    background-color: var(--phone-accent);
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
 }
