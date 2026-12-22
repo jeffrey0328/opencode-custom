@@ -132,6 +132,7 @@ export type AppIconName =
   | "pencil-line"
   | "phone-arrow-left"
   | "phone-bell"
+  | "phone-bolt"
   | "phone-bulb"
   | "phone-check"
   | "phone-chevron-down"

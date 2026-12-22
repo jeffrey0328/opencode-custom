@@ -1,6 +1,7 @@
 import { Show, createEffect, createMemo, on, onMount, type JSX } from "solid-js"
 import { createStore } from "solid-js/store"
 import type { ModelSelection } from "@/providers/models/selection"
+import { cycleModelSpeed } from "@/providers/models/speed"
 import type { ModelBadge } from "@/usage/limits"
 import { LAB_MODEL, emptySessionDocument, pendingAndQueuedDocument } from "@opencode/session-ui/lab"
 import { Composer } from "./composer"
@@ -50,6 +51,11 @@ const selectedModel = {
   latest: true,
 } satisfies NonNullable<ReturnType<ModelSelection["current"]>>
 
+const LAB_SPEEDS = [
+  { id: "flex", faster: false },
+  { id: "fast", faster: true },
+]
+
 function ComposerLab(props: {
   prompt?: ComposerPersistedState["prompt"]
   comments?: ComposerPersistedState["context"]["items"]
@@ -67,6 +73,8 @@ function ComposerLab(props: {
   history?: boolean
   many?: boolean
   badge?: ModelBadge
+  /** The model has a slower and a faster speed besides its standard one. */
+  speed?: boolean
   /** File search waits for the page's "Return files" button, like a slow server. */
   fileSearch?: boolean
   suggestionBoundary?: () => HTMLElement | undefined
@@ -81,7 +89,7 @@ function ComposerLab(props: {
     context: { items: props.comments ?? [] },
   })
 
-  const [lab, setLab] = createStore({
+  const [lab, setLab] = createStore<{ activity: string; variant: string; speed?: string }>({
     activity: props.label ?? "Ready",
     variant: LAB_MODEL.variant,
   })
@@ -102,6 +110,14 @@ function ComposerLab(props: {
     set() {},
     visible: () => true,
     setVisibility() {},
+    speed: {
+      list: () => (props.speed ? LAB_SPEEDS : []),
+      current: () => lab.speed,
+      set: (value: string | undefined) => setLab("speed", value),
+      cycle() {
+        setLab("speed", cycleModelSpeed(lab.speed, LAB_SPEEDS))
+      },
+    },
     variant: {
       configured: () => LAB_MODEL.variant,
       current: () => lab.variant,
@@ -453,6 +469,19 @@ export const PromptHistory = {
     <div class="w-[min(640px,calc(100vw-32px))]">
       <ComposerLab {...args} history />
     </div>
+  ),
+}
+
+export const SpeedModel = { args: { speed: true } }
+
+export const SpeedComparison = {
+  render: () => (
+    <FlowEnvironment windowsDesktop={false}>
+      <div class="flex flex-col gap-6">
+        <ComposerLab speed label="带快速档的模型" />
+        <ComposerLab label="不带快速档的模型" />
+      </div>
+    </FlowEnvironment>
   ),
 }
 
