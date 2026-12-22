@@ -252,10 +252,13 @@
     border-top: 1px solid var(--phone-line);
   }
 
-  [data-component="dock-prompt"][data-kind="question"] [data-slot="question-option"][data-picked="true"]::after,
+  /* Multi-select shows its box instead. The position reset undoes the composer's gap filler on the same pseudo-element. */
+  [data-component="session-question-dock"] [data-component="dock-prompt"][data-kind="question"] [data-slot="question-option"][data-picked="true"]:has([data-slot="question-option-box"][data-type="radio"])::after,
   [data-component="dock-prompt"][data-kind="permission"] [data-slot="permission-option"][data-picked="true"]::after {
     content: "";
+    position: static;
     flex: none;
+    block-size: 11px;
     width: 6px;
     height: 11px;
     margin-inline: auto 4px;
@@ -281,13 +284,29 @@
 
   /* On the phone the ignore, answer and send bar is part of the question card: a hairline divides it, and the card's
      frame holds both. The answer field takes the phone search field's surface. */
-  /* !important: the composer footer's raised-card rule (question-answer-composer.css) is not overridden by specificity alone. */
+  /* !important: the composer dock (question-answer-composer.css, question-prompt.css) draws the answers and the footer
+     as two raised cards with more specific, colour-scheme dependent rules. */
+  [data-component="session-question-dock"] > [data-component="dock-prompt"][data-kind="question"] {
+    gap: 0;
+    overflow: hidden;
+  }
+
+  [data-component="session-question-dock"] [data-component="dock-prompt"][data-kind="question"] [data-slot="question-body"],
   [data-component="session-question-dock"] [data-component="dock-prompt"][data-kind="question"] [data-slot="question-footer"] {
+    margin: 0 !important;
     border: 0 !important;
-    border-top: 1px solid var(--phone-line) !important;
     border-radius: 0 !important;
     background-color: transparent !important;
     box-shadow: none !important;
+  }
+
+  [data-component="session-question-dock"] [data-component="dock-prompt"][data-kind="question"] [data-slot="question-footer"] {
+    border-top: 1px solid var(--phone-line) !important;
+  }
+
+  /* While browsing, the composer dock paints unpicked answers in the page colour, which shows as dark rows in the card. */
+  [data-component="session-question-dock"] [data-component="dock-prompt"][data-kind="question"] [data-slot="question-option"]:not([data-picked="true"]) {
+    background-color: transparent !important;
   }
 
   [data-component="dock-prompt"][data-kind="question"] [data-slot="question-custom-input"] {
