@@ -15,9 +15,10 @@
 ## UI change recordings
 
 - After any change that affects what the user sees or does in the UI (`packages/app`, `packages/ui`, `packages/session-ui`, `packages/gui-plugins`, `packages/desktop`, TUI), record a short video of the changed flow and give the user its path before reporting the change done.
-- Choose the recording surface by feature type, and show the start state, the action, and the result:
-  - **General UI flows** (settings, provider setup, model picker, conversation views, layout, etc.): record from the full dev app (`packages/app` with real or mocked backend) using `jeffrey-agent-toolbox-skill` / `stride-toolbox` browser capture. Only use a Lab story when the change is purely a standalone component or story.
-  - **Desktop-native capabilities** (OS file manager reveal, system tray, native menus/dialogs, auto-updater, etc.): record from the isolated unpacked desktop app (`packages/desktop`) using desktop window capture, keeping it isolated from the user's installed app and data.
+- The product's front end is this fork's own interface, not upstream OpenCode's; the backend stays OpenCode's. Design, change, verify and record every front-end change on that interface.
+  - **Desktop** (all desktop flows, including settings, providers, model picker and conversation views): record from the isolated unpacked desktop app (`packages/desktop`) using desktop window capture, keeping it isolated from the user's installed app and data. The fork's layout is on only on Windows desktop (`conversationSidebarAvailable` in `packages/app/src/settings/model.tsx`), so the web dev app, Lab and mocked browser runs show upstream's layout and are not acceptance material.
+  - **Phone**: record the phone web build at a phone viewport.
+- Show the start state, the action, and the result.
 
 ## Desktop updates
 
