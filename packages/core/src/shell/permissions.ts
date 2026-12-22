@@ -38,9 +38,11 @@ export const requests = Effect.fnUntraced(function* <E>(
       return yield* new UnverifiableError({ reason: scanned.failure.reason })
     // An unanalyzed command may reach any directory, so only rules allowing every directory settle it, and approval
     // is never saved as a pattern.
+    // Remembered once the user allows it, this exact command text then runs without asking for either request.
+    const exact = input.once ? undefined : input.command
     return [
-      { action: "external_directory", resources: ["*"], save: undefined },
-      { action: "shell", resources: [input.command], save: undefined, metadata: { reason: scanned.failure.reason } },
+      { action: "external_directory", resources: ["*"], save: undefined, exact },
+      { action: "shell", resources: [input.command], save: undefined, exact, metadata: { reason: scanned.failure.reason } },
     ]
   }
   const parsed = scanned.success

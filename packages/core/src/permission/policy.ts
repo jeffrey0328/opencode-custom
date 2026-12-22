@@ -55,6 +55,18 @@ export type Policy =
   | { readonly _tag: "rules"; readonly rules: Permission.Ruleset }
   | { readonly _tag: "override"; readonly base: Policy; readonly next: Permission.Ruleset }
   | { readonly _tag: "fallback"; readonly base: Policy; readonly secondary: Policy }
+  | { readonly _tag: "commands"; readonly commands: ReadonlyArray<string> }
+
+/**
+ * The action a saved entry uses for a command remembered byte for byte. Its resource is the command text and it is
+ * matched by string equality, never by `Wildcard.match`, so `*`, `?`, case and `\` all keep their literal meaning.
+ */
+export const commandAction = "command_exact"
+
+/** Remembered commands: a request made for one of them (its `scope`) is allowed; every other request falls through. */
+export function commands(commands: ReadonlyArray<string>): Policy {
+  return { _tag: "commands", commands }
+}
 
 export const empty: Policy = { _tag: "rules", rules: [] }
 
@@ -98,22 +110,40 @@ function evaluateRule(
   action: string,
   resource: string,
   options?: EvaluateOptions,
+  scope?: string,
 ): Permission.Rule | undefined {
   switch (policy._tag) {
     case "rules":
       return matchLast(policy.rules, action, resource, options)
     case "override":
-      return matchLast(policy.next, action, resource, options) ?? evaluateRule(policy.base, action, resource, options)
+      return (
+        matchLast(policy.next, action, resource, options) ??
+        evaluateRule(policy.base, action, resource, options, scope)
+      )
     case "fallback": {
-      const primary = evaluateRule(policy.base, action, resource, options)
+      const primary = evaluateRule(policy.base, action, resource, options, scope)
       if (primary !== undefined && primary.effect !== "ask") return primary
-      return evaluateRule(policy.secondary, action, resource, options) ?? primary
+      return evaluateRule(policy.secondary, action, resource, options, scope) ?? primary
     }
+    case "commands":
+      return scope !== undefined && policy.commands.includes(scope)
+        ? { action, resource: scope, effect: "allow" }
+        : undefined
   }
 }
 
-export function evaluate(policy: Policy, action: string, resource: string, options?: EvaluateOptions): Permission.Rule {
-  return evaluateRule(policy, action, resource, options) ?? { action, resource: "*", effect: "ask" }
+/**
+ * `scope` names the command a request was made for, when the request is for one. Only remembered commands look at it;
+ * other requests evaluate exactly as they do without it.
+ */
+export function evaluate(
+  policy: Policy,
+  action: string,
+  resource: string,
+  options?: EvaluateOptions,
+  scope?: string,
+): Permission.Rule {
+  return evaluateRule(policy, action, resource, options, scope) ?? { action, resource: "*", effect: "ask" }
 }
 
 /** Combines resource evaluations under the effect lattice (`deny > ask > allow`). */
@@ -122,8 +152,9 @@ export function evaluateAll(
   action: string,
   resources: ReadonlyArray<string>,
   options?: EvaluateOptions,
+  scope?: string,
 ): Permission.Effect {
-  const effects = resources.map((resource) => evaluate(policy, action, resource, options).effect)
+  const effects = resources.map((resource) => evaluate(policy, action, resource, options, scope).effect)
   if (effects.includes("deny")) return "deny"
   if (effects.includes("ask")) return "ask"
   return "allow"
@@ -157,6 +188,8 @@ export function reachableEffects(policy: Policy, action: string): ReadonlySet<Pe
       return foldReachable(new Set<Permission.Effect>(["ask"]), policy.rules, action)
     case "override":
       return foldReachable(reachableEffects(policy.base, action), policy.next, action)
+    case "commands":
+      return new Set<Permission.Effect>(["allow", "ask"])
     case "fallback": {
       const base = reachableEffects(policy.base, action)
       if (!base.has("ask")) return base
@@ -193,6 +226,8 @@ export function relevant(policy: Policy, action: string): Permission.Ruleset {
       return policy.rules.filter((rule) => Wildcard.match(action, rule.action))
     case "override":
       return [...relevant(policy.base, action), ...policy.next.filter((rule) => Wildcard.match(action, rule.action))]
+    case "commands":
+      return []
     case "fallback": {
       const base = relevant(policy.base, action)
       if (!reachableEffects(policy.base, action).has("ask")) return base
@@ -223,6 +258,8 @@ export function scopedRules(policy: Policy, action: string): Permission.Ruleset 
       return liveScoped([], policy.rules, action)
     case "override":
       return liveScoped(scopedRules(policy.base, action), policy.next, action)
+    case "commands":
+      return []
     case "fallback": {
       const base = scopedRules(policy.base, action)
       if (!reachableEffects(policy.base, action).has("ask")) return base

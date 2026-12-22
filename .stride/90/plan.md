@@ -1,63 +1,60 @@
-# #90 Permission memory for unanalyzable shell commands: plan and blocker
+# #90 Permission memory for unanalyzable shell commands
 
-Status: blocked. No code changed. Options below need a decision from the user.
+Status: implemented (option B), UI recording outstanding.
 
-## Current behavior
+## Background
 
-- `packages/core/src/shell/permissions.ts`, `Result.isFailure` branch: the shell request and the
-  `external_directory` request for `"*"` both carry `save: undefined`, so the UI has nothing to
-  remember for them ("Allow in this conversation" and "Always allow" are disabled).
-- `packages/core/src/permission.ts` `reply`: `always` and `session` store `request.save` and then
-  re-evaluate other pending requests; a request with no `save` is never stored.
+- An unanalyzed shell command gets two requests: `shell` (resource = the command) and
+  `external_directory` (resource `*`). Both had `save: undefined`, so "Allow in this conversation"
+  and "Always allow" were disabled.
+- The saved-rule matcher (`Wildcard.match`) treats `*` and `?` as wildcards, has no escape, rewrites
+  `\` to `/`, and matches shell rules case-insensitively on Windows. A saved pattern cannot mean one
+  exact command text.
 
-## What the matcher does (verified by probe, 2026-12-23)
+## Decision
 
-`packages/core/src/util/wildcard.ts` `Wildcard.match`:
+- Option B from the earlier note. A remembered command is a distinct saved entry:
+  `action = "command_exact"`, `resource = <command text>`. It is matched by string equality in code
+  (`PermissionPolicy.commands`), never by `Wildcard.match`.
+- Both requests of an unanalyzed command carry `exact: <command text>` (additive field on
+  `Permission.Request`, `packages/schema/src/permission.ts`). One remembered entry therefore covers
+  both requests of that command, and no other command text.
+- The entry is a fallback layer: a configured `deny` (including `external_directory "*"`) is checked
+  first and still wins. Managed policy that forbids saving (`saveDenied`) drops `exact`.
+- `input.once` drops `exact`, so once-only requests are unchanged.
+- Existing rows and rules are untouched. Older builds ignore `command_exact` rows, since no request
+  of theirs has that action.
 
-- `*` and `?` are always wildcards. There is no escape syntax, so a literal `*` or `?` cannot be
-  stored: saving `echo *` matches `echo other` (probe: `true`), and saving `ls ?` matches `ls a`
-  (probe: `true`).
-- Backslash is rewritten to `/` on both sides, so `echo a\b` also matches `echo a/b` (probe: `true`).
-- Matching is case-insensitive for the `shell` action on Windows (`ignoreCase` defaults to
-  `platform === "win32"`), so `git status` also matches `GIT STATUS` (probe: `true`).
-- A saved pattern ending in ` *` matches with or without the argument (`( .*)?`), which is how
-  the existing shell "Allow always" saves `head *`. That is a broader grant than the exact command.
+## Known limits
 
-Plain commands without `*`, `?` or `\` match only themselves, apart from the Windows case rule.
+- The scope is the command text only. The working directory is not part of it, so the same text run
+  from another directory counts as remembered. Directory access for unanalyzed commands is granted
+  to that text, not to the working directory.
+- Windows case-insensitivity and `\`/`/` normalization do not apply to these entries; they match
+  exactly.
 
-## Why it cannot be done as asked
+## Where entries show and can be removed
 
-1. Byte-for-byte memory for a command containing `*` or `?` needs an escape or a new matcher
-   mode. Any escape character changes how existing rules that contain that character match, so it
-   is a stored-rule format change. Not chosen.
-2. Byte-for-byte memory also fails for backslash and for Windows case, even without wildcards.
-   Fixing those means case-sensitive or backslash-preserving matching for shell rules, which
-   changes matching of existing rules. Not chosen.
-3. The `external_directory` request for `"*"` is a separate pending request. Saving it would grant
-   every directory to every command, so it stays unsaved. A remembered shell command would
-   therefore still ask for `external_directory` every time, and that request keeps its disabled
-   "Allow in this conversation" and "Always allow" buttons.
+- Stored in `PermissionSaved` (project scope, `permission.saved.list` / `permission.saved.remove`
+  in `packages/server/src/handlers/permission.ts`) or `SessionPermissionTable` (session scope).
+- Shown as `action: command_exact`, `resource: <command text>`. No settings or CLI list renders
+  saved approvals in this repository; the client store `permission` holds the raw list.
 
-## Options for the user
+## Changed
 
-A. Remember only commands with no `*`, `?` or `\`, store the exact text, and keep the Windows
-   case-insensitive match (documented as a known widening). Commands with `*`, `?` or `\` keep
-   the buttons disabled. The external prompt still repeats each time. No format change.
-B. Add an exact-match rule kind (new field on saved rules, additive, existing rows untouched).
-   Byte-for-byte for every command, including `*`, `?`, backslash and case. Needs a schema and
-   migration decision, and the evaluation path for exact entries.
-C. Keep the current behavior and report it. Nothing changes.
+- `packages/core/src/permission/policy.ts`: `commands` policy variant, `commandAction`, scope in
+  `evaluate` and `evaluateAll`.
+- `packages/core/src/permission.ts`: `remembered()` split of saved and session rows, `exact` on
+  requests, reply stores command entries for "always" and "session", and re-evaluates pending
+  requests.
+- `packages/core/src/shell/permissions.ts`: unanalyzed requests carry `exact`.
+- `packages/core/src/push/watcher.ts`, `packages/cli/src/acp/permission.ts`: offer "always" when a
+  request carries `exact`.
+- `packages/app/src/session/requests/session-permission-dock.tsx`: buttons enabled when `exact` is set.
+- `packages/schema/src/permission.ts` and generated `packages/client/src/promise/generated/types.ts`.
+- Tests: `packages/core/test/permission.test.ts` (9 new cases, all failing before the change).
 
-Whichever option is chosen, `external_directory` `"*"` stays unsaved.
+## Outstanding
 
-## Out of scope (reported, not changed)
-
-- `input.once` requests and automation requests: remembering is already suppressed by design
-  (`save: input.once ? undefined : request.save`); no change proposed.
-- Permission card UI: no change needed for option A or B, because the buttons follow `save`.
-  Option C needs no change either.
-
-## Tests (to write once an option is chosen)
-
-Fail on current code first: a saved entry for `echo *` must not allow `echo other`; a one-character
-change must not match; a configured `deny` for the command must still win over a saved allow.
+- The permission card change is a UI change; repository rules require a recording from the isolated
+  unpacked desktop app. Not recorded yet.

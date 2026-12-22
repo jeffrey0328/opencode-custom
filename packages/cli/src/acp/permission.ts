@@ -67,7 +67,10 @@ export const ask = Effect.fnUntraced(function* (input: Input) {
       ...(previews.length > 0 ? { content: previews } : {}),
       ...(input.child ? { _meta: ACPChild.meta(input.child) } : {}),
     },
-    options: input.event.data.save?.length ? options : options.filter((o) => o.kind !== "allow_always"),
+    options:
+      input.event.data.save?.length || input.event.data.exact !== undefined
+        ? options
+        : options.filter((o) => o.kind !== "allow_always"),
   })
   const selected = result.outcome.outcome === "selected" ? result.outcome.optionId : undefined
   return selected === "once" || selected === "always" ? selected : "reject"

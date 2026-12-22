@@ -154,6 +154,137 @@ test("Permission.site saves a web URL's site as written, and only the URL itself
     expect(Permission.site(url)).toEqual([])
 })
 
+// The two requests an unanalyzed shell command makes; both carry the command text they were made for.
+function commandRequest(action: string, resources: string[], exact: string): Permission.AssertInput {
+  return { sessionID: Session.ID.make("ses_test"), action, resources, exact }
+}
+
+const shellFor = (command: string) => commandRequest("shell", [command], command)
+const directoriesFor = (command: string) => commandRequest("external_directory", ["*"], command)
+
+// Asks once for a command's shell request, then remembers it through the request's own reply.
+function remember(command: string, reply: Permission.Reply = "always") {
+  return Effect.gen(function* () {
+    const service = yield* Permission.Service
+    const asked = yield* service.ask(shellFor(command))
+    expect(asked.effect).toBe("ask")
+    yield* service.reply({ requestID: asked.id, reply })
+  })
+}
+
+describe("Permission remembered commands", () => {
+  it.effect("a remembered command runs without asking for its shell or directory requests", () =>
+    Effect.gen(function* () {
+      yield* setup()
+      const service = yield* Permission.Service
+      yield* remember("echo *")
+      expect(yield* service.allows(shellFor("echo *"))).toBe(true)
+      expect(yield* service.allows(directoriesFor("echo *"))).toBe(true)
+    }),
+  )
+
+  it.effect("a session-scoped command is remembered for its own session", () =>
+    Effect.gen(function* () {
+      yield* setup()
+      const service = yield* Permission.Service
+      yield* remember("echo session", "session")
+      expect(yield* service.allows(shellFor("echo session"))).toBe(true)
+      expect(yield* service.allows(directoriesFor("echo session"))).toBe(true)
+    }),
+  )
+
+  it.effect("the command is saved as its own entry, not as a pattern", () =>
+    Effect.gen(function* () {
+      yield* setup()
+      const saved = yield* PermissionSaved.Service
+      yield* remember("echo x")
+      const rows = yield* saved.list()
+      expect(rows.map((row) => row.resource)).toContain("echo x")
+      expect(rows.map((row) => row.resource)).not.toContain("echo *")
+    }),
+  )
+
+  it.effect("approving a command with wildcard characters never widens to other commands", () =>
+    Effect.gen(function* () {
+      yield* setup()
+      const service = yield* Permission.Service
+      yield* remember("echo *")
+      yield* remember("ls ?")
+      expect(yield* service.allows(shellFor("echo *"))).toBe(true)
+      expect(yield* service.allows(shellFor("ls ?"))).toBe(true)
+      for (const other of ["echo other", "echo ?", "echo *x", "echo"]) {
+        expect(yield* service.allows(shellFor(other))).toBe(false)
+        expect(yield* service.allows(directoriesFor(other))).toBe(false)
+      }
+      for (const other of ["ls a", "ls ??", "ls"]) {
+        expect(yield* service.allows(shellFor(other))).toBe(false)
+        expect(yield* service.allows(directoriesFor(other))).toBe(false)
+      }
+    }),
+  )
+
+  it.effect("a case difference is a different command", () =>
+    Effect.gen(function* () {
+      yield* setup()
+      const service = yield* Permission.Service
+      yield* remember("git STATUS")
+      expect(yield* service.allows(shellFor("git STATUS"))).toBe(true)
+      expect(yield* service.allows(shellFor("git status"))).toBe(false)
+      expect(yield* service.allows(directoriesFor("git status"))).toBe(false)
+      expect(yield* service.allows(shellFor("GIT STATUS"))).toBe(false)
+    }),
+  )
+
+  it.effect("a backslash and a slash are different commands", () =>
+    Effect.gen(function* () {
+      yield* setup()
+      const service = yield* Permission.Service
+      yield* remember("type a\\b")
+      expect(yield* service.allows(shellFor("type a\\b"))).toBe(true)
+      expect(yield* service.allows(shellFor("type a/b"))).toBe(false)
+      expect(yield* service.allows(directoriesFor("type a/b"))).toBe(false)
+    }),
+  )
+
+  it.effect("one character different from a remembered command is asked again", () =>
+    Effect.gen(function* () {
+      yield* setup()
+      const service = yield* Permission.Service
+      yield* remember("echo x")
+      expect(yield* service.allows(shellFor("echo x"))).toBe(true)
+      expect(yield* service.allows(shellFor("echo y"))).toBe(false)
+      expect(yield* service.allows(shellFor("echo xx"))).toBe(false)
+      expect(yield* service.allows(shellFor("echo x "))).toBe(false)
+    }),
+  )
+
+  it.effect("another command still asks for its directories", () =>
+    Effect.gen(function* () {
+      yield* setup()
+      const service = yield* Permission.Service
+      yield* remember("echo x")
+      expect(yield* service.allows(directoriesFor("echo x"))).toBe(true)
+      expect((yield* service.ask(directoriesFor("echo y"))).effect).toBe("ask")
+      expect((yield* service.ask(shellFor("echo y"))).effect).toBe("ask")
+    }),
+  )
+
+  it.effect("a configured deny still wins over a remembered command", () =>
+    Effect.gen(function* () {
+      yield* setup()
+      const service = yield* Permission.Service
+      yield* remember("echo x")
+      expect(yield* service.allows(directoriesFor("echo x"))).toBe(true)
+      yield* setRules([
+        { action: "shell", resource: "echo x", effect: "deny" },
+        { action: "external_directory", resource: "*", effect: "deny" },
+      ])
+      expect((yield* service.ask(shellFor("echo x"))).effect).toBe("deny")
+      expect((yield* service.ask(directoriesFor("echo x"))).effect).toBe("deny")
+    }),
+  )
+})
+
 describe("Permission.isActionDenied", () => {
   const rule = (action: string, resource: string, effect: Permission.Rule["effect"]): Permission.Rule => ({
     action,
