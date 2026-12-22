@@ -227,7 +227,7 @@
      border or shadow, and faded when disabled, as the phone settings' accent controls are. */
   [data-component="dock-prompt"] [data-component="button-v2"]:is([data-variant="submit"], [data-variant="contrast"]) {
     border: 0;
-    border-radius: 999px;
+    border-radius: 6px;
     background-image: none;
     background-color: var(--phone-accent);
     color: var(--phone-on-accent);
