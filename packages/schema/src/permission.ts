@@ -28,7 +28,7 @@ const RequestFields = {
   action: Schema.String,
   resources: Schema.Array(Schema.String),
   save: Schema.Array(Schema.String).pipe(optional),
-  /** The exact command text this request was made for; approving it remembers that command byte for byte. */
+  /** The command this request was made for, with the directory and environment it runs in; approving it remembers exactly that. */
   exact: Schema.String.pipe(optional),
   metadata: Schema.Record(Schema.String, Schema.Unknown).pipe(optional),
   source: Source.pipe(optional),

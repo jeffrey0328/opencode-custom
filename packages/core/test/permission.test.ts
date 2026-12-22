@@ -24,6 +24,7 @@ import { Session } from "@opencode/core/session"
 import { SessionTable } from "@opencode/core/session/sql"
 import { SessionStore } from "@opencode/core/session/store"
 import { ShellParse } from "@opencode/core/shell/parse"
+import { ShellPermissions } from "@opencode/core/shell/permissions"
 import { Tool } from "@opencode/core/tool"
 import { Wildcard } from "@opencode/core/util/wildcard"
 import { eq } from "drizzle-orm"
@@ -159,14 +160,18 @@ function commandRequest(action: string, resources: string[], exact: string): Per
   return { sessionID: Session.ID.make("ses_test"), action, resources, exact }
 }
 
-const shellFor = (command: string) => commandRequest("shell", [command], command)
-const directoriesFor = (command: string) => commandRequest("external_directory", ["*"], command)
+// A remembered command is its text plus the directory and environment it runs in.
+const place = { directory: "/project", environment: "local" }
+const shellFor = (command: string, at = place) =>
+  commandRequest("shell", [command], ShellPermissions.commandKey({ command, ...at }))
+const directoriesFor = (command: string, at = place) =>
+  commandRequest("external_directory", ["*"], ShellPermissions.commandKey({ command, ...at }))
 
 // Asks once for a command's shell request, then remembers it through the request's own reply.
-function remember(command: string, reply: Permission.Reply = "always") {
+function remember(command: string, reply: Permission.Reply = "always", at = place) {
   return Effect.gen(function* () {
     const service = yield* Permission.Service
-    const asked = yield* service.ask(shellFor(command))
+    const asked = yield* service.ask(shellFor(command, at))
     expect(asked.effect).toBe("ask")
     yield* service.reply({ requestID: asked.id, reply })
   })
@@ -199,7 +204,7 @@ describe("Permission remembered commands", () => {
       const saved = yield* PermissionSaved.Service
       yield* remember("echo x")
       const rows = yield* saved.list()
-      expect(rows.map((row) => row.resource)).toContain("echo x")
+      expect(rows.some((row) => row.resource.endsWith(': "echo x"'))).toBe(true)
       expect(rows.map((row) => row.resource)).not.toContain("echo *")
     }),
   )
@@ -266,6 +271,42 @@ describe("Permission remembered commands", () => {
       expect(yield* service.allows(directoriesFor("echo x"))).toBe(true)
       expect((yield* service.ask(directoriesFor("echo y"))).effect).toBe("ask")
       expect((yield* service.ask(shellFor("echo y"))).effect).toBe("ask")
+    }),
+  )
+
+  it.effect("the same command in another directory asks again", () =>
+    Effect.gen(function* () {
+      yield* setup()
+      const service = yield* Permission.Service
+      yield* remember("echo x")
+      const elsewhere = { directory: "/elsewhere", environment: "local" }
+      expect(yield* service.allows(shellFor("echo x"))).toBe(true)
+      expect(yield* service.allows(shellFor("echo x", elsewhere))).toBe(false)
+      expect(yield* service.allows(directoriesFor("echo x", elsewhere))).toBe(false)
+    }),
+  )
+
+  it.effect("the same command on another environment asks again", () =>
+    Effect.gen(function* () {
+      yield* setup()
+      const service = yield* Permission.Service
+      yield* remember("echo x")
+      const remote = { directory: "/project", environment: "wrk_other" }
+      expect(yield* service.allows(shellFor("echo x"))).toBe(true)
+      expect(yield* service.allows(shellFor("echo x", remote))).toBe(false)
+      expect(yield* service.allows(directoriesFor("echo x", remote))).toBe(false)
+    }),
+  )
+
+  it.effect("the saved entry reads as the command, its directory and its environment", () =>
+    Effect.gen(function* () {
+      yield* setup()
+      const saved = yield* PermissionSaved.Service
+      yield* remember("echo x")
+      const row = (yield* saved.list()).find((item) => item.resource.includes("echo x"))
+      expect(row?.resource).toBe(ShellPermissions.commandKey({ command: "echo x", ...place }))
+      expect(row?.resource).toContain("/project")
+      expect(row?.resource).toContain("local")
     }),
   )
 

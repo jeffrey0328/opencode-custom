@@ -14,6 +14,14 @@ export class UnverifiableError extends Schema.TaggedError<UnverifiableError>()("
   }
 }
 
+/**
+ * The key an unanalyzed command is remembered under: its text, the directory it runs in and its environment. Each part
+ * is JSON, so no two commands share a key, and it reads as `in "<directory>" on "<environment>": "<command>"`.
+ */
+export function commandKey(input: { readonly command: string; readonly directory: string; readonly environment: string }) {
+  return `in ${JSON.stringify(input.directory)} on ${JSON.stringify(input.environment)}: ${JSON.stringify(input.command)}`
+}
+
 export const requests = Effect.fnUntraced(function* <E>(
   access: FileAccess.Interface,
   input: {
@@ -38,8 +46,13 @@ export const requests = Effect.fnUntraced(function* <E>(
       return yield* new UnverifiableError({ reason: scanned.failure.reason })
     // An unanalyzed command may reach any directory, so only rules allowing every directory settle it, and approval
     // is never saved as a pattern.
-    // Remembered once the user allows it, this exact command text then runs without asking for either request.
-    const exact = input.once ? undefined : input.command
+    const exact = input.once
+      ? undefined
+      : commandKey({
+          command: input.command,
+          directory: input.target.absolute,
+          environment: input.target.environment.id,
+        })
     return [
       { action: "external_directory", resources: ["*"], save: undefined, exact },
       { action: "shell", resources: [input.command], save: undefined, exact, metadata: { reason: scanned.failure.reason } },
