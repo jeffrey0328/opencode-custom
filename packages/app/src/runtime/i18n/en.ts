@@ -934,6 +934,7 @@ export const dict = {
   "session.permission.scope": "Saved scope",
   "session.permission.onceOnly": "Permission applies only to this request.",
   "session.permission.allowInConversation": "Allow in this conversation",
+  "dialog.model.phone.addOnComputer": "No models yet. Add a provider on your computer.",
   "session.permission.conversationOnly": "Allow matching requests in this conversation only",
   "session.permission.cannotSave": "This request cannot be approved beyond one use",
   "session.permission.always.read": "Allow reading this kind of file from now on",

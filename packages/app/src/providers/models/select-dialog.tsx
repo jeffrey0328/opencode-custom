@@ -290,7 +290,7 @@ function ModelDrawer(props: {
                 <Show
                   when={activeProvider() || query().trim()}
                   fallback={
-                    <For each={providers()}>
+                    <For each={providers()} fallback={<p class="p-3">{language.t("dialog.model.phone.addOnComputer")}</p>}>
                       {(item) => (
                         <button
                           type="button"
