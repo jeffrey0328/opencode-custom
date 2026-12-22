@@ -1021,6 +1021,13 @@ export const dict = {
 
   "titlebar.tabs": "Tabs",
   "titlebar.mobile.back": "Back to conversations",
+  "titlebar.mobile.web.button": "Web pages",
+  "titlebar.mobile.web.title": "Web pages",
+  "titlebar.mobile.web.conversation": "In this conversation",
+  "titlebar.mobile.web.opened": "Opened on this phone",
+  "titlebar.mobile.web.emptyConversation": "No web pages in this conversation yet.",
+  "titlebar.mobile.web.emptyOpened": "No web pages opened from this phone yet.",
+  "titlebar.mobile.web.localOnly": "Only on the computer. This address is local to it, so the phone cannot open it.",
   "titlebar.mobile.devices": "Choose a device",
   "titlebar.mobile.cloud": "Cloud devices (not available yet)",
   "titlebar.mobile.device.local": "This computer",

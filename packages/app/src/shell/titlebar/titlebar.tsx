@@ -1,4 +1,4 @@
-import { createEffect, createMemo, Match, onCleanup, Show, Switch } from "solid-js"
+import { createEffect, createMemo, createSignal, Match, onCleanup, Show, Switch } from "solid-js"
 import { Portal } from "solid-js/web"
 import { useNavigate } from "@solidjs/router"
 import { uuid } from "@opencode/util/uuid"
@@ -50,6 +50,7 @@ import { createRouteTabSync } from "./route-sync"
 import { createAutoTabSections } from "./auto-tab-sections"
 import { mobileHeaderKind } from "./mobile-header-kind"
 import { MobileHeader } from "./mobile-header"
+import { PhoneWebPanel } from "./phone-web-panel"
 import {
   createVerticalTabGroupSections,
   TabAddToGroupMenuItems,
@@ -790,6 +791,8 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement }; conver
               navigate("/")
             }
 
+            const [webOpen, setWebOpen] = createSignal(false)
+
             const tabGroupsEnabled = () => settings.general.tabGroups()
 
             const isGroupedSidebarList = () =>
@@ -924,6 +927,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement }; conver
                         <Show
                           when={!mobile()}
                           fallback={
+                            <>
                             <MobileHeader
                               kind={headerKind()}
                               title={headerTitle()}
@@ -941,8 +945,28 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement }; conver
 
                                 goBackToList()
                               }}
-                              onSettings={headerKind() === "settings" ? undefined : () => openSettings()}
+                              onSettings={
+                                headerKind() === "settings" || headerKind() === "conversation"
+                                  ? undefined
+                                  : () => openSettings()
+                              }
+                              onWeb={session() ? () => setWebOpen(true) : undefined}
                             />
+                            <Show when={session()}>
+                              {(current) => (
+                                <PhoneWebPanel
+                                  open={webOpen()}
+                                  onOpenChange={setWebOpen}
+                                  conversation={current().id}
+                                  messages={() => {
+                                    const key = routeServer()
+
+                                    return key ? (global.serverCtx(key)?.data.session.message.list(current().id) ?? []) : []
+                                  }}
+                                />
+                              )}
+                            </Show>
+                            </>
                           }
                         >
                           <Show
