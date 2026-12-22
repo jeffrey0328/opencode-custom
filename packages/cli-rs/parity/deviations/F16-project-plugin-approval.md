@@ -1,11 +1,14 @@
-# F16: a project's plugin waits for approval
+# F16: a project's plugin waits for approval (no longer discovered)
+
+Project plugins are no longer discovered or loaded by either client (#84). A plugin in a project's `.opencode/plugins`
+is neither run nor listed, so the approval described below no longer applies to it. It still applies to the held
+targets that `F16-typescript-plugins-skipped` describes.
 
 ## TypeScript
 
-The plugin host loads every directory under the `plugins` directories: the global config directory's, then each
-`.opencode/plugins` from the project root down to the working directory (`packages/tui/src/plugin/discovery.ts`,
-`localPluginDirectories` and `discoverPluginTargets`; `packages/tui/src/app.tsx` reads them at start). A plugin that a
-cloned repository ships in `.opencode/plugins` runs its `setup` as the TUI starts, with nothing asked.
+The plugin host loads plugins from the global `plugins` directory only (`packages/tui/src/plugin/discovery.ts`,
+`localPluginDirectories` and `discoverPluginTargets`; `packages/tui/src/app.tsx` reads them at start). A plugin in a
+project's `.opencode/plugins` is not loaded.
 
 ## Rust
 
@@ -36,11 +39,11 @@ another way (a link). A server plugin's TUI part loads without approval only whe
 Any other is held: a local path for the same approval as a project's plugin directory, keyed by the same
 artifact, and a package for one keyed by its files and its install's lockfile (`F16-typescript-plugins-skipped`).
 
-The shared fixture `parity/machines/plugins.json`, machine `project`, has this deviation's two `xfail` rows: TS shows
-the plugin at once (`A/yes/on/-`), where opencode-native lists it pending as the client starts and declined once the
-user declines it. The Rust tests check the TypeScript and script plugins' rows
-(`plugin_pipe::a_project_typescript_plugin_waits_for_approval`, `the_manager_asks_before_a_project_typescript_plugin_runs`,
-and the loader's tests of script plugins).
+The shared fixture `parity/machines/plugins.json` has no `project` machine any more. `plugins.test.tsx` checks that a
+project plugin is not loaded (`a project plugin is not loaded`). The Rust tests of the approval itself still cover held
+targets (`plugin_pipe::a_project_typescript_plugin_waits_for_approval`, `the_manager_asks_before_a_project_typescript_plugin_runs`,
+and the loader's tests of script plugins); those tests use project fixtures that no longer load and are open (see the
+change notes for #84).
 
 ## Reason
 
