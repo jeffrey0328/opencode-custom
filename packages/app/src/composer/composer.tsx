@@ -277,7 +277,10 @@ function ComposerModelControl(props: {
             size="normal"
             aria-label={language.t("composer.speed.button", { speed: speedLabel() })}
             icon={
-              <Icon name="phone-bolt" class={speedFaster() ? "text-v2-icon-icon-accent" : "text-v2-text-text-muted"} />
+              <Icon
+                name="phone-bolt"
+                class={speedFaster() ? "fill-current text-v2-icon-icon-accent" : "text-v2-text-text-muted"}
+              />
             }
             onMouseDown={(event: MouseEvent) => event.preventDefault()}
             onClick={() => props.model.speed?.cycle()}

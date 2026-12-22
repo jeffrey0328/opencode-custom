@@ -248,7 +248,7 @@ const desktopIcons = {
   },
   "desk-bolt": {
     viewBox: "0 0 24 24",
-    body: `<path d="M13 2L4 14h7l-1 8 9-12h-7z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`,
+    body: `<path d="M13 2L4 14h7l-1 8 9-12h-7z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`,
   },
   "desk-model": {
     viewBox: "0 0 24 24",

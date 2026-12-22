@@ -928,4 +928,21 @@ test.describe("touch model controls", () => {
     await expect(drawer).toBeHidden()
     await expect(variant).toHaveText("Medium")
   })
+
+  test("the speed button on touch is a 44px target that taps through the speeds", async ({ mount, page }) => {
+    const component = await mount("opencode-composer-flow--speed-model")
+    const speed = component.locator('[data-action="composer-speed"]')
+    await expect(speed).toHaveAccessibleName("Model speed: standard")
+    const box = await speed.boundingBox()
+    expect(box?.width).toBeGreaterThanOrEqual(44)
+    expect(box?.height).toBeGreaterThanOrEqual(44)
+
+    await speed.tap()
+    await expect(speed).toHaveAccessibleName("Model speed: fast")
+    await speed.tap()
+    await expect(speed).toHaveAccessibleName("Model speed: flex")
+    await speed.tap()
+    await expect(speed).toHaveAccessibleName("Model speed: standard")
+    await expect(page.getByRole("dialog")).toHaveCount(0)
+  })
 })
