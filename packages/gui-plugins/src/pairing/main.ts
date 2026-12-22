@@ -1,6 +1,6 @@
-import { existsSync, readFileSync } from "node:fs"
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { homedir, hostname } from "node:os"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 import { powerSaveBlocker, safeStorage } from "electron"
 import { Schema } from "effect"
 import { builtinMainContext } from "@opencode/plugin/gui/builtin"
@@ -8,6 +8,7 @@ import type { Plugin } from "@opencode/plugin/gui/main"
 import type { RemoteFailure } from "./contract"
 import { Computer, Computers, Pairing } from "./contract"
 import { computerConnections } from "./computers"
+import { ensureDeviceKey } from "./enroll"
 import { phoneRelay, type PairOutcome, type PairRequest } from "./phone-relay"
 
 const KEY_FILE = join(homedir(), ".local", "share", "opencode-phone", "device.key")
@@ -125,17 +126,26 @@ const setup: Plugin.MainSetup = (ctx) => {
     return KEY.test(key) ? key : undefined
   }
 
+  function saveKey(code: string) {
+    mkdirSync(dirname(KEY_FILE), { recursive: true })
+    writeFileSync(KEY_FILE, code)
+    // The key belongs to this installation; keep it owner-only.
+    chmodSync(KEY_FILE, 0o600)
+  }
+
   /**
-   * The relay needs a credential this installation can use. Open self-registration is off, so a missing or
-   * malformed key file ends the attempt with the governed-registration guidance instead of registering one; a key
-   * the hub rejected fails as revoked until an administrator issues a new one. The connection still starts and
-   * waits, so turning remote access on answers with the reason it failed instead of leaving the page to poll a
-   * socket that will never connect.
+   * The relay needs a credential this installation can use. A missing or malformed key file registers a new one
+   * through the relay's open enrollment, which the governed refusals may still turn down; a key the hub rejected
+   * fails as revoked until an administrator issues a new one. The connection still starts and waits, so turning
+   * remote access on answers with the reason it failed instead of leaving the page to poll a socket that will never
+   * connect.
    */
   async function connect(signal: AbortSignal): Promise<RemoteFailure | undefined> {
     signal.throwIfAborted()
 
-    if (storedKey() === undefined) return "enroll-disabled"
+    const failed = await ensureDeviceKey({ entry, name: hostname(), stored: storedKey, save: saveKey, signal })
+
+    if (failed) return failed
     // A rejected key may have been replaced by hand since; the connection tries it and reports the truth.
     revoked = false
 

@@ -105,6 +105,22 @@ test("the open-enroll switch falls back to manual issuance", async () => {
   })
 })
 
+test("behind the relay's proxy, each visitor's own address is counted against the limits", async () => {
+  await relayTest({ openEnroll: true, enrollPerHour: 1 }, async (relay) => {
+    // The proxy always connects from loopback and names the visitor in X-Real-IP.
+    const through = (visitor: string) =>
+      fetch(new URL("/hub/enroll", relay.url), {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-real-ip": visitor },
+        body: JSON.stringify({ name: "test-desktop" }),
+      })
+
+    expect((await through("203.0.113.7")).status).toBe(200)
+    expect((await through("203.0.113.8")).status).toBe(200)
+    expect((await through("203.0.113.7")).status).toBe(429)
+  })
+})
+
 test("revoking a device drops its live connection and its credential stops identifying", async () => {
   await relayTest({ reconcileMs: 50 }, async (relay, db) => {
     const code = db.enroll("doomed")
