@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, open, rm } from "node:fs/promises"
 import { basename, join } from "node:path"
 import desktop from "../package.json"
 import { buildRelease } from "./release-build"
+import { parseChecksums, shellQuote, stagingPath, swapScript, treeProblems } from "./relay-web-copy"
 
 // Publishes one release to the self-hosted update site (latest package only) and to GitHub releases
 // (every version kept), and proves both sides before cleaning the staging directory. A run that finds
@@ -123,8 +124,8 @@ async function readConfig() {
   }
 }
 
-// Uploads the web bundle archive and its version manifest (latest only), then replaces the relay's
-// nginx static copy in place: stage, atomic switch, drop the old build.
+// Uploads the web bundle archive and its version manifest (latest only), then replaces the relay's nginx
+// static copy: upload to a directory the ssh user owns, swap it in as root, and read the served files back.
 async function publishWebBundle(
   config: Awaited<ReturnType<typeof readConfig>>,
   web: { bundle: string; manifest: string; static: string },
@@ -144,12 +145,49 @@ async function publishWebBundle(
   }
 
   const relay = ["-i", config.relayKey, "-o", "BatchMode=yes"]
-  const www = config.relayWww
-  const stage = `${www}.stage`
+  const target = config.relayWww
 
-  await $`ssh ${relay} ${config.relayHost} ${`rm -rf ${stage} && mkdir -p ${stage}`}`
-  await $`scp ${relay} -r ${web.static}/ ${`${config.relayHost}:${stage}/`}`
-  await $`ssh ${relay} ${config.relayHost} ${`rm -rf ${www}.old; mv ${www} ${www}.old 2>/dev/null || true; mv ${stage} ${www}; rm -rf ${www}.old`}`
+  // The ssh user writes only its own staging directory; the target lives under a root-owned tree, so the swap runs as root.
+  const staging = stagingPath(
+    await $`ssh ${relay} ${config.relayHost} ${'mktemp -d "$HOME/oc-relay-web.XXXXXX"'}`.text(),
+  )
+
+  const upload = `${staging}/www`
+
+  try {
+    // `www` does not exist yet, so scp creates it with the bundle's files directly inside, not one level deeper.
+    await $`scp ${relay} -r ${web.static} ${`${config.relayHost}:${upload}`}`
+
+    await $`ssh ${relay} ${config.relayHost} ${`sudo -n sh -c ${shellQuote(swapScript({ source: upload, target }))}`}`
+
+    const served = parseChecksums(
+      await $`ssh ${relay} ${config.relayHost} ${`cd ${shellQuote(target)} && find . -type f | LC_ALL=C sort | xargs -r sha256sum`}`.text(),
+    )
+
+    const problems = treeProblems(await hashTree(web.static), served)
+
+    if (problems.length > 0)
+      throw new Error(`The relay's static copy at ${target} does not match the upload: ${problems.join(", ")}`)
+  } finally {
+    await $`ssh ${relay} ${config.relayHost} ${`rm -rf ${shellQuote(staging)}`}`
+  }
+
+  console.log(`Relay static copy at ${target} replaced and read back from the relay host`)
+}
+
+// Relative path (forward slashes) -> sha256 of every file under the bundle's static root.
+async function hashTree(root: string) {
+  const paths = await Array.fromAsync(new Bun.Glob("**/*").scan({ cwd: root, onlyFiles: true, dot: true }))
+
+  return new Map(
+    await Promise.all(
+      paths.map(async (path) => {
+        const hash = new Bun.CryptoHasher("sha256").update(await Bun.file(join(root, path)).bytes()).digest("hex")
+
+        return [path.replaceAll("\\", "/"), hash] as const
+      }),
+    ),
+  )
 }
 
 async function releaseNotes(version: string) {

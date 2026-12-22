@@ -18,5 +18,5 @@
     "outDir": "../node_modules/.ts-dist",
     "isolatedModules": true
   },
-  "include": ["./publish-local.ts", "./publish-site.ts", "./release-build.ts", "../src/main/service/cli-version.ts", "../package.json"]
+  "include": ["./publish-local.ts", "./publish-site.ts", "./release-build.ts", "./relay-web-copy.ts", "../src/main/service/cli-version.ts", "../package.json"]
 }
