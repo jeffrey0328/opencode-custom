@@ -122,6 +122,44 @@ test.describe("phone", () => {
     await expect(dock.getByText("command:", { exact: false })).toHaveCount(0)
   })
 
+  test("a multi-select question on the phone takes more than one option", async ({ page }) => {
+    await mockWorkspace(page, {
+      name: "Phone multi",
+      sessions: [{ id: "ses_phone_multi", title: "Pick several" }],
+      forms: [
+        {
+          id: "frm_phone_multi",
+          sessionID: "ses_phone_multi",
+          title: "Questions",
+          metadata: { kind: "question" },
+          fields: [
+            {
+              key: "q1",
+              type: "multiselect",
+              title: "Which surfaces",
+              options: [
+                { value: "files", label: "Changed files" },
+                { value: "terminal", label: "Terminal" },
+              ],
+              custom: false,
+            },
+          ],
+        },
+      ],
+      seed: { tabs: [] },
+    })
+    await page.goto(sessionHref("ses_phone_multi"))
+    await expect(page.locator('[data-slot="mobile-header"]')).toHaveAttribute("data-kind", "conversation")
+
+    const dock = page.locator('[data-component="dock-prompt"][data-kind="question"]')
+    const files = dock.getByRole("option", { name: "Changed files", exact: true })
+    const terminal = dock.getByRole("option", { name: "Terminal", exact: true })
+    await files.click()
+    await terminal.click()
+    await expect(files).toHaveAttribute("aria-selected", "true")
+    await expect(terminal).toHaveAttribute("aria-selected", "true")
+  })
+
   test("the question card hides its number badges on the phone and keeps the keyboard hints", async ({ page }) => {
     await mockWorkspace(page, {
       name: "Phone question",

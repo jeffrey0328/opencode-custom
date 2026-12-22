@@ -275,6 +275,26 @@
 
   .phone-voice-setting [data-slot="switch-control"][data-checked] {
     background-color: var(--phone-accent);
+    background-image: none;
+    box-shadow: none;
+  }
+
+  /* On the phone the ignore, answer and send bar is part of the question card: a hairline divides it, and the card's
+     frame holds both. The answer field takes the phone search field's surface. */
+  /* !important: the composer footer's raised-card rule (question-answer-composer.css) is not overridden by specificity alone. */
+  [data-component="session-question-dock"] [data-component="dock-prompt"][data-kind="question"] [data-slot="question-footer"] {
+    border: 0 !important;
+    border-top: 1px solid var(--phone-line) !important;
+    border-radius: 0 !important;
+    background-color: transparent !important;
+    box-shadow: none !important;
+  }
+
+  [data-component="dock-prompt"][data-kind="question"] [data-slot="question-custom-input"] {
+    border: 0;
+    border-radius: 14px;
+    background-color: var(--phone-surface-2);
+    box-shadow: none;
   }
 
   /* The number badges are keyboard hints; a phone has no keyboard to press them with. The keys still work. */
