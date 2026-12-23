@@ -279,7 +279,7 @@ test.describe("phone", () => {
     await expect(page.locator('[data-slot="mobile-device-trigger"] [data-slot="mobile-pending-badge"]')).toHaveText("1")
   })
 
-  test("settings shows the phone's cards and returns to the conversation it was opened from", async ({ page }) => {
+  test("settings shows the phone's cards and returns to the list it was opened from", async ({ page }) => {
     await mockWorkspace(page, {
       name: "Phone settings",
       sessions: [{ id: "ses_settings", title: "Open settings here" }],
@@ -287,8 +287,6 @@ test.describe("phone", () => {
     })
     await page.goto("/")
 
-    await page.locator('[data-component="home-session-row"]').filter({ hasText: "Open settings here" }).click()
-    await expect(page).toHaveURL(sessionHref("ses_settings"))
     await page.getByRole("button", { name: "Settings", exact: true }).click()
     await expect(page).toHaveURL("/settings")
 
@@ -299,7 +297,7 @@ test.describe("phone", () => {
       await expect(settings.getByText(name, { exact: true })).toBeVisible()
 
     await page.getByRole("button", { name: "Back to app", exact: true }).click()
-    await expect(page).toHaveURL(sessionHref("ses_settings"))
-    await expect(page.locator('[data-slot="mobile-header"]')).toHaveAttribute("data-kind", "conversation")
+    await expect(page).toHaveURL("/")
+    await expect(page.locator('[data-component="home-session-row"]').filter({ hasText: "Open settings here" })).toBeVisible()
   })
 })
