@@ -23,6 +23,7 @@ export const dict = {
   "model.thinking.level.xhigh": "超高",
   "model.thinking.level.max": "最大",
   "titlebar.mobile.back": "返回会话列表",
+  "titlebar.mobile.backToParent": "返回父对话",
   "automations.empty.title": "暂无自动化",
   "automations.empty.description": "描述触发条件和要执行的自动化。",
   "automations.empty.cta": "新建自动化",

@@ -95,6 +95,30 @@ test.describe("phone", () => {
     await expect(rows).toHaveCount(2)
   })
 
+  test("the header steps back from a subagent to its parent conversation, then to the list", async ({ page }) => {
+    await mockWorkspace(page, {
+      name: "Phone subagent",
+      sessions: [
+        { id: "ses_phone_parent", title: "Plan the release" },
+        { id: "ses_phone_child", title: "Explore the changelog", parentID: "ses_phone_parent" },
+      ],
+      seed: { tabs: [] },
+    })
+    await page.goto(sessionHref("ses_phone_child"))
+
+    const header = page.locator('[data-slot="mobile-header"]')
+    await expect(header).toHaveAttribute("data-kind", "conversation")
+    await expect(page.locator('[data-slot="mobile-tab-title"]')).toHaveText("Explore the changelog")
+
+    await page.getByRole("button", { name: "Back to parent conversation", exact: true }).click()
+    await expect(page).toHaveURL(sessionHref("ses_phone_parent"))
+    await expect(page.locator('[data-slot="mobile-tab-title"]')).toHaveText("Plan the release")
+
+    await page.getByRole("button", { name: "Back to conversations", exact: true }).click()
+    await expect(page).toHaveURL("/")
+    await expect(header).toHaveAttribute("data-kind", "list")
+  })
+
   test("the device menu lists the device, closes on Escape and returns focus", async ({ page }) => {
     await mockWorkspace(page, { name: "Phone menu", seed: { tabs: [] } })
     await page.goto("/")

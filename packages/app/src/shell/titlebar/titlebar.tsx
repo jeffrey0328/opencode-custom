@@ -14,6 +14,7 @@ import { useCommand } from "@/shell/commands/command"
 import { useLanguage } from "@/runtime/i18n/language"
 import { useSettings } from "@/settings/model"
 import { useProjectNavigation } from "@/shell/project-navigation"
+import { sessionHref } from "@/shell/routes/session"
 import { useProjectBrowser } from "@/home/projects/browse"
 import { useProjectStart } from "@/home/projects/start"
 import { useConversations } from "@/shell/conversations"
@@ -777,8 +778,16 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement }; conver
 
             const selectDevice = (key: string) => layout.home.setSelection({ server: ServerConnection.Key.make(key) })
 
+            const parentID = () => session()?.parentID
+
+            // A subagent's back goes to its parent conversation first; the list comes after the parent.
             // A draft the reader leaves is discarded: a phone has no tab strip to bring it back from.
             const goBackToList = () => {
+              const route = layout.route()
+              const parent = parentID()
+
+              if (parent && route.type === "session") return navigate(sessionHref(route.server, parent))
+
               const tab = currentTab()
 
               if (layout.route().type === "draft" && tab?.type === "draft") {
@@ -932,7 +941,11 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement }; conver
                               devices={mobileDevices()}
                               onSelectDevice={selectDevice}
                               backLabel={
-                                settingsSurface.addingDevice() ? language.t("settings.backToSettings") : undefined
+                                settingsSurface.addingDevice()
+                                  ? language.t("settings.backToSettings")
+                                  : parentID()
+                                    ? language.t("titlebar.mobile.backToParent")
+                                    : undefined
                               }
                               onBack={() => {
                                 if (settingsSurface.addingDevice()) return settingsSurface.leaveDevicePage()

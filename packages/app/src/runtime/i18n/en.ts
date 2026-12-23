@@ -1021,6 +1021,7 @@ export const dict = {
 
   "titlebar.tabs": "Tabs",
   "titlebar.mobile.back": "Back to conversations",
+  "titlebar.mobile.backToParent": "Back to parent conversation",
   "titlebar.mobile.devices": "Choose a device",
   "titlebar.mobile.cloud": "Cloud devices (not available yet)",
   "titlebar.mobile.device.local": "This computer",
