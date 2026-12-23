@@ -471,7 +471,9 @@ function HubError() {
           <Show when={current().code}>
             {(code) => (
               <div class="phone-hub-error-actions">
-                <Button onClick={() => void hub?.save({ code: code() })}>{language.t("common.retry")}</Button>
+                <Button variant="contrast" onClick={() => void hub?.save({ code: code() })}>
+                  {language.t("common.retry")}
+                </Button>
                 <Button variant="ghost" onClick={() => hub?.dispatch({ type: "cancel" })}>
                   {language.t("common.cancel")}
                 </Button>
