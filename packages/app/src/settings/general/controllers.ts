@@ -11,6 +11,7 @@ import {
   useSettings,
 } from "@/settings/model"
 import { usePlatform } from "@/runtime/platform/platform"
+import type { DesktopColorKey } from "@/settings/appearance/desktop-colors"
 import { desktopZoomLevels, type DesktopZoomLevel } from "@/shell/commands/desktop-menu"
 import { playSoundById, SOUND_OPTIONS } from "@/shell/notifications/sound"
 import { createSoundPreviewController } from "./behavior"
@@ -165,6 +166,11 @@ export function createAppearanceSettingsController() {
       select: (key: "primary" | "background" | "accent" | "warning", value: string) =>
         settings.appearance.setPhoneColor(theme.mode(), key, value),
       reset: settings.appearance.resetPhoneColors,
+    },
+    desktopColors: {
+      current: () => settings.appearance.desktopColors()[theme.mode()],
+      select: (key: DesktopColorKey, value: string) => settings.appearance.setDesktopColor(theme.mode(), key, value),
+      reset: settings.appearance.resetDesktopColors,
     },
     fontSize: {
       current: settings.appearance.fontSize,

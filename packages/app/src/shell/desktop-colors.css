@@ -1,0 +1,29 @@
+/*
+ * The desktop colours the appearance settings persist for each mode, applied to the desktop layout only. The layout
+ * is marked by data-conversations on the shell; the links, diff, status and syntax colours are not mapped here.
+ */
+
+:root {
+  --desk-primary: var(--desktop-light-primary);
+  --desk-background: var(--desktop-light-background);
+  --desk-highlight: var(--desktop-light-highlight);
+  --desk-warning: var(--desktop-light-warning);
+}
+
+[data-color-scheme="dark"] {
+  --desk-primary: var(--desktop-dark-primary);
+  --desk-background: var(--desktop-dark-background);
+  --desk-highlight: var(--desktop-dark-highlight);
+  --desk-warning: var(--desktop-dark-warning);
+}
+
+[data-conversations] {
+  --v2-background-bg-deep: var(--desk-primary);
+  --v2-background-bg-base: var(--desk-background);
+  --v2-background-bg-accent: var(--desk-highlight);
+  --v2-icon-icon-accent: var(--desk-highlight);
+  --v2-icon-icon-accent-hover: var(--desk-highlight);
+  --v2-border-border-focus: var(--desk-highlight);
+  --v2-state-fg-warning: var(--desk-warning);
+  --v2-state-border-warning: var(--desk-warning);
+}

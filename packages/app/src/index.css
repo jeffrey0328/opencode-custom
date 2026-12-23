@@ -3,6 +3,7 @@
 @import "@opencode/ui/styles/tokens";
 @import "tw-animate-css";
 @import "./shell/conversations.css";
+@import "./shell/desktop-colors.css";
 
 /* Desktop buttons share flat surfaces; page-specific rules may still set their own colours and sizes. */
 html[data-desktop] :where([data-component="button-v2"], [data-component="icon-button-v2"]) {
