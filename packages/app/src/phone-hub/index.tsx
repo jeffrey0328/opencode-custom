@@ -51,8 +51,8 @@ function createHub() {
   const [mode, setMode] = createSignal<Mode>({ type: "idle" })
   const [offline, setOffline] = createSignal(false)
   const [names, setNames] = persisted(Persist.global("phone-device-names"), DeviceNames, {})
-  // The computer whose name the phone is asking for; a new pairing opens it, and rename reopens it.
-  const [naming, setNaming] = createSignal<string>()
+  // The computer whose name the phone is asking for. A new pairing asks with 跳过; rename asks with 取消 instead.
+  const [naming, setNaming] = createSignal<{ id: string; rename: boolean }>()
   const [self, setSelf] = persisted(Persist.global("phone-self-name"), PhoneName, { name: "" })
   // The browser's device model, when it gives one on a secure origin; it is the default name of this phone.
   const [model, setModel] = createSignal<string>()
@@ -67,7 +67,7 @@ function createHub() {
   const askName = (known: ReadonlySet<string>) => {
     const added = devices().find((device) => !known.has(device.id))
 
-    if (added) setNaming(added.id)
+    if (added) setNaming({ id: added.id, rename: false })
   }
 
   let request: AbortController | undefined
@@ -334,21 +334,25 @@ export function HubGate(props: { children: (servers: ServerConnection.Http[]) =>
   return (
     <Hub.Provider value={hub}>
       <PhoneSplash />
-      <Show when={hub.devices().find((device) => device.id === hub.naming())}>
+      <Show when={hub.devices().find((device) => device.id === hub.naming()?.id)}>
         {(device) => (
           <NameSheet
             title={language.t("phoneNames.title")}
             field={language.t("phoneNames.field")}
             hint={language.t("phoneNames.hint")}
             initial={hub.label(device())}
+            skipLabel={hub.naming()?.rename ? language.t("common.cancel") : language.t("phoneNames.skip")}
             onConfirm={(value) => {
               const current = device()
               hub.nameDevice(current, value)
               hub.setNaming(undefined)
             }}
             onSkip={() => {
+              // Rename's 取消 leaves the name as it was; a new pairing's 跳过 keeps the computer's own name.
               const current = device()
-              hub.nameDevice(current, "")
+
+              if (!hub.naming()?.rename) hub.nameDevice(current, "")
+
               hub.setNaming(undefined)
             }}
           />
@@ -360,6 +364,7 @@ export function HubGate(props: { children: (servers: ServerConnection.Http[]) =>
           field={language.t("phoneNames.phoneField")}
           hint={language.t("phoneNames.phoneHint")}
           initial={hub.defaultName()}
+          skipLabel={language.t("phoneNames.skip")}
           onConfirm={hub.namePhone}
           onSkip={() => hub.namePhone("")}
           onCancel={hub.cancelPhoneName}
@@ -425,6 +430,7 @@ function NameSheet(props: {
   field: string
   hint: string
   initial: string
+  skipLabel: string
   onConfirm: (value: string) => void
   onSkip: () => void
   onCancel?: () => void
@@ -440,7 +446,7 @@ function NameSheet(props: {
 
   return (
     <div class="phone-hub-overlay">
-      <button class="phone-hub-scrim" type="button" aria-label={language.t("phoneNames.skip")} onClick={props.onSkip} />
+      <button class="phone-hub-scrim" type="button" aria-label={props.skipLabel} onClick={props.onSkip} />
       <form
         class="phone-hub-sheet"
         role="dialog"
@@ -471,7 +477,7 @@ function NameSheet(props: {
             )}
           </Show>
           <Button type="button" variant="neutral" onClick={props.onSkip}>
-            {language.t("phoneNames.skip")}
+            {props.skipLabel}
           </Button>
           <Button type="submit" variant="contrast">
             {language.t("phoneNames.confirm")}
@@ -730,7 +736,7 @@ export function HubDevices(props: { onAdd: () => void }) {
                 onClick={() => {
                   const id = device().id
                   setSelected(undefined)
-                  hub.setNaming(id)
+                  hub.setNaming({ id, rename: true })
                 }}
               >
                 <Icon name="phone-pencil" class="size-[22px]" />
