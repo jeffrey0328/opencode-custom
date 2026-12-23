@@ -40,6 +40,8 @@ export function MobileHeader(props: {
   backLabel?: string
   /** Absent where the page is Settings itself. */
   onSettings?: () => void
+  /** Opens the conversation's web pages; shown on conversation pages in place of Settings. */
+  onWeb?: () => void
 }) {
   const language = useLanguage()
   const [menuOpen, setMenuOpen] = createSignal(false)
@@ -248,7 +250,19 @@ export function MobileHeader(props: {
               <i data-slot="mobile-waiting" class="block size-2 shrink-0 rounded-full bg-[color:var(--phone-warn)]" />
             </Show>
           </div>
-          {settingsButton()}
+          <Show when={props.onWeb}>
+            {(open) => (
+              <button
+                type="button"
+                data-action="mobile-web"
+                class={iconButton}
+                aria-label={language.t("titlebar.mobile.web.button")}
+                onClick={open()}
+              >
+                <Icon name="phone-link" class="size-6" />
+              </button>
+            )}
+          </Show>
         </Match>
       </Switch>
     </div>

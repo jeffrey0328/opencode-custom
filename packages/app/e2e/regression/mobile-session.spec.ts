@@ -119,6 +119,84 @@ test.describe("phone", () => {
     await expect(header).toHaveAttribute("data-kind", "list")
   })
 
+  test("the conversation's web pages list its links, and remember the ones opened from this phone", async ({ page }) => {
+    await mockWorkspace(page, {
+      name: "Phone web",
+      sessions: [{ id: "ses_phone_web", title: "Find the docs" }],
+      pageMessages: () => ({
+        items: [
+          { id: "msg_web_user", type: "user", text: "Where is the guide?", time: { created: 1 } },
+          {
+            id: "msg_web_reply",
+            type: "assistant",
+            agent: "build",
+            model: { id: "test", providerID: "opencode" },
+            content: [
+              {
+                type: "text",
+                text: "Guide: https://docs.example.com/guide and the dev server is http://localhost:3000",
+              },
+            ],
+            time: { created: 2, completed: 3 },
+          },
+        ],
+      }),
+      seed: { tabs: [] },
+    })
+    await page.goto(sessionHref("ses_phone_web"))
+    await expect(page.locator('[data-slot="mobile-header"]')).toHaveAttribute("data-kind", "conversation")
+
+    const panel = page.locator('[data-slot="phone-web-panel"]')
+    const guide = panel.getByRole("button", { name: "https://docs.example.com/guide", exact: true })
+    await page.getByRole("button", { name: "Web pages", exact: true }).click()
+    await expect(guide).toHaveCount(1)
+    await expect(panel.getByRole("button", { name: "http://localhost:3000", exact: true })).toHaveCount(0)
+    await expect(panel.locator('[data-local]')).toContainText("http://localhost:3000")
+
+    const popup = page.waitForEvent("popup")
+    await guide.click()
+    await popup
+
+    await page.reload()
+    await expect(page.locator('[data-slot="mobile-header"]')).toHaveAttribute("data-kind", "conversation")
+    await page.getByRole("button", { name: "Web pages", exact: true }).click()
+    await expect(guide).toHaveCount(2)
+
+    await page.goto("/")
+    await expect(page.locator('[data-slot="mobile-header"]')).toHaveAttribute("data-kind", "list")
+    await expect(page.getByRole("button", { name: "Web pages", exact: true })).toHaveCount(0)
+  })
+
+  test("the web pages panel says when only the loaded messages are listed", async ({ page }) => {
+    await mockWorkspace(page, {
+      name: "Phone partial",
+      sessions: [{ id: "ses_phone_partial", title: "A long conversation" }],
+      pageMessages: () => ({
+        items: [
+          {
+            id: "msg_partial_reply",
+            type: "assistant",
+            agent: "build",
+            model: { id: "test", providerID: "opencode" },
+            content: [{ type: "text", text: "Read https://docs.example.com/recent" }],
+            time: { created: 2, completed: 3 },
+          },
+        ],
+        cursor: "older-page",
+      }),
+      seed: { tabs: [] },
+    })
+    await page.goto(sessionHref("ses_phone_partial"))
+    await expect(page.locator('[data-slot="mobile-header"]')).toHaveAttribute("data-kind", "conversation")
+
+    await page.getByRole("button", { name: "Web pages", exact: true }).click()
+    const panel = page.locator('[data-slot="phone-web-panel"]')
+    await expect(panel.getByRole("button", { name: "https://docs.example.com/recent", exact: true })).toHaveCount(1)
+    await expect(panel.locator('[data-slot="phone-web-partial"]')).toHaveText(
+      "Older messages are not loaded yet, so only the loaded messages are listed.",
+    )
+  })
+
   test("the device menu lists the device, closes on Escape and returns focus", async ({ page }) => {
     await mockWorkspace(page, { name: "Phone menu", seed: { tabs: [] } })
     await page.goto("/")
