@@ -219,8 +219,11 @@ export default function PairingPage(props: {
     () => !!props.phoneQr && !pageView().pairDisabled,
     (ready) => {
       if (!ready) return
-      props.onPhoneQr?.()
-      openPhoneQr()
+      // A dialog opened inside this run closes with it, and taking the request ends the run.
+      queueMicrotask(() => {
+        props.onPhoneQr?.()
+        openPhoneQr()
+      })
     },
   )
   onCleanup(() => props.onPhoneQr?.())
