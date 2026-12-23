@@ -4,6 +4,8 @@ import { createKeyed, usePlugin, type IpcClient } from "@opencode/plugin/gui"
 import type { Pairing } from "./contract"
 import type definition from "./index"
 import { createDispatch } from "./dispatch"
+import VisitorRename from "./visitor-rename"
+import { nextNames, visitorLabel, type Visitor } from "./visitor-names"
 import {
   createVisitorsState,
   transitionVisitors,
@@ -48,7 +50,11 @@ export function Visitors(props: {
         return void props.client
           .visitors({ signal })
           .then((visitors) => dispatch({ type: "loaded", attempt, visitors }), fail)
-      void props.client.revokeVisitor(effect.id, { signal }).then(() => dispatch({ type: "revoked", attempt }), fail)
+      void props.client.revokeVisitor(effect.id, { signal }).then(() => {
+        // A removed device takes its name from this computer with it.
+        ctx.stores.visitorNames.set({ names: nextNames(ctx.stores.visitorNames.value.names, effect.id, undefined) })
+        dispatch({ type: "revoked", attempt })
+      }, fail)
     },
     failed: (effect: VisitorsEffect): VisitorsEvent | undefined => {
       if (effect.type === "abort") return
@@ -59,6 +65,10 @@ export function Visitors(props: {
       }
     },
   })
+
+  const rename = (visitor: Visitor) => {
+    const dialog = ctx.dialogs.open(() => <VisitorRename visitor={visitor} close={() => dialog.close()} />)
+  }
 
   // Remote access controls whether the external authorization list can be requested.
   createKeyed(
@@ -110,20 +120,25 @@ export function Visitors(props: {
             <ui.Icon name="phone-laptop" size="large" class="shrink-0 text-v2-icon-icon-muted" />
             <div data-slot="settings-row-copy">
               <span data-slot="settings-row-title" class="truncate">
-                {visitor.name || visitor.id.slice(0, 8)}
+                {visitorLabel(visitor, ctx.stores.visitorNames.value.names)}
               </span>
             </div>
             <div data-slot="settings-row-control">
               <Show
                 when={view().confirming === visitor.id}
                 fallback={
-                  <Button
-                    variant="ghost-danger"
-                    disabled={view().busy || view().confirming !== undefined}
-                    onClick={() => dispatch({ type: "confirm", id: visitor.id })}
-                  >
-                    {ctx.t("visitors.revoke")}
-                  </Button>
+                  <>
+                    <Button variant="ghost" disabled={view().busy} onClick={() => rename(visitor)}>
+                      {ctx.t("visitors.rename")}
+                    </Button>
+                    <Button
+                      variant="ghost-danger"
+                      disabled={view().busy || view().confirming !== undefined}
+                      onClick={() => dispatch({ type: "confirm", id: visitor.id })}
+                    >
+                      {ctx.t("visitors.revoke")}
+                    </Button>
+                  </>
                 }
               >
                 <span>{ctx.t("visitors.confirm")}</span>
