@@ -251,4 +251,34 @@
     opacity: 0.4;
     cursor: not-allowed;
   }
+
+  /* The pairing and voice cards' buttons take the same look: the primary action is the accent fill, and the secondary
+     one keeps its colour without a gradient or shadow. Both keep the normal button height, so they line up. */
+  :is(.phone-hub-error-actions, .phone-voice-actions) [data-component="button-v2"]:is([data-variant="submit"], [data-variant="contrast"]) {
+    border: 0;
+    border-radius: 6px;
+    background-image: none;
+    background-color: var(--phone-accent);
+    color: var(--phone-on-accent);
+    box-shadow: none;
+    text-shadow: none;
+    font-weight: 600;
+  }
+
+  :is(.phone-hub-error-actions, .phone-voice-actions) [data-component="button-v2"]:is([data-variant="submit"], [data-variant="contrast"]):is(:hover, [data-state="hover"], :active, [data-state="pressed"]):not(:disabled) {
+    background-image: none;
+    background-color: var(--phone-accent);
+  }
+
+  :is(.phone-hub-error-actions, .phone-voice-actions) [data-component="button-v2"]:is([data-variant="submit"], [data-variant="contrast"]):is(:disabled, [data-state="disabled"]) {
+    background-color: var(--phone-accent);
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  :is(.phone-hub-waiting, .phone-hub-error-actions, .phone-voice-actions) [data-component="button-v2"]:is([data-variant="neutral"], [data-variant="ghost"]) {
+    border-radius: 6px;
+    background-image: none;
+    box-shadow: none;
+  }
 }

@@ -1907,7 +1907,7 @@ function ComposerEditorTouchBar(props: {
           variant="ghost-muted"
           class="size-11 rounded-lg"
           icon={<Icon name="phone-mic" class="size-6" />}
-          aria-label={i18n.t("ui.promptInput.voiceInput")}
+          aria-label={i18n.t("phoneVoice.input")}
           onMouseDown={keep}
           onClick={props.onVoice}
         />
