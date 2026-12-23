@@ -2045,6 +2045,16 @@ export interface ProjectApi<E = never> {
   readonly update: ProjectUpdateOperation<E>
 }
 
+export type ExperimentalProjectUnassignedOutput = { readonly directory: AbsolutePath }
+export type ExperimentalProjectUnassignedOperation<E = never> = () => Effect.Effect<
+  ExperimentalProjectUnassignedOutput,
+  E
+>
+
+export interface ExperimentalProjectApi<E = never> {
+  readonly unassigned: ExperimentalProjectUnassignedOperation<E>
+}
+
 export type FormListInput = { readonly location?: { readonly directory?: string | undefined } | undefined }
 export type FormListOutput = { readonly location: Location.PublicRef; readonly data: ReadonlyArray<Form.Info> }
 export type FormListOperation<E = never> = (input?: FormListInput) => Effect.Effect<FormListOutput, E>
@@ -3565,6 +3575,7 @@ export interface AppApi<E = never> {
     readonly voice: ExperimentalVoiceApi<E>
     readonly integration: ExperimentalIntegrationApi<E>
     readonly mcp: ExperimentalMcpApi<E>
+    readonly project: ExperimentalProjectApi<E>
     readonly file: ExperimentalFileApi<E>
     readonly migration: ExperimentalMigrationApi<E>
     readonly usage: ExperimentalUsageApi<E>

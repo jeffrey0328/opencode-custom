@@ -10,6 +10,7 @@ import { Database } from "./database/database.js"
 import { EnvironmentHost } from "./environment/host.js"
 import { Worktree } from "@opencode/schema/worktree"
 import { FSUtil } from "@opencode/util/fs-util"
+import { Global } from "@opencode/util/global"
 import { Git } from "./git.js"
 import { AppProcess } from "@opencode/util/process"
 import { makeGlobalNode } from "@opencode/util/effect/app-node"
@@ -103,6 +104,8 @@ export interface Interface {
   readonly resolve: (input: AbsolutePath, options?: ResolveOptions) => Effect.Effect<Resolved>
   /** Archives Projects whose known directories are all gone; resolving a Project unarchives it. */
   readonly sweep: () => Effect.Effect<void>
+  /** Creates the fixed folder that holds conversations with no project, and returns it. */
+  readonly unassigned: () => Effect.Effect<AbsolutePath, Error>
 }
 
 export class Service extends Context.Service<Service, Interface>()("@opencode/Project") {}
@@ -132,6 +135,9 @@ function fromRow(row: typeof ProjectTable.$inferSelect): Info {
     sandboxes: row.sandboxes,
   }
 }
+
+// The fixed folder for conversations with no project: created on the computer that runs the server.
+const unassignedDirectory = () => AbsolutePath.make(path.join(Global.Path.home, "Documents", "No Project"))
 
 const layer = Layer.effect(
   Service,
@@ -452,6 +458,8 @@ const layer = Layer.effect(
         })
       }
       const directory = AbsolutePath.make(yield* fs.resolve(input))
+      const unassignedPath = AbsolutePath.make(yield* fs.resolve(unassignedDirectory()))
+      if (directory === unassignedPath) return { id: ID.global, directory, canonical: directory, vcs: undefined }
       const native = yield* fs.up({ targets: [".git", ".hg"], start: directory, mode: "first" }).pipe(
         Effect.map((matches) => matches[0]),
         Effect.orElseSucceed(() => undefined),
@@ -531,7 +539,13 @@ const layer = Layer.effect(
       )
     })
 
-    return Service.of({ list, update, activate, resolve, sweep })
+    const unassigned = Effect.fn("Project.unassigned")(function* () {
+      const directory = unassignedDirectory()
+      yield* fs.ensureDir(directory)
+      return directory
+    })
+
+    return Service.of({ list, update, activate, resolve, sweep, unassigned })
   }),
 )
 

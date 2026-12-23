@@ -195,6 +195,7 @@ import type {
   ProjectListOutput,
   ProjectUpdateInput,
   ProjectUpdateOutput,
+  ExperimentalProjectUnassignedOutput,
   FormListInput,
   FormListOutput,
   PermissionRequestListInput,
@@ -1435,6 +1436,15 @@ const adaptGroupProject = (raw: RawClient["server.project"]) => ({
   update: EndpointProjectUpdate(raw),
 })
 
+const EndpointExperimentalProjectUnassigned = (raw: RawClient["server.project"]) => () =>
+  preserveEffect<ExperimentalProjectUnassignedOutput>()(
+    raw["experimental.project.unassigned"]({}).pipe(Effect.mapError(mapClientError)),
+  )
+
+const adaptGroupExperimentalProject = (raw: RawClient["server.project"]) => ({
+  unassigned: EndpointExperimentalProjectUnassigned(raw),
+})
+
 const EndpointFormList = (raw: RawClient["server.form"]) => (input?: FormListInput) =>
   preserveEffect<FormListOutput>()(
     raw["form.list"]({ query: { location: input?.["location"] } }).pipe(Effect.mapError(mapClientError)),
@@ -2428,6 +2438,7 @@ const adaptClient = (raw: RawClient) => {
       voice: adaptGroupExperimentalVoice(raw["server.voice"]),
       integration: adaptGroupExperimentalIntegration(raw["server.integration"]),
       mcp: adaptGroupExperimentalMcp(raw["server.mcp"]),
+      project: adaptGroupExperimentalProject(raw["server.project"]),
       file: adaptGroupExperimentalFile(raw["server.fs"]),
       migration: adaptGroupExperimentalMigration(raw["server.migration"]),
       usage: adaptGroupExperimentalUsage(raw["server.usage"]),

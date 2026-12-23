@@ -11,6 +11,7 @@ import { Project } from "@opencode/core/project"
 import { ProjectSchema } from "@opencode/core/project/schema"
 import { ProjectTable } from "@opencode/core/project/sql"
 import { AbsolutePath } from "@opencode/core/schema"
+import { Global } from "@opencode/util/global"
 import { Hash } from "@opencode/util/hash"
 import { initGit } from "./fixture/git"
 import { countingSpawner } from "./fixture/spawn"
@@ -299,6 +300,20 @@ describe("Project archiving", () => {
       yield* project.sweep()
 
       expect((yield* project.list()).map((item) => item.id)).toEqual([Project.ID.global])
+    }),
+  )
+
+  it.live("maps the no-project folder to the global project without registering it", () =>
+    Effect.gen(function* () {
+      const project = yield* Project.Service
+      const folder = yield* project.unassigned()
+      const resolved = yield* project.resolve(folder)
+
+      expect(folder).toBe(AbsolutePath.make(path.join(Global.Path.home, "Documents", "No Project")))
+      expect((yield* Effect.promise(() => fs.stat(folder))).isDirectory()).toBe(true)
+      expect(resolved.id).toBe(Project.ID.global)
+      expect(resolved.directory).toBe(yield* real(folder))
+      expect(yield* project.list()).toEqual([])
     }),
   )
 })

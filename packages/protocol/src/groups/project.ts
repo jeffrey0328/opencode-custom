@@ -1,4 +1,5 @@
 import { Project } from "@opencode/schema/project"
+import { AbsolutePath } from "@opencode/schema/schema"
 import { Schema, SchemaGetter, Struct } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 import { ProjectNotFoundError } from "../errors.js"
@@ -40,6 +41,18 @@ export const ProjectGroup = HttpApiGroup.make("server.project")
         identifier: "project.update",
         summary: "Update project",
         description: "Update the project canonical directory, display metadata, and workspace commands.",
+      }),
+    ),
+  )
+  .add(
+    HttpApiEndpoint.post("experimental.project.unassigned", "/api/experimental/project/unassigned", {
+      success: Schema.Struct({ directory: AbsolutePath }),
+    }).annotateMerge(
+      OpenApi.annotations({
+        identifier: "experimental.project.unassigned",
+        summary: "Get the no-project folder",
+        description:
+          "Experimental: may change without compatibility guarantees. Create the fixed folder for conversations with no project on the server's computer, if missing, and return its path. The folder is never listed as a project.",
       }),
     ),
   )

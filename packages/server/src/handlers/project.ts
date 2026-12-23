@@ -7,6 +7,11 @@ import { ProjectNotFoundError } from "@opencode/protocol/errors"
 export const ProjectHandler = HttpApiBuilder.group(Api, "server.project", (handlers) =>
   handlers
     .handle("project.list", (ctx) => Project.Service.use((project) => project.list(ctx.query)))
+    .handle("experimental.project.unassigned", () =>
+      Project.Service.use((project) => project.unassigned().pipe(Effect.map((directory) => ({ directory })))).pipe(
+        Effect.orDie,
+      ),
+    )
     .handle("project.update", (ctx) =>
       Project.Service.use((project) =>
         project.update({ ...ctx.payload, projectID: ctx.params.projectID }).pipe(

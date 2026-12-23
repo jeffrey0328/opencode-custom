@@ -189,6 +189,7 @@ import type {
   ProjectListOutput,
   ProjectUpdateInput,
   ProjectUpdateOutput,
+  ExperimentalProjectUnassignedOutput,
   FormListInput,
   FormListOutput,
   PermissionRequestListInput,
@@ -1521,6 +1522,19 @@ export function make(options: ClientOptions) {
               requestOptions,
             ),
         },
+      },
+      project: {
+        unassigned: (requestOptions?: RequestOptions) =>
+          request<ExperimentalProjectUnassignedOutput>(
+            {
+              method: "POST",
+              path: `/api/experimental/project/unassigned`,
+              successStatus: 200,
+              declaredStatuses: [400, 401],
+              empty: false,
+            },
+            requestOptions,
+          ),
       },
       file: {
         write: (input: ExperimentalFileWriteInput, requestOptions?: RequestOptions) =>
