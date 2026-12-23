@@ -6,7 +6,7 @@ const idle: Mode = { type: "idle" }
 const CODE = "code-1"
 
 test("pairing saves the code, waits for the computer, and ends in every outcome", () => {
-  const saving = transition(idle, { type: "pair", code: CODE })
+  const saving = transition(idle, { type: "pair", code: CODE, named: true })
 
   expect(saving).toEqual({ type: "saving", code: CODE })
 
@@ -24,10 +24,19 @@ test("pairing saves the code, waits for the computer, and ends in every outcome"
 })
 
 test("a save that fails keeps its code, and retry asks again", () => {
-  const failed = transition(transition(idle, { type: "pair", code: CODE }), { type: "failed" })
+  const failed = transition(transition(idle, { type: "pair", code: CODE, named: true }), { type: "failed" })
 
   expect(failed).toEqual({ type: "error", key: "phoneHub.error", code: CODE })
   expect(transition(failed, { type: "retry" })).toEqual({ type: "saving", code: CODE })
+})
+
+test("a phone without its own name asks first, and cancelling ends the pairing without a request", () => {
+  const asking = transition(idle, { type: "pair", code: CODE, named: false })
+
+  expect(asking).toEqual({ type: "naming", code: CODE })
+  // Confirming or skipping the name resumes the same pairing with the name.
+  expect(transition(asking, { type: "pair", code: CODE, named: true })).toEqual({ type: "saving", code: CODE })
+  expect(transition(asking, { type: "cancel" })).toEqual({ type: "idle" })
 })
 
 test("an invalid code ends without a retry, and a save that succeeded ends idle", () => {
