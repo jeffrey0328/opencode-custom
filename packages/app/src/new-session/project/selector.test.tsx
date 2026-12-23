@@ -33,14 +33,14 @@ describe("new session project selection", () => {
     })
   })
 
-  test("shows a draft in the no-project folder as no project and does not choose it again", () => {
+  test("shows a draft in the no-project folder as no project after a reload, and does not choose it again", () => {
     const folder = "/Users/me/Documents/No Project"
     let chosen = 0
 
     const controls: PromptProjectControls = {
       available: [{ id: "current", worktree: "/repo" }],
       directory: folder,
-      unassigned: folder,
+      projectID: "global",
       select() {},
       selectNone() {
         chosen++

@@ -1,4 +1,4 @@
-import { createMemo, createSignal } from "solid-js"
+import { createMemo } from "solid-js"
 import { useDirectoryPicker } from "@/workspaces/selection/picker"
 import { type ServerCtx, useGlobal } from "@/runtime/server/runtime"
 import { useServer } from "@/runtime/server/current"
@@ -21,8 +21,6 @@ export function createComposerProjectControls(props: { draftId: string; worktree
   const pickDirectory = useDirectoryPicker()
   const projectServer = () => serverSDK.server
   const projectServerCtx = useServer().ctx
-  // The fixed no-project folder, once this client has asked the server for it.
-  const [unassigned, setUnassigned] = createSignal<string>()
 
   // Every server project, one per directory, marked as used by this client or not; the selector orders them.
   // A project the user closed in the sidebar stays out here too, matching the sidebar's own list.
@@ -89,7 +87,6 @@ export function createComposerProjectControls(props: { draftId: string; worktree
 
   const selectNone = () => {
     void serverSDK.api.experimental.project.unassigned().then(({ directory }) => {
-      setUnassigned(directory)
       tabs.updateDraft(props.draftId, {
         server: ServerConnection.key(projectServer()),
         directory,
@@ -125,7 +122,6 @@ export function createComposerProjectControls(props: { draftId: string; worktree
     directory: location().directory,
     projectID: location().current?.project.id,
     server: servers.visible.length > 1 ? ServerConnection.key(projectServer()) : undefined,
-    unassigned: unassigned(),
     select: selectProject,
     selectNone,
     add: addProject,
