@@ -775,7 +775,6 @@ export const dict = {
   "project.settings.extensions.empty.mcps.title": "තවම MCPs නැත",
   "project.settings.extensions.empty.mcps.description": "OpenCode වෙත ලබා ගත හැකි MCPs මෙහි දිස් වනු ඇත",
   "project.settings.extensions.empty.plugins.title": "තවම ප්ලගින නැත",
-  "project.settings.extensions.empty.plugins.description": "OpenCode වෙත ලබා ගත හැකි ප්ලගීන මෙහි දිස් වනු ඇත",
   "project.settings.extensions.empty.skills.title": "තවමත් කුසලතා නොමැත",
   "project.settings.extensions.empty.skills.description": "OpenCode වෙත ලබා ගත හැකි කුසලතා මෙහි දිස් වනු ඇත",
   "project.settings.extensions.lsp.configured": "වින්‍යාසගත භාෂා සේවාදායකයන්",

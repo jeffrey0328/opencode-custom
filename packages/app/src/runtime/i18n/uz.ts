@@ -779,7 +779,6 @@ export const dict = {
   "project.settings.extensions.empty.mcps.title": "Hali MCP mavjud emas",
   "project.settings.extensions.empty.mcps.description": "OpenCode uchun mavjud MCPlar shu yerda paydo bo'ladi",
   "project.settings.extensions.empty.plugins.title": "Hozircha plaginlar yo‘q",
-  "project.settings.extensions.empty.plugins.description": "OpenCode uchun mavjud plaginlar shu yerda paydo bo'ladi",
   "project.settings.extensions.empty.skills.title": "Hali mahorat yo'q",
   "project.settings.extensions.empty.skills.description":
     "OpenCode uchun mavjud bo'lgan ko'nikmalar bu erda paydo bo'ladi",

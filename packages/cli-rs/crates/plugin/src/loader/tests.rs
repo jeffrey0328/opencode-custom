@@ -373,24 +373,15 @@ fn write(path: &Path, text: &str) {
 }
 
 #[test]
-fn plugin_directories_follow_the_project_root_down_to_cwd() {
+fn plugin_directories_are_the_global_plugins_directory_only() {
     let root = opencode_util::temp::tempdir().unwrap();
     let config = root.path().join("config");
     let project = root.path().join("repo");
     let cwd = project.join("a/b");
     fs::create_dir_all(project.join(".git")).unwrap();
-    fs::create_dir_all(cwd.join(".opencode")).unwrap();
-    // Above the project root: not searched.
-    fs::create_dir_all(root.path().join(".opencode")).unwrap();
-    assert_eq!(
-        plugin_directories(&config, &cwd),
-        [
-            config.join("plugins"),
-            // The project's own `.opencode` is searched even when missing; `a/.opencode` is not there.
-            project.join(".opencode/plugins"),
-            cwd.join(".opencode/plugins"),
-        ]
-    );
+    fs::create_dir_all(cwd.join(".opencode/plugins")).unwrap();
+    fs::create_dir_all(root.path().join(".opencode/plugins")).unwrap();
+    assert_eq!(plugin_directories(&config), [config.join("plugins")]);
 }
 
 #[test]
@@ -464,18 +455,12 @@ fn a_verbatim_path_is_handed_on_plain() {
 fn watch_dirs_cover_a_plugins_directory_made_later() {
     let root = opencode_util::temp::tempdir().unwrap();
     let config = root.path().join("config");
-    let project = root.path().join("repo");
-    let cwd = project.join("a");
-    fs::create_dir_all(project.join(".git")).unwrap();
-    fs::create_dir_all(&cwd).unwrap();
-    let loader = Loader::new(config, cwd.clone(), Vec::new());
+    fs::create_dir_all(&config).unwrap();
+    let loader = Loader::new(config.clone(), Vec::new());
+    assert!(loader.watch_dirs().contains(&config));
+    fs::create_dir_all(config.join("plugins")).unwrap();
     let dirs = loader.watch_dirs();
-    assert!(dirs.contains(&cwd) && dirs.contains(&project), "{dirs:?}");
-    fs::create_dir_all(cwd.join(".opencode")).unwrap();
-    assert!(loader.watch_dirs().contains(&cwd.join(".opencode")));
-    fs::create_dir_all(cwd.join(".opencode/plugins")).unwrap();
-    let dirs = loader.watch_dirs();
-    assert!(dirs.contains(&cwd.join(".opencode/plugins")) && !dirs.contains(&cwd), "{dirs:?}");
+    assert!(dirs.contains(&config.join("plugins")) && !dirs.contains(&config), "{dirs:?}");
 }
 
 /// The records of level info and above logged in this process, once this was first called.
@@ -527,10 +512,10 @@ impl Project {
         self.root.path().join("state").join(approval::FILE)
     }
 
-    /// The project's plugins directory, one component at a time: a target is the path the loader finds, so on Windows
+    /// The global plugins directory, one component at a time: a target is the path the loader finds, so on Windows
     /// its separators are all `\`.
     fn plugins(&self) -> std::path::PathBuf {
-        self.repo().join(".opencode").join("plugins")
+        self.config().join("plugins")
     }
 
     /// The global plugin `global`'s directory.
@@ -553,7 +538,7 @@ impl Project {
     }
 
     fn loader(&self, configured: Vec<Configured>) -> Loader {
-        Loader::new(self.config(), self.repo(), configured).with_approvals(self.approvals())
+        Loader::new(self.config(), configured).with_approvals(self.approvals())
     }
 }
 
@@ -852,7 +837,7 @@ fn a_typescript_plugin_is_staged_only_as_it_was_approved() {
 #[test]
 fn a_typescript_plugins_subdirectories_are_watched() {
     let project = Project::new();
-    let dir = project.repo().join(".opencode/plugins/js");
+    let dir = project.plugins().join("js");
     write(&dir.join("tui.ts"), "export default {}\n");
     write(&dir.join("src/deep/a.ts"), "export const a = 1\n");
     write(&dir.join("node_modules/dep/index.js"), "\n");
@@ -866,9 +851,9 @@ fn a_typescript_plugins_subdirectories_are_watched() {
 
 #[cfg(unix)]
 #[test]
-fn a_project_typescript_plugin_named_through_a_link_is_listed_once() {
+fn a_typescript_plugin_named_through_a_link_is_listed_once() {
     let project = Project::new();
-    let dir = project.repo().join(".opencode/plugins/js");
+    let dir = project.plugins().join("js");
     write(&dir.join("tui.ts"), "export default {}\n");
     let link = project.root.path().join("link");
     std::os::unix::fs::symlink(&dir, &link).unwrap();
@@ -1149,7 +1134,7 @@ fn a_native_library_is_skipped_and_never_asked_about() {
     let loader = project.loader(configured);
     assert!(loader.reconcile(&dynamic(&host), &registry));
     let skipped = Status::Skipped(crate::SKIPPED_NATIVE.to_owned());
-    assert_eq!(entry(&registry.entries(), &native).status, skipped, "a project's build is not asked about");
+    assert_eq!(entry(&registry.entries(), &native).status, skipped, "a native library is not asked about");
     assert_eq!(entry(&registry.entries(), &global).status, skipped);
     assert!(asked(&host).is_empty() && loader.held(&native).is_none());
     assert!(matches!(loader.found(&native), Some(Found::Refused(error)) if error.contains(crate::SKIPPED_NATIVE)));
@@ -1246,7 +1231,7 @@ pub(crate) mod script_loader_tests {
         let dir = config.join("plugins").join("hello");
         install_script("hello", &dir);
         let (host, registry) = (host(), Registry::define(Vec::new(), []));
-        let loader = Loader::new(config, temp.path().to_path_buf(), Vec::new()).with_script(|| {});
+        let loader = Loader::new(config, Vec::new()).with_script(|| {});
         assert!(settle_script(&loader, &host, &registry));
         assert!(!settle_script(&loader, &host, &registry), "nothing changed");
         assert!(loader.watch_dirs().contains(&dir));
@@ -1278,55 +1263,6 @@ pub(crate) mod script_loader_tests {
         assert!(text.contains("hi") && !text.contains("hello"), "{text}");
     }
 
-    #[test]
-    fn a_project_script_plugin_waits_for_an_approval_of_its_directory() {
-        let temp = opencode_util::temp::tempdir().unwrap();
-        let repo = temp.path().join("repo");
-        fs::create_dir_all(repo.join(".git")).unwrap();
-        let dir = repo.join(".opencode").join("plugins").join("hello");
-        install_script("hello", &dir);
-        fs::write(dir.join("tui.ts"), "export default { id: 'unsandboxed', setup() {} }").unwrap();
-        let target = dir.to_string_lossy().into_owned();
-        let store = temp.path().join("state").join(approval::FILE);
-        let loader = Loader::new(temp.path().join("config"), repo.clone(), Vec::new())
-            .with_script(|| {})
-            .with_approvals(Approvals::open(store.clone(), &repo));
-        let (host, registry) = (host(), Registry::define(Vec::new(), []));
-        let status = || entry(&registry.entries(), &target).status.clone();
-        let unhashed = |settled: &dyn Fn() -> bool| {
-            let before = approval::hashed();
-            let changed = settled();
-            assert_eq!(approval::hashed(), before, "the UI thread hashed or copied a plugin's files");
-            changed
-        };
-        unhashed(&|| settle_script(&loader, &host, &registry));
-        assert_eq!(status(), Status::Pending);
-        assert!(!footer_text(&host, &registry).contains("hello"), "nothing of a pending plugin runs");
-
-        let shown = loader.held(&target).and_then(Result::ok).expect("held for approval");
-        let tree = approval::Artifact::tree(&dir).unwrap();
-        assert!(
-            crate::script::approves(&shown) && shown != tree && crate::script::tree_of(&shown) == tree,
-            "{shown:?}"
-        );
-        let found = loader.found(&target).unwrap();
-        assert!(found.walks());
-        assert_eq!(loader.decide(&target, &shown, Decision::Approved, Some(found.identify())), Ok(true));
-        assert!(unhashed(&|| settle_script(&loader, &host, &registry)));
-        assert_eq!(status(), Status::Active);
-        assert!(footer_text(&host, &registry).contains("hello"));
-
-        // Script approval does not approve the TS tree of the same directory.
-        let decisions = Approvals::open(store, &repo);
-        assert_eq!(decisions.decision(&shown), Some(Decision::Approved));
-        assert_eq!(decisions.decision(&tree), None);
-
-        // Editing after approval holds it back and unloads the running build.
-        fs::write(dir.join("init.ts"), "throw new Error('not approved')").unwrap();
-        assert!(unhashed(&|| settle_script(&loader, &host, &registry)));
-        assert_eq!(status(), Status::Pending);
-    }
-
     #[cfg(unix)]
     #[test]
     fn a_link_out_of_a_script_plugin_directory_is_refused() {
@@ -1356,13 +1292,13 @@ pub(crate) mod script_loader_tests {
 
         // Without with_script() (OPENCODE_PLUGIN_SCRIPT unset/off): skipped with SKIPPED_SCRIPT_OFF.
         let (h1, r1) = (host(), Registry::define(Vec::new(), []));
-        let loader_off = Loader::new(config.clone(), temp.path().to_path_buf(), Vec::new());
+        let loader_off = Loader::new(config.clone(), Vec::new());
         loader_off.reconcile(&dynamic(&h1), &r1);
         assert_eq!(entry(&r1.entries(), &target).status, Status::Skipped(crate::SKIPPED_SCRIPT_OFF.to_owned()));
 
         // With --no-plugins (without_plugins()): skipped with SKIPPED_NO_PLUGINS.
         let (h2, r2) = (host(), Registry::define(Vec::new(), []));
-        let loader_no = Loader::new(config, temp.path().to_path_buf(), Vec::new()).with_script(|| {}).without_plugins();
+        let loader_no = Loader::new(config, Vec::new()).with_script(|| {}).without_plugins();
         loader_no.reconcile(&dynamic(&h2), &r2);
         assert_eq!(entry(&r2.entries(), &target).status, Status::Skipped(crate::SKIPPED_NO_PLUGINS.to_owned()));
     }

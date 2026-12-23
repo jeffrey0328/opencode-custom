@@ -769,7 +769,6 @@ export const dict = {
   "project.settings.extensions.empty.mcps.title": "ຍັງບໍ່ມີ MCP",
   "project.settings.extensions.empty.mcps.description": "MCP ທີ່ມີໃຫ້ OpenCode ຈະປາກົດຢູ່ນີ້",
   "project.settings.extensions.empty.plugins.title": "ຍັງບໍ່ມີປລັກອິນ",
-  "project.settings.extensions.empty.plugins.description": "ປລັກອິນທີ່ມີຢູ່ໃນ OpenCode ຈະປາກົດຢູ່ນີ້",
   "project.settings.extensions.empty.skills.title": "ຍັງບໍ່ມີທັກສະໃດໆ",
   "project.settings.extensions.empty.skills.description": "ທັກສະທີ່ມີຢູ່ໃນ OpenCode ຈະປາກົດຢູ່ນີ້",
   "project.settings.extensions.lsp.configured": "ເຊີບເວີພາສາທີ່ຕັ້ງຄ່າແລ້ວ",

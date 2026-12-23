@@ -787,7 +787,6 @@ export const dict = {
   "project.settings.extensions.empty.mcps.title": "Још нема MCP-ова",
   "project.settings.extensions.empty.mcps.description": "MCP-ови доступни у OpenCode биће приказани овде",
   "project.settings.extensions.empty.plugins.title": "Још нема додатака",
-  "project.settings.extensions.empty.plugins.description": "Додаци доступни у OpenCode биће приказани овде",
   "project.settings.extensions.empty.skills.title": "Још нема вештина",
   "project.settings.extensions.empty.skills.description": "Вештине доступне у OpenCode биће приказане овде",
   "project.settings.extensions.lsp.configured": "Конфигурисани језички сервери",

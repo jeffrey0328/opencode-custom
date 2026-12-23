@@ -772,7 +772,6 @@ export const dict = {
   "project.settings.extensions.empty.mcps.title": "MCPs vēl nav",
   "project.settings.extensions.empty.mcps.description": "MCPs, kas pieejams OpenCode, tiks parādīts šeit",
   "project.settings.extensions.empty.plugins.title": "Vēl nav spraudņu",
-  "project.settings.extensions.empty.plugins.description": "OpenCode pieejamie spraudņi parādīsies šeit",
   "project.settings.extensions.empty.skills.title": "Vēl nav prasmju",
   "project.settings.extensions.empty.skills.description": "OpenCode pieejamās prasmes parādīsies šeit",
   "project.settings.extensions.lsp.configured": "Konfigurēti valodu serveri",

@@ -773,7 +773,6 @@ export const dict = {
   "project.settings.extensions.empty.mcps.title": "هنوز MCPای وجود ندارد",
   "project.settings.extensions.empty.mcps.description": "MCPهای در دسترس OpenCode اینجا ظاهر می‌شوند",
   "project.settings.extensions.empty.plugins.title": "هنوز افزونه‌ای وجود ندارد",
-  "project.settings.extensions.empty.plugins.description": "افزونه‌های در دسترس OpenCode اینجا ظاهر می‌شوند",
   "project.settings.extensions.empty.skills.title": "هنوز مهارتی وجود ندارد",
   "project.settings.extensions.empty.skills.description": "مهارت‌های در دسترس OpenCode اینجا ظاهر می‌شوند",
   "project.settings.extensions.lsp.configured": "سرورهای زبان پیکربندی‌شده",

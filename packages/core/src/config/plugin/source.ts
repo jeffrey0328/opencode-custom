@@ -15,6 +15,9 @@ import { PluginPortable } from "../../plugin/portable.js"
 import { PluginSourceDirectory } from "../../plugin/source-directory.js"
 import { ConfigEntryObserver } from "./entry-observer.js"
 
+// Project directories never supply plugins, so they are invisible to this source.
+const sourceEntries = (entries: readonly Entry[]) => entries.filter((entry) => entry.type === "document" || !entry.project)
+
 export type Operation =
   | {
       readonly type: "add"
@@ -57,7 +60,8 @@ export const layer = Layer.effect(
         if (operation.type !== "add" || !path.isAbsolute(operation.target)) continue
         if (watched.has(operation.target)) continue
         // The config change feed already covers {plugin,plugins} directories.
-        if (ConfigEntryObserver.isDirectorySource(entries, operation.target, PluginSourceDirectory.names)) continue
+        if (ConfigEntryObserver.isDirectorySource(sourceEntries(entries), operation.target, PluginSourceDirectory.names))
+          continue
         watched.add(operation.target)
         const updates = yield* watcher.subscribe({
           path: operation.target,
@@ -86,7 +90,7 @@ export const layer = Layer.effect(
           config.changes().pipe(
             Stream.filterEffect((update) =>
               Effect.map(config.entries(), (entries) =>
-                ConfigEntryObserver.isDirectorySource(entries, update.path, PluginSourceDirectory.names),
+                ConfigEntryObserver.isDirectorySource(sourceEntries(entries), update.path, PluginSourceDirectory.names),
               ),
             ),
             Stream.map(() => undefined),
@@ -130,7 +134,7 @@ export const scan = Effect.fn("ConfigPluginSource.scan")(function* (
   entries: readonly Entry[],
 ) {
   const discovered = yield* Effect.forEach(
-    entries.filter((entry): entry is Directory => entry.type === "directory"),
+    sourceEntries(entries).filter((entry): entry is Directory => entry.type === "directory"),
     (entry) =>
       PluginSourceDirectory.discover(fs, entry.path).pipe(
         Effect.map((targets) => targets.map((target): Operation => ({ type: "add", target, options: {} }))),

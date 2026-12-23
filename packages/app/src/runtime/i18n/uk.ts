@@ -857,7 +857,6 @@ export const dict = {
   "project.settings.extensions.empty.mcps.title": "Поки немає MCP",
   "project.settings.extensions.empty.mcps.description": "MCP, доступні для OpenCode, з’являться тут",
   "project.settings.extensions.empty.plugins.title": "Поки немає плагінів",
-  "project.settings.extensions.empty.plugins.description": "Плагіни, доступні для OpenCode, з’являться тут",
   "project.settings.extensions.empty.skills.title": "Поки немає навичок",
   "project.settings.extensions.empty.skills.description": "Навички, доступні для OpenCode, з’являться тут",
   "project.settings.extensions.lsp.configured": "Налаштовані мовні сервери",

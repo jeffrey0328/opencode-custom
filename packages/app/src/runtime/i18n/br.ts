@@ -71,7 +71,6 @@ export const dict = {
   "project.settings.extensions.empty.mcps.title": "Ainda não há MCPs",
   "project.settings.extensions.empty.mcps.description": "MCPs disponível para OpenCode aparecerá aqui",
   "project.settings.extensions.empty.plugins.title": "Ainda não há plug-ins",
-  "project.settings.extensions.empty.plugins.description": "Os plug-ins disponíveis para OpenCode aparecerão aqui",
   "project.settings.extensions.empty.skills.title": "Nenhuma habilidade ainda",
   "project.settings.extensions.empty.skills.description": "As habilidades disponíveis para OpenCode aparecerão aqui",
   "project.settings.extensions.lsp.configured": "Servidores de idiomas configurados",

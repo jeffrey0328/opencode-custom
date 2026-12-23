@@ -2,7 +2,6 @@ import { Button } from "@opencode/ui/button"
 import { Icon } from "@opencode/ui/icon"
 import { Switch } from "@opencode/ui/switch"
 import { Tabs } from "@opencode/ui/tabs"
-import { isLocationNotFoundError } from "@opencode/client/promise"
 import {
   type Component,
   For,
@@ -20,7 +19,6 @@ import { mcpRowView } from "@/providers/connect/mcp-machine"
 import { useWorkspaceLocation } from "@/workspaces/location"
 import { useServerSDK } from "@/runtime/server/client"
 import { useData } from "@/runtime/server/current"
-import { pluginLabels } from "@/providers/catalog/plugin"
 import { ExternalLink } from "@/runtime/platform/external-link"
 import { usePlatform } from "@/runtime/platform/platform"
 import { ConsoleName, ConsoleReplaced, createConsoleSources } from "@/settings/providers/console-link"
@@ -51,7 +49,7 @@ const statusLabels = {
 } as const
 
 const ExtensionRow: Component<{
-  icon?: "cube" | "post-skill" | "code"
+  icon?: "post-skill" | "code"
   /** An MCP server's status, shown as a dot in the icon's place, as on the server-wide page. */
   status?: string
   name: string
@@ -96,7 +94,7 @@ const ExtensionRow: Component<{
 )
 
 const ProjectSectionHeader: Component<{
-  kind: "mcps" | "plugins" | "skills"
+  kind: "mcps" | "skills"
   empty: boolean
   action: JSX.Element
 }> = (props) => {
@@ -250,7 +248,7 @@ export const ProjectLanguageServers: Component = () => {
 
 export const ProjectSettingsExtensions: Component<{
   subtab?: "mcps" | "plugins" | "skills" | "lsps"
-  onSubtab: (value: "mcps" | "plugins" | "skills" | "lsps") => void
+  onSubtab: (value: "mcps" | "skills" | "lsps") => void
 }> = (props) => {
   const language = useLanguage()
   const serverSDK = useServerSDK()
@@ -297,44 +295,6 @@ export const ProjectSettingsExtensions: Component<{
 
     return server?.status.status === "needs_auth" && !!server.integrationID
   }
-
-  // Both lists load as one, so a project list that answers first never shows shared plugins as the project's own. A
-  // deleted project folder has no plugins of its own; `ProjectFolderMissing` explains why.
-  const plugins = createExtensionLoad({
-    key: () => directorySDK().directory,
-    task: (directory, signal) =>
-      Promise.all([
-        serverSDK.api.plugin.list(undefined, { signal }).then((result) => result.data),
-        serverSDK.api.plugin
-          .list({ location: { directory } }, { signal })
-          .then((result) => result.data)
-          .catch((error) => {
-            if (isLocationNotFoundError(error)) return []
-            throw error
-          }),
-      ]),
-  })
-
-  onCleanup(
-    serverSDK.event.on("plugin.updated", (event) => {
-      if (event.location && event.location.directory !== directorySDK().directory) return
-      plugins.invalidate()
-    }),
-  )
-
-  const pluginLists = createMemo(() => {
-    const current = plugins.view()
-
-    return current.status === "ready" ? current.value : undefined
-  })
-
-  const globalPlugins = createMemo(() => pluginLabels(pluginLists()?.[0] ?? []))
-
-  const projectPlugins = createMemo(() => {
-    const shared = new Set(globalPlugins())
-
-    return pluginLabels(pluginLists()?.[1] ?? []).filter((name) => !shared.has(name))
-  })
 
   const serverSkills = createMemo(() => data.location.skill.list() ?? [])
 
@@ -420,8 +380,6 @@ export const ProjectSettingsExtensions: Component<{
     </For>
   )
 
-  const pluginRows = (items: string[]) => <For each={items}>{(name) => <ExtensionRow icon="cube" name={name} />}</For>
-
   const skillRows = (items: SkillItem[]) => (
     <For each={items}>
       {(item) => <ExtensionRow icon="post-skill" name={item.name} console={sources.skill(item)} />}
@@ -445,15 +403,14 @@ export const ProjectSettingsExtensions: Component<{
         <ProjectFolderMissing />
         <Tabs
           variant="pill"
-          value={props.subtab ?? "mcps"}
+          value={props.subtab === "skills" || props.subtab === "lsps" ? props.subtab : "mcps"}
           onChange={(value) => {
-            if (value === "mcps" || value === "plugins" || value === "skills" || value === "lsps") props.onSubtab(value)
+            if (value === "mcps" || value === "skills" || value === "lsps") props.onSubtab(value)
           }}
           class="project-settings-extension-tabs settings-subtabs"
         >
           <Tabs.List>
             <Tabs.Trigger value="mcps">{language.t("settings.extensions.tab.mcps")}</Tabs.Trigger>
-            <Tabs.Trigger value="plugins">{language.t("settings.extensions.tab.plugins")}</Tabs.Trigger>
             <Tabs.Trigger value="skills">{language.t("settings.extensions.tab.skills")}</Tabs.Trigger>
             <Tabs.Trigger value="lsps">{language.t("project.settings.extensions.tab.lsps")}</Tabs.Trigger>
           </Tabs.List>
@@ -476,30 +433,6 @@ export const ProjectSettingsExtensions: Component<{
                   onRetry={sources.retry}
                 />
               </Show>
-            </div>
-          </Tabs.Content>
-
-          <Tabs.Content value="plugins">
-            <div class="project-settings-extension-section">
-              <ProjectSectionHeader
-                kind="plugins"
-                empty={pluginLists() !== undefined && projectPlugins().length === 0}
-                action={<span>{language.t("settings.extensions.manageConfig")}</span>}
-              />
-              <Show when={plugins.view().status === "loading"}>
-                <p class="project-settings-extension-empty-description">{language.t("common.loading")}</p>
-              </Show>
-              <Show when={plugins.view().status === "error"}>
-                <ExtensionLoadFailed
-                  message={language.t("settings.extensions.plugins.loadFailed")}
-                  retry={language.t("common.retry")}
-                  onRetry={plugins.retry}
-                />
-              </Show>
-              <Show when={projectPlugins().length > 0}>
-                <ExtensionCard>{pluginRows(projectPlugins())}</ExtensionCard>
-              </Show>
-              <SharedSection count={globalPlugins().length}>{pluginRows(globalPlugins())}</SharedSection>
             </div>
           </Tabs.Content>
 

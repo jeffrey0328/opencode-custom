@@ -778,7 +778,6 @@ export const dict = {
   "project.settings.extensions.empty.mcps.title": "Одоогоор MCP байхгүй",
   "project.settings.extensions.empty.mcps.description": "OpenCode-д зориулсан MCP-ууд энд гарч ирнэ",
   "project.settings.extensions.empty.plugins.title": "Одоогоор нэмэлтүүд байхгүй",
-  "project.settings.extensions.empty.plugins.description": "OpenCode-д ашиглах боломжтой нэмэлтүүд энд гарч ирнэ",
   "project.settings.extensions.empty.skills.title": "Одоогоор ур чадваргүй",
   "project.settings.extensions.empty.skills.description": "OpenCode-д ашиглах боломжтой ур чадварууд энд гарч ирнэ",
   "project.settings.extensions.lsp.configured": "Тохируулагдсан хэлний серверүүд",

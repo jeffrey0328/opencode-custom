@@ -825,64 +825,16 @@ test("a project whose folder is gone opens its settings with a notice", async ({
   })
   await mockMissingLocation(page, directory)
 
-  const plugins = page.waitForResponse((response) => {
-    const url = new URL(response.url())
-
-    return url.pathname === "/api/plugin" && url.searchParams.get("location[directory]") === directory
-  })
-
   await page.goto(
     `/settings?server=${encodeURIComponent(SERVER)}&project=${encodeURIComponent(directory)}&tab=extensions`,
   )
-  expect((await plugins).status()).toBe(404)
   const settings = page.getByTestId("settings-screen")
   const notice = settings.getByRole("status").filter({ hasText: "Project folder not found" })
   await expect(notice).toContainText(directory)
-  await settings.getByRole("tab", { name: "Plugins", exact: true }).click()
-
-  await expect(
-    settings.getByRole("tabpanel", { name: "Plugins", exact: true }).getByText("No plugins yet", { exact: true }),
-  ).toBeVisible()
 
   await settings.getByRole("tab", { name: "General", exact: true }).click()
   await expect(settings.getByRole("textbox", { name: "Project name", exact: true })).toBeVisible()
   await expect(notice).toContainText(directory)
-})
-
-test("a project plugin list that fails to load offers Retry instead of an empty list", async ({ page }) => {
-  const { settings } = await open(page)
-  await openProject(page)
-  const lists = { failing: true }
-
-  // Only the project's list carries a location; the server-wide list still loads.
-  await page.route(/\/api\/plugin\?.*location/, (route) =>
-    route.fulfill(
-      lists.failing
-        ? {
-            status: 500,
-            json: { name: "UnknownError", data: { message: "config is invalid" } },
-            headers: { "access-control-allow-origin": "*" },
-          }
-        : {
-            json: {
-              location: { directory },
-              data: [{ id: "project-plugin", source: { type: "package", target: "project-plugin" } }],
-            },
-            headers: { "access-control-allow-origin": "*" },
-          },
-    ),
-  )
-
-  await settings.getByRole("tab", { name: "Extensions", exact: true }).click()
-  await settings.getByRole("tab", { name: "Plugins", exact: true }).click()
-  const panel = settings.getByRole("tabpanel", { name: "Plugins", exact: true })
-  await expect(panel.getByRole("status")).toContainText("Could not load plugins")
-  await expect(panel.getByText("No plugins yet", { exact: true })).toHaveCount(0)
-
-  lists.failing = false
-  await panel.getByRole("button", { name: "Try again", exact: true }).click()
-  await expect(panel.getByText("project-plugin", { exact: true })).toBeVisible()
-  await expect(panel.getByRole("status")).toHaveCount(0)
 })
 
 test("project extensions link Console MCPs and skills and offer sign-in as the server-wide page does", async ({
@@ -1829,6 +1781,23 @@ for (const row of ["configured", "disabled", "failure"] as const) {
     await expect(panel.getByRole("switch")).toHaveCount(0)
   })
 }
+
+// Project plugins are not loaded, so the project's Extensions have no Plugins tab. An old link to it lands on MCPs.
+test("project extensions have no Plugins tab, and a Plugins link opens MCPs", async ({ page }) => {
+  const { settings } = await open(page)
+  await openProject(page)
+  await settings.getByRole("tab", { name: "Extensions", exact: true }).click()
+  await expect(settings.getByRole("tab", { name: "MCPs", exact: true })).toHaveAttribute("aria-selected", "true")
+  await expect(settings.getByRole("tab", { name: "Skills", exact: true })).toBeVisible()
+  await expect(settings.getByRole("tab", { name: "LSPs", exact: true })).toBeVisible()
+  await expect(settings.getByRole("tab", { name: "Plugins", exact: true })).toHaveCount(0)
+
+  await page.goto(
+    `/settings?server=${encodeURIComponent(SERVER)}&project=${encodeURIComponent(directory)}&tab=extensions&subtab=plugins`,
+  )
+  await expect(settings.getByRole("tab", { name: "MCPs", exact: true })).toHaveAttribute("aria-selected", "true")
+  await expect(settings.getByRole("tab", { name: "Plugins", exact: true })).toHaveCount(0)
+})
 
 // Zen and the Console account share the id `opencode`: the provider comes from models.dev, the
 // integration carries the account sign-in.

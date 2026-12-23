@@ -781,7 +781,6 @@ export const dict = {
   "project.settings.extensions.empty.mcps.title": "Hələ MCP yoxdur",
   "project.settings.extensions.empty.mcps.description": "OpenCode üçün mövcud MCP-lər burada görünəcək",
   "project.settings.extensions.empty.plugins.title": "Hələ plagin yoxdur",
-  "project.settings.extensions.empty.plugins.description": "OpenCode üçün mövcud plaginlər burada görünəcək",
   "project.settings.extensions.empty.skills.title": "Hələ bacarıq yoxdur",
   "project.settings.extensions.empty.skills.description": "OpenCode üçün mövcud bacarıqlar burada görünəcək",
   "project.settings.extensions.lsp.configured": "Konfiqurasiya edilmiş dil serverləri",

@@ -1,6 +1,6 @@
 // The shared fixture of the plugin work, TypeScript reader: the TS TUI is driven through
-// the life, project, manager and viewer machines of plugins.json, with parity/plugins/life loaded as a local plugin or found in a
-// project, each path on a fresh app,
+// the life, manager and viewer machines of plugins.json, with parity/plugins/life loaded as a local plugin, each path on a
+// fresh app,
 // observing after every action. The Rust reader is crates/tui/tests/all/plugin_machines.rs; both read the file and
 // neither reads the other. `bun run parity:machines` in packages/cli-rs covers each edge once and the seeded walks;
 // `bun run parity:machines:deep` adds every path to the file's depth and the fault trials, which take a few minutes. Both
@@ -47,8 +47,6 @@ function parse(source: (typeof machines.machines)[keyof typeof machines.machines
   }
 }
 const machine = parse(machines.machines.life)
-// The same plugin found in the project's plugins directory, with nothing in the config naming it.
-const project = parse(machines.machines.project)
 // The plugin manager's keys; every action of a state has an edge, or is one it leaves unspecified.
 const managerKeys = parse(machines.machines.manager)
 // The plugin manager's views, with the plugin failing as it loads; as the keys, every action has an outcome.
@@ -58,8 +56,8 @@ const viewer = parse(machines.machines.viewer)
 let runs = 0
 
 // A fresh app with a copy of the plugin, which resolves packages/tui's dependencies (as `copyPlugin` does). In the
-// config, or with `inProject` in the `.opencode/plugins` of a project the app starts in; with `fail`, its setup throws,
-// and so does the distractor's beside it.
+// config, or with `inProject` in the `.opencode/plugins` of a project the app starts in, which nothing loads; with
+// `fail`, its setup throws, and so does the distractor's beside it.
 async function open(inProject = false, fail = false) {
   const root = await tmpdir()
   const repo = path.join(root.path, "repo")
@@ -94,7 +92,7 @@ async function open(inProject = false, fail = false) {
     await setup.ready
     // A plugin whose setup throws draws no line: its failure shows instead.
     if (fail) await poll(setup, (frame) => frame.includes("plugins failed") || frame.includes("parity.other"), 5000)
-    else await setup.waitForFrame((frame) => frame.includes("life plugin:"))
+    else if (!inProject) await setup.waitForFrame((frame) => frame.includes("life plugin:"))
     return setup
   })().finally(() => process.chdir(cwd))
   return {
@@ -187,8 +185,6 @@ async function act(app: App, action: string) {
     await setup.renderOnce()
     return
   }
-  // TS has no question about a project's plugin (deviation F16-project-plugin-approval): it runs at once.
-  if (action === "approve" || action === "decline") return
   if (action === "leader") {
     // The leader starts a key sequence, which the line shows while it is pending.
     setup.mockInput.pressKey("x", { ctrl: true })
@@ -461,7 +457,7 @@ async function replayViewer(path: string[], known: Set<string>, seen: Set<string
 // is not a known row, or undefined; a known row ends the path, unless the machine says to follow it on.
 async function replay(machine: Machine, path: string[], known: Set<string>, seen: Set<string>) {
   if (machine === viewer) return replayViewer(path, known, seen)
-  await using app = await open(machine === project, machine === managerViews)
+  await using app = await open(false, machine === managerViews)
   const views = machine === managerViews
   const keyed = machine === managerKeys || views
   let state = machine.initial
@@ -571,12 +567,11 @@ test("the plugin life follows the shared fixture", async () => {
   expect([...rows].filter((row) => !seen.has(row))).toEqual([])
 }, 600_000)
 
-// A plugin in the project's plugins directory: TS loads it at once and has no question about it, as the file says
-// (Rust lists it pending, then declined or approved: deviation F16-project-plugin-approval).
-test("a project plugin follows the shared fixture", async () => {
-  const rows = known(project.xfail)
-  const seen = await check(deep ? paths(project) : cover(project), rows, project)
-  expect([...rows].filter((row) => !seen.has(row))).toEqual([])
+// A plugin in the project's plugins directory is not loaded, with nothing in the config naming it. Nothing shows it, so
+// its absence is read over a bounded wait for the line that a loaded plugin draws.
+test("a project plugin is not loaded", async () => {
+  await using app = await open(true)
+  expect(await poll(app.setup, (frame) => frame.includes("life plugin:"), 2000)).toBeUndefined()
 }, 600_000)
 
 test("the plugin life follows the shared fixture on walks", async () => {

@@ -789,7 +789,6 @@ export const dict = {
   "project.settings.extensions.empty.mcps.title": "Chưa có MCP nào",
   "project.settings.extensions.empty.mcps.description": "Các MCP có sẵn cho OpenCode sẽ xuất hiện ở đây",
   "project.settings.extensions.empty.plugins.title": "Chưa có plugin nào",
-  "project.settings.extensions.empty.plugins.description": "Các plugin có sẵn cho OpenCode sẽ xuất hiện ở đây",
   "project.settings.extensions.empty.skills.title": "Chưa có kỹ năng nào",
   "project.settings.extensions.empty.skills.description": "Các kỹ năng có sẵn cho OpenCode sẽ xuất hiện ở đây",
   "project.settings.extensions.lsp.configured": "Các máy chủ ngôn ngữ đã cấu hình",

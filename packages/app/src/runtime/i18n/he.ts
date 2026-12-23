@@ -769,7 +769,6 @@ export const dict = {
   "project.settings.extensions.empty.mcps.title": "אין עדיין שרתי MCP",
   "project.settings.extensions.empty.mcps.description": "שרתי MCP שזמינים ל-OpenCode יופיעו כאן",
   "project.settings.extensions.empty.plugins.title": "אין עדיין תוספים",
-  "project.settings.extensions.empty.plugins.description": "תוספים שזמינים ל-OpenCode יופיעו כאן",
   "project.settings.extensions.empty.skills.title": "אין עדיין מיומנויות",
   "project.settings.extensions.empty.skills.description": "מיומנויות שזמינות ל-OpenCode יופיעו כאן",
   "project.settings.extensions.lsp.configured": "שרתי שפה מוגדרים",

@@ -3049,7 +3049,7 @@ export type ConfigEntry =
         }
       }
     }
-  | { type: "directory"; path: AbsolutePath; experimental?: { global: boolean } }
+  | { type: "directory"; path: AbsolutePath; experimental?: { global: boolean }; project?: boolean }
 
 export type AgentInfo = {
   id: AgentID

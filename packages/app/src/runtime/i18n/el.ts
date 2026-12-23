@@ -777,8 +777,6 @@ export const dict = {
   "project.settings.extensions.empty.mcps.title": "Όχι MCPs ακόμα",
   "project.settings.extensions.empty.mcps.description": "Το MCPs διαθέσιμο στο OpenCode θα εμφανιστεί εδώ",
   "project.settings.extensions.empty.plugins.title": "Δεν υπάρχουν πρόσθετα ακόμα",
-  "project.settings.extensions.empty.plugins.description":
-    "Τα πρόσθετα που είναι διαθέσιμα στο OpenCode θα εμφανιστούν εδώ",
   "project.settings.extensions.empty.skills.title": "Δεν υπάρχουν ακόμη δεξιότητες",
   "project.settings.extensions.empty.skills.description":
     "Οι δεξιότητες που είναι διαθέσιμες στο OpenCode θα εμφανιστούν εδώ",

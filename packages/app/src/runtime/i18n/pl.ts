@@ -803,7 +803,6 @@ export const dict = {
   "project.settings.extensions.empty.mcps.title": "Jeszcze brak MCP",
   "project.settings.extensions.empty.mcps.description": "MCP dostępne dla OpenCode pojawią się tutaj",
   "project.settings.extensions.empty.plugins.title": "Jeszcze brak wtyczek",
-  "project.settings.extensions.empty.plugins.description": "Wtyczki dostępne dla OpenCode pojawią się tutaj",
   "project.settings.extensions.empty.skills.title": "Jeszcze brak umiejętności",
   "project.settings.extensions.empty.skills.description": "Umiejętności dostępne dla OpenCode pojawią się tutaj",
   "project.settings.extensions.lsp.configured": "Skonfigurowane serwery językowe",

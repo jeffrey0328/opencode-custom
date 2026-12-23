@@ -758,7 +758,6 @@ export const dict = {
   "project.settings.extensions.empty.mcps.title": "Nei MCPs enn",
   "project.settings.extensions.empty.mcps.description": "MCPs tøkt til OpenCode kemur fram her",
   "project.settings.extensions.empty.plugins.title": "Einki tilskot enn",
-  "project.settings.extensions.empty.plugins.description": "Plugins, sum eru tøk til OpenCode, koma at síggjast her",
   "project.settings.extensions.empty.skills.title": "Ongin førleiki enn",
   "project.settings.extensions.empty.skills.description": "Førleikar, sum eru tøkir hjá OpenCode, koma fram her",
   "project.settings.extensions.lsp.configured": "Uppsettir málambætarar",

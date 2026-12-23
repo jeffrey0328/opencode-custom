@@ -772,7 +772,6 @@ export const dict = {
   "project.settings.extensions.empty.mcps.title": "Entek MCP ýok",
   "project.settings.extensions.empty.mcps.description": "OpenCode üçin elýeterli MCP-ler şu ýerde peýda bolar",
   "project.settings.extensions.empty.plugins.title": "Entek plugin ýok",
-  "project.settings.extensions.empty.plugins.description": "OpenCode üçin elýeterli plaginler şu ýerde peýda bolar",
   "project.settings.extensions.empty.skills.title": "Entek başarnyk ýok",
   "project.settings.extensions.empty.skills.description": "OpenCode-da bar bolan başarnyklar şu ýerde peýda bolar",
   "project.settings.extensions.lsp.configured": "Sazlanan dil serwerleri",

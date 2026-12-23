@@ -70,7 +70,6 @@ export const dict = {
   "project.settings.extensions.empty.mcps.title": "Ingen MCPs endnu",
   "project.settings.extensions.empty.mcps.description": "MCPs tilgængelig for OpenCode vises her",
   "project.settings.extensions.empty.plugins.title": "Ingen plugins endnu",
-  "project.settings.extensions.empty.plugins.description": "Plugins, der er tilgængelige for OpenCode, vises her",
   "project.settings.extensions.empty.skills.title": "Ingen færdigheder endnu",
   "project.settings.extensions.empty.skills.description": "De færdigheder, der er tilgængelige for OpenCode, vises her",
   "project.settings.extensions.lsp.configured": "Konfigurerede sprogservere",

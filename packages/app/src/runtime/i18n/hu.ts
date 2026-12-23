@@ -763,8 +763,6 @@ export const dict = {
   "project.settings.extensions.empty.mcps.title": "Még nincs MCPs",
   "project.settings.extensions.empty.mcps.description": "A OpenCode számára elérhető MCPs itt jelenik meg",
   "project.settings.extensions.empty.plugins.title": "Még nincsenek bővítmények",
-  "project.settings.extensions.empty.plugins.description":
-    "A OpenCode számára elérhető beépülő modulok itt jelennek meg",
   "project.settings.extensions.empty.skills.title": "Még nincsenek készségek",
   "project.settings.extensions.empty.skills.description": "A OpenCode számára elérhető készségek itt jelennek meg",
   "project.settings.extensions.lsp.configured": "Beállított nyelvi szerverek",

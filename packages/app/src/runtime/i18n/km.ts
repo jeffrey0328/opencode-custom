@@ -772,7 +772,6 @@ export const dict = {
   "project.settings.extensions.empty.mcps.title": "មិនមាន MCPs ទេ",
   "project.settings.extensions.empty.mcps.description": "MCPs ដែលអាចប្រើសម្រាប់ OpenCode នឹងបង្ហាញនៅទីនេះ",
   "project.settings.extensions.empty.plugins.title": "មិនមានផ្លាស៊ីនទេ",
-  "project.settings.extensions.empty.plugins.description": "ផ្លាស៊ីនដែលអាចប្រើសម្រាប់ OpenCode នឹងបង្ហាញនៅទីនេះ",
   "project.settings.extensions.empty.skills.title": "មិនមានជំនាញទេ",
   "project.settings.extensions.empty.skills.description": "ជំនាញដែលអាចប្រើសម្រាប់ OpenCode នឹងបង្ហាញនៅទីនេះ",
   "project.settings.extensions.lsp.configured": "ម៉ាស៊ីនមេភាសាដែលបានកំណត់",
