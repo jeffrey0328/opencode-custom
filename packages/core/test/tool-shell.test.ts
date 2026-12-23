@@ -1491,9 +1491,21 @@ describe("ShellTool", () => {
               status: "error",
               error: { message: expect.stringContaining("Permission denied: shell") },
             })
+            // The remembered key names the directory the command runs in, so another directory asks again.
             expect(assertions).toMatchObject([
-              { action: "external_directory", resources: ["*"], save: undefined },
-              { action: "shell", resources: [command], save: undefined, metadata: { reason: "unterminated-quote" } },
+              {
+                action: "external_directory",
+                resources: ["*"],
+                save: undefined,
+                exact: expect.stringContaining(JSON.stringify(tmp.path)),
+              },
+              {
+                action: "shell",
+                resources: [command],
+                save: undefined,
+                exact: expect.stringContaining(JSON.stringify(tmp.path)),
+                metadata: { reason: "unterminated-quote" },
+              },
             ])
             expect(yield* Effect.promise(() => Bun.file(path.join(tmp.path, "marker")).exists())).toBe(false)
           }).pipe(

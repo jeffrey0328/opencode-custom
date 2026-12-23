@@ -209,16 +209,19 @@ const layer = Layer.effect(
     }).pipe(Effect.uninterruptible)
     yield* Effect.addFinalizer(() => close)
 
+    // Remembered commands match by equality; every other saved row is a pattern, as before.
+    function remembered(rows: ReadonlyArray<{ readonly action: string; readonly resource: string }>) {
+      const commands = rows
+        .filter((row) => row.action === PermissionPolicy.commandAction)
+        .map((row) => row.resource)
+      const patterns = rows
+        .filter((row) => row.action !== PermissionPolicy.commandAction)
+        .map((row): Permission.Rule => ({ action: row.action, resource: row.resource, effect: "allow" }))
+      return PermissionPolicy.fallback(PermissionPolicy.fromRules(patterns), PermissionPolicy.commands(commands))
+    }
+
     const savedPolicy = Effect.fnUntraced(function* () {
-      return PermissionPolicy.fromRules(
-        (yield* saved.list({ projectID: location.project.id })).map(
-          (item): Permission.Rule => ({
-            action: item.action,
-            resource: item.resource,
-            effect: "allow",
-          }),
-        ),
-      )
+      return remembered(yield* saved.list({ projectID: location.project.id }))
     })
 
     const sessionPolicy = Effect.fnUntraced(function* (sessionID: SessionSchema.ID) {
@@ -228,15 +231,7 @@ const layer = Layer.effect(
         .where(eq(SessionPermissionTable.session_id, sessionID))
         .all()
         .pipe(Effect.orDie)
-      return PermissionPolicy.fromRules(
-        rows.map(
-          (row): Permission.Rule => ({
-            action: row.action,
-            resource: row.resource,
-            effect: "allow",
-          }),
-        ),
-      )
+      return remembered(rows)
     })
 
     const configured = Effect.fnUntraced(function* (sessionID: SessionSchema.ID, agentID?: Agent.ID) {
@@ -272,7 +267,7 @@ const layer = Layer.effect(
             base,
             PermissionPolicy.fallback(yield* sessionPolicy(input.sessionID), yield* savedPolicy()),
           )
-      const effect = PermissionPolicy.evaluateAll(effective, input.action, input.resources, options)
+      const effect = PermissionPolicy.evaluateAll(effective, input.action, input.resources, options, input.exact)
       const event = yield* hooks.trigger("permission", "evaluate", {
         sessionID: input.sessionID,
         agent: input.agent,
@@ -293,15 +288,16 @@ const layer = Layer.effect(
         }
       }
       const save = saveDenied ? undefined : input.save
+      const exact = saveDenied ? undefined : input.exact
       if (event.effect !== "ask" || unattended === undefined)
-        return { effect: event.effect, message: event.message, policy: effective, save }
+        return { effect: event.effect, message: event.message, policy: effective, save, exact }
       // When an evaluate hook downgraded `allow` to `ask`, unattended rules must explicitly allow the request
       // rather than inheriting the pre-hook `allow` from `effective`.
       const settled =
         effect === "ask" ? PermissionPolicy.override(effective, unattended) : PermissionPolicy.fromRules(unattended)
       if (
         (effect === "ask" || input.resources.length > 0) &&
-        PermissionPolicy.evaluateAll(settled, input.action, input.resources, options) === "allow"
+        PermissionPolicy.evaluateAll(settled, input.action, input.resources, options, input.exact) === "allow"
       )
         return { effect: "allow" as const, policy: effective }
       return {
@@ -324,7 +320,12 @@ const layer = Layer.effect(
 
     function request(
       input: AssertInput,
-      result: { readonly message?: string; readonly required?: boolean; readonly save?: readonly string[] },
+      result: {
+        readonly message?: string
+        readonly required?: boolean
+        readonly save?: readonly string[]
+        readonly exact?: string
+      },
     ): Request {
       const base = input.metadata && withoutUndefined(input.metadata)
       const metadata = result.required ? { ...base, required: true } : base
@@ -334,6 +335,7 @@ const layer = Layer.effect(
         action: input.action,
         resources: input.resources,
         save: result.save,
+        exact: result.exact,
         metadata,
         source: row(input.source),
         message: result.message,
@@ -440,22 +442,24 @@ const layer = Layer.effect(
             return
           }
 
-          const save = existing.request.save
-          if (input.reply === "always" && save?.length) {
-            yield* saved.add({
-              projectID: location.project.id,
-              action: existing.request.action,
-              resources: save,
-            })
+          const grants = [
+            ...(existing.request.save ?? []).map((resource) => ({ action: existing.request.action, resource })),
+            ...(existing.request.exact === undefined
+              ? []
+              : [{ action: PermissionPolicy.commandAction, resource: existing.request.exact }]),
+          ]
+          if (input.reply === "always") {
+            for (const grant of grants)
+              yield* saved.add({ projectID: location.project.id, action: grant.action, resources: [grant.resource] })
           }
-          if (input.reply === "session" && save?.length) {
+          if (input.reply === "session" && grants.length) {
             yield* db
               .insert(SessionPermissionTable)
               .values(
-                save.map((resource) => ({
+                grants.map((grant) => ({
                   session_id: existing.request.sessionID,
-                  action: existing.request.action,
-                  resource,
+                  action: grant.action,
+                  resource: grant.resource,
                 })),
               )
               .onConflictDoNothing()
@@ -464,7 +468,7 @@ const layer = Layer.effect(
           }
           yield* Deferred.succeed(existing.deferred, undefined)
           pending.delete(input.requestID)
-          if ((input.reply !== "always" && input.reply !== "session") || !save?.length) return
+          if ((input.reply !== "always" && input.reply !== "session") || !grants.length) return
 
           for (const [id, item] of pending) {
             if (input.reply === "session" && item.request.sessionID !== existing.request.sessionID) continue

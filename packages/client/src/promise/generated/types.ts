@@ -957,6 +957,7 @@ export type PermissionRequest = {
   action: string
   resources: Array<string>
   save?: Array<string>
+  exact?: string
   metadata?: { [x: string]: JsonValue }
   source?: PermissionSource
   message?: string
@@ -2023,6 +2024,7 @@ export type PermissionAsked = {
     action: string
     resources: Array<string>
     save?: Array<string>
+    exact?: string
     metadata?: { [x: string]: any }
     source?: PermissionSource
     message?: string

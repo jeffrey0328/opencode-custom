@@ -328,7 +328,7 @@ export function SessionPermissionDock(props: {
     return value
   }
 
-  const saveable = () => !!props.request.save?.length
+  const saveable = () => !!props.request.save?.length || props.request.exact !== undefined
 
   const choices = () => [
     {
