@@ -237,7 +237,7 @@ const layer = Layer.effectDiscard(
           // Copied, so a hook that edits them in place can't change the pending request.
           resources: [...request.resources],
           ...(request.save?.length && { save: [...request.save] }),
-          decisions: request.save?.length ? ["once", "always", "reject"] : ["once", "reject"],
+          decisions: request.save?.length || request.exact !== undefined ? ["once", "always", "reject"] : ["once", "reject"],
           message: request.message,
           ...(request.source && { source: { ...request.source } }),
         },

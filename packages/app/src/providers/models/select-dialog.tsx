@@ -139,9 +139,6 @@ export function ModelSelectorDrawer(props: {
   trigger: ModelSelectorTrigger
   onClose?: () => void
 }) {
-  const dialog = useDialog()
-  const location = useWorkspaceLocation()
-
   const controller = createModelSelectorController({
     model: props.model,
     provider: () => props.provider,
@@ -150,30 +147,11 @@ export function ModelSelectorDrawer(props: {
 
   const chatgptPlan = createChatgptPlan(controller.current)
 
-  const manage = async () => {
-    const { DialogManageModels } = await import("./manage")
-    void dialog.show(() => <DialogManageModels />)
-  }
-
-  const connect = async () => {
-    const add = await import("@/settings/providers/add-provider")
-
-    // The same add flow as Settings: presets, or the complete custom form.
-    void dialog.show(() => (
-      <add.DialogAddProvider
-        directory={location().directory}
-        onConnected={(providerID) => selectFirstModelForProvider(props.model, providerID)}
-      />
-    ))
-  }
-
   return (
     <ModelDrawer
       trigger={props.trigger}
-      onManage={manage}
       model={props.model}
       provider={props.provider}
-      onConnect={connect}
       chatgptPlan={chatgptPlan()}
       onClose={() => props.onClose?.()}
     />
@@ -186,8 +164,6 @@ function ModelDrawer(props: {
   provider?: string
   chatgptPlan?: boolean
   onClose: () => void
-  onManage: () => void
-  onConnect?: () => void
 }) {
   const language = useLanguage()
   const [drawer, setDrawer] = createSignal(createModelDrawerState())
@@ -234,10 +210,6 @@ function ModelDrawer(props: {
       }
 
       if (effect.type === "cancel-close-timeout") return clearTimeout(closeTimer)
-
-      if (effect.action === "manage") return props.onManage()
-
-      if (effect.action === "connect") return props.onConnect?.()
 
       if (effect.action === "select") setProviderStage({ type: "provider" })
       queueMicrotask(props.onClose)
@@ -318,7 +290,7 @@ function ModelDrawer(props: {
                 <Show
                   when={activeProvider() || query().trim()}
                   fallback={
-                    <For each={providers()}>
+                    <For each={providers()} fallback={<p class="p-3">{language.t("dialog.model.phone.addOnComputer")}</p>}>
                       {(item) => (
                         <button
                           type="button"
@@ -359,26 +331,8 @@ function ModelDrawer(props: {
                   </For>
                 </Show>
               </MenuScroll>
-              <div data-slot="model-selector-actions" class="flex flex-col gap-2">
-                <Button
-                  variant="ghost"
-                  class="w-full !h-10 !justify-start"
-                  icon="sliders"
-                  onClick={() => dispatch({ type: "action.selected", action: "manage" })}
-                >
-                  {language.t("dialog.model.manage")}
-                </Button>
-                <Show when={props.onConnect}>
-                  <Button
-                    variant="ghost"
-                    class="w-full !h-10 !justify-start"
-                    icon="plus"
-                    onClick={() => dispatch({ type: "action.selected", action: "connect" })}
-                  >
-                    {language.t("settings.providerModels.add")}
-                  </Button>
-                </Show>
-                <Show when={props.chatgptPlan}>
+              <Show when={props.chatgptPlan}>
+                <div data-slot="model-selector-actions" class="flex flex-col gap-2">
                   <div class="flex min-h-10 items-center gap-2 border-t border-v2-border-border-muted px-3 py-2 text-[13px] leading-5 text-v2-text-text-base">
                     <ProviderModelIcon provider={{ id: "openai", name: "OpenAI" }} class="shrink-0" />
                     <span class="min-w-0 flex-1 truncate">{language.t("dialog.model.chatgptPlan")}</span>
@@ -390,8 +344,8 @@ function ModelDrawer(props: {
                       <Icon name="arrow-up-right" size="small" />
                     </ExternalLink>
                   </div>
-                </Show>
-              </div>
+                </div>
+              </Show>
             </div>
           </MobilePanelDrawer>
         </Suspense>

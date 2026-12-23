@@ -637,19 +637,6 @@ export function ComposerEditor(props: ComposerEditorProps) {
                     </Show>
                   )}
                 </Show>
-                <Show when={!touch() && view.speed} keyed>
-                  {(control) => (
-                    // Hidden at the standard speed, so it adds nothing to the composer until a speed is chosen with
-                    // the speed command.
-                    <Show when={control.options().length > 1 && control.current() !== "standard"}>
-                      <ComposerEditorConfiguredSelect
-                        mobileDrawer
-                        title={i18n.t("ui.promptInput.chooseSpeed")}
-                        control={control}
-                      />
-                    </Show>
-                  )}
-                </Show>
               </Show>
             </div>
           </div>
@@ -1907,7 +1894,7 @@ function ComposerEditorTouchBar(props: {
           variant="ghost-muted"
           class="size-11 rounded-lg"
           icon={<Icon name="phone-mic" class="size-6" />}
-          aria-label={i18n.t("ui.promptInput.voiceInput")}
+          aria-label={i18n.t("phoneVoice.input")}
           onMouseDown={keep}
           onClick={props.onVoice}
         />

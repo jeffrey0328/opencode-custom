@@ -17,6 +17,38 @@ test("outsets the Send ring without changing the scrolling toolbar rings", async
   await expect(send).toHaveCSS("outline-offset", "2px")
 })
 
+test("a model with other speeds shows a speed button that cycles them without opening the picker", async ({
+  mount,
+  page,
+}) => {
+  const component = await mount("opencode-composer-flow--speed-model")
+  const speed = component.locator('[data-action="composer-speed"]')
+  const icon = speed.locator("svg")
+
+  await expect(speed).toHaveAccessibleName("Model speed: standard")
+  const standard = await icon.evaluate((element) => getComputedStyle(element).color)
+  // The button is a flex row; without shrink-0 the icon was squeezed to a 6px-wide dot.
+  const iconBox = await icon.boundingBox()
+  expect(iconBox?.width).toBeCloseTo(iconBox?.height ?? 0, 0)
+
+  await speed.click()
+  await expect(speed).toHaveAccessibleName("Model speed: fast")
+  await expect(icon).not.toHaveCSS("color", standard)
+  await speed.click()
+  await expect(speed).toHaveAccessibleName("Model speed: flex")
+  await expect(icon).toHaveCSS("color", standard)
+  await speed.click()
+  await expect(speed).toHaveAccessibleName("Model speed: standard")
+  await expect(page.getByRole("dialog")).toHaveCount(0)
+})
+
+test("a model without other speeds shows no speed button and no model icon", async ({ mount }) => {
+  const component = await mount("opencode-composer-flow--empty-draft")
+
+  await expect(component.locator('[data-action="composer-speed"]')).toHaveCount(0)
+  await expect(component.locator('[data-action="composer-model"] svg')).toHaveCount(1)
+})
+
 test("cycles full prompts with plain arrows without opening the picker", async ({ mount, page }) => {
   const component = await mount("opencode-composer-flow--prompt-history")
   const input = component.getByRole("textbox", { name: "Prompt", exact: true })
@@ -898,5 +930,22 @@ test.describe("touch model controls", () => {
     await drawer.getByRole("button", { name: "Medium", exact: true }).tap()
     await expect(drawer).toBeHidden()
     await expect(variant).toHaveText("Medium")
+  })
+
+  test("the speed button on touch is a 44px target that taps through the speeds", async ({ mount, page }) => {
+    const component = await mount("opencode-composer-flow--speed-model")
+    const speed = component.locator('[data-action="composer-speed"]')
+    await expect(speed).toHaveAccessibleName("Model speed: standard")
+    const box = await speed.boundingBox()
+    expect(box?.width).toBeGreaterThanOrEqual(44)
+    expect(box?.height).toBeGreaterThanOrEqual(44)
+
+    await speed.tap()
+    await expect(speed).toHaveAccessibleName("Model speed: fast")
+    await speed.tap()
+    await expect(speed).toHaveAccessibleName("Model speed: flex")
+    await speed.tap()
+    await expect(speed).toHaveAccessibleName("Model speed: standard")
+    await expect(page.getByRole("dialog")).toHaveCount(0)
   })
 })

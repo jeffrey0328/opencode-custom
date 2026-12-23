@@ -39,9 +39,9 @@ activation. Script plugins replaced the former Luau carrier.
   alone, with a line in the log.
 - **A wait gives the thread back.** `await host.fetch(..)` returns to the host, and the rest of the handler runs in
   the host call that brings the answer. A render, a view, a code block renderer and `setup` cannot wait.
-- **A project's script plugin waits for approval**, as every project plugin does in opencode-native
-  (`F16-project-plugin-approval`). The approval is the script plugin's own: it does not approve the same directory as
-  a TypeScript plugin.
+- **A project's script plugin is not loaded** (#84), as every project plugin is not loaded in either client. Approval
+  is still the script plugin's own for held targets (`F16-project-plugin-approval`): it does not approve the same
+  directory as a TypeScript plugin.
 - **Text is UTF-16 inside the VM and UTF-8 outside.** A string with an unpaired surrogate crosses with the
   replacement character in its place.
 - **`console` writes to the client's log**, one line a call (`plugin <id> printed: …`), with control characters

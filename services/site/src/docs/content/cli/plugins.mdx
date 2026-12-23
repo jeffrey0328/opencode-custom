@@ -48,14 +48,12 @@ Pass plugin options with the object form:
 }
 ```
 
-OpenCode also discovers plugins under the global config directory and project `.opencode` directories. Each plugin uses
-the same layout as a published package, with server and TUI entrypoints kept together.
+OpenCode discovers plugins under the global config directory. Each plugin uses the same layout as a published package, with
+server and TUI entrypoints kept together. Plugins in a project's `.opencode` directories are not discovered.
 
 ```text title="Plugin discovery paths"
 <global-config>/plugins/status/index.ts
 <global-config>/plugins/status/tui.ts
-<project>/.opencode/plugins/status/index.ts
-<project>/.opencode/plugins/status/tui.ts
 ```
 
 Discovered plugins can import `@opencode/plugin/tui` directly; OpenCode resolves the package at runtime. See

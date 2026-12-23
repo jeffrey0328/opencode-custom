@@ -95,22 +95,15 @@ for (const direction of ["ltr", "rtl"] as const) {
       await expect(models).toBeHidden()
       await expect(model).toBeFocused()
 
-      if (paid) {
-        await model.click()
-        await models.getByRole("button", { name: "Manage models", exact: true }).click()
-        await expect(models).toBeHidden()
-        await expect(page.getByRole("dialog", { name: "Manage models", exact: true })).toBeVisible()
-        await expect(page.getByRole("dialog")).toHaveCount(1)
-
-        return
-      }
-
+      // The phone only picks a model: managing models and adding providers live on the desktop picker.
       await model.click()
-      await models.getByRole("button", { name: "Add provider", exact: true }).click()
+      await expect(models.getByRole("button", { name: "Manage models", exact: true })).toHaveCount(0)
+      await expect(models.getByRole("button", { name: "Add provider", exact: true })).toHaveCount(0)
+      await expect(models.locator('[data-slot="model-selector-actions"]')).toHaveCount(0)
+      await models.screenshot({ path: testInfo.outputPath("phone-sheet-without-actions.png") })
+      await page.keyboard.press("Escape")
       await expect(models).toBeHidden()
-      const providers = page.getByRole("dialog", { name: "Add provider", exact: true })
-      await expect(providers.getByRole("searchbox", { name: "Search providers", exact: true })).toBeFocused()
-      await expect(page.getByRole("dialog")).toHaveCount(1)
+      await expect(model).toBeFocused()
     })
   }
 

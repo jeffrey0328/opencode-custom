@@ -819,6 +819,44 @@ describe("Environments", () => {
     }),
   )
 
+  it.live("keys a remembered unanalyzed command by the directory it runs in, one key for both requests", () =>
+    Effect.gen(function* () {
+      const tmp = yield* tmpdirScoped()
+      const wrkID = Workspace.ID.make("wrk_keyed_command")
+      const layer = buildLayer({
+        directory: AbsolutePath.make("/workspace"),
+        dataDirectory: tmp.path,
+        workspaceID: wrkID,
+        driver: makeSandboxDriver([]),
+        environment: Environment.workspace(wrkID, makeMemoryDriver()),
+      })
+
+      yield* Effect.gen(function* () {
+        const access = yield* FileAccess.Service
+        const here = yield* access.resolve({ path: ".", kind: "directory" })
+        const there = yield* access.resolve({ path: "sub", kind: "directory" })
+        // An unterminated quote is one the scanner cannot analyze.
+        const command = 'printf hello > marker\necho "'
+        const requestsIn = (target: FileAccess.Target) =>
+          ShellPermissions.requests(access, {
+            command,
+            program: "sh",
+            target,
+            policy: Effect.succeed(PermissionPolicy.empty),
+          })
+
+        const keysOf = (requests: ReadonlyArray<object>) =>
+          requests.map((request) => ("exact" in request ? request.exact : undefined))
+        const [directoriesHere, shellHere] = keysOf(yield* requestsIn(here))
+        const [directoriesThere, shellThere] = keysOf(yield* requestsIn(there))
+        expect(shellHere).toEqual(expect.any(String))
+        expect(directoriesHere).toBe(shellHere)
+        expect(shellThere).not.toBe(shellHere)
+        expect(directoriesThere).not.toBe(directoriesHere)
+      }).pipe(Effect.provide(layer))
+    }),
+  )
+
   it.live("keeps unprefixed internal and external paths case-sensitive in a Linux sandbox Location", () =>
     Effect.gen(function* () {
       const tmp = yield* tmpdirScoped()

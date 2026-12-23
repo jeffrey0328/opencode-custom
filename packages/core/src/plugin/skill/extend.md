@@ -209,8 +209,8 @@ There are two kinds of plugin:
   `index`/`server`/`tui`/`rpc` entries in its directory, and exports
   `Plugin.define`. The rest of this section covers code plugins.
 - A **portable plugin** has no code entry, only files and a manifest. It takes
-  effect when placed in `.blackbean/plugins/`, `~/.blackbean/plugins/`, or
-  listed in `plugins`.
+  effect when placed in `~/.blackbean/plugins/` or listed in the global
+  `plugins`.
 
 A code plugin is one package with any of these parts, each an export of
 `package.json`:
@@ -224,8 +224,8 @@ A code plugin is one package with any of these parts, each an export of
 
 A plugin without a server part takes its package name as its id.
 
-**Load it.** Put a file or directory in `.blackbean/plugins/` (project) or
-`~/.blackbean/plugins/` (global) and it loads, or list it in `plugins`:
+**Load it.** Put a file or directory in `~/.blackbean/plugins/` and it loads, or
+list it in the global `plugins`:
 
 ```jsonc
 { "plugins": ["opencode-acme-plugin", "./plugins/local", "/absolute/path/plugin"] }
@@ -260,8 +260,8 @@ The terminal loads TUI-only packages from `cli.json`.
 
 A portable plugin is a directory with a manifest and any of `skills/`,
 `mcp.json`/`.mcp.json`, and `hooks/hooks.json`. It has no code to run. Drop the
-directory in `.blackbean/plugins/` or `~/.blackbean/plugins/`, or add its path
-to `plugins`; its parts load together.
+directory in `~/.blackbean/plugins/`, or add its path to the global `plugins`; its
+parts load together.
 
 **Manifest.** The first location that exists wins, checked in this order:
 
@@ -336,10 +336,10 @@ is empty, or `Blocked by hook`; `UserPromptSubmit` and `PreToolUse` stop that
 submission or tool call. Any other exit code, a failed start, or a timeout only
 logs a warning, and the session or tool call continues.
 
-A minimal package under `.blackbean/plugins/acme-pack/`:
+A minimal package under `~/.blackbean/plugins/acme-pack/`:
 
 ```text
-.blackbean/plugins/acme-pack/
+~/.blackbean/plugins/acme-pack/
 ├── .blackbean-plugin/plugin.json
 ├── skills/acme-review/SKILL.md
 ├── hooks/hooks.json
@@ -400,7 +400,7 @@ root:
 tool:
 
 ```ts
-// .blackbean/plugins/greet/index.ts
+// ~/.blackbean/plugins/greet/index.ts
 import { Plugin } from "@opencode/plugin"
 
 export default Plugin.define({

@@ -776,7 +776,6 @@ export const dict = {
   "project.settings.extensions.empty.mcps.title": "ჯერ არ არსებობს MCPs",
   "project.settings.extensions.empty.mcps.description": "MCPs, რომლებიც ხელმისაწვდომია OpenCode-ისთვის, გამოჩნდება აქ",
   "project.settings.extensions.empty.plugins.title": "ჯერ არ არის პლაგინები",
-  "project.settings.extensions.empty.plugins.description": "OpenCode-ისთვის ხელმისაწვდომი პლაგინები აქ გამოჩნდება",
   "project.settings.extensions.empty.skills.title": "ჯერ არ არის უნარები",
   "project.settings.extensions.empty.skills.description": "OpenCode-ისთვის ხელმისაწვდომი უნარები აქ გამოჩნდება",
   "project.settings.extensions.lsp.configured": "კონფიგურირებული ენის სერვერები",

@@ -798,7 +798,6 @@ export const dict = {
   "project.settings.extensions.empty.mcps.title": "އަދި އެމްސީޕީއެއް ނެތެވެ",
   "project.settings.extensions.empty.mcps.description": "OpenCode އަށް ލިބޭ އެމްސީޕީތައް މިތަނުން ފެންނާނެއެވެ",
   "project.settings.extensions.empty.plugins.title": "އަދި ޕްލަގިންސްއެއް ނެތެވެ",
-  "project.settings.extensions.empty.plugins.description": "OpenCode އަށް ލިބޭ ޕްލަގިންތައް މިތަނުން ފެންނާނެއެވެ",
   "project.settings.extensions.empty.skills.title": "އަދި ހުނަރެއް ނެތެވެ",
   "project.settings.extensions.empty.skills.description": "OpenCode އަށް ލިބިފައިވާ ހުނަރުތައް މިތަނުން ފެންނާނެއެވެ",
   "project.settings.extensions.lsp.configured": "ކޮންފިގްރޭޓް ކުރެވިފައިވާ ބަހުގެ ސަރވަރސް",

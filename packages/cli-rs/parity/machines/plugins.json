@@ -63,22 +63,6 @@
         ["rust", "F16-plugin-dialog-ends-with-activation", "alertB reload A/yes/on/-"]
       ]
     },
-    "project": {
-      "about": "The same plugin found in the project's .opencode/plugins instead of the config: the client starts in the project, and nothing names the plugin in its config. approve and decline answer the plugin manager's question about it (Enter on its row, then Approve or Decline); TS has no such question, so for TS they do nothing. TS loads the plugin at once. Rust lists it pending until it is approved, and declined once it is declined (deviation F16-project-plugin-approval); approved, it is the plugin TS shows. The xfail rows are those observations, and since Rust then follows TS again, a known row here does not end the path (continue).",
-      "initial": "found",
-      "continue": true,
-      "states": {
-        "found": ["A/yes/on/-", { "approve": "approved", "decline": "declined" }],
-        "declined": ["A/yes/on/-", { "approve": "approved" }],
-        "approved": ["A/yes/on/-", { "toggle": "off", "flip": "approvedB" }],
-        "approvedB": ["B/yes/on/-", { "toggle": "off", "flip": "approved" }],
-        "off": ["-/no/off/-", { "toggle": "approved" }]
-      },
-      "xfail": [
-        ["rust", "F16-project-plugin-approval", "found mount -/no/pending/-"],
-        ["rust", "F16-project-plugin-approval", "found decline -/no/declined/-"]
-      ]
-    },
     "manager": {
       "about": "The plugin manager's keys as the user presses them, with the life plugin loaded: open is /plugins, escape closes it, internal is ctrl+a, which shows or hides the built-in rows, and toggle is enter on the life row, which the manager selects as it opens with the built-ins hidden. An observation is dialog/internal/life: list or - for the manager on screen or not; show or hide as its footer offers (? while it is closed); and the life plugin on or off, from its row while the manager is open and from its line in home.footer while it is closed; while the built-in rows show, the life row may be below the screen, so it is ?. Every action of every state has an outcome: an edge, which a self-loop makes 'sent, and nothing changes' (escape, ctrl+a and enter in the empty home composer), or a place in unspecified, which a reader does not send and must not meet otherwise: open in a list types /plugins into its filter, and toggle with the built-in rows showing would toggle a built-in plugin.",
       "unspecified": {

@@ -873,6 +873,8 @@ export function viewPairingPage(state: PairingState) {
       (remote.status === "failed" && remote.previous === true),
     remoteDisabled: remote.status !== "ready" && remote.status !== "failed",
     remoteError: remote.status === "failed",
+    // The visitors list reads through the relay, which is connected only once the change has settled as ready.
+    visitorsEnabled: remote.status === "ready" && remote.enabled,
     screenChecked:
       ((screen.status === "changing" || screen.status === "ready") && screen.enabled) ||
       (screen.status === "failed" && screen.previous === true),

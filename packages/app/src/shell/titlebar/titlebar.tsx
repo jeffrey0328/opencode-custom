@@ -1,4 +1,4 @@
-import { createEffect, createMemo, Match, onCleanup, Show, Switch } from "solid-js"
+import { createEffect, createMemo, createSignal, Match, onCleanup, Show, Switch } from "solid-js"
 import { Portal } from "solid-js/web"
 import { useNavigate } from "@solidjs/router"
 import { uuid } from "@opencode/util/uuid"
@@ -14,6 +14,7 @@ import { useCommand } from "@/shell/commands/command"
 import { useLanguage } from "@/runtime/i18n/language"
 import { useSettings } from "@/settings/model"
 import { useProjectNavigation } from "@/shell/project-navigation"
+import { sessionHref } from "@/shell/routes/session"
 import { useProjectBrowser } from "@/home/projects/browse"
 import { useProjectStart } from "@/home/projects/start"
 import { useConversations } from "@/shell/conversations"
@@ -50,6 +51,7 @@ import { createRouteTabSync } from "./route-sync"
 import { createAutoTabSections } from "./auto-tab-sections"
 import { mobileHeaderKind } from "./mobile-header-kind"
 import { MobileHeader } from "./mobile-header"
+import { PhoneWebPanel } from "./phone-web-panel"
 import {
   createVerticalTabGroupSections,
   TabAddToGroupMenuItems,
@@ -777,8 +779,16 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement }; conver
 
             const selectDevice = (key: string) => layout.home.setSelection({ server: ServerConnection.Key.make(key) })
 
+            const parentID = () => session()?.parentID
+
+            // A subagent's back goes to its parent conversation first; the list comes after the parent.
             // A draft the reader leaves is discarded: a phone has no tab strip to bring it back from.
             const goBackToList = () => {
+              const route = layout.route()
+              const parent = parentID()
+
+              if (parent && route.type === "session") return navigate(sessionHref(route.server, parent))
+
               const tab = currentTab()
 
               if (layout.route().type === "draft" && tab?.type === "draft") {
@@ -789,6 +799,8 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement }; conver
 
               navigate("/")
             }
+
+            const [webOpen, setWebOpen] = createSignal(false)
 
             const tabGroupsEnabled = () => settings.general.tabGroups()
 
@@ -924,6 +936,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement }; conver
                         <Show
                           when={!mobile()}
                           fallback={
+                            <>
                             <MobileHeader
                               kind={headerKind()}
                               title={headerTitle()}
@@ -932,7 +945,11 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement }; conver
                               devices={mobileDevices()}
                               onSelectDevice={selectDevice}
                               backLabel={
-                                settingsSurface.addingDevice() ? language.t("settings.backToSettings") : undefined
+                                settingsSurface.addingDevice()
+                                  ? language.t("settings.backToSettings")
+                                  : parentID()
+                                    ? language.t("titlebar.mobile.backToParent")
+                                    : undefined
                               }
                               onBack={() => {
                                 if (settingsSurface.addingDevice()) return settingsSurface.leaveDevicePage()
@@ -941,8 +958,33 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement }; conver
 
                                 goBackToList()
                               }}
-                              onSettings={headerKind() === "settings" ? undefined : () => openSettings()}
+                              onSettings={
+                                headerKind() === "settings" || headerKind() === "conversation"
+                                  ? undefined
+                                  : () => openSettings()
+                              }
+                              onWeb={session() ? () => setWebOpen(true) : undefined}
                             />
+                            <Show when={session()}>
+                              {(current) => (
+                                <PhoneWebPanel
+                                  open={webOpen()}
+                                  onOpenChange={setWebOpen}
+                                  conversation={current().id}
+                                  messages={() => {
+                                    const key = routeServer()
+
+                                    return key ? (global.serverCtx(key)?.data.session.message.list(current().id) ?? []) : []
+                                  }}
+                                  partial={() => {
+                                    const key = routeServer()
+
+                                    return key ? (global.serverCtx(key)?.data.session.message.more(current().id) ?? false) : false
+                                  }}
+                                />
+                              )}
+                            </Show>
+                            </>
                           }
                         >
                           <Show

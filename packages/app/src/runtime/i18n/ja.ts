@@ -789,7 +789,6 @@ export const dict = {
   "project.settings.extensions.empty.mcps.title": "まだMCPはありません",
   "project.settings.extensions.empty.mcps.description": "OpenCodeで利用可能なMCPはここに表示されます",
   "project.settings.extensions.empty.plugins.title": "まだプラグインはありません",
-  "project.settings.extensions.empty.plugins.description": "OpenCodeで利用可能なプラグインはここに表示されます",
   "project.settings.extensions.empty.skills.title": "まだスキルはありません",
   "project.settings.extensions.empty.skills.description": "OpenCodeで利用可能なスキルはここに表示されます",
   "project.settings.extensions.lsp.configured": "設定済みの言語サーバー",

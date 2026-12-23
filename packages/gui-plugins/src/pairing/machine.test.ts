@@ -241,6 +241,18 @@ describe("transitionPairing", () => {
     expect(on.remote).toEqual({ status: "ready", generation: 1, enabled: true })
   })
 
+  test("the visitors list loads only once turning remote access on has connected the relay", () => {
+    const off = replay([{ type: "read.succeeded", attempt: 1, enabled: false }], started).state
+    const toggled = step(off, { type: "toggled", enabled: true })
+
+    expect(toggled.effects).toEqual([setRemote(off.issued + 1, true, false)])
+    expect(viewPairingPage(toggled.state).visitorsEnabled).toBe(false)
+
+    const on = step(toggled.state, { type: "change.succeeded", attempt: off.issued + 1 }).state
+
+    expect(viewPairingPage(on).visitorsEnabled).toBe(true)
+  })
+
   test("main going inactive turns a failed dialog unavailable, so Try again cannot call a missing main", () => {
     const failed = failReads(step(started, { type: "dialog.opened" }).state).state
 

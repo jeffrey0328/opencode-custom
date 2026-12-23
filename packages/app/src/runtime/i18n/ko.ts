@@ -786,7 +786,6 @@ export const dict = {
   "project.settings.extensions.empty.mcps.title": "아직 MCP가 없습니다",
   "project.settings.extensions.empty.mcps.description": "OpenCode에서 사용 가능한 MCP가 여기에 표시됩니다",
   "project.settings.extensions.empty.plugins.title": "아직 플러그인이 없습니다",
-  "project.settings.extensions.empty.plugins.description": "OpenCode에서 사용 가능한 플러그인이 여기에 표시됩니다",
   "project.settings.extensions.empty.skills.title": "아직 스킬이 없습니다",
   "project.settings.extensions.empty.skills.description": "OpenCode에서 사용 가능한 스킬이 여기에 표시됩니다",
   "project.settings.extensions.lsp.configured": "설정된 언어 서버",

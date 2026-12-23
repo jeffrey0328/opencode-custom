@@ -5,6 +5,7 @@ import { Badge } from "@opencode/ui/badge"
 import { Button } from "@opencode/ui/button"
 import { useDialog } from "@opencode/ui/context/dialog"
 import { Icon } from "@opencode/ui/icon"
+import { IconButton } from "@opencode/ui/icon-button"
 import { Keybind } from "@opencode/ui/keybind"
 import { Slash } from "@opencode/ui/slash"
 import { Tooltip } from "@opencode/ui/tooltip"
@@ -129,6 +130,7 @@ function ComposerModelControl(props: {
   const integrations = useIntegrations(() => location().directory)
   const names = useProviderNames()
   const settings = useSettings()
+  const command = useCommand()
 
   const providerName = () => {
     const model = props.model.standard?.() ?? props.model.current()
@@ -215,9 +217,6 @@ function ComposerModelControl(props: {
 
   const content = () => (
     <>
-      <Show when={mobile()} fallback={<Icon name="models" class="size-4 shrink-0" />}>
-        <Icon name="phone-spark" class="size-4 shrink-0" />
-      </Show>
       <span class="flex min-w-0 flex-1 whitespace-nowrap leading-4">
         <Show when={!mobile() && providerName()}>
           {(name) => (
@@ -251,8 +250,43 @@ function ComposerModelControl(props: {
     </>
   )
 
+  const speedLabel = () => props.model.speed?.current() ?? language.t("composer.speed.standard")
+
+  const speedFaster = () => {
+    const id = props.model.speed?.current()
+
+    return !!id && !!props.model.speed?.list().find((item) => item.id === id)?.faster
+  }
+
   return (
     <Show when={!props.loading || props.preview}>
+      <Show when={!props.loading && !props.preview && props.model.speed?.list().length}>
+        <Tooltip
+          inactive={mobile()}
+          placement="top"
+          value={
+            <>
+              {language.t("composer.speed.button", { speed: speedLabel() })}
+              <Keybind keys={command.keybindParts("model.speed.cycle")} variant="neutral" />
+            </>
+          }
+        >
+          <IconButton
+            data-action="composer-speed"
+            variant="ghost-muted"
+            size="normal"
+            aria-label={language.t("composer.speed.button", { speed: speedLabel() })}
+            icon={
+              <Icon
+                name="phone-bolt"
+                class={`shrink-0 ${speedFaster() ? "fill-current text-v2-icon-icon-accent" : "text-v2-text-text-muted"}`}
+              />
+            }
+            onMouseDown={(event: MouseEvent) => event.preventDefault()}
+            onClick={() => props.model.speed?.cycle()}
+          />
+        </Tooltip>
+      </Show>
       <Tooltip
         inactive={mobile()}
         placement="top"

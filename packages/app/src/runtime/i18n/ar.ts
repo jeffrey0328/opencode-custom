@@ -808,7 +808,6 @@ export const dict = {
   "project.settings.extensions.empty.mcps.title": "لا توجد خوادم MCP بعد",
   "project.settings.extensions.empty.mcps.description": "ستظهر هنا خوادم MCP المتاحة لـ OpenCode",
   "project.settings.extensions.empty.plugins.title": "لا توجد ملحقات بعد",
-  "project.settings.extensions.empty.plugins.description": "ستظهر هنا الملحقات المتاحة لـ OpenCode",
   "project.settings.extensions.empty.skills.title": "لا توجد مهارات بعد",
   "project.settings.extensions.empty.skills.description": "ستظهر هنا المهارات المتاحة لـ OpenCode",
   "project.settings.extensions.lsp.configured": "خوادم اللغة المكوّنة",

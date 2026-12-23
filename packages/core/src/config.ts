@@ -484,24 +484,31 @@ export const layer = (options?: Options) =>
           ...wellknownDocuments.flat(),
           ...globalSupplementary,
           ...explicit,
-          ...direct,
-          ...projectSupplementary,
         ]
+        const project = [...direct, ...projectSupplementary]
         const above = [...content, ...managedSettings]
         // Config can't read the Flag service, which reads Config, so it resolves project_overlay from everything but
         // the overlay itself.
-        const overlay = FlagResolve.resolve({ entries: [...below, ...above], channel: app.channel, overrides })
+        const overlay = FlagResolve.resolve({ entries: [...below, ...project, ...above], channel: app.channel, overrides })
           .project_overlay.enabled
           ? yield* ConfigDiscovery.overlay(options)
           : undefined
         const effective = overlay ? { ...sources, project: [...sources.project, overlay] } : sources
+        const overlayEntries = overlay?.present ? yield* loadDirectory(overlay.path, references).pipe(Effect.orDie) : []
+        // Project sources never supply plugins: their plugin fields are dropped and their plugin directories are marked.
+        const ignoredPlugins = [...project, ...overlayEntries].flatMap((entry) =>
+          entry.type === "document" && entry.info.plugins?.length ? [entry.path] : [],
+        )
+        if (ignoredPlugins.length)
+          yield* Effect.logWarning("ignored plugins in project configuration", { sources: ignoredPlugins })
+        const projectScoped = [...project, ...overlayEntries].map((entry) =>
+          entry.type === "document"
+            ? new Document({ ...entry, info: new Info({ ...entry.info, plugins: undefined }) })
+            : new Directory({ ...entry, project: true }),
+        )
         return {
           integrationResults: new Map(integrated.map((result) => [result.document.integrationID, result])),
-          configs: [
-            ...below,
-            ...(overlay?.present ? yield* loadDirectory(overlay.path, references).pipe(Effect.orDie) : []),
-            ...above,
-          ],
+          configs: [...below, ...projectScoped, ...above],
           sources: effective,
           isInput: yield* ConfigWatch.inputs(effective, references),
         }

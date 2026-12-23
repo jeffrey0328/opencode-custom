@@ -22,7 +22,7 @@ setDefaultTimeout(30_000)
 
 const it = testEffect(
   AppNodeBuilder.build(
-    LayerNode.group([Database.node, Bus.node, SessionProjector.node, Session.node, LocationServiceMap.node]),
+    LayerNode.group([Database.node, Bus.node, SessionProjector.node, Session.node, LocationServiceMap.node, Global.node]),
     [
       Global.node.replace(tempGlobalLayer),
       offlineModels,
@@ -34,9 +34,10 @@ const it = testEffect(
 
 const project = Effect.gen(function* () {
   const tmp = yield* tmpdirScoped()
+  const global = yield* Global.Service
   yield* Effect.promise(() =>
     Bun.write(
-      path.join(tmp.path, ".opencode/plugins/prompt.ts"),
+      path.join(global.config, "plugins/prompt.ts"),
       `export default {
         id: "prompt-readiness",
         async setup(ctx) {

@@ -532,9 +532,9 @@ writes. [The JS host](plugin-abi.md#the-js-host) has the protocol.
 
 ### Approval of a project's plugins
 
-A plugin in a project's `.opencode/plugins` runs only once the user approves it, whatever its carrier; the TypeScript
-client loads it at once ([`F16-project-plugin-approval.md`](../parity/deviations/F16-project-plugin-approval.md)).
-The global directory and `cli.json` need no approval, because a project cannot write them.
+A plugin in a project's `.opencode/plugins` is not loaded by either client (#84). The global directory and `cli.json`
+need no approval, because a project cannot write them. The rules below apply to a held target, which
+[`F16-project-plugin-approval.md`](../parity/deviations/F16-project-plugin-approval.md) describes.
 
 - **Until approved, the plugin claims nothing** and does not replace a built-in. The loader hashes its files and runs
   nothing. `/plugins` lists it `pending` under its directory's name, and a toast "Plugin needs approval:

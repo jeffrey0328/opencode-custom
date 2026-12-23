@@ -46,6 +46,11 @@ export default {
   "visitors.revoke": "Revoke access",
   "visitors.confirm": "This device will no longer be able to access this computer. Other devices are unaffected.",
   "visitors.cancel": "Cancel",
+  "visitors.rename": "Rename",
+  "visitors.rename.title": "Rename device",
+  "visitors.rename.label": "Device name",
+  "visitors.rename.hint": "Leave empty to show the device's own name.",
+  "visitors.rename.save": "Save",
   "join.title": "Add device",
   "join.description":
     "On the other computer, open Settings → Devices and connections → Invite device, then paste the one-time link here. The other computer confirms the request while you wait.",

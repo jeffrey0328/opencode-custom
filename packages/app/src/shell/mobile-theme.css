@@ -136,7 +136,7 @@
         padding-inline: 8px;
       }
 
-      > :where([data-action="composer-attach-file"], [data-action="composer-voice"], [data-action="composer-submit"]) {
+      > :where([data-action="composer-attach-file"], [data-action="composer-voice"], [data-action="composer-speed"], [data-action="composer-submit"]) {
         flex: none;
         width: 44px;
         height: 44px;
@@ -221,5 +221,64 @@
     --v2-border-border-base: var(--phone-line);
     --v2-border-border-strong: var(--phone-line);
     --v2-border-border-focus: var(--phone-accent);
+  }
+
+  /* The number badges are keyboard hints; a phone has no keyboard to press them with. The keys still work. */
+  [data-component="dock-prompt"][data-kind="question"] [data-slot="question-option-shortcut"] {
+    display: none;
+  }
+
+  /* Dock prompts' primary actions (permission Confirm, question Send) use the phone's accent fill: flat, no gradient,
+     border or shadow, and faded when disabled, as the phone settings' accent controls are. */
+  [data-component="dock-prompt"] [data-component="button-v2"]:is([data-variant="submit"], [data-variant="contrast"]) {
+    border: 0;
+    border-radius: 6px;
+    background-image: none;
+    background-color: var(--phone-accent);
+    color: var(--phone-on-accent);
+    box-shadow: none;
+    text-shadow: none;
+    font-weight: 600;
+  }
+
+  [data-component="dock-prompt"] [data-component="button-v2"]:is([data-variant="submit"], [data-variant="contrast"]):is(:hover, [data-state="hover"], :active, [data-state="pressed"]):not(:disabled) {
+    background-image: none;
+    background-color: var(--phone-accent);
+  }
+
+  [data-component="dock-prompt"] [data-component="button-v2"]:is([data-variant="submit"], [data-variant="contrast"]):is(:disabled, [data-state="disabled"]) {
+    background-color: var(--phone-accent);
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  /* The pairing and voice cards' buttons take the same look: the primary action is the accent fill, and the secondary
+     one keeps its colour without a gradient or shadow. Both keep the normal button height, so they line up. */
+  :is(.phone-hub-error-actions, .phone-voice-actions, .phone-name-actions) [data-component="button-v2"]:is([data-variant="submit"], [data-variant="contrast"]) {
+    border: 0;
+    border-radius: 6px;
+    background-image: none;
+    background-color: var(--phone-accent);
+    color: var(--phone-on-accent);
+    box-shadow: none;
+    text-shadow: none;
+    font-weight: 600;
+  }
+
+  :is(.phone-hub-error-actions, .phone-voice-actions, .phone-name-actions) [data-component="button-v2"]:is([data-variant="submit"], [data-variant="contrast"]):is(:hover, [data-state="hover"], :active, [data-state="pressed"]):not(:disabled) {
+    background-image: none;
+    background-color: var(--phone-accent);
+  }
+
+  :is(.phone-hub-error-actions, .phone-voice-actions, .phone-name-actions) [data-component="button-v2"]:is([data-variant="submit"], [data-variant="contrast"]):is(:disabled, [data-state="disabled"]) {
+    background-color: var(--phone-accent);
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  :is(.phone-hub-waiting, .phone-hub-error-actions, .phone-voice-actions, .phone-name-actions) [data-component="button-v2"]:is([data-variant="neutral"], [data-variant="ghost"]) {
+    border-radius: 6px;
+    background-image: none;
+    box-shadow: none;
   }
 }

@@ -782,8 +782,6 @@ export const dict = {
   "project.settings.extensions.empty.mcps.title": "Ҳанӯз MCP нест",
   "project.settings.extensions.empty.mcps.description": "MCP-ҳои барои OpenCode дастрас дар ин ҷо пайдо мешаванд",
   "project.settings.extensions.empty.plugins.title": "Ҳоло ягон плагинҳо нест",
-  "project.settings.extensions.empty.plugins.description":
-    "Васлкунакҳои дастрас барои OpenCode дар ин ҷо пайдо мешаванд",
   "project.settings.extensions.empty.skills.title": "Ҳанӯз малака нест",
   "project.settings.extensions.empty.skills.description": "Малакаҳои дастрас барои OpenCode дар ин ҷо пайдо мешаванд",
   "project.settings.extensions.lsp.configured": "Серверҳои забонҳои танзимшуда",

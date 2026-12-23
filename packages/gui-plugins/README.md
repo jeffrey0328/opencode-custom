@@ -680,17 +680,22 @@ export const Computers = Ipc.define({
 })
 ```
 
-2. **Write the definition.** Pairing declares its copy and the icon of its settings page: its Ipc is provided at runtime, and its state lives in main.
+2. **Write the definition.** Pairing declares its copy, the icon of its settings page, and the names this computer gives its devices: its Ipc is provided at runtime, and its connection state lives in main.
 
 <!-- source: src/pairing/index.ts -->
 
 ```ts
-import { Plugin } from "@opencode/plugin/gui"
+import { Plugin, Store } from "@opencode/plugin/gui"
 import { builtinCatalog } from "@opencode/plugin/gui/builtin"
 import en from "./i18n/en"
 import pair from "./icons/pair.svg?raw"
+import { VisitorNames } from "./visitor-names"
 
-export default Plugin.define({ icons: { pair }, i18n: builtinCatalog({ en, zh: () => import("./i18n/zh") }) })
+export default Plugin.define({
+  icons: { pair },
+  stores: { visitorNames: Store.global(VisitorNames, { names: {} }) },
+  i18n: builtinCatalog({ en, zh: () => import("./i18n/zh") }),
+})
 ```
 
 3. **Provide it from main.** Main reads the display preference synchronously and imports its previous value once through `builtinMainContext`. The relay connector resolves the current local endpoint through `ctx.serverEndpoints` for each request. The enrollment key stays on this computer. When the key file is missing or malformed, main registers one through the relay's open enrollment and `setRemote` answers with the failure reason if the relay refuses; a key the relay revoked is never replaced by itself, and an administrator must issue a new one. Pairing requests queue here, one confirmation at a time: main emits each to the windows, settles it on the window's decision or when the hub ends it, and ends them all when the connection drops or the credential is revoked. `ctx.onCleanup` disconnects the relay and releases the display blocker.

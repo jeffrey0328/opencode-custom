@@ -756,7 +756,6 @@ export const dict = {
   "project.settings.extensions.empty.mcps.title": "እስካሁን ምንም MCPs የሉም\nለOpenCode የሚገኙ",
   "project.settings.extensions.empty.mcps.description": "ለOpenCode የሚገኙ MCP-ዎች እዚህ ይታያሉ",
   "project.settings.extensions.empty.plugins.title": "እስካሁን ምንም ተሰኪዎች የሉም\nለOpenCode የሚገኙ",
-  "project.settings.extensions.empty.plugins.description": "ለOpenCode የሚገኙ ተሰኪዎች እዚህ ይታያሉ",
   "project.settings.extensions.empty.skills.title": "እስካሁን ምንም ችሎታ የለም\nለOpenCode የሚገኙ",
   "project.settings.extensions.empty.skills.description": "ለOpenCode የሚገኙ ክህሎቶች እዚህ ይታያሉ",
   "project.settings.extensions.lsp.configured": "የተዋቀሩ የቋንቋ አገልጋዮች",

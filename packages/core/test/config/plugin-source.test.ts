@@ -14,12 +14,32 @@ const it = testEffect(AppNodeBuilder.build(FSUtil.node))
 const writeFiles = (root: string, files: Record<string, string>) =>
   Promise.all(Object.entries(files).map(([file, text]) => Bun.write(path.join(root, file), text)))
 
-const scan = (root: string) =>
+const scan = (root: string, project = false) =>
   Effect.gen(function* () {
     const fs = yield* FSUtil.Service
-    const entries: readonly Entry[] = [new Directory({ type: "directory", path: AbsolutePath.make(root) })]
+    const entries: readonly Entry[] = [
+      new Directory({
+        type: "directory",
+        path: AbsolutePath.make(root),
+        experimental: project ? undefined : { global: true },
+        project: project || undefined,
+      }),
+    ]
     return yield* ConfigPluginSource.scan(fs, { directory: AbsolutePath.make(root) }, entries)
   })
+
+it.live("project plugin directories never supply plugins", () =>
+  Effect.gen(function* () {
+    const tmp = yield* tmpdirScoped()
+    const root = path.join(tmp.path, "root")
+    yield* Effect.promise(() =>
+      writeFiles(root, {
+        "plugins/acme-code/index.ts": 'export default { id: "acme-code", async setup() {} }',
+      }),
+    )
+    expect(yield* scan(root, true)).toEqual([])
+  }),
+)
 
 it.live("portable plugin: rejects invalid manifests", () =>
   Effect.gen(function* () {

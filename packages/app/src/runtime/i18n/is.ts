@@ -751,7 +751,6 @@ export const dict = {
   "project.settings.extensions.empty.mcps.title": "Enginn MCPs enn",
   "project.settings.extensions.empty.mcps.description": "MCPs í boði fyrir OpenCode mun birtast hér",
   "project.settings.extensions.empty.plugins.title": "Engar viðbætur ennþá",
-  "project.settings.extensions.empty.plugins.description": "Viðbætur sem eru í boði fyrir OpenCode munu birtast hér",
   "project.settings.extensions.empty.skills.title": "Engar færni enn",
   "project.settings.extensions.empty.skills.description": "Hæfni í boði fyrir OpenCode mun birtast hér",
   "project.settings.extensions.lsp.configured": "Stilltir tungumálaþjónar",

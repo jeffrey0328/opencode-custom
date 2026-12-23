@@ -792,7 +792,6 @@ export const dict = {
   "project.settings.extensions.empty.mcps.title": "Zatím žádné MCP",
   "project.settings.extensions.empty.mcps.description": "Zde se zobrazí MCP dostupná pro OpenCode",
   "project.settings.extensions.empty.plugins.title": "Zatím žádné zásuvné moduly",
-  "project.settings.extensions.empty.plugins.description": "Zde se zobrazí zásuvné moduly dostupné pro OpenCode",
   "project.settings.extensions.empty.skills.title": "Zatím žádné dovednosti",
   "project.settings.extensions.empty.skills.description": "Zde se zobrazí dovednosti dostupné pro OpenCode",
   "project.settings.extensions.lsp.configured": "Nakonfigurované jazykové servery",
