@@ -30,7 +30,7 @@ const document = (experimental?: ConstructorParameters<typeof ConfigExperimental
     info: new Info(experimental === undefined ? {} : { experimental: new ConfigExperimental.Info(experimental) }),
   })
 
-// todo, draft_side_region and session_watch default on in every build; opencode_api follows the
+// todo, model_speeds, draft_side_region and session_watch default on in every build; opencode_api follows the
 // local and dev builds.
 const every = (state: Flag.State, local: Flag.State = { enabled: false, source: "default" }): Record<Flag.Key, Flag.State> => ({
   ...Record.map(ConfigFlag.registry, () => state),
@@ -47,15 +47,16 @@ describe("Flag.resolve", () => {
     expect(Flag.resolve({ entries: [], channel })).toEqual({
       ...every({ enabled, source: "default" }, { enabled, source: "default" }),
       todo: { enabled: true, source: "default" },
+      model_speeds: { enabled: true, source: "default" },
       draft_side_region: { enabled: true, source: "default" },
       session_watch: { enabled: true, source: "default" },
     })
   })
 
-  test.each(["todo", "draft_side_region"] as const)(
+  test.each(["todo", "model_speeds", "draft_side_region"] as const)(
     "%s defaults to on in every build and still turns off by config or OPENCODE_FLAGS",
     (key) => {
-      const resolve = (channel: string, overrides?: string, experimental?: { draft_side_region?: boolean; todo?: boolean }) =>
+      const resolve = (channel: string, overrides?: string, experimental?: { draft_side_region?: boolean; model_speeds?: boolean; todo?: boolean }) =>
         Flag.resolve({ entries: experimental ? [document(experimental)] : [], channel, overrides })[key]
       for (const channel of ["local", "dev", "latest", "beta", "unknown"])
         expect([
@@ -191,6 +192,7 @@ describe("Flag.resolve", () => {
     expect(Flag.resolve({ entries: [global, document({ all_flags: false })], channel: "latest" })).toEqual({
       ...every({ enabled: false, source: "default" }),
       todo: { enabled: true, source: "default" },
+      model_speeds: { enabled: true, source: "default" },
       draft_side_region: { enabled: true, source: "default" },
       session_watch: { enabled: true, source: "default" },
     })
