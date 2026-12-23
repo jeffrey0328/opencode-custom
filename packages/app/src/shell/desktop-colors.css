@@ -17,6 +17,10 @@
   --desk-warning: var(--desktop-dark-warning);
 }
 
+/*
+ * Tailwind's utilities (`text-v2-icon-icon-accent` and the rest) read the --color-v2-* aliases, which resolve at the
+ * root, so the --v2-* tokens alone do not reach them: both sets are overridden here.
+ */
 [data-conversations] {
   --v2-background-bg-deep: var(--desk-primary);
   --v2-background-bg-base: var(--desk-background);
@@ -26,4 +30,10 @@
   --v2-border-border-focus: var(--desk-highlight);
   --v2-state-fg-warning: var(--desk-warning);
   --v2-state-border-warning: var(--desk-warning);
+  --color-v2-background-bg-deep: var(--desk-primary);
+  --color-v2-background-bg-base: var(--desk-background);
+  --color-v2-background-bg-accent: var(--desk-highlight);
+  --color-v2-icon-icon-accent: var(--desk-highlight);
+  --color-v2-icon-icon-accent-hover: var(--desk-highlight);
+  --color-v2-border-border-focus: var(--desk-highlight);
 }
