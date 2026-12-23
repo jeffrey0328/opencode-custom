@@ -1,4 +1,5 @@
-type Key = "primary" | "background" | "accent" | "warning"
+// Which colour row is open; the phone and the desktop each name their rows.
+type Key = string
 
 type State = { type: "closed" } | { type: "open"; key: Key } | { type: "preview"; key: Key; color: string }
 

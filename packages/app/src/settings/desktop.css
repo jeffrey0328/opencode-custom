@@ -299,7 +299,7 @@
     }
 
     &[data-checked] [data-slot="switch-control"] {
-      background: light-dark(#2b2d31, var(--v2-text-text-base));
+      background: var(--desk-highlight);
     }
 
     &[data-checked] [data-slot="switch-thumb"],

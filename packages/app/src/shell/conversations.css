@@ -41,8 +41,8 @@ html[data-desk] [data-slot="session-panel-frame"] {
   --bean-base: var(--v2-background-bg-base);
   --bean-text: var(--v2-text-text-base);
   --bean-muted: var(--v2-text-text-muted);
-  --bean-side: color-mix(in srgb, var(--bean-base) 96%, var(--bean-text));
-  --bean-field: color-mix(in srgb, var(--bean-base) 94%, var(--bean-text));
+  --bean-side: var(--v2-background-bg-deep);
+  --bean-field: var(--v2-background-bg-deep);
   --bean-field-line: var(--bean-line);
   --bean-field-focus: color-mix(in srgb, var(--bean-muted) 60%, var(--bean-base));
   --bean-field-shadow: transparent;
@@ -439,10 +439,10 @@ html[data-desk] [data-slot="session-panel-frame"] {
 }
 
 html[data-desk][data-color-scheme="light"] [data-conversations] {
-  --bean-base: #ffffff;
+  --bean-base: var(--v2-background-bg-base);
   --bean-text: #202123;
   --bean-muted: #686a70;
-  --bean-field: #f4f4f5;
+  --bean-field: var(--v2-background-bg-deep);
   --bean-field-line: #e5e5e7;
   --bean-field-focus: #92949b;
   --bean-field-shadow: #17181d05;
@@ -452,7 +452,7 @@ html[data-desk][data-color-scheme="light"] [data-conversations] {
   --bean-submit-hover: #151619;
   --bean-submit-disabled: #c7c8cc;
   --bean-search: #ececef;
-  --bean-side: #f7f7f8;
+  --bean-side: var(--v2-background-bg-deep);
   --bean-caption-text: #56575c;
   --bean-slash: #b3b4ba;
   --bean-search-text: #707279;

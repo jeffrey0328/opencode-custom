@@ -7,6 +7,13 @@ import { timelinePresets, type TimelineCategory, type TimelineDetail } from "@op
 import { Persist, persisted } from "@/runtime/persistence/storage"
 import { Persistence } from "@/runtime/persistence/schema"
 import { usePlatform } from "@/runtime/platform/platform"
+import {
+  defaultDesktopColors,
+  readableOn,
+  setDesktopColor,
+  type DesktopColorKey,
+  type DesktopColorMode,
+} from "@/settings/appearance/desktop-colors"
 import { ScopedKey, type ServerScope } from "@/runtime/server/scope"
 import {
   AUTO_ARCHIVES,
@@ -194,6 +201,23 @@ const appearanceSchema = Persistence.struct({
       }),
     }),
   ),
+  // The desktop layout's palette, one set for each mode. Kept apart from the phone's: the two never sync.
+  desktopColors: Persistence.optional(
+    Persistence.struct({
+      light: Persistence.struct({
+        primary: Schema.String,
+        background: Schema.String,
+        highlight: Schema.String,
+        warning: Schema.String,
+      }),
+      dark: Persistence.struct({
+        primary: Schema.String,
+        background: Schema.String,
+        highlight: Schema.String,
+        warning: Schema.String,
+      }),
+    }),
+  ),
   mono: Schema.String,
   sans: Schema.String,
   terminal: Schema.String,
@@ -209,7 +233,7 @@ const appearanceSchema = Persistence.struct({
 })
 
 const defaultPhoneColors = () => ({
-  light: { primary: "#f2f2f2", background: "#ffffff", accent: "#3b3b3b", warning: "#c85a00" },
+  light: { primary: "#f1f2f4", background: "#ffffff", accent: "#3b3b3b", warning: "#c85a00" },
   dark: { primary: "#23211b", background: "#15140f", accent: "#5fbf8a", warning: "#f0933a" },
 })
 
@@ -558,6 +582,19 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
         root.style.setProperty(`--phone-${mode}-warn`, colors.warning)
       }
 
+      // The desktop colour mapping is scoped to the desktop layout, and so covers the window above the shell too.
+      root.toggleAttribute("data-conversations", conversationSidebar())
+      const desktop = store.appearance?.desktopColors ?? defaultDesktopColors()
+
+      for (const [mode, colors] of Object.entries(desktop)) {
+        root.style.setProperty(`--desktop-${mode}-primary`, colors.primary)
+        root.style.setProperty(`--desktop-${mode}-background`, colors.background)
+        root.style.setProperty(`--desktop-${mode}-highlight`, colors.highlight)
+        root.style.setProperty(`--desktop-${mode}-warning`, colors.warning)
+        root.style.setProperty(`--desktop-${mode}-on-highlight`, readableOn(colors.highlight))
+        root.style.setProperty(`--desktop-${mode}-on-warning`, readableOn(colors.warning))
+      }
+
       root.style.setProperty("--phone-font-size", `${size}px`)
       // Inline code can first appear during history backfill. Load its selected
       // face with the shell so that font discovery does not resize that mount.
@@ -709,6 +746,15 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
         },
         resetPhoneColors() {
           setStore("appearance", "phoneColors", defaultPhoneColors())
+        },
+        desktopColors: withFallback(() => store.appearance?.desktopColors, defaultDesktopColors()),
+        setDesktopColor(mode: DesktopColorMode, key: DesktopColorKey, value: string) {
+          setStore("appearance", "desktopColors", (current) =>
+            setDesktopColor(current ?? defaultDesktopColors(), mode, key, value),
+          )
+        },
+        resetDesktopColors() {
+          setStore("appearance", "desktopColors", defaultDesktopColors())
         },
         font: withFallback(() => store.appearance?.mono, defaultSettings.appearance.mono),
         setFont(value: string) {

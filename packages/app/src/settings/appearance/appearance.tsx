@@ -1,6 +1,7 @@
-import { Component, Show } from "solid-js"
+import { Component, For, Show, createSignal } from "solid-js"
 import { Select } from "@opencode/ui/select"
 import { Switch } from "@opencode/ui/switch"
+import { useTheme } from "@opencode/ui/theme/context"
 import { createMediaQuery } from "@solid-primitives/media"
 import { useLanguage } from "@/runtime/i18n/language"
 import { ExternalLink } from "@/runtime/platform/external-link"
@@ -8,9 +9,111 @@ import { SettingsList } from "@/settings/list"
 import { SettingsRow } from "@/settings/row"
 import { useSettingsSurface } from "@/settings/surface"
 import { createAppearanceSettingsController, type AppearanceSettingsController } from "@/settings/general/controllers"
+import { readableOn, type DesktopColorKey } from "@/settings/appearance/desktop-colors"
+import { PhonePalette } from "@/settings/appearance/phone-palette"
+import { active, closed, preview, transition } from "@/settings/appearance/phone-palette-machine"
 import { ThemePicker } from "./theme-picker"
 import "@/settings/settings.css"
 import "./appearance.css"
+
+const desktopColorOptions = [
+  { key: "primary", label: "settings.desktop.appearance.color.primary" },
+  { key: "background", label: "settings.desktop.appearance.color.background" },
+  { key: "highlight", label: "settings.desktop.appearance.color.highlight" },
+  { key: "warning", label: "settings.desktop.appearance.color.warning" },
+] as const
+
+const desktopColorRow = "flex w-full items-center gap-3 px-3.5 py-3 text-start"
+
+/**
+ * The desktop's four colours, one row each. A row opens the phone's palette in place and previews the colour on the
+ * page as it is dragged; cancelling or Escape paints back the saved colour.
+ */
+function DesktopColorRows(props: { appearance: AppearanceSettingsController }) {
+  const language = useLanguage()
+  const theme = useTheme()
+  const [picker, setPicker] = createSignal(closed)
+  const current = (key: DesktopColorKey) => props.appearance.desktopColors.current()[key]
+
+  const paint = (key: DesktopColorKey, color: string) => {
+    const root = document.documentElement.style
+    root.setProperty(`--desktop-${theme.mode()}-${key}`, color)
+
+    if (key === "highlight") root.setProperty(`--desktop-${theme.mode()}-on-highlight`, readableOn(color))
+
+    if (key === "warning") root.setProperty(`--desktop-${theme.mode()}-on-warning`, readableOn(color))
+  }
+
+  const dispatch = (event: Parameters<typeof transition>[1]) => setPicker(transition(picker(), event))
+
+  return (
+    <>
+      <For each={desktopColorOptions}>
+        {(option) => {
+          const expanded = () => active(picker()) === option.key
+          const shown = () => (expanded() && preview(picker())) || current(option.key)
+
+          return (
+            <div
+              onKeyDown={(event) => {
+                if (event.key !== "Escape" || !expanded()) return
+                event.preventDefault()
+                paint(option.key, current(option.key))
+                dispatch({ type: "close" })
+              }}
+            >
+              <button
+                type="button"
+                class={desktopColorRow}
+                data-action={`desktop-color-${option.key}`}
+                aria-expanded={expanded()}
+                onClick={() => dispatch({ type: "toggle", key: option.key })}
+              >
+                <span class="min-w-0 flex-1">
+                  {language.t(option.label)}
+                  <small class="block text-[0.8em] leading-[1.3] text-v2-text-text-muted">{shown().toUpperCase()}</small>
+                </span>
+                <span class="size-5 rounded-full border border-v2-border-border-base" style={{ background: shown() }} />
+              </button>
+              <Show when={expanded() && theme.mode()} keyed>
+                {(mode) => (
+                  <PhonePalette
+                    color={current(option.key)}
+                    surface={option.key === "primary" || option.key === "background"}
+                    scheme={mode}
+                    onPreview={(color) => {
+                      paint(option.key, color)
+                      dispatch({ type: "preview", color })
+                    }}
+                    onCancel={() => {
+                      paint(option.key, current(option.key))
+                      dispatch({ type: "close" })
+                    }}
+                    onSelect={(value) => {
+                      props.appearance.desktopColors.select(option.key, value)
+                      dispatch({ type: "close" })
+                    }}
+                  />
+                )}
+              </Show>
+            </div>
+          )
+        }}
+      </For>
+      <button
+        type="button"
+        class={desktopColorRow}
+        data-action="desktop-colors-reset"
+        onClick={() => {
+          dispatch({ type: "close" })
+          props.appearance.desktopColors.reset()
+        }}
+      >
+        <span class="min-w-0 flex-1">{language.t("settings.desktop.appearance.color.reset")}</span>
+      </button>
+    </>
+  )
+}
 
 const schemeOptions: ("system" | "light" | "dark")[] = ["system", "light", "dark"]
 
@@ -212,6 +315,12 @@ export const SettingsAppearance: Component = () => {
                 {language.t("settings.appearance.row.reduceMotion.title")}
               </Switch>
             </SettingsRow>
+          </SettingsList>
+        </div>
+        <div class="settings-section">
+          <h3 class="settings-section-title">{language.t("settings.desktop.appearance.colors")}</h3>
+          <SettingsList>
+            <DesktopColorRows appearance={appearance} />
           </SettingsList>
         </div>
         <div class="settings-section">
