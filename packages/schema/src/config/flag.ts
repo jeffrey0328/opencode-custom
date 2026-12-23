@@ -48,7 +48,7 @@ export const ui: readonly Key[] = ["full_codemode", "todo", "draft_side_region"]
 export const optInOnly: ReadonlySet<Key> = new Set<Key>([])
 
 /** Flags that default to on in every build, releases included. `OPENCODE_FLAGS` and `experimental.<key>` still turn them off. */
-export const onEverywhere: ReadonlySet<Key> = new Set(["todo", "draft_side_region", "session_watch"])
+export const onEverywhere: ReadonlySet<Key> = new Set(["todo", "model_speeds", "draft_side_region", "session_watch"])
 
 /** Flags that stay off outside local and dev builds, whatever `OPENCODE_FLAGS` or config say. */
 export const localOnly: ReadonlySet<Key> = new Set(["opencode_api"])
