@@ -2,6 +2,7 @@ import { describe, expect } from "bun:test"
 import { $ } from "bun"
 import fs from "fs/promises"
 import path from "path"
+import { eq } from "drizzle-orm"
 import { Effect, Layer, Stream } from "effect"
 import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
 import { LayerNode } from "@opencode/util/effect/layer-node"
@@ -290,7 +291,7 @@ describe("Project archiving", () => {
       yield* db
         .insert(ProjectTable)
         .values([
-          { id: Project.ID.global, worktree: folder, sandboxes: [], time_updated: 1, time_active: 1 },
+          { id: Project.ID.global, worktree: yield* real(folder), sandboxes: [], time_updated: 1, time_active: 1 },
           { id: Project.ID.make("kept"), worktree: abs("/kept"), sandboxes: [], time_updated: 1, time_active: 1 },
         ])
         .run()
@@ -332,6 +333,8 @@ describe("Project archiving", () => {
       expect(resolved.id).toBe(Project.ID.global)
       expect(resolved.directory).toBe(yield* real(folder))
       expect(yield* project.list()).toEqual([])
+      const db = (yield* Database.Service).db
+      expect((yield* db.select().from(ProjectTable).where(eq(ProjectTable.id, Project.ID.global)).all()).length).toBe(1)
     }),
   )
 })

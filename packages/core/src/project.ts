@@ -270,15 +270,11 @@ const layer = Layer.effect(
     })
 
     const list = Effect.fn("Project.list")(function* (input?: ListInput) {
+      const folder = AbsolutePath.make(yield* fs.resolve(unassignedDirectory()))
       const rows = yield* db
         .select()
         .from(ProjectTable)
-        .where(
-          and(
-            input?.archived ? undefined : isNull(ProjectTable.time_archived),
-            ne(ProjectTable.worktree, unassignedDirectory()),
-          ),
-        )
+        .where(and(input?.archived ? undefined : isNull(ProjectTable.time_archived), ne(ProjectTable.worktree, folder)))
         .orderBy(desc(ProjectTable.time_active), asc(ProjectTable.id))
         .all()
         .pipe(Effect.orDie)
@@ -464,7 +460,11 @@ const layer = Layer.effect(
       }
       const directory = AbsolutePath.make(yield* fs.resolve(input))
       const unassignedPath = AbsolutePath.make(yield* fs.resolve(unassignedDirectory()))
-      if (directory === unassignedPath) return { id: ID.global, directory, canonical: directory, vcs: undefined }
+      if (directory === unassignedPath) {
+        // Sessions reference the global project row, which a fresh database does not have yet.
+        yield* upsertProject(db, { id: ID.global, canonical: directory }).pipe(Effect.orDie)
+        return { id: ID.global, directory, canonical: directory, vcs: undefined }
+      }
       const native = yield* fs.up({ targets: [".git", ".hg"], start: directory, mode: "first" }).pipe(
         Effect.map((matches) => matches[0]),
         Effect.orElseSucceed(() => undefined),
