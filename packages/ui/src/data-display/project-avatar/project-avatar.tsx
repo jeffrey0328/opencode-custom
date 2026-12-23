@@ -133,7 +133,22 @@ export function getProjectAvatarGenerated(project?: {
   return project.id && project.id !== "global" ? project.id : project.worktree || undefined
 }
 
+// The fixed folder that holds conversations with no project is a location, not a project: anywhere a name is
+// derived from its directory, it reads as the localized label instead of the folder name.
+export type NoProjectLocation = { readonly directories: readonly string[]; readonly label: string }
+
+const [noProjectLocation, setNoProjectLocation] = createSignal<NoProjectLocation>()
+
+export { setNoProjectLocation }
+
+const comparable = (directory: string) => directory.replace(/[/\\]+$/, "").replaceAll("\\", "/").toLowerCase()
+
 export const displayName = (project: { name?: string; worktree: string }) => {
+  const location = noProjectLocation()
+
+  if (location?.directories.some((directory) => comparable(directory) === comparable(project.worktree)))
+    return location.label
+
   const trimmed = project.worktree.replace(/[/\\]+$/, "")
   const filename = trimmed.slice(Math.max(trimmed.lastIndexOf("/"), trimmed.lastIndexOf("\\")) + 1)
 

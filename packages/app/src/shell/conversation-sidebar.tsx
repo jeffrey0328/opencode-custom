@@ -38,6 +38,8 @@ type ConversationGroup = {
   server: ServerConnection.Key
   directory: string
   keys: string[]
+  /** Conversations with no project: a location, so no project actions and no new conversation in the group. */
+  unassigned?: boolean
 }
 
 const pinFormat = (list: PinList) => `application/x-opencode-sidebar-${list.toLowerCase()}`
@@ -326,6 +328,7 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
 
       if (isPinned && (query || state.archived)) continue
       const project = entry.ctx.projects.forSession(entry.session)
+      const unassigned = !project && entry.session.projectID === "global"
       const directory = project?.worktree ?? entry.session.location.directory
       const key = groupKey(entry.server, directory)
       const current = grouped.get(key)
@@ -336,10 +339,11 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
       }
 
       grouped.set(key, {
-        name: project ? displayName(project) : directory,
+        name: unassigned ? language.t("session.new.project.none") : project ? displayName(project) : directory,
         server: entry.server,
         directory,
         keys: isPinned ? [] : [entry.key],
+        unassigned,
       })
     }
 
@@ -459,7 +463,7 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
     servers.list.find((item) => ServerConnection.key(item) === key)
 
   const canOpenProjectFolder = (group: ConversationGroup) =>
-    !!group.directory && reveal.canOpenDirectory(serverConnection(group.server))
+    !group.unassigned && !!group.directory && reveal.canOpenDirectory(serverConnection(group.server))
 
   const startInProject = (key: string, group: ConversationGroup) => {
     const ctx = global.serverCtx(group.server)
@@ -1010,15 +1014,17 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
                         <Show
                           when={state.selectedProjects !== undefined}
                           fallback={
-                            <IconButton
-                              type="button"
-                              variant="ghost-muted"
-                              class="shrink-0"
-                              icon={<Icon name="plus" />}
-                              aria-label={language.t("command.session.new")}
-                              title={language.t("command.session.new")}
-                              onClick={() => startInProject(groupKey, group())}
-                            />
+                            <Show when={!group().unassigned}>
+                              <IconButton
+                                type="button"
+                                variant="ghost-muted"
+                                class="shrink-0"
+                                icon={<Icon name="plus" />}
+                                aria-label={language.t("command.session.new")}
+                                title={language.t("command.session.new")}
+                                onClick={() => startInProject(groupKey, group())}
+                              />
+                            </Show>
                           }
                         >
                           <input
