@@ -94,6 +94,10 @@ const phoneIcons = {
     viewBox: "0 0 24 24",
     body: `<g stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/></g>`,
   },
+  "phone-bolt": {
+    viewBox: "0 0 24 24",
+    body: `<g stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></g>`,
+  },
   "phone-pencil": {
     viewBox: "0 0 24 24",
     body: `<g stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1-4L16 5a2.1 2.1 0 0 1 3 3L8 19z"/></g>`,
@@ -241,6 +245,10 @@ const desktopIcons = {
   "desk-branch": {
     viewBox: "0 0 24 24",
     body: `<path d="M6 4v11m0 0a3 3 0 1 0 0 6 3 3 0 0 0 0-6m2 1q10 0 10-7m0 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`,
+  },
+  "desk-bolt": {
+    viewBox: "0 0 24 24",
+    body: `<path d="M13 2L4 14h7l-1 8 9-12h-7z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`,
   },
   "desk-model": {
     viewBox: "0 0 24 24",
@@ -993,6 +1001,7 @@ const deskArtwork: Partial<Record<keyof typeof icons, keyof typeof desktopIcons>
   "arrow-up": "desk-up",
   "arrow-right": "desk-arrow",
   "phone-spark": "desk-model",
+  "phone-bolt": "desk-bolt",
   models: "desk-model",
   providers: "desk-model",
   sidebar: "desk-panel",

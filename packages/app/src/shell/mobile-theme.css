@@ -136,7 +136,7 @@
         padding-inline: 8px;
       }
 
-      > :where([data-action="composer-attach-file"], [data-action="composer-voice"], [data-action="composer-submit"]) {
+      > :where([data-action="composer-attach-file"], [data-action="composer-voice"], [data-action="composer-speed"], [data-action="composer-submit"]) {
         flex: none;
         width: 44px;
         height: 44px;

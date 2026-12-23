@@ -226,6 +226,7 @@ export const dict = {
   "command.model.speed.cycle": "Cycle model speed",
   "command.model.speed.cycle.description": "Switch to the next model speed",
   "composer.speed.standard": "standard",
+  "composer.speed.button": "Model speed: {{speed}}",
   "command.prompt.mode.shell": "Shell",
   "command.prompt.mode.normal": "Prompt",
   "command.prompt.mode.toggle": "Toggle shell mode",
