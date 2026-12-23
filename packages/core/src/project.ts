@@ -273,7 +273,12 @@ const layer = Layer.effect(
       const rows = yield* db
         .select()
         .from(ProjectTable)
-        .where(input?.archived ? undefined : isNull(ProjectTable.time_archived))
+        .where(
+          and(
+            input?.archived ? undefined : isNull(ProjectTable.time_archived),
+            ne(ProjectTable.worktree, unassignedDirectory()),
+          ),
+        )
         .orderBy(desc(ProjectTable.time_active), asc(ProjectTable.id))
         .all()
         .pipe(Effect.orDie)

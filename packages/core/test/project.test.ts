@@ -282,6 +282,24 @@ describe("Project archiving", () => {
     }),
   )
 
+  it.effect("hides the no-project folder even when a global row points at it", () =>
+    Effect.gen(function* () {
+      const db = (yield* Database.Service).db
+      const project = yield* Project.Service
+      const folder = yield* project.unassigned()
+      yield* db
+        .insert(ProjectTable)
+        .values([
+          { id: Project.ID.global, worktree: folder, sandboxes: [], time_updated: 1, time_active: 1 },
+          { id: Project.ID.make("kept"), worktree: abs("/kept"), sandboxes: [], time_updated: 1, time_active: 1 },
+        ])
+        .run()
+
+      expect((yield* project.list()).map((item) => item.id)).toEqual([Project.ID.make("kept")])
+      expect((yield* project.list({ archived: true })).map((item) => item.id)).toEqual([Project.ID.make("kept")])
+    }),
+  )
+
   it.effect("never archives the global project", () =>
     Effect.gen(function* () {
       const db = (yield* Database.Service).db
