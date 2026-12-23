@@ -1,7 +1,6 @@
 import { Option, Schema } from "effect"
 import { Popover } from "@kobalte/core/popover"
 import { createEffect, For, on, onCleanup, Show } from "solid-js"
-import { createMediaQuery } from "@solid-primitives/media"
 import { createStore } from "solid-js/store"
 import type { PermissionRequest } from "@opencode/client/promise"
 import { Button } from "@opencode/ui/button"
@@ -370,22 +369,6 @@ export function SessionPermissionDock(props: {
           .map(([key, item]) => `${key}: ${isString(item) ? item : JSON.stringify(item)}`),
     })
 
-  const phone = createMediaQuery("(max-width: 767px)")
-
-  // The phone shows the command once: its resource line already carries it, so a matching argument is dropped and the command needs no key name.
-  const phoneInput = () =>
-    Option.match(decodeToolInput(props.request.metadata?.input), {
-      onNone: () => [],
-      onSome: (value) =>
-        Object.entries(value)
-          .filter(([, item]) => !isString(item) || !props.request.resources.includes(item))
-          .map(([key, item]) =>
-            key === "command" && isString(item) ? item : `${key}: ${isString(item) ? item : JSON.stringify(item)}`,
-          ),
-    })
-
-  const lines = () => (phone() ? phoneInput() : input())
-
   return (
     <Show
       when={props.newDesktop}
@@ -432,12 +415,12 @@ export function SessionPermissionDock(props: {
             )}
           </Show>
 
-          <Show when={lines().length > 0}>
+          <Show when={input().length > 0}>
             <div data-slot="permission-row">
               <span data-slot="permission-spacer" aria-hidden="true" />
               {/* Scrolls rather than truncates: the user approves these arguments, so all of them must be reachable */}
               <div data-slot="permission-input" data-scrollable>
-                <For each={lines()}>{(line) => <code class="text-text-weak break-all">{line}</code>}</For>
+                <For each={input()}>{(line) => <code class="text-text-weak break-all">{line}</code>}</For>
               </div>
             </div>
           </Show>
