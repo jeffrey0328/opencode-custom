@@ -582,6 +582,8 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
         root.style.setProperty(`--phone-${mode}-warn`, colors.warning)
       }
 
+      // The desktop colour mapping is scoped to the desktop layout, and so covers the window above the shell too.
+      root.toggleAttribute("data-conversations", conversationSidebar())
       const desktop = store.appearance?.desktopColors ?? defaultDesktopColors()
 
       for (const [mode, colors] of Object.entries(desktop)) {

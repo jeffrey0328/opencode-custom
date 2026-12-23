@@ -37,3 +37,8 @@
   --color-v2-icon-icon-accent-hover: var(--desk-highlight);
   --color-v2-border-border-focus: var(--desk-highlight);
 }
+
+/* The composer box paints its own base utility, which would otherwise keep the page background. */
+[data-conversations] [data-component="composer"] {
+  background-color: var(--desk-primary);
+}
