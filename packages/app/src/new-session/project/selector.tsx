@@ -35,8 +35,12 @@ export type PromptProjectControls = {
   directory: string
   projectID?: string
   server?: string
+  /** The fixed folder for conversations with no project, once known. */
+  unassigned?: string
   /** Moves the draft to a project; `workspace` is "main", "create", or a worktree directory. */
   select: (directory: string, server?: string, workspace?: string) => void
+  /** Moves the draft to the fixed no-project folder. */
+  selectNone: () => void
   add: (title: string, server?: string) => void
 }
 
@@ -65,7 +69,16 @@ export function createPromptProjectController(input: { controls: Accessor<Prompt
       ),
   )
 
-  const selected = () => current() ?? projects()[0]
+  // The draft sits in the fixed no-project folder, which the project list never holds.
+  const none = (): PromptProject | undefined => {
+    const controls = input.controls()
+
+    if (!controls.unassigned || pathKey(controls.directory) !== pathKey(controls.unassigned)) return
+
+    return { worktree: controls.unassigned, name: language.t("session.new.project.none") }
+  }
+
+  const selected = () => current() ?? none() ?? projects()[0]
 
   const matches = (project: PromptProject, other?: PromptProject) =>
     !!other && pathKey(other.worktree) === pathKey(project.worktree) && other.server?.key === project.server?.key
@@ -86,6 +99,10 @@ export function createPromptProjectController(input: { controls: Accessor<Prompt
     select(project: PromptProject, workspace?: string) {
       if (matches(project, current())) return
       input.controls().select(project.worktree, project.server?.key, workspace)
+    },
+    selectNone() {
+      if (none()) return
+      input.controls().selectNone()
     },
   }
 }

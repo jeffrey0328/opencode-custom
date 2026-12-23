@@ -95,9 +95,14 @@ export function HomeSessions(props: {
                     device={device() ? servers.label(device()!) : ""}
                     data={ctx}
                     online={global.servers.health[server()]?.type === "healthy"}
-                    // A phone has no project picker on the list: the device's first project is the fallback.
-                    canCreate={!!project()}
-                    onCreate={() => project() && props.sessions.session.createIn(project()!.worktree)}
+                    // A phone has no project picker on the list: the device's first project is the fallback, and
+                    // with no project at all the conversation starts in the no-project folder.
+                    canCreate
+                    onCreate={() =>
+                      project()
+                        ? props.sessions.session.createIn(project()!.worktree)
+                        : props.sessions.session.createWithoutProject()
+                    }
                     onOpen={(session) => props.sessions.session.open(session)}
                     onRetry={props.sessions.data.retry}
                   />

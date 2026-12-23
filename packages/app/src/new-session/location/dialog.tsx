@@ -186,6 +186,7 @@ function NewSessionLocationDialog(props: {
         .map((project) => ({ id: projectEntryID(project), type: "project" as const, project })),
       ...(!others
         ? [
+            ...(matches(language.t("session.new.project.none")) ? [{ id: "none", type: "none" as const }] : []),
             ...(!query && otherCount() ? [{ id: "other", type: "other" as const }] : []),
             { id: "add", type: "add" as const },
           ]
@@ -326,6 +327,13 @@ function NewSessionLocationDialog(props: {
         return
       }
 
+      if (effect.type === "project.none") {
+        props.project?.selectNone()
+        dialog.close()
+
+        return
+      }
+
       if (effect.type === "workspace.select") {
         props.onWorkspace(effect.project, effect.value)
       }
@@ -458,7 +466,8 @@ function NewSessionLocationDialog(props: {
                         class="command-palette-row palette-menu-row"
                         data-size="compact"
                         classList={{
-                          "new-session-location-option": entry.type === "other" || entry.type === "add",
+                          "new-session-location-option":
+                            entry.type === "other" || entry.type === "add" || entry.type === "none",
                           "new-session-location-workspace": entry.type === "workspace",
                         }}
                         role="option"
@@ -497,6 +506,16 @@ function NewSessionLocationDialog(props: {
                               label={language.t("session.new.location.otherProjects")}
                               onDrill={() => choose(entry)}
                             />
+                          </Match>
+                          <Match when={entry.type === "none"}>
+                            <div class="command-palette-row-main">
+                              <Icon name="folder-add-left" class="command-palette-row-icon" />
+                              <div class="command-palette-row-text">
+                                <span class="command-palette-title palette-menu-title">
+                                  {language.t("session.new.project.none")}
+                                </span>
+                              </div>
+                            </div>
                           </Match>
                           <Match when={entry.type === "add"}>
                             <div class="command-palette-row-main">

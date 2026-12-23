@@ -2,6 +2,7 @@ import type { PromptProject, PromptServer } from "@/new-session/project/selector
 
 export type LocationEntry =
   | { readonly id: string; readonly type: "project"; readonly project: PromptProject }
+  | { readonly id: string; readonly type: "none" }
   | { readonly id: string; readonly type: "add" }
   | { readonly id: string; readonly type: "other" }
   | { readonly id: string; readonly type: "server"; readonly server: PromptServer }
@@ -64,6 +65,7 @@ export type LocationDialogEffect =
   | { readonly type: "focus"; readonly active: string | undefined }
   | { readonly type: "project.add"; readonly server?: string }
   | { readonly type: "project.select"; readonly project: PromptProject }
+  | { readonly type: "project.none" }
   | { readonly type: "workspace.select"; readonly project: PromptProject; readonly value: string }
   | { readonly type: "close" }
 
@@ -131,6 +133,8 @@ function choose(
   if (entry.type === "server") return to(state, [{ type: "project.add", server: entry.server.key }])
 
   if (entry.type === "project") return to(state, [{ type: "project.select", project: entry.project }])
+
+  if (entry.type === "none") return to(state, [{ type: "project.none" }])
 
   return to(state, [{ type: "workspace.select", project: entry.project, value: entry.value }])
 }

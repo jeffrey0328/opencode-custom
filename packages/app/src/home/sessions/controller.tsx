@@ -261,6 +261,7 @@ export function createHomeSessionsController(home: HomeController) {
       projectDirectories,
       projects: home.project.list,
       resolveProject: (session) => home.server.focusedContext()?.projects.forSession(session),
+      noProjectName: language.t("sidebar.view.project.none"),
     }),
   )
 
@@ -504,6 +505,7 @@ export function createHomeSessionsController(home: HomeController) {
           projectDirectories,
           projects: home.project.list,
           resolveProject: ctx.projects.forSession,
+          noProjectName: language.t("sidebar.view.project.none"),
         })
       },
     },
@@ -526,6 +528,15 @@ export function createHomeSessionsController(home: HomeController) {
 
         if (conn) home.project.openProjectNewSession(conn, directory)
       },
+      /** Starts a new conversation in the no-project folder, for a device with no project to start in. */
+      createWithoutProject: async () => {
+        const conn = home.server.focused()
+        const ctx = home.server.focusedContext()
+
+        if (!conn || !ctx) return
+        const { directory } = await ctx.sdk.api.experimental.project.unassigned()
+        home.project.openProjectNewSession(conn, directory)
+      },
       lookup: async (sessionID: string, signal?: AbortSignal) => {
         const ctx = home.server.focusedContext()
 
@@ -539,6 +550,7 @@ export function createHomeSessionsController(home: HomeController) {
           projectDirectories,
           projects: home.project.list,
           resolveProject: ctx.projects.forSession,
+          noProjectName: language.t("sidebar.view.project.none"),
         })[0]
       },
       create: home.project.openNewSession,

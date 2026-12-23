@@ -624,6 +624,7 @@ export const dict = {
   "session.permission.deny.web": "不访问网站",
   "session.permission.deny.generic": "不执行此操作",
   "session.new.project.new": "新建项目",
+  "session.new.project.none": "不使用项目",
   "session.new.project.search": "搜索项目",
   "session.new.project.add": "添加项目",
   "session.new.workspace.runIn": "运行会话的位置",

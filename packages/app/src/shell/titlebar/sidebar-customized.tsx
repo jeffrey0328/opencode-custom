@@ -570,6 +570,9 @@ export function SidebarCustomized(props: {
 
       const value = project()
 
+      // Conversations in the no-project folder carry the global project ID, which the project list never holds.
+      if (!value && group().id === "global") return language.t("sidebar.view.project.none")
+
       return value ? displayName(value) : language.t("sidebar.view.other")
     }
 

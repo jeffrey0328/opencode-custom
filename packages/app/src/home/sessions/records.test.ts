@@ -3,6 +3,8 @@ import type { SessionInfo } from "@opencode/client/promise"
 import type { LocalProject } from "@/shell/state/layout"
 import { buildHomeSessionRecords, homeSessionLocation } from "./records"
 
+const noProjectName = "No project"
+
 const session = (id: string, directory: string, projectID: string) =>
   // SAFETY: buildHomeSessionRecords only reads id, projectID, title, location.directory, and time.
   ({
@@ -22,6 +24,7 @@ describe("buildHomeSessionRecords", () => {
       sessions: () => sessions,
       projectDirectories: () => undefined,
       projects: () => [opened],
+      noProjectName,
     })
 
     expect(records.map((record) => record.session.id)).toEqual(["a", "b"])
@@ -33,6 +36,7 @@ describe("buildHomeSessionRecords", () => {
       sessions: () => sessions,
       projectDirectories: () => ["/repo/a"],
       projects: () => [opened],
+      noProjectName,
     })
 
     expect(records.map((record) => record.session.id)).toEqual(["a"])
@@ -43,23 +47,25 @@ describe("buildHomeSessionRecords", () => {
       sessions: () => [session("w", "/repo/a/.worktrees/feature", "project-a")],
       projectDirectories: () => undefined,
       projects: () => [{ ...opened, name: "Project A" }],
+      noProjectName,
     })
 
     expect(records[0]?.project).toMatchObject({ id: "project-a", worktree: "/repo/a" })
     expect(records[0]?.projectName).toBe("Project A")
   })
 
-  test("uses the session directory instead of the global root project", () => {
+  test("names a global-project session as no project, not by its directory", () => {
     const global: LocalProject = { id: "global", worktree: "/" }
 
     const records = buildHomeSessionRecords({
-      sessions: () => [session("g", "/Users/dev/lol-parser", "global")],
+      sessions: () => [session("g", "/Users/dev/No Project", "global")],
       projectDirectories: () => undefined,
       projects: () => [global],
+      noProjectName,
     })
 
-    expect(records[0]?.project).toMatchObject({ id: "global", worktree: "/Users/dev/lol-parser" })
-    expect(records[0]?.projectName).toBe("lol-parser")
+    expect(records[0]?.project).toMatchObject({ id: "global", worktree: "/Users/dev/No Project" })
+    expect(records[0]?.projectName).toBe(noProjectName)
   })
 
   test("prefers the added project whose directory matches over a sibling entry with the same ID", () => {
@@ -69,6 +75,7 @@ describe("buildHomeSessionRecords", () => {
       sessions: () => [session("n", "/repo/a/packages/app", "project-a")],
       projectDirectories: () => undefined,
       projects: () => [opened, nested],
+      noProjectName,
     })
 
     expect(records[0]?.project.worktree).toBe("/repo/a/packages/app")
@@ -84,6 +91,7 @@ describe("buildHomeSessionRecords", () => {
       sessions: () => [at("ses_z", 2), at("ses_old", 1), at("ses_a", 2)],
       projectDirectories: () => undefined,
       projects: () => [opened],
+      noProjectName,
     })
 
     expect(records.map((record) => record.session.id)).toEqual(["ses_a", "ses_z", "ses_old"])

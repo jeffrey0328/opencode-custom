@@ -137,6 +137,7 @@ function HomeLab(props: HomeArgs) {
         return project && [project.worktree, ...project.sandboxes]
       },
       projects: visible,
+      noProjectName: language.t("sidebar.view.project.none"),
     }),
   )
 
@@ -167,6 +168,7 @@ function HomeLab(props: HomeArgs) {
       canCreate: () => visible().length > 0 && state.scenario !== "offline",
       newSessionProject: home.project.newSession,
       createIn: (directory) => setActivity(`New session in ${directory}`),
+      createWithoutProject: async () => setActivity("New session without a project"),
       showProjectName: () => !selected(),
       lookup: async (id) => records().find((record) => record.session.id === id),
       create: home.project.openNewSession,

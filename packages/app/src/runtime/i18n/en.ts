@@ -983,6 +983,7 @@ export const dict = {
   "session.question.ignoredCount": "{{count}} ignored",
 
   "session.new.project.new": "New project",
+  "session.new.project.none": "No project",
   "session.new.project.search": "Search projects",
   "session.new.project.other.search": "Search other projects",
   "session.new.project.add": "Add project",
