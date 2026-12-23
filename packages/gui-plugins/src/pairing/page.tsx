@@ -295,7 +295,7 @@ export default function PairingPage(props: {
             {(live) => (
               <Visitors
                 client={live.value}
-                enabled={pageView().remoteChecked}
+                enabled={pageView().visitorsEnabled}
                 inviteDisabled={pageView().pairDisabled}
                 invite={openInvite}
               />
