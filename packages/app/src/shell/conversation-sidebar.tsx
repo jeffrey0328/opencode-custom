@@ -339,7 +339,7 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
       }
 
       grouped.set(key, {
-        name: unassigned ? language.t("session.new.project.none") : project ? displayName(project) : directory,
+        name: unassigned ? language.t("sidebar.view.project.none") : project ? displayName(project) : directory,
         server: entry.server,
         directory,
         keys: isPinned ? [] : [entry.key],

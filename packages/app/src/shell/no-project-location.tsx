@@ -27,7 +27,7 @@ export function NoProjectLocationSync() {
   })
 
   createEffect(() => {
-    setNoProjectLocation({ directories: Object.values(folders), label: language.t("session.new.project.none") })
+    setNoProjectLocation({ directories: Object.values(folders), label: language.t("sidebar.view.project.none") })
   })
 
   return null
