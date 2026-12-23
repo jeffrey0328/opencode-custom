@@ -12,6 +12,8 @@ import { displayName } from "@opencode/ui/project-avatar"
 import { Updater } from "@opencode/plugin/gui/updater"
 import { useLanguage } from "@/runtime/i18n/language"
 import { createIpcClients } from "@/runtime/plugin/ipc"
+import { BuiltinSidebarItem } from "@opencode/plugin/gui/builtin"
+import { usePluginHost } from "@/runtime/plugin/host"
 import { usePlatform } from "@/runtime/platform/platform"
 import { createPresence } from "@/runtime/presence"
 import { ServerConnection, useServers } from "@/runtime/server/registry"
@@ -145,6 +147,8 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
   const model = props.model
   const inbox = model.inbox
   const pluginPages = createPluginPages()
+  const plugins = usePluginHost()
+  const pluginItems = () => plugins.items(BuiltinSidebarItem).filter((item) => plugins.builtin(item.plugin))
   const prefs = model.prefs
   const setPrefs = model.setPrefs
   const narrow = createMediaQuery("(max-width: 767px)")
@@ -651,6 +655,13 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
               <Menu.Item onSelect={customize}>
                 <Icon name="phone-sliders" />{language.t("settings.experimental.sidebarOrganize.customize")}
               </Menu.Item>
+              <For each={pluginItems()}>
+                {(item) => (
+                  <Menu.Item onSelect={() => item.value.run()}>
+                    <Icon name={item.value.icon} />{item.value.title}
+                  </Menu.Item>
+                )}
+              </For>
               <Menu.Item onSelect={openSettings}>
                 <Icon name="settings-gear" />{language.t("sidebar.settings")}
               </Menu.Item>

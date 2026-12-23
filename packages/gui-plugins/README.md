@@ -942,7 +942,7 @@ export default setup
 <!-- source: src/pairing/renderer.tsx -->
 
 ```tsx
-import { lazy, onCleanup, Suspense } from "solid-js"
+import { createSignal, lazy, onCleanup, Suspense } from "solid-js"
 import {
   Command,
   createKeyed,
@@ -952,7 +952,7 @@ import {
   type Plugin,
   type ServerEntry,
 } from "@opencode/plugin/gui"
-import { builtinContext, onIdle } from "@opencode/plugin/gui/builtin"
+import { builtinContext, BuiltinSidebarItem, onIdle } from "@opencode/plugin/gui/builtin"
 import { Computers, Pairing } from "./contract"
 import type definition from "./index"
 
@@ -1061,6 +1061,23 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
     },
   )
 
+  // The sidebar's row asks the settings page to show the phone code as soon as it can.
+  const [phoneQr, setPhoneQr] = createSignal(false)
+
+  createKeyed(
+    () => desktop() && pairingClient(),
+    () => {
+      ctx.add(BuiltinSidebarItem, () => ({
+        title: ctx.t("command.title"),
+        icon: ctx.icons.pair,
+        run: () => {
+          setPhoneQr(true)
+          layout.settings("servers")
+        },
+      }))
+    },
+  )
+
   // Only offer this computer, even when another server is selected in the window.
   const local = () =>
     servers
@@ -1105,7 +1122,13 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
     },
     render: () => (
       <Suspense>
-        <Page server={local} pairing={pairing} desktop={desktop()} />
+        <Page
+          server={local}
+          pairing={pairing}
+          desktop={desktop()}
+          phoneQr={phoneQr()}
+          onPhoneQr={() => setPhoneQr(false)}
+        />
       </Suspense>
     ),
   })

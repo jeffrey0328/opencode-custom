@@ -6,7 +6,7 @@ export default {
   "pair.description": "配对后，手机可以查看本机对话、发送消息和处理权限请求。",
   "pair.open": "显示二维码",
   "pair.unavailable": "暂时无法配对，请检查本机服务。",
-  "dialog.description": "在手机网页版打开「设置 → 添加设备」，扫描下方二维码。每个二维码只能使用一次。",
+  "dialog.description": "用手机相机扫下方二维码，直接打开手机页面并配对。手机页面已经打开时，也可以在「设置 → 添加设备」里扫。每个二维码只能使用一次。",
   "remote.title": "允许手机访问",
   "remote.description": "通过自建入口连接这台电脑。关闭后，所有已配对的手机都会断开，重新开启即可恢复。",
   "remote.error": "无法更新远程访问设置，请重试。",
