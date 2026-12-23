@@ -21,7 +21,10 @@ import { ToastRegion } from "@/shell/notifications/toast"
 import icon from "../../../desktop/icons/prod/64x64.png"
 import type { ServerConnection } from "@/runtime/server/registry"
 import { transition, type Mode } from "./machine"
-import { deviceName, pairCode, relayBase } from "./paths"
+import { DeviceNames, PhoneName, defaultPhoneName, nameFor, withName, withoutName } from "./names"
+import { pairCode, relayBase } from "./paths"
+import { Persist, persisted } from "@/runtime/persistence/storage"
+import { reconcile } from "solid-js/store"
 import "@/shell/mobile-theme.css"
 import "@/settings/phone-settings.css"
 
@@ -34,6 +37,9 @@ const Ended = Schema.Struct({ error: Schema.String })
 
 const base = () => new URL(import.meta.env.BASE_URL, document.baseURI)
 
+// Client Hints exist only on Chromium-based browsers; this names the part the app reads.
+type UserAgentData = { getHighEntropyValues(hints: string[]): Promise<{ model?: string }> }
+
 const endpoint = (path: string) => new URL(`${relayBase(import.meta.env.BASE_URL)}hub/${path}`, document.baseURI)
 
 const Hub = createContext<ReturnType<typeof createHub>>()
@@ -44,7 +50,26 @@ function createHub() {
   const [devices, setDevices] = createSignal<typeof Devices.Type>([])
   const [mode, setMode] = createSignal<Mode>({ type: "idle" })
   const [offline, setOffline] = createSignal(false)
+  const [names, setNames] = persisted(Persist.global("phone-device-names"), DeviceNames, {})
+  // The computer whose name the phone is asking for; a new pairing opens it, and rename reopens it.
+  const [naming, setNaming] = createSignal<string>()
+  const [self, setSelf] = persisted(Persist.global("phone-self-name"), PhoneName, { name: "" })
+  // The browser's device model, when it gives one on a secure origin; it is the default name of this phone.
+  const [model, setModel] = createSignal<string>()
+  const defaultName = () => defaultPhoneName(model(), navigator.userAgent)
   const dispatch = (event: Parameters<typeof transition>[1]) => setMode((state) => transition(state, event))
+  const label = (device: { id: string; name: string }) => nameFor(names, device)
+
+  const nameDevice = (device: { id: string; name: string }, value: string) =>
+    setNames(reconcile(withName(names, device, value)))
+
+  // A computer that was not in the list before this pairing is the one the phone just paired.
+  const askName = (known: ReadonlySet<string>) => {
+    const added = devices().find((device) => !known.has(device.id))
+
+    if (added) setNaming(added.id)
+  }
+
   let request: AbortController | undefined
   let waiting: AbortController | undefined
 
@@ -66,13 +91,16 @@ function createHub() {
     if (list) setDevices(list)
   }
 
-  async function save(input: { code: string; onPaired?: () => void } | { id: string }) {
+  async function save(input: { code: string; name: string; onPaired?: () => void } | { id: string }) {
     if (mode().type === "saving") return
 
-    const next = dispatch("code" in input ? { type: "pair", code: input.code } : { type: "remove", id: input.id })
+    const next = dispatch(
+      "code" in input ? { type: "pair", code: input.code, named: true } : { type: "remove", id: input.id },
+    )
 
     if (next.type !== "saving") return
 
+    const known = new Set(devices().map((device) => device.id))
     request?.abort()
     const signal = AbortSignal.timeout(10000)
 
@@ -81,7 +109,7 @@ function createHub() {
         ? fetch(endpoint("pair"), {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ code: input.code, name: deviceName(navigator.userAgent), kind: "phone" }),
+            body: JSON.stringify({ code: input.code, name: input.name, kind: "phone" }),
             signal,
           })
         : fetch(endpoint(`devices/${encodeURIComponent(input.id)}`), { method: "DELETE", signal })
@@ -101,7 +129,7 @@ function createHub() {
           code: input.code,
           expiresAt: Date.now() + accepted.value.expires_in * 1000 + 15_000,
         })
-        void wait(accepted.value.id, input.code, input.onPaired)
+        void wait(accepted.value.id, input.code, known, input.onPaired)
 
         return
       }
@@ -114,14 +142,19 @@ function createHub() {
     // Refreshing the server list remounts the app, including the pairing screen.
     if ("code" in input) input.onPaired?.()
 
-    if ("id" in input) setDevices((list) => list.filter((device) => device.id !== input.id))
+    if ("id" in input) {
+      setDevices((list) => list.filter((device) => device.id !== input.id))
+      setNames(reconcile(withoutName(names, input.id)))
+    }
 
     await refresh()
+
+    if ("code" in input) askName(known)
     dispatch({ type: "saved" })
   }
 
   // The computer confirms the request while this polls: a bounded wait that ends in every outcome, never a spinner.
-  async function wait(id: string, code: string, onPaired?: () => void) {
+  async function wait(id: string, code: string, known: ReadonlySet<string>, onPaired?: () => void) {
     const controller = new AbortController()
     waiting = controller
     let misses = 0
@@ -157,6 +190,7 @@ function createHub() {
 
         onPaired?.()
         await refresh()
+        askName(known)
         dispatch({ type: "saved" })
 
         return
@@ -173,12 +207,41 @@ function createHub() {
     }
   }
 
+  // The callback of a pairing that waits for the phone's name; cancelling drops it with the pairing.
+  let phoneNamePaired: (() => void) | undefined
+
   function pair(value: string, onPaired?: () => void) {
     const code = pairCode(value, base())
 
     if (!code) return dispatch({ type: "invalid" })
 
-    void save({ code, onPaired })
+    if (self.name) return void save({ code, name: self.name, onPaired })
+
+    phoneNamePaired = onPaired
+    dispatch({ type: "pair", code, named: false })
+  }
+
+  // A blank name, which is what skipping and tapping outside send, stores the default: the phone does not ask again.
+  function namePhone(value: string) {
+    const current = mode()
+
+    if (current.type !== "naming") return
+
+    const name = value.trim() || defaultName()
+    const onPaired = phoneNamePaired
+
+    phoneNamePaired = undefined
+    setSelf({ name })
+    void save({ code: current.code, name, onPaired })
+  }
+
+  function cancelPhoneName() {
+    phoneNamePaired = undefined
+    dispatch({ type: "cancel" })
+  }
+
+  function retry(code: string) {
+    void save({ code, name: self.name || defaultName() })
   }
 
   createEffect(() => {
@@ -203,6 +266,12 @@ function createHub() {
       pair(value)
     }
 
+    // SAFETY: the object exists only in Chromium; this reads just `getHighEntropyValues`, which the check below requires to be present.
+    const agent = navigator.userAgentData as UserAgentData | undefined
+
+    if (window.isSecureContext && agent)
+      void agent.getHighEntropyValues(["model"]).then((values) => setModel(values.model), () => undefined)
+
     link()
     const timer = setInterval(update, 15000)
 
@@ -219,7 +288,22 @@ function createHub() {
     })
   })
 
-  return { devices, mode, dispatch, offline, save, pair }
+  return {
+    devices,
+    mode,
+    dispatch,
+    offline,
+    save,
+    pair,
+    label,
+    naming,
+    setNaming,
+    nameDevice,
+    defaultName,
+    namePhone,
+    cancelPhoneName,
+    retry,
+  }
 }
 
 export function HubGate(props: { children: (servers: ServerConnection.Http[]) => JSX.Element }) {
@@ -231,7 +315,7 @@ export function HubGate(props: { children: (servers: ServerConnection.Http[]) =>
       (device): ServerConnection.Http => ({
         type: "http",
         http: { url: endpoint(`d/${device.id}`).href },
-        displayName: device.name,
+        displayName: hub.label(device),
       }),
     )
 
@@ -250,6 +334,37 @@ export function HubGate(props: { children: (servers: ServerConnection.Http[]) =>
   return (
     <Hub.Provider value={hub}>
       <PhoneSplash />
+      <Show when={hub.devices().find((device) => device.id === hub.naming())}>
+        {(device) => (
+          <NameSheet
+            title={language.t("phoneNames.title")}
+            field={language.t("phoneNames.field")}
+            hint={language.t("phoneNames.hint")}
+            initial={hub.label(device())}
+            onConfirm={(value) => {
+              const current = device()
+              hub.nameDevice(current, value)
+              hub.setNaming(undefined)
+            }}
+            onSkip={() => {
+              const current = device()
+              hub.nameDevice(current, "")
+              hub.setNaming(undefined)
+            }}
+          />
+        )}
+      </Show>
+      <Show when={hub.mode().type === "naming"}>
+        <NameSheet
+          title={language.t("phoneNames.phone")}
+          field={language.t("phoneNames.phoneField")}
+          hint={language.t("phoneNames.phoneHint")}
+          initial={hub.defaultName()}
+          onConfirm={hub.namePhone}
+          onSkip={() => hub.namePhone("")}
+          onCancel={hub.cancelPhoneName}
+        />
+      </Show>
       <Show when={hub.offline()}>
         <div
           role="alert"
@@ -300,6 +415,70 @@ function PhoneSplash() {
     <Show when={visible()}>
       <BrandSplash phone onFadeEnd={dismiss} />
     </Show>
+  )
+}
+
+// A name the user picks in a bottom sheet, with the name selected when it opens. Skipping and tapping outside
+// both send `onSkip`, which keeps the default; `onCancel` is shown only where the sheet can abandon the action.
+function NameSheet(props: {
+  title: string
+  field: string
+  hint: string
+  initial: string
+  onConfirm: (value: string) => void
+  onSkip: () => void
+  onCancel?: () => void
+}) {
+  const language = useLanguage()
+  const [value, setValue] = createSignal(props.initial)
+  let input!: HTMLInputElement
+
+  onMount(() => {
+    input.focus()
+    input.select()
+  })
+
+  return (
+    <div class="phone-hub-overlay">
+      <button class="phone-hub-scrim" type="button" aria-label={language.t("phoneNames.skip")} onClick={props.onSkip} />
+      <form
+        class="phone-hub-sheet"
+        role="dialog"
+        aria-label={props.title}
+        onSubmit={(event) => {
+          event.preventDefault()
+          props.onConfirm(value())
+        }}
+      >
+        <div class="phone-hub-grab" />
+        <p class="phone-name-title">{props.title}</p>
+        <input
+          ref={input}
+          class="phone-name-input"
+          type="text"
+          autocomplete="off"
+          aria-label={props.field}
+          value={value()}
+          onInput={(event) => setValue(event.currentTarget.value)}
+        />
+        <p class="phone-hub-hint">{props.hint}</p>
+        <div class="phone-name-actions">
+          <Show when={props.onCancel}>
+            {(cancel) => (
+              <Button type="button" variant="neutral" onClick={cancel()}>
+                {language.t("common.cancel")}
+              </Button>
+            )}
+          </Show>
+          <Button type="button" variant="neutral" onClick={props.onSkip}>
+            {language.t("phoneNames.skip")}
+          </Button>
+          <Button type="submit" variant="contrast">
+            {language.t("phoneNames.confirm")}
+          </Button>
+        </div>
+      </form>
+    </div>
   )
 }
 
@@ -471,7 +650,7 @@ function HubError() {
           <Show when={current().code}>
             {(code) => (
               <div class="phone-hub-error-actions">
-                <Button variant="contrast" onClick={() => void hub?.save({ code: code() })}>
+                <Button variant="contrast" onClick={() => void hub?.retry(code())}>
                   {language.t("common.retry")}
                 </Button>
                 <Button variant="ghost" onClick={() => hub?.dispatch({ type: "cancel" })}>
@@ -518,7 +697,7 @@ export function HubDevices(props: { onAdd: () => void }) {
                 <i classList={{ online: device.online }} />
               </span>
               <span class="min-w-0 flex-1 truncate">
-                <b>{device.name}</b>
+                <b>{hub.label(device)}</b>
                 <small>{language.t(device.online ? "phoneHub.online" : "phoneHub.offline")}</small>
               </span>
               <Icon name="phone-chevron-right" class="size-[18px] text-[var(--phone-muted)] rtl:rotate-180" />
@@ -537,15 +716,26 @@ export function HubDevices(props: { onAdd: () => void }) {
                 setSelected(undefined)
               }}
             />
-            <div class="phone-hub-sheet" role="dialog" aria-label={device().name}>
+            <div class="phone-hub-sheet" role="dialog" aria-label={hub.label(device())}>
               <div class="phone-hub-grab" />
               <div class="phone-hub-detail">
                 <Icon name="phone-monitor" class="size-[26px]" />
                 <span>
-                  <b>{device().name}</b>
+                  <b>{hub.label(device())}</b>
                   <small>{language.t(device().online ? "phoneHub.online" : "phoneHub.offline")}</small>
                 </span>
               </div>
+              <button
+                class="phone-hub-rename"
+                onClick={() => {
+                  const id = device().id
+                  setSelected(undefined)
+                  hub.setNaming(id)
+                }}
+              >
+                <Icon name="phone-pencil" class="size-[22px]" />
+                {language.t("common.rename")}
+              </button>
               <button class="phone-hub-remove" disabled={busy()} onClick={() => void hub.save({ id: device().id })}>
                 <Icon name="phone-trash" class="size-[22px]" />
                 {language.t(confirm(device().id) ? "phoneHub.confirmRemove" : "phoneHub.remove")}

@@ -375,6 +375,37 @@
   gap: 14px;
   padding: 8px;
 }
+.phone-hub-rename {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 10px;
+  color: var(--phone-fg);
+  text-align: start;
+}
+.phone-name-title {
+  margin: 0 0 10px;
+  font-weight: 600;
+  text-align: center;
+}
+.phone-name-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--phone-line);
+  border-radius: 12px;
+  background: var(--phone-surface-2);
+  color: var(--phone-fg);
+  font: inherit;
+}
+.phone-name-actions {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-block-start: 12px;
+}
 .phone-hub-remove {
   display: flex;
   align-items: center;
