@@ -462,6 +462,13 @@ function NewSessionLocation(props: {
                         </Menu.Item>
                       )}
                     </For>
+                    <Menu.Item onSelect={() => props.controller.selectNone()}>
+                      <Icon name="phone-folder" class="shrink-0 text-v2-icon-icon-muted" />
+                      <span class="min-w-0 flex-1 truncate">{language.t("session.new.project.none")}</span>
+                      <Show when={props.controller.isNone()}>
+                        <Icon name="check" class="shrink-0 text-v2-icon-icon-muted" />
+                      </Show>
+                    </Menu.Item>
                   </Menu.Group>
                 </MenuScroll>
                 <Menu.Separator />

@@ -85,6 +85,7 @@ export function createPromptProjectController(input: { controls: Accessor<Prompt
   return {
     selected,
     isSelected: (project: PromptProject) => matches(project, selected()),
+    isNone: () => !!none(),
     empty: () => input.controls().available.length === 0,
     projects,
     servers: () => input.controls().servers ?? [],
