@@ -38,7 +38,9 @@
   --color-v2-border-border-focus: var(--desk-highlight);
 }
 
-/* The composer box paints its own base utility, which would otherwise keep the page background. */
-[data-conversations] [data-component="composer"] {
+/* The composer box paints its own base utility, which would otherwise keep the page background. The colour scheme
+   attribute outranks editor.css's dark new-session and session-dock rules. */
+html[data-color-scheme] [data-conversations] [data-component="composer"],
+html[data-color-scheme] [data-conversations] [data-component="composer-suggestions"] {
   background-color: var(--desk-primary);
 }
