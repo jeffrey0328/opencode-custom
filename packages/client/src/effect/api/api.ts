@@ -2045,14 +2045,32 @@ export interface ProjectApi<E = never> {
   readonly update: ProjectUpdateOperation<E>
 }
 
-export type ExperimentalProjectUnassignedOutput = { readonly directory: AbsolutePath }
+export type ExperimentalProjectUnassignedOutput = {
+  readonly directory: AbsolutePath
+  readonly defaultDirectory: AbsolutePath
+  readonly roots: ReadonlyArray<AbsolutePath>
+}
 export type ExperimentalProjectUnassignedOperation<E = never> = () => Effect.Effect<
   ExperimentalProjectUnassignedOutput,
   E
 >
 
+export type ExperimentalProjectPrepareUnassignedOutput = { readonly directory: AbsolutePath }
+export type ExperimentalProjectPrepareUnassignedOperation<E = never> = () => Effect.Effect<
+  ExperimentalProjectPrepareUnassignedOutput,
+  E
+>
+
+export type ExperimentalProjectCreateUnassignedOutput = { readonly directory: AbsolutePath }
+export type ExperimentalProjectCreateUnassignedOperation<E = never> = () => Effect.Effect<
+  ExperimentalProjectCreateUnassignedOutput,
+  E
+>
+
 export interface ExperimentalProjectApi<E = never> {
   readonly unassigned: ExperimentalProjectUnassignedOperation<E>
+  readonly prepareUnassigned: ExperimentalProjectPrepareUnassignedOperation<E>
+  readonly createUnassigned: ExperimentalProjectCreateUnassignedOperation<E>
 }
 
 export type FormListInput = { readonly location?: { readonly directory?: string | undefined } | undefined }
@@ -3316,6 +3334,7 @@ export type ExperimentalConfigUpdateInput = {
               } | null
             }
           | undefined
+        readonly no_project?: { readonly directory: string | null } | undefined
       }
     | undefined
   readonly shell?: string | null | undefined

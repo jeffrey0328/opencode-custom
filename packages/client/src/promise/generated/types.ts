@@ -447,6 +447,8 @@ export type ConfigModelReasoning =
   | { supported: false }
   | { supported: true; toggle?: boolean; effort?: Array<string>; budget?: { min?: number; max?: number } }
 
+export type ConfigExperimentalNoProject = { directory?: string; previous?: Array<string> }
+
 export type ConfigProviderModelParameters = {
   name?: string
   context?: number
@@ -2958,6 +2960,7 @@ export type ConfigEntry =
           }
         }
         experimental?: {
+          no_project?: ConfigExperimentalNoProject
           model_list?: ConfigProviderModelList
           connection_models?: {
             [x: string]: {
@@ -4774,7 +4777,15 @@ export type ProjectUpdateInput = {
 
 export type ProjectUpdateOutput = Project
 
-export type ExperimentalProjectUnassignedOutput = { directory: AbsolutePath }
+export type ExperimentalProjectUnassignedOutput = {
+  directory: AbsolutePath
+  defaultDirectory: AbsolutePath
+  roots: Array<AbsolutePath>
+}
+
+export type ExperimentalProjectPrepareUnassignedOutput = { directory: AbsolutePath }
+
+export type ExperimentalProjectCreateUnassignedOutput = { directory: AbsolutePath }
 
 export type FormListInput = { readonly location?: { readonly directory?: string | undefined } | undefined }
 
@@ -5563,6 +5574,7 @@ export type ExperimentalConfigUpdateInput = {
             readonly levels?: ReadonlyArray<string>
           } | null
         }
+        readonly no_project?: { readonly directory: string | null }
       }
     | undefined
   readonly shell?: string | null | undefined

@@ -135,6 +135,12 @@ export const Patch = Schema.Struct({
     model_reset: Schema.Boolean.pipe(optional),
     model_base_url: Schema.String.pipe(optional),
     model_parameters: Schema.Record(Schema.String, Schema.NullOr(ConfigProvider.ModelParameters)).pipe(optional),
+    no_project: Schema.Struct({ directory: Schema.NullOr(Schema.String) })
+      .pipe(optional)
+      .annotate({
+        description:
+          "Chooses the folder for new conversations with no project; null restores the default. The replaced folder is remembered.",
+      }),
   }).pipe(optional),
   shell: Schema.NullOr(Schema.String).pipe(optional),
   agents: Schema.Struct({

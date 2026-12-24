@@ -103,6 +103,8 @@ describe("node build", () => {
           activate: () => Effect.void,
           sweep: () => Effect.void,
           unassigned: () => Effect.die("not implemented"),
+          prepareUnassigned: () => Effect.die("not implemented"),
+          createUnassigned: () => Effect.die("not implemented"),
           resolve: (directory) => Effect.succeed({ id: Project.ID.global, directory, canonical: directory }),
         })
       }),

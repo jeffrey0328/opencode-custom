@@ -2,7 +2,7 @@ import { Project } from "@opencode/schema/project"
 import { AbsolutePath } from "@opencode/schema/schema"
 import { Schema, SchemaGetter, Struct } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
-import { ProjectNotFoundError } from "../errors.js"
+import { InvalidRequestError, ProjectNotFoundError } from "../errors.js"
 
 const root = "/api/project"
 const UpdatePayload = Schema.Struct(Struct.omit(Project.UpdateInput.fields, ["projectID"]))
@@ -45,14 +45,45 @@ export const ProjectGroup = HttpApiGroup.make("server.project")
     ),
   )
   .add(
-    HttpApiEndpoint.post("experimental.project.unassigned", "/api/experimental/project/unassigned", {
-      success: Schema.Struct({ directory: AbsolutePath }),
+    HttpApiEndpoint.get("experimental.project.unassigned", "/api/experimental/project/unassigned", {
+      success: Schema.Struct({
+        directory: AbsolutePath,
+        defaultDirectory: AbsolutePath,
+        roots: Schema.Array(AbsolutePath),
+      }),
     }).annotateMerge(
       OpenApi.annotations({
         identifier: "experimental.project.unassigned",
-        summary: "Get the no-project folder",
+        summary: "Get the no-project folders",
         description:
-          "Experimental: may change without compatibility guarantees. Create the fixed folder for conversations with no project on the server's computer, if missing, and return its path. The folder is never listed as a project.",
+          "Experimental: may change without compatibility guarantees. Where conversations with no project are kept on the server's computer: `directory` is the root new ones go under, `defaultDirectory` is the one used unless the user chose another, and `roots` lists every root that holds some. None of them is listed as a project.",
+      }),
+    ),
+  )
+  .add(
+    HttpApiEndpoint.post("experimental.project.prepareUnassigned", "/api/experimental/project/unassigned", {
+      success: Schema.Struct({ directory: AbsolutePath }),
+      error: InvalidRequestError,
+    }).annotateMerge(
+      OpenApi.annotations({
+        identifier: "experimental.project.prepareUnassigned",
+        summary: "Prepare the no-project folder",
+        description:
+          "Experimental: may change without compatibility guarantees. Return an existing folder that a new conversation with no project can be drafted in, creating the root if missing. No conversation folder is created.",
+      }),
+    ),
+  )
+  .add(
+    HttpApiEndpoint.post(
+      "experimental.project.createUnassigned",
+      "/api/experimental/project/unassigned/conversation",
+      { success: Schema.Struct({ directory: AbsolutePath }), error: InvalidRequestError },
+    ).annotateMerge(
+      OpenApi.annotations({
+        identifier: "experimental.project.createUnassigned",
+        summary: "Create a no-project conversation folder",
+        description:
+          "Experimental: may change without compatibility guarantees. Create a new folder under the no-project root, dated and timed, for one conversation. Create the Session in the returned directory.",
       }),
     ),
   )

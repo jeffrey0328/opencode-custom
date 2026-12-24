@@ -9,8 +9,9 @@ import { Location } from "../location.js"
 import { Project } from "../project.js"
 import { AbsolutePath } from "../schema.js"
 import type { Options } from "../config.js"
+import { names } from "./names.js"
 
-export const names = ["opencode.json", "opencode.jsonc"]
+export { names }
 
 /** Eligible sources in priority order, including paths that may appear later. */
 export interface Sources {

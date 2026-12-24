@@ -1,4 +1,4 @@
-import { describe, expect } from "bun:test"
+import { describe, expect, setSystemTime } from "bun:test"
 import { $ } from "bun"
 import fs from "fs/promises"
 import path from "path"
@@ -11,6 +11,7 @@ import { Database } from "@opencode/core/database/database"
 import { Project } from "@opencode/core/project"
 import { ProjectSchema } from "@opencode/core/project/schema"
 import { ProjectTable } from "@opencode/core/project/sql"
+import { ProjectUnassigned } from "@opencode/core/project/unassigned"
 import { AbsolutePath } from "@opencode/core/schema"
 import { Global } from "@opencode/util/global"
 import { Hash } from "@opencode/util/hash"
@@ -283,11 +284,11 @@ describe("Project archiving", () => {
     }),
   )
 
-  it.effect("hides the no-project folder even when a global row points at it", () =>
+  it.live("hides a no-project conversation folder even when a global row points at it", () =>
     Effect.gen(function* () {
       const db = (yield* Database.Service).db
       const project = yield* Project.Service
-      const folder = yield* project.unassigned()
+      const folder = yield* project.createUnassigned()
       yield* db
         .insert(ProjectTable)
         .values([
@@ -322,19 +323,61 @@ describe("Project archiving", () => {
     }),
   )
 
-  it.live("maps the no-project folder to the global project without registering it", () =>
+})
+
+describe("conversations with no project", () => {
+  it.live("gives each conversation its own dated folder that resolves to no project", () =>
     Effect.gen(function* () {
       const project = yield* Project.Service
-      const folder = yield* project.unassigned()
-      const resolved = yield* project.resolve(folder)
+      const root = path.join(Global.Path.home, "Documents", "No Project")
+      yield* Effect.acquireRelease(
+        Effect.sync(() => setSystemTime(new Date(2026, 11, 24, 9, 5, 7))),
+        () => Effect.sync(() => setSystemTime()),
+      )
 
-      expect(folder).toBe(AbsolutePath.make(path.join(Global.Path.home, "Documents", "No Project")))
-      expect((yield* Effect.promise(() => fs.stat(folder))).isDirectory()).toBe(true)
+      const first = yield* project.createUnassigned()
+      const second = yield* project.createUnassigned()
+      // A repository an agent starts in a conversation folder does not turn the conversation into a project.
+      yield* Effect.promise(() => initRepo(first, { commit: true }))
+      const resolved = yield* project.resolve(first)
+      // Conversations made before each had its own folder ran in the root itself.
+      const inRoot = yield* project.resolve(abs(root))
+
+      expect(first).toBe(abs(path.join(root, "2026-12-24", "09-05-07")))
+      expect(second).toBe(abs(path.join(root, "2026-12-24", "09-05-07-2")))
       expect(resolved.id).toBe(Project.ID.global)
-      expect(resolved.directory).toBe(yield* real(folder))
+      expect(resolved.directory).toBe(yield* real(first))
+      expect(inRoot.id).toBe(Project.ID.global)
       expect(yield* project.list()).toEqual([])
       const db = (yield* Database.Service).db
       expect((yield* db.select().from(ProjectTable).where(eq(ProjectTable.id, Project.ID.global)).all()).length).toBe(1)
+    }),
+  )
+
+  it.effect("leaves projects a chosen root also holds as projects", () =>
+    Effect.sync(() => {
+      const root = path.resolve("/code")
+
+      expect(ProjectUnassigned.holds(root, root)).toBe(true)
+      expect(ProjectUnassigned.holds(root, path.join(root, "2026-12-24", "09-05-07", "notes"))).toBe(true)
+      expect(ProjectUnassigned.holds(root, path.join(root, "app"))).toBe(false)
+      expect(ProjectUnassigned.holds(root, path.resolve("/elsewhere"))).toBe(false)
+    }),
+  )
+
+  it.effect("follows a redirected Documents folder", () =>
+    Effect.sync(() => {
+      expect(
+        ProjectUnassigned.expandKnownFolder("%UserProfile%\\OneDrive\\文档", { USERPROFILE: "C:\\Users\\me" }),
+      ).toBe("C:\\Users\\me\\OneDrive\\文档")
+      expect(ProjectUnassigned.expandKnownFolder("D:\\Docs", {})).toBe("D:\\Docs")
+      expect(ProjectUnassigned.xdgDocuments('# comment\nXDG_DOCUMENTS_DIR="$HOME/文档"\n', "/home/me")).toBe(
+        "/home/me/文档",
+      )
+      expect(ProjectUnassigned.xdgDocuments('XDG_DOCUMENTS_DIR="/data/docs"', "/home/me")).toBe("/data/docs")
+      // A folder pointed at the home directory is disabled.
+      expect(ProjectUnassigned.xdgDocuments('XDG_DOCUMENTS_DIR="$HOME/"', "/home/me")).toBeUndefined()
+      expect(ProjectUnassigned.xdgDocuments("", "/home/me")).toBeUndefined()
     }),
   )
 })

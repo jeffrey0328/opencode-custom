@@ -196,6 +196,8 @@ import type {
   ProjectUpdateInput,
   ProjectUpdateOutput,
   ExperimentalProjectUnassignedOutput,
+  ExperimentalProjectPrepareUnassignedOutput,
+  ExperimentalProjectCreateUnassignedOutput,
   FormListInput,
   FormListOutput,
   PermissionRequestListInput,
@@ -1441,8 +1443,20 @@ const EndpointExperimentalProjectUnassigned = (raw: RawClient["server.project"])
     raw["experimental.project.unassigned"]({}).pipe(Effect.mapError(mapClientError)),
   )
 
+const EndpointExperimentalProjectPrepareUnassigned = (raw: RawClient["server.project"]) => () =>
+  preserveEffect<ExperimentalProjectPrepareUnassignedOutput>()(
+    raw["experimental.project.prepareUnassigned"]({}).pipe(Effect.mapError(mapClientError)),
+  )
+
+const EndpointExperimentalProjectCreateUnassigned = (raw: RawClient["server.project"]) => () =>
+  preserveEffect<ExperimentalProjectCreateUnassignedOutput>()(
+    raw["experimental.project.createUnassigned"]({}).pipe(Effect.mapError(mapClientError)),
+  )
+
 const adaptGroupExperimentalProject = (raw: RawClient["server.project"]) => ({
   unassigned: EndpointExperimentalProjectUnassigned(raw),
+  prepareUnassigned: EndpointExperimentalProjectPrepareUnassigned(raw),
+  createUnassigned: EndpointExperimentalProjectCreateUnassigned(raw),
 })
 
 const EndpointFormList = (raw: RawClient["server.form"]) => (input?: FormListInput) =>
