@@ -19,6 +19,7 @@ import { ProjectSchema } from "./project/schema.js"
 import { ProjectTable, upsertProject } from "./project/sql.js"
 import { ProjectIcon } from "./project/icon.js"
 import { ProjectUnassigned } from "./project/unassigned.js"
+import { SessionTable } from "./session/sql.js"
 import { WorktreeTable } from "./worktree/sql.js"
 
 export const ID = ProjectSchema.ID
@@ -179,6 +180,27 @@ const layer = Layer.effect(
       })
     })
 
+    // Any request that names no directory registers the service's own folder as a project. It is listed, and announced,
+    // only once a conversation is in it.
+    const serviceFolder = yield* Effect.cached(
+      fs.resolve(process.cwd()).pipe(Effect.orElseSucceed(() => process.cwd())),
+    )
+    const hiddenProject = Effect.fnUntraced(function* (row: typeof ProjectTable.$inferSelect) {
+      if (row.worktree !== (yield* serviceFolder)) return false
+      const conversation = yield* db
+        .select({ id: SessionTable.id })
+        .from(SessionTable)
+        .where(eq(SessionTable.project_id, row.id))
+        .limit(1)
+        .get()
+        .pipe(Effect.orDie)
+      return !conversation
+    })
+    const announce = Effect.fnUntraced(function* (row: typeof ProjectTable.$inferSelect) {
+      if (yield* hiddenProject(row)) return
+      yield* bus.publish(ProjectSchema.Event.Updated, fromRow(row))
+    })
+
     const directoryID = (directory: AbsolutePath) => ID.make(Hash.fast(`directory:${directory}`))
     const announcing = new Set<string>()
     const persist = Effect.fnUntraced(function* (project: Resolved, local = true) {
@@ -213,10 +235,10 @@ const layer = Layer.effect(
               .pipe(Effect.orDie)
           : undefined
       const changed = replaced ?? unarchived
-      if (changed) yield* bus.publish(ProjectSchema.Event.Updated, fromRow(changed))
+      if (changed) yield* announce(changed)
       if (local) {
         yield* ProjectIcon.refresh(fs, db, project.id).pipe(
-          Effect.flatMap((row) => (row ? bus.publish(ProjectSchema.Event.Updated, fromRow(row)) : Effect.void)),
+          Effect.flatMap((row) => (row ? announce(row) : Effect.void)),
           Effect.ignoreCause,
           Effect.forkIn(scope),
         )
@@ -306,9 +328,14 @@ const layer = Layer.effect(
         .pipe(Effect.orDie)
       if (!hostLocal) return rows.map(fromRow)
       const unassigned = yield* unassignedMatcher()
-      return (yield* Effect.filter(rows, (row) => unassigned(row.worktree).pipe(Effect.map((match) => !match)))).map(
-        fromRow,
-      )
+      return (
+        yield* Effect.filter(rows, (row) =>
+          Effect.gen(function* () {
+            if (yield* unassigned(row.worktree)) return false
+            return !(yield* hiddenProject(row))
+          }),
+        )
+      ).map(fromRow)
     })
 
     const update = Effect.fn("Project.update")(function* (input: UpdateInput) {
@@ -332,9 +359,8 @@ const layer = Layer.effect(
         .get()
         .pipe(Effect.orDie)
       if (!row) return yield* new NotFoundError({ projectID: input.projectID })
-      const project = fromRow(row)
-      yield* bus.publish(ProjectSchema.Event.Updated, project)
-      return project
+      yield* announce(row)
+      return fromRow(row)
     })
 
     const activated = new Map<ID, number>()
@@ -348,8 +374,7 @@ const layer = Layer.effect(
         .get()
         .pipe(Effect.orDie)
       // Activity in a conversation with no project must not announce a project for its folder to clients.
-      if (row && !(yield* (yield* unassignedMatcher())(row.worktree)))
-        yield* bus.publish(ProjectSchema.Event.Updated, fromRow(row))
+      if (row && !(yield* (yield* unassignedMatcher())(row.worktree))) yield* announce(row)
     })
     const activate = (projectID: ID, options?: ActivateOptions): Effect.Effect<void> =>
       Effect.suspend(() => {
@@ -570,7 +595,7 @@ const layer = Layer.effect(
             .returning()
             .get()
             .pipe(Effect.orDie)
-          if (row) yield* bus.publish(ProjectSchema.Event.Updated, fromRow(row))
+          if (row) yield* announce(row)
         }),
         { concurrency: 8, discard: true },
       )

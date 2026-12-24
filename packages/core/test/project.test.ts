@@ -13,6 +13,8 @@ import { ProjectSchema } from "@opencode/core/project/schema"
 import { ProjectTable } from "@opencode/core/project/sql"
 import { ProjectUnassigned } from "@opencode/core/project/unassigned"
 import { AbsolutePath } from "@opencode/core/schema"
+import { SessionSchema } from "@opencode/core/session/schema"
+import { SessionTable } from "@opencode/core/session/sql"
 import { Global } from "@opencode/util/global"
 import { Hash } from "@opencode/util/hash"
 import { initGit } from "./fixture/git"
@@ -72,6 +74,50 @@ describe("Project.list", () => {
           sandboxes: [],
         },
       ])
+    }),
+  )
+
+  it.effect("lists the service's own folder only once a conversation is in it", () =>
+    Effect.gen(function* () {
+      const db = (yield* Database.Service).db
+      const project = yield* Project.Service
+      const id = Project.ID.make("service")
+      yield* db
+        .insert(ProjectTable)
+        .values({ id, worktree: abs(process.cwd()), sandboxes: [], time_created: 1, time_updated: 1, time_active: 1 })
+        .run()
+
+      expect((yield* project.list()).map((item) => item.id)).not.toContain(id)
+
+      yield* db
+        .insert(SessionTable)
+        .values({ id: SessionSchema.ID.make("ses_service"), project_id: id, directory: abs(process.cwd()), slug: "s", version: "test", permission: [] })
+        .run()
+
+      expect((yield* project.list()).map((item) => item.id)).toContain(id)
+    }),
+  )
+
+  it.live("announces the service's own folder only once a conversation is in it", () =>
+    Effect.gen(function* () {
+      const db = (yield* Database.Service).db
+      const project = yield* Project.Service
+      const id = Project.ID.make("service-announce")
+      const updates: Project.Info[] = []
+      const bus = yield* Bus.Service
+      yield* db
+        .insert(ProjectTable)
+        .values({ id, worktree: abs(process.cwd()), sandboxes: [], time_created: 1, time_updated: 1, time_active: 1 })
+        .run()
+      yield* bus.subscribe(ProjectSchema.Event.Updated).pipe(
+        Stream.runForEach((event) => Effect.sync(() => updates.push(event.data))),
+        Effect.forkScoped({ startImmediately: true }),
+      )
+
+      yield* project.activate(id)
+      yield* Effect.yieldNow
+
+      expect(updates).toEqual([])
     }),
   )
 })
