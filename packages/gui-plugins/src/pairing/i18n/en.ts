@@ -8,7 +8,7 @@ export default {
   "pair.open": "Show QR code",
   "pair.unavailable": "Pairing is unavailable right now.",
   "dialog.description":
-    "On the phone website, open Settings → Add device and scan this single-use code. Confirm the request when it appears on this computer.",
+    "Scan this code with your phone's camera to open the phone page and pair. If the page is already open, you can scan it from Settings → Add device. Each code works once.",
   "remote.title": "Allow phone access",
   "remote.description":
     "Connect to your self-hosted relay. Turning this off disconnects all phones until you turn it back on.",
