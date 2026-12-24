@@ -40,7 +40,7 @@ import { SettingsProjectGeneral } from "./workspaces/project"
 import { ProjectLanguageServers, ProjectSettingsExtensions } from "./workspaces/project-extensions"
 import { useSettingsSurface } from "./surface"
 import { settingsViewRedirect } from "./route"
-import { pageIcons, pageLabels } from "./pages"
+import { isStandalonePage, pageIcons, pageLabels } from "./pages"
 import { PluginSettingsPages, PluginSettingsSections } from "@/runtime/plugin/settings-page-view"
 import { PhoneSettings } from "./phone"
 import { HubPairing } from "@/phone-hub"
@@ -89,10 +89,21 @@ export function SettingsDialog() {
   const language = useLanguage()
   const surface = useSettingsSurface()
 
+  // A standalone page is titled with its own name; the other settings dialogs keep the Settings title.
+  const title = () => {
+    const tab = surface.view().tab
+
+    if (tab === "servers") return language.t("settings.desktop.computers")
+
+    if (tab === "extensions") return language.t("settings.desktop.customize")
+
+    return surface.plugins.pages().find((item) => item.value.id === tab)?.value.title ?? language.t("settings.phone.title")
+  }
+
   return (
     <Dialog size="x-large" variant="settings" containerClass="bean-settings-dialog">
       <div class="sr-only">
-        <DialogTitle>{language.t(surface.view().tab === "extensions" ? "settings.desktop.customize" : "settings.phone.title")}</DialogTitle>
+        <DialogTitle>{title()}</DialogTitle>
       </div>
       <SelectContentClass.Provider value="bean-settings-options">
         <SettingsScreen />
@@ -273,14 +284,22 @@ function RootSettings(props: { project?: LocalProject }) {
       .filter((item) => include(item.value))
       .map((item) => ({ value: item.value.id, icon: item.value.icon ?? pageIcons.extensions, label: item.value.title }))
 
-  const customize = createMemo(() => surface.view().type === "root" && surface.view().tab === "extensions")
+  const standalone = createMemo(() => surface.view().type === "root" && isStandalonePage(surface.view().tab))
 
   const groups = createMemo<SettingsNavGroup[]>(() => {
     const client = rootClientTabs.map((item) => ({ ...item, label: language.t(item.label) }))
 
     if (surface.desktop()) {
-      if (customize())
-        return [{ items: [{ value: "extensions", icon: pageIcons.extensions, label: language.t("settings.desktop.customize") }] }]
+      // Each standalone page is the only item in its dialog, so its header names it.
+      if (standalone()) {
+        const pages: SettingsNavGroup["items"] = [
+          { value: "extensions", icon: pageIcons.extensions, label: language.t("settings.desktop.customize") },
+          { value: "servers", icon: "monitor", label: language.t("settings.desktop.computers") },
+          ...pluginTabs((page) => page.id === "pairing"),
+        ]
+
+        return [{ items: pages.filter((item) => item.value === surface.view().tab) }]
+      }
 
       return [
         { items: [...client, { value: "archives", icon: pageIcons.archives, label: language.t(pageLabels.archives) }] },
@@ -293,8 +312,7 @@ function RootSettings(props: { project?: LocalProject }) {
         },
         {
           items: [
-            { value: "servers", icon: "monitor", label: language.t("settings.desktop.devices") },
-            ...pluginTabs(() => true),
+            ...pluginTabs((page) => page.id !== "pairing"),
             { value: "about", icon: pageIcons.about, label: language.t(pageLabels.about) },
           ],
         },
@@ -457,7 +475,7 @@ function RootSettings(props: { project?: LocalProject }) {
           when={multiple() || surface.desktop() ? undefined : inventory()[0]}
           fallback={
             <SettingsServerList
-              title={surface.desktop() ? language.t("settings.desktop.devices") : undefined}
+              title={surface.desktop() ? language.t("settings.desktop.computers") : undefined}
               servers={inventory()}
               selected={surface.server()?.key}
               onAddServer={addServer}

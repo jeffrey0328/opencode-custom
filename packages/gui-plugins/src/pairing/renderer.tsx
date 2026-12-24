@@ -144,7 +144,7 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
         icon: ctx.icons.pair,
         run: () => {
           setPhoneQr(true)
-          layout.settings("servers")
+          layout.settings("pairing")
         },
       }))
     },
@@ -159,9 +159,6 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
 
   ctx.add(SettingsPage, {
     id: "pairing",
-    get page() {
-      return desktop() ? ("servers" as const) : undefined
-    },
     icon: ctx.icons.pair,
     get title() {
       return ctx.t("title")
@@ -195,6 +192,7 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
     render: () => (
       <Suspense>
         <Page
+          view="phone"
           server={local}
           pairing={pairing}
           desktop={desktop()}
@@ -205,11 +203,30 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
     ),
   })
 
+  // The desktop's servers page lists this computer's authorized computers below the connectable servers.
+  createKeyed(
+    () => desktop(),
+    () => {
+      ctx.add(SettingsPage, {
+        id: "pairing-computers",
+        page: "servers",
+        get title() {
+          return ctx.t("visitors.computers.title")
+        },
+        render: () => (
+          <Suspense>
+            <Page view="computers" server={local} pairing={pairing} desktop />
+          </Suspense>
+        ),
+      })
+    },
+  )
+
   ctx.add(Command, () => ({
     id: "open",
     title: ctx.t("command.title"),
     group: ctx.t("command.category.server"),
-    run: () => layout.settings(desktop() ? "servers" : "pairing"),
+    run: () => layout.settings("pairing"),
   }))
 }
 

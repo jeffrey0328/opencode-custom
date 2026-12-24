@@ -55,19 +55,39 @@ test("a Keep screen active read that fails offers Try again and keeps the switch
   await expect(toggle).toBeEnabled()
 })
 
-// The desktop Devices page stacks the visitors list above the connect-phone group, and its switches last.
-test("the desktop Devices page orders the visitors, connect-phone and switch blocks", async ({ mount }) => {
+// The desktop connect-phone page: the QR row and the two switches, then the authorized phones, which can be revoked.
+test("the desktop connect-phone page lists the authorized phones below its switches", async ({ mount }) => {
   const component = await mount("plugins-pairing--desktop")
 
   const order = await component
     .locator('h3, [role="switch"]')
     .evaluateAll((nodes) => nodes.map((node) => (node.tagName === "H3" ? node.textContent?.trim() : "switch")))
 
-  expect(order).toEqual(["Devices with access to this computer", "Connect phone", "switch", "switch"])
-  await expect(component.getByRole("button", { name: "Invite device", exact: true })).toBeVisible()
+  expect(order).toEqual(["switch", "switch", "Authorized phones"])
+  await expect(component.getByRole("button", { name: "Invite device", exact: true })).toHaveCount(0)
   await expect(component.getByRole("switch", { name: "Allow phone access", exact: true })).toBeVisible()
   await expect(component.getByRole("switch", { name: "Keep screen active", exact: true })).toBeVisible()
   await expect(component.getByRole("button", { name: "Revoke access", exact: true })).toHaveCount(2)
+})
+
+// The desktop servers page's computers section: the authorized computers, renamed and revoked as phones are, plus Invite device.
+test("the desktop computers section lists the authorized computers with Invite device, rename and revoke", async ({
+  mount,
+}) => {
+  const component = await mount("plugins-pairing--desktop-computers")
+
+  await expect(component.getByRole("heading", { name: "Authorized computers", exact: true })).toBeVisible()
+  await expect(component.getByText("工作室电脑", { exact: true })).toBeVisible()
+  await expect(component.getByRole("button", { name: "Invite device", exact: true })).toBeVisible()
+  await expect(component.getByRole("button", { name: "Rename", exact: true })).toHaveCount(1)
+  await expect(component.getByRole("heading", { name: "Authorized phones", exact: true })).toHaveCount(0)
+  await expect(component.getByRole("switch")).toHaveCount(0)
+
+  const revoke = component.getByRole("button", { name: "Revoke access", exact: true })
+  await revoke.click()
+  await expect(component.getByText("This device will no longer be able to access this computer.")).toBeVisible()
+  await component.getByRole("button", { name: "Cancel", exact: true }).click()
+  await expect(component.getByText("This device will no longer be able to access this computer.")).toHaveCount(0)
 })
 
 // The pairing dialog portals outside the mount root, so these locate it from the page.

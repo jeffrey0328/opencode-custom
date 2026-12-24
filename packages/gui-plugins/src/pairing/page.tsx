@@ -9,7 +9,7 @@ import type { Pairing, RemoteFailure } from "./contract"
 import { copyEffectFailed, createCopyState, transitionCopy, viewCopy, type CopyEffect } from "./copy-machine"
 import { createDispatch } from "./dispatch"
 import type definition from "./index"
-import { Visitors } from "./visitors"
+import { Visitors, type PairingView } from "./visitors"
 import {
   createPairingState,
   dialogUrl,
@@ -38,6 +38,8 @@ type CopyTimer = { id?: ReturnType<typeof setTimeout> }
 export type PairingServer = { readonly builtin: boolean }
 
 export default function PairingPage(props: {
+  /** The phone page, or the computers list on the desktop's servers page. */
+  view: PairingView
   server: Accessor<PairingServer | undefined>
   pairing: Accessor<Live<Client>>
   desktop?: boolean
@@ -268,6 +270,21 @@ export default function PairingPage(props: {
   )
   onCleanup(() => dispatch({ type: "disposed" }))
 
+  if (props.view === "computers")
+    return (
+      <Show when={main()} keyed>
+        {(live) => (
+          <Visitors
+            client={live.value}
+            view="computers"
+            enabled={pageView().visitorsEnabled}
+            inviteDisabled={pageView().pairDisabled}
+            invite={openInvite}
+          />
+        )}
+      </Show>
+    )
+
   return (
     <ui.SettingsLayout title={ctx.t("title")} description={ctx.t("description")}>
       <ui.SettingsSection
@@ -298,33 +315,14 @@ export default function PairingPage(props: {
           </>
         }
       >
-        <Show
-          when={props.desktop}
-          fallback={
-            <ui.SettingsRow title={ctx.t("pair.title")} description={ctx.t("pair.description")}>
-              <ui.Button disabled={pageView().pairDisabled} onClick={() => dispatch({ type: "dialog.opened" })}>
-                {ctx.t("pair.open")}
-              </ui.Button>
-            </ui.SettingsRow>
-          }
+        <ui.SettingsRow
+          title={ctx.t("pair.title")}
+          description={props.desktop ? undefined : ctx.t("pair.description")}
         >
-          <Show when={main()} keyed>
-            {(live) => (
-              <Visitors
-                client={live.value}
-                enabled={pageView().visitorsEnabled}
-                inviteDisabled={pageView().pairDisabled}
-                invite={openInvite}
-              />
-            )}
-          </Show>
-          <h3 class="pt-4 settings-section-title">{ctx.t("phone.title")}</h3>
-          <ui.SettingsRow title={ctx.t("pair.title")}>
-            <ui.Button disabled={pageView().pairDisabled} onClick={openPhoneQr}>
-              {ctx.t("pair.open")}
-            </ui.Button>
-          </ui.SettingsRow>
-        </Show>
+          <ui.Button disabled={pageView().pairDisabled} onClick={openPhoneQr}>
+            {ctx.t("pair.open")}
+          </ui.Button>
+        </ui.SettingsRow>
         <Show when={pageView().mainActive}>
           <ui.SettingsRow
             id="settings-remote-access"
@@ -354,6 +352,17 @@ export default function PairingPage(props: {
           </ui.SettingsRow>
         </Show>
       </ui.SettingsSection>
+      <Show when={props.desktop ? main() : undefined} keyed>
+        {(live) => (
+          <Visitors
+            client={live.value}
+            view="phone"
+            enabled={pageView().visitorsEnabled}
+            inviteDisabled={pageView().pairDisabled}
+            invite={openInvite}
+          />
+        )}
+      </Show>
     </ui.SettingsLayout>
   )
 }

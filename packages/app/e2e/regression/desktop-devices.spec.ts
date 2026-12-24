@@ -387,6 +387,37 @@ test("a long conversation title on a paired computer stays inside the sidebar", 
     .toBe(true)
 })
 
+test("More opens Computers and servers on its own, listing the remote computer", async ({ page }) => {
+  await page.setViewportSize({ width: 1286, height: 852 })
+  await mockWorkspace(page, {
+    name: "Computers",
+    sessions: [],
+    seed: { tabs: [], settings: { appearance: { conversationSidebar: true } } },
+  })
+  await mockRemoteServer(page, {
+    name: "Remote device",
+    directory: "C:/OpenCode/remote-computers",
+    provider: provider(),
+    sessions: [],
+  })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+  await expect(page.locator('[data-component="composer-editor"]')).toBeEditable()
+
+  await page.getByRole("button", { name: "More", exact: true }).click()
+  await page.getByRole("menuitem", { name: "Computers and servers", exact: true }).click()
+  const settings = page.getByTestId("settings-screen")
+  await expect(settings.getByRole("heading", { name: "Computers and servers", exact: true })).toBeVisible()
+  // A standalone page has no settings navigation.
+  await expect(settings.getByRole("tab")).toHaveCount(0)
+  await expect(settings.getByRole("region", { name: "Remote device", exact: true })).toBeVisible()
+
+  await settings.getByRole("button", { name: "Close", exact: true }).click()
+  await expect(settings).toBeHidden()
+  await page.keyboard.press("Control+,")
+  await expect(settings.getByRole("tab", { name: "Preferences", exact: true })).toBeVisible()
+  await expect(settings.getByRole("tab", { name: "Devices and connections", exact: true })).toHaveCount(0)
+})
+
 // A remote computer with one idle conversation, already opened through the desktop device menu.
 async function openRemoteDraft(page: Page) {
   const sessionID = "ses_remote_draft"

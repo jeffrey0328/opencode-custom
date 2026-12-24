@@ -62,7 +62,7 @@ export const dict = {
   "settings.interfacePages.enabled": "已启用的页面",
   "settings.interfacePages.none": "无",
   "settings.interfacePages.description": "选择左侧和右侧「拓展」菜单中显示的页面。",
-  "settings.desktop.devices": "设备与连接",
+  "settings.desktop.computers": "电脑与服务器",
   "settings.desktop.thisDevice": "本机",
   "settings.desktop.connectableServers": "本机可连接的服务器",
   "settings.desktop.addDevice": "添加设备",

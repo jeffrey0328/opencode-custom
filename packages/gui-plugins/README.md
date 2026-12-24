@@ -940,7 +940,7 @@ const setup: Plugin.MainSetup = (ctx) => {
 export default setup
 ```
 
-4. **Write the window entry.** Pairing exists only on desktop, so setup returns at once on the web. The settings page is heavy, so it loads behind `lazy()` and compiles while the app idles; its search entries are indexed without mounting it. Its nav icon is pairing's own, by its name in `ctx.icons`. The page receives the desktop's own server, found through `ctx.servers` by `builtin`, and `ctx.use(Pairing)`. The same client's `pairRequest` events open the confirmation dialog through `ctx.dialogs`, one per request, so a redemption waits for the user instead of granting at once. The search entries for remote access and the display setting, like the settings themselves, exist only while main answers (see `main` under [Live and failure handling](#live-and-failure-handling)).
+4. **Write the window entry.** Pairing exists only on desktop, so setup returns at once on the web. The settings page is heavy, so it loads behind `lazy()` and compiles while the app idles; its search entries are indexed without mounting it. On the desktop, the phone page is pairing's own page (its icon is `ctx.icons.pair`), opened from More → Connect phone as a standalone dialog, while the authorized computers are a section on the Computers and servers page (`page: "servers"`). Both views share one `PairingPage`, which takes a `view` prop. The page receives the desktop's own server, found through `ctx.servers` by `builtin`, and `ctx.use(Pairing)`. The same client's `pairRequest` events open the confirmation dialog through `ctx.dialogs`, one per request, so a redemption waits for the user instead of granting at once. The search entries for remote access and the display setting, like the settings themselves, exist only while main answers (see `main` under [Live and failure handling](#live-and-failure-handling)).
 
 <!-- source: src/pairing/renderer.tsx -->
 
@@ -1091,7 +1091,7 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
         icon: ctx.icons.pair,
         run: () => {
           setPhoneQr(true)
-          layout.settings("servers")
+          layout.settings("pairing")
         },
       }))
     },
@@ -1106,9 +1106,6 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
 
   ctx.add(SettingsPage, {
     id: "pairing",
-    get page() {
-      return desktop() ? ("servers" as const) : undefined
-    },
     icon: ctx.icons.pair,
     get title() {
       return ctx.t("title")
@@ -1142,6 +1139,7 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
     render: () => (
       <Suspense>
         <Page
+          view="phone"
           server={local}
           pairing={pairing}
           desktop={desktop()}
@@ -1152,11 +1150,30 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
     ),
   })
 
+  // The desktop's servers page lists this computer's authorized computers below the connectable servers.
+  createKeyed(
+    () => desktop(),
+    () => {
+      ctx.add(SettingsPage, {
+        id: "pairing-computers",
+        page: "servers",
+        get title() {
+          return ctx.t("visitors.computers.title")
+        },
+        render: () => (
+          <Suspense>
+            <Page view="computers" server={local} pairing={pairing} desktop />
+          </Suspense>
+        ),
+      })
+    },
+  )
+
   ctx.add(Command, () => ({
     id: "open",
     title: ctx.t("command.title"),
     group: ctx.t("command.category.server"),
-    run: () => layout.settings(desktop() ? "servers" : "pairing"),
+    run: () => layout.settings("pairing"),
   }))
 }
 

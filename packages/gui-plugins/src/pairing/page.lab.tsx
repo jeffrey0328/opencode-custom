@@ -2,6 +2,7 @@ import { createMemo, Show } from "solid-js"
 import { PairingHost, pairingRemote, pairingResponses } from "../../../lab/mocks/gui-plugins/pairing"
 import type { MainStatus } from "./machine"
 import PairingPage from "./page"
+import type { PairingView } from "./visitors"
 
 type Args = {
   mainProcess: MainStatus["status"]
@@ -9,7 +10,9 @@ type Args = {
   remoteAccess: boolean
   keepScreenActive: boolean
   desktop: boolean
+  view: PairingView
   visitors: boolean
+  computers: boolean
   response: (typeof pairingResponses)[number]
   codeLifetimeSeconds: number
 }
@@ -21,12 +24,15 @@ function PairingLab(args: Args) {
       screenActive: args.keepScreenActive,
       response: args.response,
       expiresIn: args.codeLifetimeSeconds,
-      visitors: args.visitors
-        ? [
-            { id: "dev_phone", name: "随身手机" },
-            { id: "dev_laptop", name: "书房笔记本" },
-          ]
-        : [],
+      visitors: [
+        ...(args.visitors
+          ? [
+              { id: "dev_phone", name: "随身手机" },
+              { id: "dev_laptop", name: "书房笔记本" },
+            ]
+          : []),
+        ...(args.computers ? [{ id: "dev_studio", name: "工作室电脑", kind: "desktop" }] : []),
+      ],
     }),
   )
 
@@ -35,6 +41,7 @@ function PairingLab(args: Args) {
       {(mock) => (
         <PairingHost copy={mock.copy} desktop={args.desktop}>
           <PairingPage
+            view={args.view}
             desktop={args.desktop}
             server={() => (args.localServer ? mock.server : undefined)}
             pairing={() => {
@@ -66,12 +73,15 @@ export default {
     remoteAccess: true,
     keepScreenActive: false,
     desktop: false,
+    view: "phone",
     visitors: false,
+    computers: false,
     response: "Normal",
     codeLifetimeSeconds: 120,
   } satisfies Args,
   argTypes: {
     mainProcess: { control: "select", options: ["active", "pending", "inactive"] satisfies Args["mainProcess"][] },
+    view: { control: "select", options: ["phone", "computers"] satisfies PairingView[] },
     response: { control: "select", options: pairingResponses },
     codeLifetimeSeconds: { control: { type: "range", min: 5, max: 300, step: 5 } },
   },
@@ -102,8 +112,11 @@ export const ScreenSettingFails = state({ response: "Screen read fails" })
 
 export const MainStarting = state({ mainProcess: "pending" })
 
-/** The desktop settings page: the visitors list and the connect-phone switches, as Settings › Devices renders them. */
+/** The desktop connect-phone page: the QR row, the switches, then the authorized phones. */
 export const Desktop = state({ desktop: true, visitors: true })
+
+/** The desktop servers page's computers section: the authorized computers, with Invite device. */
+export const DesktopComputers = state({ desktop: true, view: "computers", computers: true })
 
 export const WithoutLocalServer = state({ localServer: false })
 

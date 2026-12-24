@@ -51,7 +51,6 @@ test("prototype desktop settings navigation and draft return", async ({ page }) 
     "Providers and models",
     "Interface extensions",
     "Projects",
-    "Devices and connections",
     "Browser",
     "About",
   ])
