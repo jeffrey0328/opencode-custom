@@ -60,7 +60,8 @@ const NoProjectFolderSetting: Component<{ server: ServerConnection.Any }> = (pro
       title={
         <>
           <span class="block">{title()}</span>
-          <bdi class="block truncate text-12-regular text-v2-text-text-muted" title={folder()}>
+          {/* The end of the path names the folder, so it wraps rather than truncates. */}
+          <bdi class="block break-all text-12-regular text-v2-text-text-muted">
             {folder() ?? language.t("common.loading")}
           </bdi>
         </>
