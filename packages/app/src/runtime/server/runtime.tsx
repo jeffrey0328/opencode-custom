@@ -286,7 +286,10 @@ function createServerController(
     return { ...project, ...sync.child(project.worktree)[0].projectMeta }
   }
 
-  const list = createMemo(() => sync.data.project.map(withLocalMeta))
+  // A folder of conversations with no project is never a project, whichever update brought it here.
+  const list = createMemo(() =>
+    sync.data.project.filter((project) => !isNoProjectLocation(project.worktree)).map(withLocalMeta),
+  )
 
   // One directory can belong to several project IDs, for example a folder resolved before `.git` existed and again
   // after a remote was added. The list is most recent first, so the first project per path is the current one.

@@ -354,6 +354,24 @@ describe("conversations with no project", () => {
     }),
   )
 
+  it.live("announces no project when a conversation with none is active", () =>
+    Effect.gen(function* () {
+      const project = yield* Project.Service
+      const updates: Project.Info[] = []
+      const bus = yield* Bus.Service
+      yield* bus.subscribe(ProjectSchema.Event.Updated).pipe(
+        Stream.runForEach((event) => Effect.sync(() => updates.push(event.data))),
+        Effect.forkScoped({ startImmediately: true }),
+      )
+      const resolved = yield* project.resolve(yield* project.createUnassigned())
+
+      yield* project.activate(resolved.id)
+      yield* Effect.yieldNow
+
+      expect(updates).toEqual([])
+    }),
+  )
+
   it.effect("leaves projects a chosen root also holds as projects", () =>
     Effect.sync(() => {
       const root = path.resolve("/code")

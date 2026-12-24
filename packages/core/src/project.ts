@@ -347,7 +347,9 @@ const layer = Layer.effect(
         .returning()
         .get()
         .pipe(Effect.orDie)
-      if (row) yield* bus.publish(ProjectSchema.Event.Updated, fromRow(row))
+      // Activity in a conversation with no project must not announce a project for its folder to clients.
+      if (row && !(yield* (yield* unassignedMatcher())(row.worktree)))
+        yield* bus.publish(ProjectSchema.Event.Updated, fromRow(row))
     })
     const activate = (projectID: ID, options?: ActivateOptions): Effect.Effect<void> =>
       Effect.suspend(() => {
