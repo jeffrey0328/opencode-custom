@@ -179,6 +179,7 @@ function NewSessionLocationDialog(props: {
     const query = step().query.trim()
 
     return [
+      ...(!others && matches(language.t("session.new.project.none")) ? [{ id: "none", type: "none" as const }] : []),
       ...projects()
         .filter((project) => (others ? !project.used : project.used || !!query))
         // Remote projects also match their server's name, which their tag shows.
@@ -186,7 +187,6 @@ function NewSessionLocationDialog(props: {
         .map((project) => ({ id: projectEntryID(project), type: "project" as const, project })),
       ...(!others
         ? [
-            ...(matches(language.t("session.new.project.none")) ? [{ id: "none", type: "none" as const }] : []),
             ...(!query && otherCount() ? [{ id: "other", type: "other" as const }] : []),
             { id: "add", type: "add" as const },
           ]

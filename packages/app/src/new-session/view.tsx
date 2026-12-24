@@ -274,6 +274,22 @@ function PhoneDraft(props: { project: PromptProjectController; composer: Compose
             <Show when={open()}>
               <div class="fixed inset-0 z-30 bg-black/18" onClick={() => setOpen(false)} />
               <MenuScroll class="phone-projects" viewportClass="max-h-[45dvh] p-1.5">
+                <button
+                  type="button"
+                  aria-pressed={props.project.isNone()}
+                  onClick={() => {
+                    setOpen(false)
+                    props.project.selectNone()
+                  }}
+                >
+                  <Icon name="phone-folder" class="size-[22px] shrink-0 text-[color:var(--phone-muted)]" />
+                  <span class="min-w-0 flex-1 truncate text-start font-semibold">
+                    {language.t("session.new.project.none")}
+                  </span>
+                  <Show when={props.project.isNone()}>
+                    <Icon name="phone-check" class="size-5 text-[color:var(--phone-accent)]" />
+                  </Show>
+                </button>
                 <For each={props.project.projects().filter((item) => item.server?.key === selected().server?.key)}>
                   {(item) => (
                     <button
@@ -291,22 +307,6 @@ function PhoneDraft(props: { project: PromptProjectController; composer: Compose
                     </button>
                   )}
                 </For>
-                <button
-                  type="button"
-                  aria-pressed={props.project.isNone()}
-                  onClick={() => {
-                    setOpen(false)
-                    props.project.selectNone()
-                  }}
-                >
-                  <Icon name="phone-folder" class="size-[22px] shrink-0 text-[color:var(--phone-muted)]" />
-                  <span class="min-w-0 flex-1 truncate text-start font-semibold">
-                    {language.t("session.new.project.none")}
-                  </span>
-                  <Show when={props.project.isNone()}>
-                    <Icon name="phone-check" class="size-5 text-[color:var(--phone-accent)]" />
-                  </Show>
-                </button>
               </MenuScroll>
             </Show>
           </div>
@@ -473,6 +473,13 @@ function NewSessionLocation(props: {
                 <MenuScroll class="max-h-[min(20rem,50dvh)]">
                   <Menu.Group>
                     <Menu.GroupLabel>{language.t("session.new.project.trigger.tooltip")}</Menu.GroupLabel>
+                    <Menu.Item onSelect={() => props.controller.selectNone()}>
+                      <Icon name="phone-folder" class="shrink-0 text-v2-icon-icon-muted" />
+                      <span class="min-w-0 flex-1 truncate">{language.t("session.new.project.none")}</span>
+                      <Show when={props.controller.isNone()}>
+                        <Icon name="check" class="shrink-0 text-v2-icon-icon-muted" />
+                      </Show>
+                    </Menu.Item>
                     <For each={props.controller.projects()}>
                       {(item) => (
                         <Menu.Item onSelect={() => props.controller.select(item)}>
@@ -484,13 +491,6 @@ function NewSessionLocation(props: {
                         </Menu.Item>
                       )}
                     </For>
-                    <Menu.Item onSelect={() => props.controller.selectNone()}>
-                      <Icon name="phone-folder" class="shrink-0 text-v2-icon-icon-muted" />
-                      <span class="min-w-0 flex-1 truncate">{language.t("session.new.project.none")}</span>
-                      <Show when={props.controller.isNone()}>
-                        <Icon name="check" class="shrink-0 text-v2-icon-icon-muted" />
-                      </Show>
-                    </Menu.Item>
                   </Menu.Group>
                 </MenuScroll>
                 <Menu.Separator />
