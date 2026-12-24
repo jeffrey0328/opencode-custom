@@ -144,9 +144,8 @@ test("the home brand glyph keeps its natural proportions inside its 82px frame i
   }
 })
 
-test("desktop Home opens a usable composer when the server has no project", async ({ page }) => {
-  // A fresh server lists nothing yet: the home draft still needs an agent and a model, so it opens the directory the
-  // server runs in instead of a draft that cannot load either.
+test("desktop Home opens a draft with no project when the server has none", async ({ page }) => {
+  // A fresh server lists nothing yet: the home draft has no project, and still loads an agent and a model.
   await mockOpenCodeServer(page, {
     provider: provider(),
     pageMessages: () => ({ items: [] }),
@@ -160,9 +159,9 @@ test("desktop Home opens a usable composer when the server has no project", asyn
 
   const draft = page.locator('[data-component="new-session"]')
   await expect(draft).toBeVisible({ timeout: APP_READY_TIMEOUT })
-  await expect(draft.getByRole("button", { name: "New project" })).toBeVisible()
+  await expect(newSessionLocation(page)).toHaveText("No project")
   const controls = draft.locator('[data-slot="composer-controls"]')
-  await expect(controls.getByRole("button", { name: "Choose agent", exact: true })).toHaveText("build")
+  await expect(controls.getByRole("button", { name: "Choose agent", exact: true })).toHaveText("Build")
   await expect(controls.locator('[data-action="composer-model"]')).toBeVisible()
 })
 
