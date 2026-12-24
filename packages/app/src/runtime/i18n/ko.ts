@@ -657,7 +657,6 @@ export const dict = {
   "toast.migration.progress.clearingOldEvents": "이전 이벤트 지우는 중",
   "toast.migration.progress.migratingSessions": "세션 마이그레이션 중",
   "session.new.workspace.existingLabel": "워크트리",
-  "desktop.onboarding.defaultProject": "기본 프로젝트",
   "home.projects.all": "모든 프로젝트",
   "session.view.select": "세션 보기",
   "session.background.moveRunning": "배경으로 이동",

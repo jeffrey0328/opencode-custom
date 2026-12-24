@@ -138,11 +138,14 @@ export function createNewSessionWorkspaceController(input: {
     ).length
   })
 
-  const visible = createMemo(() =>
-    resolveNewSessionGit({
-      projectVcs: currentProject()?.vcs,
-      branch: data.location.vcs.info({ directory: sdk().directory })?.branch.current,
-    }),
+  const visible = createMemo(
+    () =>
+      // A conversation with no project has no workspace to choose, even inside a repository.
+      data.location.info({ directory: sdk().directory })?.project.id !== "global" &&
+      resolveNewSessionGit({
+        projectVcs: currentProject()?.vcs,
+        branch: data.location.vcs.info({ directory: sdk().directory })?.branch.current,
+      }),
   )
 
   const selected = createMemo(() => {

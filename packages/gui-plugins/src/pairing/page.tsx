@@ -41,6 +41,10 @@ export default function PairingPage(props: {
   server: Accessor<PairingServer | undefined>
   pairing: Accessor<Live<Client>>
   desktop?: boolean
+  /** Show the phone code once pairing can make one. */
+  phoneQr?: boolean
+  /** The request was taken, or the page closed before it could be. */
+  onPhoneQr?: () => void
 }) {
   const ctx = usePlugin<typeof definition>()
   const ui = ctx.ui
@@ -210,6 +214,19 @@ export default function PairingPage(props: {
     opened.mode = "phone"
     dispatch({ type: "dialog.opened" })
   }
+
+  createKeyed(
+    () => !!props.phoneQr && !pageView().pairDisabled,
+    (ready) => {
+      if (!ready) return
+      // A dialog opened inside this run closes with it, and taking the request ends the run.
+      queueMicrotask(() => {
+        props.onPhoneQr?.()
+        openPhoneQr()
+      })
+    },
+  )
+  onCleanup(() => props.onPhoneQr?.())
 
   // A named failure shows its own retry or guidance; only a failure main never named falls back to the generic.
   const failureText = (reason: RemoteFailure | undefined) =>

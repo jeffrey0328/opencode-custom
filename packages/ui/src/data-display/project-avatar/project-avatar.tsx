@@ -133,7 +133,32 @@ export function getProjectAvatarGenerated(project?: {
   return project.id && project.id !== "global" ? project.id : project.worktree || undefined
 }
 
+// The folders that hold conversations with no project are locations, not projects: anywhere a name is derived from
+// such a directory, it reads as the localized label instead of the folder name.
+export type NoProjectLocation = { readonly roots: readonly string[]; readonly label: string }
+
+const [noProjectLocation, setNoProjectLocation] = createSignal<NoProjectLocation>()
+
+export { setNoProjectLocation }
+
+const comparable = (directory: string) => directory.replace(/[/\\]+$/, "").replaceAll("\\", "/").toLowerCase()
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/
+
+/** Whether `directory` is a no-project root or inside one of its dated conversation folders, as the server decides. */
+export const isNoProjectLocation = (directory: string) => {
+  const target = comparable(directory)
+
+  return !!noProjectLocation()?.roots.some((root) => {
+    const base = comparable(root)
+
+    return target === base || (target.startsWith(`${base}/`) && DATE.test(target.slice(base.length + 1).split("/")[0]))
+  })
+}
+
 export const displayName = (project: { name?: string; worktree: string }) => {
+  if (isNoProjectLocation(project.worktree)) return noProjectLocation()!.label
+
   const trimmed = project.worktree.replace(/[/\\]+$/, "")
   const filename = trimmed.slice(Math.max(trimmed.lastIndexOf("/"), trimmed.lastIndexOf("\\")) + 1)
 

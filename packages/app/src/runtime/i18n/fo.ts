@@ -643,7 +643,6 @@ export const dict = {
   "toast.migration.progress.clearingOldEvents": "Strikar gamlar hendingar",
   "toast.migration.progress.migratingSessions": "Flytur setur",
   "session.new.workspace.existingLabel": "Arbeiðstræ",
-  "desktop.onboarding.defaultProject": "Standardverkætlan",
   "home.projects.all": "Allar verkætlanir",
   "session.view.select": "Setuvísing",
   "session.background.moveRunning": "Flyt til bakgrund",

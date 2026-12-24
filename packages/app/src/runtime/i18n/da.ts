@@ -174,7 +174,6 @@ export const dict = {
   "toast.migration.progress.clearingOldEvents": "Rydder gamle hændelser",
   "toast.migration.progress.migratingSessions": "Migrerer sessioner",
   "session.new.workspace.existingLabel": "Worktree",
-  "desktop.onboarding.defaultProject": "Standardprojekt",
   "dialog.server.menu.hide": "Skjul på projektlisten",
   "dialog.server.menu.show": "Vis på projektlisten",
   "session.queue.count.one": "{{count}} i kø",

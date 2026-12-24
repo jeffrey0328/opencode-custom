@@ -144,15 +144,15 @@ test("the home brand glyph keeps its natural proportions inside its 82px frame i
   }
 })
 
-test("desktop Home opens a usable composer when the server has no project", async ({ page }) => {
-  // A fresh server lists nothing yet: the home draft still needs an agent and a model, so it opens the directory the
-  // server runs in instead of a draft that cannot load either.
+test("desktop Home on a fresh install opens a draft with no project", async ({ page }) => {
+  // A fresh server lists only the folder it runs in, which its own requests registered: no project of the reader's.
+  const own = project({ id: "proj_server_folder", directory: "C:/OpenCode/ServerFolder", vcs: undefined })
   await mockOpenCodeServer(page, {
     provider: provider(),
     pageMessages: () => ({ items: [] }),
-    directory: "C:/OpenCode/NoProject",
-    project: project({ id: "proj_none", name: "NoProject", directory: "C:/OpenCode/NoProject" }),
-    projects: [],
+    directory: own.worktree,
+    project: own,
+    projects: [own],
     sessions: [],
   })
   await seed(page, { usedProjects: { local: [] }, tabs: [], settings: { general: { showAgentPicker: true } } })
@@ -160,9 +160,9 @@ test("desktop Home opens a usable composer when the server has no project", asyn
 
   const draft = page.locator('[data-component="new-session"]')
   await expect(draft).toBeVisible({ timeout: APP_READY_TIMEOUT })
-  await expect(draft.getByRole("button", { name: "New project" })).toBeVisible()
+  await expect(newSessionLocation(page)).toHaveText("No project")
   const controls = draft.locator('[data-slot="composer-controls"]')
-  await expect(controls.getByRole("button", { name: "Choose agent", exact: true })).toHaveText("build")
+  await expect(controls.getByRole("button", { name: "Choose agent", exact: true })).toHaveText("Build")
   await expect(controls.locator('[data-action="composer-model"]')).toBeVisible()
 })
 

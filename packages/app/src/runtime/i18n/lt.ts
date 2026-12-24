@@ -861,7 +861,6 @@ export const dict = {
   "voice.failure.connection": "Nepavyko sujungti skambučio.",
   "desktop.dialog.saveFile": "Įrašyti failą",
   "desktop.dialog.files": "Failai",
-  "desktop.onboarding.defaultProject": "Numatytasis projektas",
   "desktop.picker.error.notSelected": "Failas nebuvo pasirinktas failų parinkiklyje",
   "desktop.picker.error.sizeLimit": "Pasirinkti priedai viršija {{limit}} MB ribą",
   "desktop.contextMenu.spellcheck": "Rašybos tikrinimas",

@@ -655,7 +655,6 @@ export const dict = {
   "toast.migration.progress.clearingOldEvents": "ཧེ་མའི་བྱུང་ལས་ཚུ་བསལ་དོ།",
   "toast.migration.progress.migratingSessions": "ལཱ་ཡུན་ཚུ་གནས་སྤོ་འབད་དོ།",
   "session.new.workspace.existingLabel": "Git worktree",
-  "desktop.onboarding.defaultProject": "སྔོན་སྒྲིག་ལས་འགུལ",
   "home.projects.all": "ལས་གཞི་ཚང་མ།",
   "session.view.select": "ལཱ་ཡུན་མཐོང་སྣང་།",
   "session.background.moveRunning": "རྒྱབ་གཞི་ལུ་སྤོ་བཤུད་འབད།",

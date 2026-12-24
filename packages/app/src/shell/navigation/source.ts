@@ -1,7 +1,7 @@
 import type { SessionInfo } from "@opencode/client/promise"
 import { createEffect, createMemo, onCleanup } from "solid-js"
 import { createStore } from "solid-js/store"
-import { displayName } from "@opencode/ui/project-avatar"
+import { displayName, isNoProjectLocation } from "@opencode/ui/project-avatar"
 import { createDraftComposerState } from "@/composer/state"
 import { isAttachment } from "@/composer/prompt-parts"
 import { useGlobal, type ServerCtx } from "@/runtime/server/runtime"
@@ -220,7 +220,11 @@ function navSession(
     id: session.id,
     server,
     title: sessionLabel(session),
-    projectID: session.projectID ?? undefined,
+    // A conversation with no project groups and filters as one with none.
+    projectID:
+      session.projectID === "global" && isNoProjectLocation(session.location.directory)
+        ? undefined
+        : (session.projectID ?? undefined),
     directory: session.location.directory,
     worktree:
       project && pathKey(project.worktree) !== pathKey(session.location.directory)

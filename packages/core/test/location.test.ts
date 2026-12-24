@@ -16,6 +16,9 @@ const projectLayer = Layer.succeed(
     update: () => Effect.die("not implemented"),
     activate: () => Effect.void,
     sweep: () => Effect.void,
+    unassigned: () => Effect.die("not implemented"),
+    prepareUnassigned: () => Effect.die("not implemented"),
+    createUnassigned: () => Effect.die("not implemented"),
     resolve: () =>
       Effect.succeed({
         id: Project.ID.make("project"),

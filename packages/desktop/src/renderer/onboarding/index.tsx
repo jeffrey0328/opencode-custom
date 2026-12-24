@@ -75,31 +75,29 @@ export function DesktopFirstLaunchOnboarding(props: {
         })
 
         return void props.api.finishFirstLaunchOnboarding(effect.shouldTrigger).then(
-          (directory) => dispatch({ type: "finish.succeeded", directory }),
+          (open) => dispatch({ type: "finish.succeeded", open }),
           (error) => dispatch({ type: "finish.failed", error, revealed: revealed() }),
         )
 
-      case "seed-project": {
-        console.info("[desktop-onboarding] starting first launch draft", { directory: effect.directory })
-        const directory = effect.directory
-
+      case "prepare-draft":
         // Load the initial provider/model state before the draft transition exposes the composer.
-        return void Promise.try(() => {
+        return void Promise.try(async () => {
           const ctx = global.serverCtx(sidecar)
 
-          if (!ctx) return
-
-          return Promise.all([
-            ctx.projects.add(directory),
+          if (!ctx) throw new Error("The local server is not available")
+          const directory = await ctx.unassigned.draftDirectory()
+          console.info("[desktop-onboarding] starting first launch draft", { directory })
+          await Promise.all([
             ctx.data.location.provider.sync({ directory }),
             ctx.data.location.model.sync({ directory }),
           ])
-        }).then(
-          () => dispatch({ type: "seed.succeeded", revealed: revealed(), canOpenDraft: canOpenDraft() }),
-          (error) => dispatch({ type: "seed.failed", error, revealed: revealed() }),
-        )
-      }
 
+          return directory
+        }).then(
+          (directory) =>
+            dispatch({ type: "prepare.succeeded", directory, revealed: revealed(), canOpenDraft: canOpenDraft() }),
+          (error) => dispatch({ type: "prepare.failed", error, revealed: revealed() }),
+        )
       case "open-draft":
         return void tabs.newDraft({ server: sidecar, directory: effect.directory }).then(
           (tab) => dispatch({ type: "draft.succeeded", tab, revealed: revealed() }),

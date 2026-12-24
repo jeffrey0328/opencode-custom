@@ -1,7 +1,8 @@
-import { describe, expect } from "bun:test"
+import { describe, expect, setSystemTime } from "bun:test"
 import { $ } from "bun"
 import fs from "fs/promises"
 import path from "path"
+import { eq } from "drizzle-orm"
 import { Effect, Layer, Stream } from "effect"
 import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
 import { LayerNode } from "@opencode/util/effect/layer-node"
@@ -10,7 +11,11 @@ import { Database } from "@opencode/core/database/database"
 import { Project } from "@opencode/core/project"
 import { ProjectSchema } from "@opencode/core/project/schema"
 import { ProjectTable } from "@opencode/core/project/sql"
+import { ProjectUnassigned } from "@opencode/core/project/unassigned"
 import { AbsolutePath } from "@opencode/core/schema"
+import { SessionSchema } from "@opencode/core/session/schema"
+import { SessionTable } from "@opencode/core/session/sql"
+import { Global } from "@opencode/util/global"
 import { Hash } from "@opencode/util/hash"
 import { initGit } from "./fixture/git"
 import { countingSpawner } from "./fixture/spawn"
@@ -69,6 +74,50 @@ describe("Project.list", () => {
           sandboxes: [],
         },
       ])
+    }),
+  )
+
+  it.effect("lists the service's own folder only once a conversation is in it", () =>
+    Effect.gen(function* () {
+      const db = (yield* Database.Service).db
+      const project = yield* Project.Service
+      const id = Project.ID.make("service")
+      yield* db
+        .insert(ProjectTable)
+        .values({ id, worktree: abs(process.cwd()), sandboxes: [], time_created: 1, time_updated: 1, time_active: 1 })
+        .run()
+
+      expect((yield* project.list()).map((item) => item.id)).not.toContain(id)
+
+      yield* db
+        .insert(SessionTable)
+        .values({ id: SessionSchema.ID.make("ses_service"), project_id: id, directory: abs(process.cwd()), slug: "s", version: "test", permission: [] })
+        .run()
+
+      expect((yield* project.list()).map((item) => item.id)).toContain(id)
+    }),
+  )
+
+  it.live("announces the service's own folder only once a conversation is in it", () =>
+    Effect.gen(function* () {
+      const db = (yield* Database.Service).db
+      const project = yield* Project.Service
+      const id = Project.ID.make("service-announce")
+      const updates: Project.Info[] = []
+      const bus = yield* Bus.Service
+      yield* db
+        .insert(ProjectTable)
+        .values({ id, worktree: abs(process.cwd()), sandboxes: [], time_created: 1, time_updated: 1, time_active: 1 })
+        .run()
+      yield* bus.subscribe(ProjectSchema.Event.Updated).pipe(
+        Stream.runForEach((event) => Effect.sync(() => updates.push(event.data))),
+        Effect.forkScoped({ startImmediately: true }),
+      )
+
+      yield* project.activate(id)
+      yield* Effect.yieldNow
+
+      expect(updates).toEqual([])
     }),
   )
 })
@@ -281,6 +330,24 @@ describe("Project archiving", () => {
     }),
   )
 
+  it.live("hides a no-project conversation folder even when a global row points at it", () =>
+    Effect.gen(function* () {
+      const db = (yield* Database.Service).db
+      const project = yield* Project.Service
+      const folder = yield* project.createUnassigned()
+      yield* db
+        .insert(ProjectTable)
+        .values([
+          { id: Project.ID.global, worktree: yield* real(folder), sandboxes: [], time_updated: 1, time_active: 1 },
+          { id: Project.ID.make("kept"), worktree: abs("/kept"), sandboxes: [], time_updated: 1, time_active: 1 },
+        ])
+        .run()
+
+      expect((yield* project.list()).map((item) => item.id)).toEqual([Project.ID.make("kept")])
+      expect((yield* project.list({ archived: true })).map((item) => item.id)).toEqual([Project.ID.make("kept")])
+    }),
+  )
+
   it.effect("never archives the global project", () =>
     Effect.gen(function* () {
       const db = (yield* Database.Service).db
@@ -299,6 +366,82 @@ describe("Project archiving", () => {
       yield* project.sweep()
 
       expect((yield* project.list()).map((item) => item.id)).toEqual([Project.ID.global])
+    }),
+  )
+
+})
+
+describe("conversations with no project", () => {
+  it.live("gives each conversation its own dated folder that resolves to no project", () =>
+    Effect.gen(function* () {
+      const project = yield* Project.Service
+      const root = path.join(Global.Path.home, "Documents", "No Project")
+      yield* Effect.acquireRelease(
+        Effect.sync(() => setSystemTime(new Date(2026, 11, 24, 9, 5, 7))),
+        () => Effect.sync(() => setSystemTime()),
+      )
+
+      const first = yield* project.createUnassigned()
+      const second = yield* project.createUnassigned()
+      // A repository an agent starts in a conversation folder does not turn the conversation into a project.
+      yield* Effect.promise(() => initRepo(first, { commit: true }))
+      const resolved = yield* project.resolve(first)
+      // Conversations made before each had its own folder ran in the root itself.
+      const inRoot = yield* project.resolve(abs(root))
+
+      expect(first).toBe(abs(path.join(root, "2026-12-24", "09-05-07")))
+      expect(second).toBe(abs(path.join(root, "2026-12-24", "09-05-07-2")))
+      expect(resolved.id).toBe(Project.ID.global)
+      expect(resolved.directory).toBe(yield* real(first))
+      expect(inRoot.id).toBe(Project.ID.global)
+      expect(yield* project.list()).toEqual([])
+      const db = (yield* Database.Service).db
+      expect((yield* db.select().from(ProjectTable).where(eq(ProjectTable.id, Project.ID.global)).all()).length).toBe(1)
+    }),
+  )
+
+  it.live("announces no project when a conversation with none is active", () =>
+    Effect.gen(function* () {
+      const project = yield* Project.Service
+      const updates: Project.Info[] = []
+      const bus = yield* Bus.Service
+      yield* bus.subscribe(ProjectSchema.Event.Updated).pipe(
+        Stream.runForEach((event) => Effect.sync(() => updates.push(event.data))),
+        Effect.forkScoped({ startImmediately: true }),
+      )
+      const resolved = yield* project.resolve(yield* project.createUnassigned())
+
+      yield* project.activate(resolved.id)
+      yield* Effect.yieldNow
+
+      expect(updates).toEqual([])
+    }),
+  )
+
+  it.effect("leaves projects a chosen root also holds as projects", () =>
+    Effect.sync(() => {
+      const root = path.resolve("/code")
+
+      expect(ProjectUnassigned.holds(root, root)).toBe(true)
+      expect(ProjectUnassigned.holds(root, path.join(root, "2026-12-24", "09-05-07", "notes"))).toBe(true)
+      expect(ProjectUnassigned.holds(root, path.join(root, "app"))).toBe(false)
+      expect(ProjectUnassigned.holds(root, path.resolve("/elsewhere"))).toBe(false)
+    }),
+  )
+
+  it.effect("follows a redirected Documents folder", () =>
+    Effect.sync(() => {
+      expect(
+        ProjectUnassigned.expandKnownFolder("%UserProfile%\\OneDrive\\文档", { USERPROFILE: "C:\\Users\\me" }),
+      ).toBe("C:\\Users\\me\\OneDrive\\文档")
+      expect(ProjectUnassigned.expandKnownFolder("D:\\Docs", {})).toBe("D:\\Docs")
+      expect(ProjectUnassigned.xdgDocuments('# comment\nXDG_DOCUMENTS_DIR="$HOME/文档"\n', "/home/me")).toBe(
+        "/home/me/文档",
+      )
+      expect(ProjectUnassigned.xdgDocuments('XDG_DOCUMENTS_DIR="/data/docs"', "/home/me")).toBe("/data/docs")
+      // A folder pointed at the home directory is disabled.
+      expect(ProjectUnassigned.xdgDocuments('XDG_DOCUMENTS_DIR="$HOME/"', "/home/me")).toBeUndefined()
+      expect(ProjectUnassigned.xdgDocuments("", "/home/me")).toBeUndefined()
     }),
   )
 })

@@ -644,7 +644,6 @@ export const dict = {
   "toast.migration.progress.clearingOldEvents": "Հին իրադարձությունները մաքրվում են",
   "toast.migration.progress.migratingSessions": "Նիստերը տեղափոխվում են",
   "session.new.workspace.existingLabel": "Աշխատանքային ծառ",
-  "desktop.onboarding.defaultProject": "Կանխադրված նախագիծ",
   "home.projects.all": "Բոլոր նախագծերը",
   "session.view.select": "Նիստի տեսք",
   "session.background.moveRunning": "Տեղափոխել ֆոնային ռեժիմ",

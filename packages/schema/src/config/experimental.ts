@@ -7,7 +7,19 @@ import { ConfigModel } from "./model.js"
 import { ConfigPolicy } from "./policy.js"
 import { ConfigProvider } from "./provider.js"
 
+export const NoProject = Schema.Struct({
+  directory: Schema.String.pipe(optional).annotate({
+    description:
+      "Folder that holds conversations with no project, one dated subfolder each. Defaults to a folder in the system Documents folder.",
+  }),
+  previous: Schema.Array(Schema.String).pipe(optional).annotate({
+    description: "Folders used before, whose conversations stay listed with no project.",
+  }),
+}).annotate({ identifier: "ConfigExperimental.NoProject" })
+export type NoProject = typeof NoProject.Type
+
 export class Info extends Schema.Class<Info>("ConfigExperimental.Info")({
+  no_project: NoProject.pipe(optional).annotate({ description: "Where conversations with no project are kept." }),
   model_list: ConfigProvider.ModelList.pipe(optional),
   connection_models: Schema.Record(
     Schema.String,

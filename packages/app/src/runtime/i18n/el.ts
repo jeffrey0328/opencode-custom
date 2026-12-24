@@ -652,7 +652,6 @@ export const dict = {
   "toast.migration.progress.clearingOldEvents": "Εκκαθάριση παλιών συμβάντων",
   "toast.migration.progress.migratingSessions": "Μετεγκατάσταση συνεδριών",
   "session.new.workspace.existingLabel": "Δέντρο εργασίας",
-  "desktop.onboarding.defaultProject": "Προεπιλεγμένο έργο",
   "home.projects.all": "Όλα τα έργα",
   "session.view.select": "Προβολή συνεδρίας",
   "session.background.moveRunning": "Μετακίνηση στο παρασκήνιο",

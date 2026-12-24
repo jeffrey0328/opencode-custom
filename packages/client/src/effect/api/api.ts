@@ -2045,6 +2045,34 @@ export interface ProjectApi<E = never> {
   readonly update: ProjectUpdateOperation<E>
 }
 
+export type ExperimentalProjectUnassignedOutput = {
+  readonly directory: AbsolutePath
+  readonly defaultDirectory: AbsolutePath
+  readonly roots: ReadonlyArray<AbsolutePath>
+}
+export type ExperimentalProjectUnassignedOperation<E = never> = () => Effect.Effect<
+  ExperimentalProjectUnassignedOutput,
+  E
+>
+
+export type ExperimentalProjectPrepareUnassignedOutput = { readonly directory: AbsolutePath }
+export type ExperimentalProjectPrepareUnassignedOperation<E = never> = () => Effect.Effect<
+  ExperimentalProjectPrepareUnassignedOutput,
+  E
+>
+
+export type ExperimentalProjectCreateUnassignedOutput = { readonly directory: AbsolutePath }
+export type ExperimentalProjectCreateUnassignedOperation<E = never> = () => Effect.Effect<
+  ExperimentalProjectCreateUnassignedOutput,
+  E
+>
+
+export interface ExperimentalProjectApi<E = never> {
+  readonly unassigned: ExperimentalProjectUnassignedOperation<E>
+  readonly prepareUnassigned: ExperimentalProjectPrepareUnassignedOperation<E>
+  readonly createUnassigned: ExperimentalProjectCreateUnassignedOperation<E>
+}
+
 export type FormListInput = { readonly location?: { readonly directory?: string | undefined } | undefined }
 export type FormListOutput = { readonly location: Location.PublicRef; readonly data: ReadonlyArray<Form.Info> }
 export type FormListOperation<E = never> = (input?: FormListInput) => Effect.Effect<FormListOutput, E>
@@ -3306,6 +3334,7 @@ export type ExperimentalConfigUpdateInput = {
               } | null
             }
           | undefined
+        readonly no_project?: { readonly directory: string | null } | undefined
       }
     | undefined
   readonly shell?: string | null | undefined
@@ -3565,6 +3594,7 @@ export interface AppApi<E = never> {
     readonly voice: ExperimentalVoiceApi<E>
     readonly integration: ExperimentalIntegrationApi<E>
     readonly mcp: ExperimentalMcpApi<E>
+    readonly project: ExperimentalProjectApi<E>
     readonly file: ExperimentalFileApi<E>
     readonly migration: ExperimentalMigrationApi<E>
     readonly usage: ExperimentalUsageApi<E>

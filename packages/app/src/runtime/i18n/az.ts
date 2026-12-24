@@ -650,7 +650,6 @@ export const dict = {
   "toast.migration.progress.clearingOldEvents": "Köhnə hadisələr təmizlənir",
   "toast.migration.progress.migratingSessions": "Sessiyalar miqrasiya edilir",
   "session.new.workspace.existingLabel": "Worktree",
-  "desktop.onboarding.defaultProject": "Standart Layihə",
   "home.projects.all": "Bütün layihələr",
   "session.view.select": "Sessiya görünüşü",
   "session.background.moveRunning": "Arxa plana keçir",

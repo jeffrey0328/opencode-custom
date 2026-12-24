@@ -40,8 +40,7 @@ export const appHandlers = AppRpcs.toLayer(
           return lifecycle.deepLinks.take()
         }),
       AppIsFirstLaunchOnboardingPending: isFirstLaunchOnboardingPending,
-      AppFinishFirstLaunchOnboarding: ({ createDefaultProject }) =>
-        finishFirstLaunchOnboarding(createDefaultProject).pipe(Effect.orDie),
+      AppFinishFirstLaunchOnboarding: ({ openDraft }) => finishFirstLaunchOnboarding(openDraft).pipe(Effect.orDie),
       AppCheckAppExists: ({ appName }) => checkAppExists(appName).pipe(Effect.orDie),
       AppResolveAppPath: ({ appName }) => resolveAppPath(appName).pipe(Effect.orDie),
       AppSetBackgroundColor: ({ color }) => Effect.sync(() => setBackgroundColor(color)),

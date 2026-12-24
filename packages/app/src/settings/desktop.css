@@ -248,6 +248,20 @@
     display: none;
   }
 
+  /* The folder row's buttons read as controls, like the selects beside them. */
+  .bean-preferences [data-action="settings-no-project-folder"] [data-variant="neutral"] {
+    height: 34px;
+    border-radius: 11px;
+    padding: 0 12px;
+    background: light-dark(#f3f3f5, var(--v2-background-bg-layer-03));
+    box-shadow: none;
+    font-size: 13px;
+
+    &:hover {
+      background: light-dark(#e9eaec, var(--v2-background-bg-layer-04));
+    }
+  }
+
   [data-component="select-v2"] {
     display: inline-flex;
     align-items: center;

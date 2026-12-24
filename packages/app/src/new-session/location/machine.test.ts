@@ -95,6 +95,14 @@ describe("location dialog steps", () => {
     expect(projects.effects).toEqual([{ type: "focus", active: "other" }])
   })
 
+  test("choosing no project keeps the projects step and asks for the no-project folder", () => {
+    const none: LocationEntry = { id: "none", type: "none" }
+    const next = run([{ type: "chosen", entry: none, active: "none", choosesServer: false }])
+
+    expect(next.state).toEqual({ type: "projects", query: "", history: [] })
+    expect(next.effects).toEqual([{ type: "project.none" }])
+  })
+
   test("a dialog opened on a worktree step closes on Escape and steps back on Backspace", () => {
     const direct = createLocationDialogState(opencode)
     expect(locationDialogView(direct).drilled).toBe(opencode)

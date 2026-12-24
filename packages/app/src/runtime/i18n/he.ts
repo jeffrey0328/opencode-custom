@@ -716,7 +716,6 @@ export const dict = {
   "settings.timeline.category.tools": "כלים אחרים",
   "settings.about.writtenByNames": "נכתב על ידי \u2068{{names}}\u2069",
   "settings.about.illustratedByNames": "איורים מאת \u2068{{names}}\u2069",
-  "desktop.onboarding.defaultProject": "פרויקט ברירת מחדל",
   "server.action.authenticate": "אימות",
   "server.status.connecting": "מתחבר באמצעות SSH…",
   "server.status.authentication": "נדרש אימות",

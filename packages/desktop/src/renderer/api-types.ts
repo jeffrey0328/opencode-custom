@@ -22,7 +22,7 @@ export type ElectronAPI = {
   onSystemResumed(cb: () => void): () => void
   takeDeepLinks(): Promise<string[]>
   isFirstLaunchOnboardingPending(): Promise<boolean>
-  finishFirstLaunchOnboarding(createDefaultProject: boolean): Promise<string | null>
+  finishFirstLaunchOnboarding(openDraft: boolean): Promise<boolean>
   checkAppExists(appName: string): Promise<boolean>
   resolveAppPath(appName: string): Promise<string | null>
   /** The namespaces the preload read before the page ran; `createDesktopStorage` serves each first read from it. */

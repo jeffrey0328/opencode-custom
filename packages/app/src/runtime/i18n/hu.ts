@@ -842,7 +842,6 @@ export const dict = {
   "voice.failure.connection": "Nem sikerült létrehozni a hívást.",
   "desktop.dialog.saveFile": "Fájl mentése",
   "desktop.dialog.files": "Fájlok",
-  "desktop.onboarding.defaultProject": "Alapértelmezett projekt",
   "desktop.picker.error.notSelected": "Nincs kiválasztott fájl",
   "desktop.picker.error.sizeLimit": "A kiválasztott mellékletek meghaladják a(z) {{limit}} MB-os korlátot",
   "desktop.contextMenu.spellcheck": "Helyesírás-ellenőrzés",

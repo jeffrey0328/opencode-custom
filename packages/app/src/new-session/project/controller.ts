@@ -85,6 +85,17 @@ export function createComposerProjectControls(props: { draftId: string; worktree
     })
   }
 
+  const selectNone = () => {
+    void projectServerCtx.unassigned.draft((directory) => {
+      tabs.updateDraft(props.draftId, {
+        server: ServerConnection.key(projectServer()),
+        directory,
+        worktree: directory,
+        branch: undefined,
+      })
+    })
+  }
+
   const addProject = (title: string, serverKey?: string) => {
     const connection = serverKey
       ? servers.list.find((connection) => ServerConnection.key(connection) === serverKey)
@@ -112,6 +123,7 @@ export function createComposerProjectControls(props: { draftId: string; worktree
     projectID: location().current?.project.id,
     server: servers.visible.length > 1 ? ServerConnection.key(projectServer()) : undefined,
     select: selectProject,
+    selectNone,
     add: addProject,
   }))
 }

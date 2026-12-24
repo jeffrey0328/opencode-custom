@@ -12,6 +12,8 @@ import { displayName } from "@opencode/ui/project-avatar"
 import { Updater } from "@opencode/plugin/gui/updater"
 import { useLanguage } from "@/runtime/i18n/language"
 import { createIpcClients } from "@/runtime/plugin/ipc"
+import { BuiltinSidebarItem } from "@opencode/plugin/gui/builtin"
+import { usePluginHost } from "@/runtime/plugin/host"
 import { usePlatform } from "@/runtime/platform/platform"
 import { createPresence } from "@/runtime/presence"
 import { ServerConnection, useServers } from "@/runtime/server/registry"
@@ -145,6 +147,8 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
   const model = props.model
   const inbox = model.inbox
   const pluginPages = createPluginPages()
+  const plugins = usePluginHost()
+  const pluginItems = () => plugins.items(BuiltinSidebarItem).filter((item) => plugins.builtin(item.plugin))
   const prefs = model.prefs
   const setPrefs = model.setPrefs
   const narrow = createMediaQuery("(max-width: 767px)")
@@ -326,8 +330,11 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
 
       if (isPinned && (query || state.archived)) continue
       const project = entry.ctx.projects.forSession(entry.session)
-      const directory = project?.worktree ?? entry.session.location.directory
-      const key = groupKey(entry.server, directory)
+
+      // Conversations with no project sit in their own section, not in a project group.
+      if (!project) continue
+
+      const key = groupKey(entry.server, project.worktree)
       const current = grouped.get(key)
 
       if (current) {
@@ -336,9 +343,9 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
       }
 
       grouped.set(key, {
-        name: project ? displayName(project) : directory,
+        name: displayName(project),
         server: entry.server,
-        directory,
+        directory: project.worktree,
         keys: isPinned ? [] : [entry.key],
       })
     }
@@ -357,6 +364,17 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
 
     return grouped
   })
+
+  const unassignedKeys = createMemo(() => {
+    const pinned = new Set(pinnedConversationKeys())
+
+    return visibleConversations()
+      .toSorted((a, b) => compareConversations(prefs.order, a, b))
+      .filter((entry) => !pinned.has(entry.key) && !entry.ctx.projects.forSession(entry.session))
+      .map((entry) => entry.key)
+  })
+
+  const unassignedClosed = () => !!prefs.collapsed.unassigned
 
   const projectKeys = createMemo(() => orderedKeys([...groups().keys()], prefs.pinnedProjects))
   const selectedProjects = () => state.selectedProjects?.filter((key) => groups().has(key)) ?? []
@@ -651,6 +669,13 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
               <Menu.Item onSelect={customize}>
                 <Icon name="phone-sliders" />{language.t("settings.experimental.sidebarOrganize.customize")}
               </Menu.Item>
+              <For each={pluginItems()}>
+                {(item) => (
+                  <Menu.Item onSelect={() => item.value.run()}>
+                    <Icon name={item.value.icon} />{item.value.title}
+                  </Menu.Item>
+                )}
+              </For>
               <Menu.Item onSelect={openSettings}>
                 <Icon name="settings-gear" />{language.t("sidebar.settings")}
               </Menu.Item>
@@ -1079,6 +1104,27 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
                 }}
               </For>
             </Collapse>
+            <Show when={unassignedKeys().length}>
+              <section aria-label={language.t("sidebar.view.project.none")}>
+                <div class="conversation-heading group">
+                  <button
+                    type="button"
+                    class="conversation-heading-toggle me-auto min-w-0"
+                    aria-expanded={!unassignedClosed()}
+                    onClick={() => setPrefs("collapsed", "unassigned", !unassignedClosed())}
+                  >
+                    <span class="truncate">{language.t("sidebar.view.project.none")}</span>
+                    <Icon
+                      name={unassignedClosed() ? "phone-chevron-right" : "phone-chevron-down"}
+                      classList={{ "shrink-0": true, "rtl:rotate-180": unassignedClosed() }}
+                    />
+                  </button>
+                </div>
+                <Collapse class="conversation-collapse" collapsed={unassignedClosed}>
+                  <For each={unassignedKeys()}>{(entryKey) => <ConversationRow entryKey={entryKey} />}</For>
+                </Collapse>
+              </section>
+            </Show>
             <Show when={state.searching}>
                 <p role="status" class="p-2 text-13-regular text-v2-text-text-muted">
                   {language.t("common.loading")}
@@ -1089,7 +1135,7 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
                   {language.t("sidebar.conversations.search.partial")}
                 </p>
               </Show>
-              <Show when={!groups().size && !pinnedConversationKeys().length && !state.searching && !inbox.loading()}>
+              <Show when={!groups().size && !unassignedKeys().length && !pinnedConversationKeys().length && !state.searching && !inbox.loading()}>
                 <p class="p-2 text-13-regular text-v2-text-text-muted">
                   {language.t(term() ? "sidebar.conversations.search.empty" : "sidebar.inbox.empty")}
                 </p>

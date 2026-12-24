@@ -86,6 +86,7 @@ function DraftLanding(props: DraftArgs & { directory: string; setDirectory: (dir
       available: state.available,
       directory: props.directory,
       select,
+      selectNone: () => {},
       add: (title) =>
         pickDirectory({
           server: LAB_SERVER,

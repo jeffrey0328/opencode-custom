@@ -2,6 +2,7 @@ import { Option, Schema } from "effect"
 import type { SessionInfo } from "@opencode/client/promise"
 import { pathKey } from "@/workspaces/path-key"
 import { isProjectDirectory } from "@/workspaces/paths"
+import { isNoProjectLocation } from "@opencode/ui/project-avatar"
 import type { ServerConnection } from "@/runtime/server/registry"
 import type { HomeProjectSelection } from "@/shell/state/layout"
 
@@ -33,6 +34,9 @@ export function projectForSession<T extends { id?: string; worktree: string; san
   session: SessionInfo,
   projects: T[],
 ) {
+  // A conversation with no project belongs to none, even when a project contains its folder.
+  if (session.projectID === "global" && isNoProjectLocation(session.location.directory)) return undefined
+
   const matching = session.projectID === "global" ? [] : projects.filter((project) => project.id === session.projectID)
 
   if (matching.length === 1) return matching[0]

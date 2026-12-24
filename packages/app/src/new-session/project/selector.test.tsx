@@ -22,6 +22,7 @@ describe("new session project selection", () => {
       directory: "/repo/.opencode/worktree/feature",
       projectID: "current",
       select() {},
+      selectNone() {},
       add() {},
     }
 
@@ -32,12 +33,37 @@ describe("new session project selection", () => {
     })
   })
 
+  test("shows a draft in the no-project folder as no project after a reload, and does not choose it again", () => {
+    const folder = "/Users/me/Documents/No Project"
+    let chosen = 0
+
+    const controls: PromptProjectControls = {
+      available: [{ id: "current", worktree: "/repo" }],
+      directory: folder,
+      projectID: "global",
+      select() {},
+      selectNone() {
+        chosen++
+      },
+      add() {},
+    }
+
+    createRoot((dispose) => {
+      const controller = createPromptProjectController({ controls: () => controls })
+      expect(controller.selected()).toEqual({ worktree: folder, name: "session.new.project.none" })
+      controller.selectNone()
+      expect(chosen).toBe(0)
+      dispose()
+    })
+  })
+
   test("does not select a matching project ID from another server", () => {
     const remote = {
       id: "shared",
       worktree: "/remote",
       server: { key: "remote", name: "Remote", kind: "remote" as const },
     }
+
     const local = {
       id: "shared",
       worktree: "/local",
@@ -50,6 +76,7 @@ describe("new session project selection", () => {
       projectID: "shared",
       server: "sidecar",
       select() {},
+      selectNone() {},
       add() {},
     }
 
@@ -62,7 +89,9 @@ describe("new session project selection", () => {
 
   test("lists every server's projects in one list: used first, then the rest, each by recent activity", () => {
     const local = { key: "sidecar", name: "hailmary", kind: "current" as const }
+
     const apollo = { key: "http://apollo:4096", name: "apollo", kind: "remote" as const }
+
     const entry = (id: string, server: typeof local | typeof apollo, active: number, used: boolean) => ({
       id,
       worktree: `/${id}`,
@@ -83,6 +112,7 @@ describe("new session project selection", () => {
       directory: "/elsewhere",
       server: "sidecar",
       select() {},
+      selectNone() {},
       add() {},
     }
 

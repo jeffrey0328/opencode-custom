@@ -9,6 +9,9 @@ export const NEW_SESSION_WORKTREE_TIMEOUT_MS = 11 * 60_000
 // Preparing waits for running MCP toggles (60 s each), then lists the servers, toggles them and lists them again.
 export const NEW_SESSION_MCP_TIMEOUT_MS = 2 * 60_000
 
+// Creating a conversation folder is one small request.
+export const NEW_SESSION_FOLDER_TIMEOUT_MS = 30_000
+
 // Creating a Session is one small request. The prompt is sent only after it, so a create that lands later is empty.
 export const NEW_SESSION_CREATE_TIMEOUT_MS = 30_000
 
@@ -16,6 +19,8 @@ export type NewSessionWorkspace =
   // The main checkout or a worktree that already exists.
   | { readonly type: "existing"; readonly directory: string }
   | { readonly type: "new"; readonly projectDirectory: string; readonly branch?: string }
+  // No project: the conversation gets a folder of its own, created now. `directory` is where its draft was.
+  | { readonly type: "unassigned"; readonly directory: string }
 
 // While an attempt is active its draft is shown as a pending session tab. `created` marks a directory that is a
 // worktree this attempt created, which a rollback keeps as the draft's workspace.
@@ -26,6 +31,13 @@ export type NewSessionStartState =
       readonly attempt: number
       readonly sessionID: Session.ID
       readonly projectDirectory: string
+      readonly mcp: McpStates
+    }
+  | {
+      readonly type: "folder"
+      readonly attempt: number
+      readonly sessionID: Session.ID
+      readonly directory: string
       readonly mcp: McpStates
     }
   | {
@@ -48,7 +60,7 @@ export type NewSessionStartState =
   | { readonly type: "started"; readonly attempt: number; readonly directory: string }
   | { readonly type: "disposed" }
 
-type ActiveState = Extract<NewSessionStartState, { type: "worktree" | "mcp" | "session" }>
+type ActiveState = Extract<NewSessionStartState, { type: "worktree" | "folder" | "mcp" | "session" }>
 
 export type NewSessionStartEvent =
   | {
@@ -61,6 +73,8 @@ export type NewSessionStartEvent =
     }
   | { readonly type: "worktree.created"; readonly attempt: number; readonly directory: string }
   | { readonly type: "worktree.failed"; readonly attempt: number; readonly message: string }
+  | { readonly type: "folder.created"; readonly attempt: number; readonly directory: string }
+  | { readonly type: "folder.failed"; readonly attempt: number; readonly message: string }
   // Without a message, the MCP controller already reported the failed toggle.
   | { readonly type: "mcp.prepared"; readonly attempt: number }
   | { readonly type: "mcp.failed"; readonly attempt: number; readonly message?: string }
@@ -83,6 +97,7 @@ export type NewSessionStartEffect =
       readonly branch?: string
       readonly timeoutMs: number
     }
+  | { readonly type: "folder.create"; readonly attempt: number; readonly timeoutMs: number }
   | {
       readonly type: "mcp.prepare"
       readonly attempt: number
@@ -122,6 +137,7 @@ export type NewSessionStartTransition = {
 
 const TITLES = {
   worktree: "prompt.toast.worktreeCreateFailed.title",
+  folder: "prompt.toast.sessionCreateFailed.title",
   mcp: "session.summary.mcp.prepareFailed",
   session: "prompt.toast.sessionCreateFailed.title",
 } satisfies Record<ActiveState["type"], ToastTitle>
@@ -162,6 +178,14 @@ export function transitionNewSessionStart(
 
   if (state.type === "worktree" && event.type === "worktree.failed") return rollback(state, toast(state, event.message))
 
+  if (state.type === "folder" && event.type === "folder.created")
+    return prepare(
+      { attempt: state.attempt, sessionID: state.sessionID, directory: event.directory, created: false, mcp: state.mcp },
+      false,
+    )
+
+  if (state.type === "folder" && event.type === "folder.failed") return rollback(state, toast(state, event.message))
+
   if (state.type === "mcp" && event.type === "mcp.prepared") return create(state)
 
   if (state.type === "mcp" && event.type === "mcp.failed")
@@ -201,7 +225,7 @@ export function viewNewSessionStart(state: NewSessionStartState): NewSessionStar
 
 /** Whether an attempt is running and its effects still apply. */
 export function isNewSessionStartActive(state: NewSessionStartState): state is ActiveState {
-  return state.type === "worktree" || state.type === "mcp" || state.type === "session"
+  return state.type === "worktree" || state.type === "folder" || state.type === "mcp" || state.type === "session"
 }
 
 function start(
@@ -231,6 +255,12 @@ function start(
       ],
     )
   }
+
+  if (event.workspace.type === "unassigned")
+    return changed(
+      { type: "folder", attempt, sessionID: event.sessionID, directory: event.workspace.directory, mcp: event.mcp },
+      [{ type: "folder.create", attempt, timeoutMs: NEW_SESSION_FOLDER_TIMEOUT_MS }],
+    )
 
   return prepare(
     { attempt, sessionID: event.sessionID, directory: event.workspace.directory, created: false, mcp: event.mcp },
@@ -273,7 +303,9 @@ function toast(state: ActiveState, message: string): NewSessionStartEffect {
 
 function rollback(state: ActiveState, toast?: NewSessionStartEffect): NewSessionStartTransition {
   const worktree =
-    state.type !== "worktree" && state.created ? { directory: state.directory, mcp: state.mcp } : undefined
+    (state.type === "mcp" || state.type === "session") && state.created
+      ? { directory: state.directory, mcp: state.mcp }
+      : undefined
 
   return changed({ type: "idle", attempt: state.attempt }, [
     ...(toast ? [toast] : []),

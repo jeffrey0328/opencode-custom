@@ -195,6 +195,9 @@ import type {
   ProjectListOutput,
   ProjectUpdateInput,
   ProjectUpdateOutput,
+  ExperimentalProjectUnassignedOutput,
+  ExperimentalProjectPrepareUnassignedOutput,
+  ExperimentalProjectCreateUnassignedOutput,
   FormListInput,
   FormListOutput,
   PermissionRequestListInput,
@@ -1435,6 +1438,27 @@ const adaptGroupProject = (raw: RawClient["server.project"]) => ({
   update: EndpointProjectUpdate(raw),
 })
 
+const EndpointExperimentalProjectUnassigned = (raw: RawClient["server.project"]) => () =>
+  preserveEffect<ExperimentalProjectUnassignedOutput>()(
+    raw["experimental.project.unassigned"]({}).pipe(Effect.mapError(mapClientError)),
+  )
+
+const EndpointExperimentalProjectPrepareUnassigned = (raw: RawClient["server.project"]) => () =>
+  preserveEffect<ExperimentalProjectPrepareUnassignedOutput>()(
+    raw["experimental.project.prepareUnassigned"]({}).pipe(Effect.mapError(mapClientError)),
+  )
+
+const EndpointExperimentalProjectCreateUnassigned = (raw: RawClient["server.project"]) => () =>
+  preserveEffect<ExperimentalProjectCreateUnassignedOutput>()(
+    raw["experimental.project.createUnassigned"]({}).pipe(Effect.mapError(mapClientError)),
+  )
+
+const adaptGroupExperimentalProject = (raw: RawClient["server.project"]) => ({
+  unassigned: EndpointExperimentalProjectUnassigned(raw),
+  prepareUnassigned: EndpointExperimentalProjectPrepareUnassigned(raw),
+  createUnassigned: EndpointExperimentalProjectCreateUnassigned(raw),
+})
+
 const EndpointFormList = (raw: RawClient["server.form"]) => (input?: FormListInput) =>
   preserveEffect<FormListOutput>()(
     raw["form.list"]({ query: { location: input?.["location"] } }).pipe(Effect.mapError(mapClientError)),
@@ -2428,6 +2452,7 @@ const adaptClient = (raw: RawClient) => {
       voice: adaptGroupExperimentalVoice(raw["server.voice"]),
       integration: adaptGroupExperimentalIntegration(raw["server.integration"]),
       mcp: adaptGroupExperimentalMcp(raw["server.mcp"]),
+      project: adaptGroupExperimentalProject(raw["server.project"]),
       file: adaptGroupExperimentalFile(raw["server.fs"]),
       migration: adaptGroupExperimentalMigration(raw["server.migration"]),
       usage: adaptGroupExperimentalUsage(raw["server.usage"]),

@@ -791,11 +791,33 @@ function applyPatch(
       return editConfigJson(text, ["experimental", "model_list", provider, id], entry)
     }, next)
   }, providers)
-  return Object.entries(patch.experimental.model_parameters ?? {}).reduce((next, [id, parameters]) => {
-    if (parameters === null && (!isRecord(current.model_parameters) || !Object.hasOwn(current.model_parameters, id)))
-      return next
-    return editConfigJson(next, ["experimental", "model_parameters", id], parameters ?? undefined)
-  }, selected)
+  const parameterized = Object.entries(patch.experimental.model_parameters ?? {}).reduce(
+    (next, [id, parameters]) => {
+      if (parameters === null && (!isRecord(current.model_parameters) || !Object.hasOwn(current.model_parameters, id)))
+        return next
+      return editConfigJson(next, ["experimental", "model_parameters", id], parameters ?? undefined)
+    },
+    selected,
+  )
+  return patch.experimental.no_project === undefined
+    ? parameterized
+    : applyNoProjectPatch(parameterized, current.no_project, patch.experimental.no_project.directory)
+}
+
+// Conversations already in a replaced root stay listed with no project, so the root is remembered.
+function applyNoProjectPatch(text: string, current: unknown, directory: string | null) {
+  const before = isRecord(current) ? current : {}
+  const previous = [
+    ...new Set(
+      [...(Array.isArray(before.previous) ? before.previous : []), before.directory].filter(
+        (item): item is string => typeof item === "string" && item !== directory,
+      ),
+    ),
+  ]
+  return editConfigJson(text, ["experimental", "no_project"], {
+    directory: directory ?? undefined,
+    previous: previous.length ? previous : undefined,
+  })
 }
 
 /** Resolve an explicitly selected credential without borrowing the active connection's endpoint. */

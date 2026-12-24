@@ -37,6 +37,8 @@ export type PromptProjectControls = {
   server?: string
   /** Moves the draft to a project; `workspace` is "main", "create", or a worktree directory. */
   select: (directory: string, server?: string, workspace?: string) => void
+  /** Moves the draft to the fixed no-project folder. */
+  selectNone: () => void
   add: (title: string, server?: string) => void
 }
 
@@ -65,7 +67,22 @@ export function createPromptProjectController(input: { controls: Accessor<Prompt
       ),
   )
 
-  const selected = () => current() ?? projects()[0]
+  // The server resolves the no-project folder to the global project, which the project list never holds.
+  // Reading it from the draft's location keeps the label after a reload.
+  const none = (): PromptProject | undefined => {
+    const controls = input.controls()
+
+    if (controls.projectID !== "global") return
+
+    // The server keeps the no-project entry beside that server's projects in the menus.
+    return {
+      worktree: controls.directory,
+      name: language.t("session.new.project.none"),
+      server: controls.servers?.find((server) => server.key === controls.server),
+    }
+  }
+
+  const selected = () => none() ?? current() ?? projects()[0]
 
   const matches = (project: PromptProject, other?: PromptProject) =>
     !!other && pathKey(other.worktree) === pathKey(project.worktree) && other.server?.key === project.server?.key
@@ -73,6 +90,7 @@ export function createPromptProjectController(input: { controls: Accessor<Prompt
   return {
     selected,
     isSelected: (project: PromptProject) => matches(project, selected()),
+    isNone: () => !!none(),
     empty: () => input.controls().available.length === 0,
     projects,
     servers: () => input.controls().servers ?? [],
@@ -86,6 +104,10 @@ export function createPromptProjectController(input: { controls: Accessor<Prompt
     select(project: PromptProject, workspace?: string) {
       if (matches(project, current())) return
       input.controls().select(project.worktree, project.server?.key, workspace)
+    },
+    selectNone() {
+      if (none()) return
+      input.controls().selectNone()
     },
   }
 }

@@ -654,7 +654,6 @@ export const dict = {
     "Изаберите да ли ће се накнадне поруке ставити у ред чекања или усмерити тренутни корак. Користите {{keybind}} за пребацивање.",
   "settings.general.row.followUpBehavior.queue": "Ред чекања",
   "settings.general.row.followUpBehavior.steer": "Усмери",
-  "desktop.onboarding.defaultProject": "Подразумевани пројекат",
   "toast.migration.progress.clearingOldEvents": "Брисање старих догађаја",
   "toast.migration.progress.migratingSessions": "Миграција сесија",
   "session.new.workspace.existingLabel": "Радно стабло",

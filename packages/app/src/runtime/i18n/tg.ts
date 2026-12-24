@@ -646,7 +646,6 @@ export const dict = {
   "toast.migration.progress.clearingOldEvents": "Рӯйдодҳои кӯҳна тоза мешаванд",
   "toast.migration.progress.migratingSessions": "Сессияҳо интиқол дода мешаванд",
   "session.new.workspace.existingLabel": "Git worktree",
-  "desktop.onboarding.defaultProject": "Лоиҳаи пешфарз",
   "home.projects.all": "Ҳамаи лоиҳаҳо",
   "session.view.select": "Намуди сессия",
   "session.background.moveRunning": "Ба замина гузаронед",

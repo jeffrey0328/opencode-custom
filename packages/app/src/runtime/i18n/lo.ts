@@ -643,7 +643,6 @@ export const dict = {
   "toast.migration.progress.clearingOldEvents": "ກຳລັງລ້າງເຫດການເກົ່າ",
   "toast.migration.progress.migratingSessions": "ກຳລັງຍ້າຍເຊດຊັນ",
   "session.new.workspace.existingLabel": "Worktree",
-  "desktop.onboarding.defaultProject": "ໂຄງການເລີ່ມຕົ້ນ",
   "home.projects.all": "ໂຄງການທັງຫມົດ",
   "session.view.select": "ມຸມມອງຂອງເຊດຊັນ",
   "session.background.moveRunning": "ຍ້າຍໄປພື້ນຫຼັງ",

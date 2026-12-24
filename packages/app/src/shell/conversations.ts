@@ -2,6 +2,7 @@ import { Schema } from "effect"
 import { createContext, createMemo, useContext } from "solid-js"
 import { createStore, produce } from "solid-js/store"
 import { useLocation, useNavigate } from "@solidjs/router"
+import { isNoProjectLocation } from "@opencode/ui/project-avatar"
 import { useLanguage } from "@/runtime/i18n/language"
 import { Persistence } from "@/runtime/persistence/schema"
 import { Persist, persisted } from "@/runtime/persistence/storage"
@@ -101,7 +102,7 @@ export function createConversations() {
       if (!current) return
       const directory = ctx()?.projects.forSession(current)?.worktree ?? current.location.directory
 
-      return groupKey(key, directory)
+      return workspaceFor(key, directory)
     }
 
     const selection = layout.home.selection()
@@ -111,8 +112,13 @@ export function createConversations() {
 
     if (!directory) return route.type === "home" || (route.type === "draft" && draft()) ? groupKey(key, "") : undefined
 
-    return groupKey(key, ctx()?.projects.forDirectory(directory)?.worktree ?? directory)
+    return workspaceFor(key, ctx()?.projects.forDirectory(directory)?.worktree ?? directory)
   })
+
+  // Conversations with no project share one workspace layout, though each runs in its own folder.
+  function workspaceFor(key: ServerConnection.Key, directory: string) {
+    return groupKey(key, isNoProjectLocation(directory) ? "no-project" : directory)
+  }
 
   const workspace = createConversationWorkspace(
     workspaceKey,
@@ -159,7 +165,9 @@ export function createConversations() {
       if (entry.server !== server()) return false
       const project = entry.ctx.projects.forSession(entry.session)
 
-      return project && visible(project.worktree)
+      if (project) return visible(project.worktree)
+
+      return entry.session.projectID === "global" && isNoProjectLocation(entry.session.location.directory)
     }),
   )
 

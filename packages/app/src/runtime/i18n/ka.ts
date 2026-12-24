@@ -643,7 +643,6 @@ export const dict = {
   "toast.migration.progress.clearingOldEvents": "ძველი მოვლენები იწმინდება",
   "toast.migration.progress.migratingSessions": "სესიების მიგრაცია მიმდინარეობს",
   "session.new.workspace.existingLabel": "სამუშაო ხე",
-  "desktop.onboarding.defaultProject": "ნაგულისხმევი პროექტი",
   "home.projects.all": "ყველა პროექტი",
   "session.view.select": "სესიის ხედი",
   "session.background.moveRunning": "ფონურ რეჟიმში გადატანა",

@@ -642,7 +642,6 @@ export const dict = {
     "Изберете дали дополнителните пораки да се стават во ред или да го насочат тековниот чекор. Користете {{keybind}} за префрлање.",
   "settings.general.row.followUpBehavior.queue": "Стави во ред",
   "settings.general.row.followUpBehavior.steer": "Насочи",
-  "desktop.onboarding.defaultProject": "Стандарден проект",
   "toast.migration.progress.clearingOldEvents": "Бришење на старите настани",
   "toast.migration.progress.migratingSessions": "Мигрирање на сесиите",
   "session.new.workspace.existingLabel": "Работно дрво",

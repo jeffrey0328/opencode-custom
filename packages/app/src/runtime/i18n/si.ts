@@ -642,7 +642,6 @@ export const dict = {
   "toast.migration.progress.clearingOldEvents": "පැරණි සිදුවීම් ඉවත් කරමින්",
   "toast.migration.progress.migratingSessions": "සැසි සංක්‍රමණය කරමින්",
   "session.new.workspace.existingLabel": "වර්ක්ට්‍රී",
-  "desktop.onboarding.defaultProject": "පෙරනිමි ව්‍යාපෘතිය",
 
   "home.projects.all": "සියලු ව්‍යාපෘති",
   "session.view.select": "සැසි දසුන",

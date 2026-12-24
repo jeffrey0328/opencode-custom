@@ -722,7 +722,6 @@ export const dict = {
     "Виберіть, чи ставити наступні повідомлення в чергу, чи спрямовувати ними поточний крок. Для перемикання використовуйте {{keybind}}.",
   "settings.general.row.followUpBehavior.queue": "Поставити в чергу",
   "settings.general.row.followUpBehavior.steer": "Спрямувати",
-  "desktop.onboarding.defaultProject": "Типовий проєкт",
   "toast.migration.progress.clearingOldEvents": "Очищення старих подій",
   "toast.migration.progress.migratingSessions": "Перенесення сесій",
   "session.new.workspace.existingLabel": "Робоче дерево",

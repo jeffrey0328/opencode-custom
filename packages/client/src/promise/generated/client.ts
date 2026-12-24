@@ -189,6 +189,9 @@ import type {
   ProjectListOutput,
   ProjectUpdateInput,
   ProjectUpdateOutput,
+  ExperimentalProjectUnassignedOutput,
+  ExperimentalProjectPrepareUnassignedOutput,
+  ExperimentalProjectCreateUnassignedOutput,
   FormListInput,
   FormListOutput,
   PermissionRequestListInput,
@@ -1521,6 +1524,41 @@ export function make(options: ClientOptions) {
               requestOptions,
             ),
         },
+      },
+      project: {
+        unassigned: (requestOptions?: RequestOptions) =>
+          request<ExperimentalProjectUnassignedOutput>(
+            {
+              method: "GET",
+              path: `/api/experimental/project/unassigned`,
+              successStatus: 200,
+              declaredStatuses: [400, 401],
+              empty: false,
+            },
+            requestOptions,
+          ),
+        prepareUnassigned: (requestOptions?: RequestOptions) =>
+          request<ExperimentalProjectPrepareUnassignedOutput>(
+            {
+              method: "POST",
+              path: `/api/experimental/project/unassigned`,
+              successStatus: 200,
+              declaredStatuses: [400, 401],
+              empty: false,
+            },
+            requestOptions,
+          ),
+        createUnassigned: (requestOptions?: RequestOptions) =>
+          request<ExperimentalProjectCreateUnassignedOutput>(
+            {
+              method: "POST",
+              path: `/api/experimental/project/unassigned/conversation`,
+              successStatus: 200,
+              declaredStatuses: [400, 401],
+              empty: false,
+            },
+            requestOptions,
+          ),
       },
       file: {
         write: (input: ExperimentalFileWriteInput, requestOptions?: RequestOptions) =>

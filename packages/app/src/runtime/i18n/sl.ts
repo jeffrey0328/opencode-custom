@@ -666,7 +666,6 @@ export const dict = {
     "Izberite, ali naj se nadaljnja sporočila dodajo v čakalno vrsto ali usmerjajo trenutni korak. Za preklop uporabite {{keybind}}.",
   "settings.general.row.followUpBehavior.queue": "Dodaj v čakalno vrsto",
   "settings.general.row.followUpBehavior.steer": "Usmeri",
-  "desktop.onboarding.defaultProject": "Privzeti projekt",
   "toast.migration.progress.clearingOldEvents": "Brisanje starih dogodkov",
   "toast.migration.progress.migratingSessions": "Selitev sej",
   "session.new.workspace.existingLabel": "Delovno drevo",

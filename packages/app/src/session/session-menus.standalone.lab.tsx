@@ -260,6 +260,7 @@ function HomeRowLab(props: { session: SessionInfo }) {
       sessions: () => [props.session],
       projectDirectories: () => undefined,
       projects: () => projects,
+      noProjectName: language.t("sidebar.view.project.none"),
     }),
   )
 

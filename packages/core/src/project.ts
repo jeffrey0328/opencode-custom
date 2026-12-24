@@ -10,6 +10,7 @@ import { Database } from "./database/database.js"
 import { EnvironmentHost } from "./environment/host.js"
 import { Worktree } from "@opencode/schema/worktree"
 import { FSUtil } from "@opencode/util/fs-util"
+import { Global } from "@opencode/util/global"
 import { Git } from "./git.js"
 import { AppProcess } from "@opencode/util/process"
 import { makeGlobalNode } from "@opencode/util/effect/app-node"
@@ -17,6 +18,8 @@ import { Hash } from "@opencode/util/hash"
 import { ProjectSchema } from "./project/schema.js"
 import { ProjectTable, upsertProject } from "./project/sql.js"
 import { ProjectIcon } from "./project/icon.js"
+import { ProjectUnassigned } from "./project/unassigned.js"
+import { SessionTable } from "./session/sql.js"
 import { WorktreeTable } from "./worktree/sql.js"
 
 export const ID = ProjectSchema.ID
@@ -103,6 +106,16 @@ export interface Interface {
   readonly resolve: (input: AbsolutePath, options?: ResolveOptions) => Effect.Effect<Resolved>
   /** Archives Projects whose known directories are all gone; resolving a Project unarchives it. */
   readonly sweep: () => Effect.Effect<void>
+  /** Where conversations with no project live: the current root, then every other root that still holds some. */
+  readonly unassigned: () => Effect.Effect<{
+    readonly directory: AbsolutePath
+    readonly defaultDirectory: AbsolutePath
+    readonly roots: AbsolutePath[]
+  }>
+  /** Creates the current root, or the default one when it cannot be created, for a draft with no folder yet. */
+  readonly prepareUnassigned: () => Effect.Effect<AbsolutePath, FSUtil.Error>
+  /** Creates the folder of a new conversation with no project under the current root. */
+  readonly createUnassigned: () => Effect.Effect<AbsolutePath, FSUtil.Error>
 }
 
 export class Service extends Context.Service<Service, Interface>()("@opencode/Project") {}
@@ -145,6 +158,48 @@ const layer = Layer.effect(
     const scope = yield* Scope.Scope
     const host = yield* EnvironmentHost.Service
     const hostLocal = host.available
+    const global = yield* Global.Service
+    const documents = yield* Effect.cached(ProjectUnassigned.documents(fs, proc, global.home))
+    const defaultRoot = documents.pipe(
+      Effect.map((folder) => AbsolutePath.make(path.join(folder, ProjectUnassigned.FOLDER))),
+    )
+
+    // Whether resolved directories hold conversations with no project. The system Documents folder is looked up only
+    // for a directory that could be inside the default root.
+    const unassignedMatcher = Effect.fnUntraced(function* () {
+      const configured = yield* ProjectUnassigned.settings(fs, global.config)
+      const chosen = yield* Effect.forEach(
+        [...(configured.directory ? [configured.directory] : []), ...configured.previous],
+        (root) => fs.resolve(root),
+      )
+      return Effect.fnUntraced(function* (directory: string) {
+        if (chosen.some((root) => ProjectUnassigned.holds(root, directory))) return true
+        const folder = ProjectUnassigned.FOLDER.toLowerCase()
+        if (!directory.split(/[\\/]/).some((segment) => segment.toLowerCase() === folder)) return false
+        return ProjectUnassigned.holds(yield* fs.resolve(yield* defaultRoot), directory)
+      })
+    })
+
+    // Any request that names no directory registers the service's own folder as a project. It is listed, and announced,
+    // only once a conversation is in it.
+    const serviceFolder = yield* Effect.cached(
+      fs.resolve(process.cwd()).pipe(Effect.orElseSucceed(() => process.cwd())),
+    )
+    const hiddenProject = Effect.fnUntraced(function* (row: typeof ProjectTable.$inferSelect) {
+      if (row.worktree !== (yield* serviceFolder)) return false
+      const conversation = yield* db
+        .select({ id: SessionTable.id })
+        .from(SessionTable)
+        .where(eq(SessionTable.project_id, row.id))
+        .limit(1)
+        .get()
+        .pipe(Effect.orDie)
+      return !conversation
+    })
+    const announce = Effect.fnUntraced(function* (row: typeof ProjectTable.$inferSelect) {
+      if (yield* hiddenProject(row)) return
+      yield* bus.publish(ProjectSchema.Event.Updated, fromRow(row))
+    })
 
     const directoryID = (directory: AbsolutePath) => ID.make(Hash.fast(`directory:${directory}`))
     const announcing = new Set<string>()
@@ -180,10 +235,10 @@ const layer = Layer.effect(
               .pipe(Effect.orDie)
           : undefined
       const changed = replaced ?? unarchived
-      if (changed) yield* bus.publish(ProjectSchema.Event.Updated, fromRow(changed))
+      if (changed) yield* announce(changed)
       if (local) {
         yield* ProjectIcon.refresh(fs, db, project.id).pipe(
-          Effect.flatMap((row) => (row ? bus.publish(ProjectSchema.Event.Updated, fromRow(row)) : Effect.void)),
+          Effect.flatMap((row) => (row ? announce(row) : Effect.void)),
           Effect.ignoreCause,
           Effect.forkIn(scope),
         )
@@ -271,7 +326,16 @@ const layer = Layer.effect(
         .orderBy(desc(ProjectTable.time_active), asc(ProjectTable.id))
         .all()
         .pipe(Effect.orDie)
-      return rows.map(fromRow)
+      if (!hostLocal) return rows.map(fromRow)
+      const unassigned = yield* unassignedMatcher()
+      return (
+        yield* Effect.filter(rows, (row) =>
+          Effect.gen(function* () {
+            if (yield* unassigned(row.worktree)) return false
+            return !(yield* hiddenProject(row))
+          }),
+        )
+      ).map(fromRow)
     })
 
     const update = Effect.fn("Project.update")(function* (input: UpdateInput) {
@@ -295,9 +359,8 @@ const layer = Layer.effect(
         .get()
         .pipe(Effect.orDie)
       if (!row) return yield* new NotFoundError({ projectID: input.projectID })
-      const project = fromRow(row)
-      yield* bus.publish(ProjectSchema.Event.Updated, project)
-      return project
+      yield* announce(row)
+      return fromRow(row)
     })
 
     const activated = new Map<ID, number>()
@@ -310,7 +373,8 @@ const layer = Layer.effect(
         .returning()
         .get()
         .pipe(Effect.orDie)
-      if (row) yield* bus.publish(ProjectSchema.Event.Updated, fromRow(row))
+      // Activity in a conversation with no project must not announce a project for its folder to clients.
+      if (row && !(yield* (yield* unassignedMatcher())(row.worktree))) yield* announce(row)
     })
     const activate = (projectID: ID, options?: ActivateOptions): Effect.Effect<void> =>
       Effect.suspend(() => {
@@ -452,6 +516,12 @@ const layer = Layer.effect(
         })
       }
       const directory = AbsolutePath.make(yield* fs.resolve(input))
+      const unassigned = yield* unassignedMatcher()
+      if (yield* unassigned(directory)) {
+        // Sessions reference the global project row, which a fresh database does not have yet.
+        yield* upsertProject(db, { id: ID.global, canonical: directory }).pipe(Effect.orDie)
+        return { id: ID.global, directory, canonical: directory, vcs: undefined }
+      }
       const native = yield* fs.up({ targets: [".git", ".hg"], start: directory, mode: "first" }).pipe(
         Effect.map((matches) => matches[0]),
         Effect.orElseSucceed(() => undefined),
@@ -525,13 +595,41 @@ const layer = Layer.effect(
             .returning()
             .get()
             .pipe(Effect.orDie)
-          if (row) yield* bus.publish(ProjectSchema.Event.Updated, fromRow(row))
+          if (row) yield* announce(row)
         }),
         { concurrency: 8, discard: true },
       )
     })
 
-    return Service.of({ list, update, activate, resolve, sweep })
+    const unassigned = Effect.fn("Project.unassigned")(function* () {
+      const configured = yield* ProjectUnassigned.settings(fs, global.config)
+      const fallback = yield* defaultRoot
+      const directory = AbsolutePath.make(configured.directory ?? fallback)
+      return {
+        directory,
+        defaultDirectory: fallback,
+        roots: [...new Set([directory, fallback, ...configured.previous.map((root) => AbsolutePath.make(root))])],
+      }
+    })
+
+    const prepareUnassigned = Effect.fn("Project.prepareUnassigned")(function* () {
+      const root = (yield* unassigned()).directory
+      const fallback = yield* defaultRoot
+      return yield* fs.ensureDir(root).pipe(
+        Effect.as(root),
+        // A chosen root that is unreachable, such as an unplugged drive, must not leave the draft without a folder.
+        // Creating the conversation still fails there and says so.
+        Effect.catch((error) =>
+          root === fallback ? Effect.fail(error) : fs.ensureDir(fallback).pipe(Effect.as(fallback)),
+        ),
+      )
+    })
+
+    const createUnassigned = Effect.fn("Project.createUnassigned")(function* () {
+      return yield* ProjectUnassigned.createFolder(fs, (yield* unassigned()).directory, new Date(now()))
+    })
+
+    return Service.of({ list, update, activate, resolve, sweep, unassigned, prepareUnassigned, createUnassigned })
   }),
 )
 
@@ -539,7 +637,7 @@ export function configured(options?: Options) {
   return makeGlobalNode({
     service: Service,
     layer: options?.now ? layer.pipe(Layer.provide(Layer.succeed(Now, options.now))) : layer,
-    deps: [Bus.node, EnvironmentHost.node, Database.node, FSUtil.node, Git.node, AppProcess.node],
+    deps: [Bus.node, EnvironmentHost.node, Database.node, FSUtil.node, Git.node, AppProcess.node, Global.node],
   })
 }
 

@@ -643,7 +643,6 @@ export const dict = {
   "toast.migration.progress.clearingOldEvents": "កំពុងសម្អាតព្រឹត្តិការណ៍ចាស់ៗ",
   "toast.migration.progress.migratingSessions": "កំពុងផ្ទេរសម័យ",
   "session.new.workspace.existingLabel": "Worktree",
-  "desktop.onboarding.defaultProject": "គម្រោងលំនាំដើម",
   "home.projects.all": "គម្រោងទាំងអស់។",
   "session.view.select": "ទិដ្ឋភាពសម័យ",
   "session.background.moveRunning": "ផ្លាស់ទីទៅផ្ទៃខាងក្រោយ",

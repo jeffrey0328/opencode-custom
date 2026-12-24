@@ -72,6 +72,13 @@ export const clientSettings: Entry<SettingsRootTab>[] = [
   },
   {
     tab: "general",
+    label: "settings.general.row.noProjectFolder.title",
+    target: "settings-no-project-folder",
+    keywords: "no project chats conversations folder directory location storage",
+    available: "desktop",
+  },
+  {
+    tab: "general",
     label: "settings.general.row.pinchZoom.title",
     target: "settings-pinch-zoom",
     available: "desktop",

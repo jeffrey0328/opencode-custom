@@ -167,6 +167,24 @@ export interface BuiltinWorkspaceTool {
  */
 export const BuiltinWorkspaceTool = Registry.define<BuiltinWorkspaceTool>("workspace-tool")
 
+/**
+ * Items of the conversation sidebar's More menu, listed before Settings. Only a plugin that ships with the app is
+ * listed: the host ignores an item any other plugin adds.
+ *
+ * @example
+ * ```ts
+ * ctx.add(BuiltinSidebarItem, () => ({ title: ctx.t("open"), icon: "monitor", run: open }))
+ * ```
+ */
+export const BuiltinSidebarItem = Registry.define<{
+  /** The localized label. */
+  readonly title: string
+  /** The row's icon. */
+  readonly icon: IconName
+  /** Runs when the person chooses the row. */
+  run(): void
+}>("sidebar-more")
+
 /** The slots of `SlotMap`, and those only built-ins fill. */
 export interface BuiltinSlotMap extends SlotMap {
   /** Items after Copy branch name in the branch submenu. Only rendered for a named branch with an owning screen. */

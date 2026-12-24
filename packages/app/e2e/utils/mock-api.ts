@@ -275,6 +275,13 @@ const Group = HttpApiGroup.make("mock")
     }),
   )
   .add(HttpApiEndpoint.get("projectList", "/api/project", { success: Json }))
+  .add(HttpApiEndpoint.get("projectUnassigned", "/api/experimental/project/unassigned", { success: Json }))
+  .add(HttpApiEndpoint.post("projectPrepareUnassigned", "/api/experimental/project/unassigned", { success: Json }))
+  .add(
+    HttpApiEndpoint.post("projectCreateUnassigned", "/api/experimental/project/unassigned/conversation", {
+      success: Json,
+    }),
+  )
   .add(
     HttpApiEndpoint.patch("projectUpdate", "/api/project/:projectID", {
       params: { projectID: Schema.String },

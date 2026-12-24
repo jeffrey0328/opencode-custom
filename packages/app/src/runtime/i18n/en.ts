@@ -983,6 +983,7 @@ export const dict = {
   "session.question.ignoredCount": "{{count}} ignored",
 
   "session.new.project.new": "New project",
+  "session.new.project.none": "No project",
   "session.new.project.search": "Search projects",
   "session.new.project.other.search": "Search other projects",
   "session.new.project.add": "Add project",
@@ -1747,6 +1748,9 @@ export const dict = {
   "settings.general.row.smoothScrolling.description":
     "Animate mouse-wheel scrolling. Applies after restarting OpenCode",
   "settings.general.row.keepServiceRunning.title": "Keep running in the background",
+  "settings.general.row.noProjectFolder.title": "Folder for chats without a project",
+  "settings.general.row.noProjectFolder.change": "Change",
+  "settings.general.row.noProjectFolder.reset": "Reset to default",
   "settings.general.row.keepServiceRunning.description":
     "Keep sessions, terminals and MCP servers going after you quit. Turn off to stop OpenCode, including for the CLI, when the app quits",
 

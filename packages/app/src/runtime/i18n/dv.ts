@@ -659,7 +659,6 @@ export const dict = {
   "toast.migration.progress.clearingOldEvents": "ކުރީގެ ހާދިސާތައް ސާފުކުރަމުން",
   "toast.migration.progress.migratingSessions": "ސެޝަންތައް މައިގްރޭޓްކުރަމުން",
   "session.new.workspace.existingLabel": "ވޯކްޓްރީ",
-  "desktop.onboarding.defaultProject": "ޑީފޯލްޓް ޕްރޮޖެކްޓް",
 
   "home.projects.all": "ހުރިހާ ޕްރޮޖެކްޓްތައް",
   "session.view.select": "ސެޝަން ވިއު",

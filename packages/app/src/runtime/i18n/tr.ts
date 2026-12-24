@@ -719,7 +719,6 @@ export const dict = {
   "toast.migration.progress.clearingOldEvents": "Eski olaylar temizleniyor",
   "toast.migration.progress.migratingSessions": "Oturumlar taşınıyor",
   "session.new.workspace.existingLabel": "Çalışma ağacı",
-  "desktop.onboarding.defaultProject": "Varsayılan Proje",
   "home.projects.all": "Tüm projeler",
   "session.view.select": "Oturum görünümü",
   "session.background.moveRunning": "Arka plana taşı",

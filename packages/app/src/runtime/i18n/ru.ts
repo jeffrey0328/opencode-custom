@@ -715,7 +715,6 @@ export const dict = {
     "Выберите, ставить ли последующие сообщения в очередь или направлять ими текущий шаг. Для переключения используйте {{keybind}}.",
   "settings.general.row.followUpBehavior.queue": "Поставить в очередь",
   "settings.general.row.followUpBehavior.steer": "Направить",
-  "desktop.onboarding.defaultProject": "Проект по умолчанию",
   "toast.migration.progress.clearingOldEvents": "Удаление старых событий",
   "toast.migration.progress.migratingSessions": "Миграция сессий",
   "session.new.workspace.existingLabel": "Рабочее дерево",

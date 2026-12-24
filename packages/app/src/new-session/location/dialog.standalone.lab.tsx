@@ -74,6 +74,7 @@ function LocationDialogLab(props: LocationScenario) {
       select: (directory, _server, workspace) => {
         setStore({ directory, worktree: workspace })
       },
+      selectNone: () => {},
       add: () => {},
     }),
   })

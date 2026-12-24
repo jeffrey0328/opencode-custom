@@ -695,7 +695,6 @@ export const dict = {
   "toast.migration.progress.clearingOldEvents": "正在清除舊事件",
   "toast.migration.progress.migratingSessions": "正在移轉工作階段",
   "session.new.workspace.existingLabel": "工作樹",
-  "desktop.onboarding.defaultProject": "預設專案",
 
   "home.projects.all": "所有專案",
   "session.view.select": "工作階段檢視",
