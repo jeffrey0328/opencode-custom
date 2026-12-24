@@ -67,7 +67,14 @@ export function Visitors(props: {
   })
 
   const rename = (visitor: Visitor) => {
-    const dialog = ctx.dialogs.open(() => <VisitorRename visitor={visitor} close={() => dialog.close()} />)
+    const dialog = ctx.dialogs.open(() => (
+      <VisitorRename
+        id={visitor.id}
+        deviceName={visitor.name}
+        store={ctx.stores.visitorNames}
+        close={() => dialog.close()}
+      />
+    ))
   }
 
   // Remote access controls whether the external authorization list can be requested.
