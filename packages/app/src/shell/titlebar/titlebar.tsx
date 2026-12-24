@@ -373,7 +373,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement }; conver
                   const project =
                     projects?.list().find((item) => item.worktree === selection.directory) ??
                     projects?.last() ??
-                    projects?.list()[0]
+                    projects?.offered()[0]
 
                   if (conn && project) {
                     void tabs.newDraft({ server: ServerConnection.key(conn), directory: project.worktree, draftID }, "")
@@ -384,7 +384,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement }; conver
                   // With no project at all, the new conversation has none.
                   const ctx = conn && global.serverCtx(ServerConnection.key(conn))
 
-                  if (!conn || !ctx?.sync.project.ready()) return false
+                  if (!conn || !ctx?.projects.settled()) return false
                   void ctx.unassigned.draft((directory) => {
                     void tabs.newDraft({ server: ServerConnection.key(conn), directory, draftID }, "")
                   })

@@ -6,13 +6,16 @@ import type { createDesktopData } from "./data"
 import type { createServerSdkContext } from "./client"
 import { formatServerError } from "./errors"
 
-/** Where a server keeps its conversations with no project. */
+/** Where a server keeps its conversations with no project, and the folder the server itself runs in. */
 export function createUnassignedFolders(input: {
   sdk: ReturnType<typeof createServerSdkContext>
   data: ReturnType<typeof createDesktopData>
   language: ReturnType<typeof useLanguage>
 }) {
-  const [store, setStore] = createStore<{ folders?: { directory: string; defaultDirectory: string; roots: string[] } }>({})
+  const [store, setStore] = createStore<{
+    folders?: { directory: string; defaultDirectory: string; roots: string[] }
+    serverDirectory?: string
+  }>({})
 
   const refresh = () =>
     input.sdk.api.experimental.project.unassigned().then(
@@ -26,7 +29,13 @@ export function createUnassignedFolders(input: {
   const connected = createMemo(() => input.sdk.connection.status() === "connected")
 
   createEffect(() => {
-    if (connected()) void refresh()
+    if (!connected()) return
+    void refresh()
+    // A location with no folder is the one the server runs in.
+    void input.sdk.api.location.get().then(
+      (location) => setStore("serverDirectory", location.directory),
+      () => undefined,
+    )
   })
   onCleanup(input.data.on("config.updated", () => void refresh()))
 
@@ -38,6 +47,8 @@ export function createUnassignedFolders(input: {
     })
 
   return {
+    /** The folder the server runs in, once it answers. */
+    serverDirectory: () => store.serverDirectory,
     /** The root new conversations go under, once the server answers. */
     root: () => store.folders?.directory,
     /** Whether the user chose a root other than the default. */

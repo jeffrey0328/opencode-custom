@@ -73,10 +73,10 @@ function DesktopLanding() {
     const ctx = model.ctx()
 
     // Only a settled project list can name the project Home opens; until then the brand covers the wait.
-    if (!ctx?.sync.project.ready() || openedHome || !model.server()) return
+    if (!ctx?.projects.settled() || openedHome || !model.server()) return
 
-    // Home always opens a draft: in the first project the server lists, or, when it has none, with no project.
-    const project = ctx.projects.unique()[0]
+    // Home always opens a draft: in the first project the server offers, or, when it has none, with no project.
+    const project = ctx.projects.offered()[0]
 
     openedHome = true
 

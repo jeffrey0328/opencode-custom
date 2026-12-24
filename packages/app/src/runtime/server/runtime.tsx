@@ -311,6 +311,17 @@ function createServerController(
     return unique().filter((project) => paths.has(pathKey(project.worktree)))
   })
 
+  // The projects a new conversation may start in when this client has used none. The server's own folder, usually the
+  // home folder, is registered as a project by any request without one; the reader never chose it.
+  const offered = () => {
+    const own = unassigned.serverDirectory()
+
+    return unique().filter((project) => project.vcs || !own || pathKey(project.worktree) !== pathKey(own))
+  }
+
+  // Both the list and the server's own folder are known.
+  const settled = () => sync.project.ready() && !!unassigned.serverDirectory()
+
   const forDirectory = (directory: string): Project | undefined => {
     // A folder of conversations with no project belongs to none, even when a project contains it.
     if (isNoProjectLocation(directory)) return undefined
@@ -367,6 +378,8 @@ function createServerController(
       list,
       unique,
       used,
+      offered,
+      settled,
       add,
       forDirectory,
       forSession: (session: SessionInfo): Project | undefined => projectForSession(session, list()),

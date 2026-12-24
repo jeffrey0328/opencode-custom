@@ -71,9 +71,9 @@ export function useProjectStart() {
 
     if (project) return { type: "new", project, connection }
 
-    if (!ctx.sync.project.ready()) return { type: "loading", connection }
+    if (!ctx.projects.settled()) return { type: "loading", connection }
 
-    return ctx.projects.unique().length ? { type: "add", connection } : { type: "new", connection }
+    return ctx.projects.offered().length ? { type: "add", connection } : { type: "new", connection }
   }
 
   const start = (draftID: string) => {
