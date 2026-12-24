@@ -147,7 +147,7 @@ function ServerConnectionRow(props: {
         <div class="settings-servers-row">
           <div class="settings-servers-lead">
             <span class="relative shrink-0">
-              <Icon name="desktop" />
+              <Icon name="monitor" />
               <span class="absolute bottom-0 end-0">
                 <ServerHealthIndicator health={health()} />
               </span>
