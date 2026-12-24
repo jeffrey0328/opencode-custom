@@ -15,7 +15,8 @@ import { createProjectActions } from "./actions"
 type StartTarget =
   | { type: "loading"; connection?: ServerConnection.Any; project?: undefined }
   | { type: "reconnect" | "add"; connection: ServerConnection.Any; project?: undefined }
-  | { type: "new"; connection: ServerConnection.Any; project: Project }
+  // Without a project, the new conversation has none.
+  | { type: "new"; connection: ServerConnection.Any; project?: Project }
 
 export function useProjectStart() {
   const conversations = useConversations()
@@ -70,7 +71,9 @@ export function useProjectStart() {
 
     if (project) return { type: "new", project, connection }
 
-    return { type: ctx.sync.project.ready() ? "add" : "loading", connection }
+    if (!ctx.sync.project.ready()) return { type: "loading", connection }
+
+    return ctx.projects.unique().length ? { type: "add", connection } : { type: "new", connection }
   }
 
   const start = (draftID: string) => {
@@ -94,8 +97,18 @@ export function useProjectStart() {
     }
 
     if (next.type === "new") {
-      global.serverCtx(server)?.projects.touch(next.project.worktree)
-      void tabs.newDraft({ server, directory: next.project.worktree, draftID })
+      const project = next.project
+
+      if (!project) {
+        void global.serverCtx(server)?.unassigned.draft((directory) => {
+          void tabs.newDraft({ server, directory, draftID })
+        })
+
+        return true
+      }
+
+      global.serverCtx(server)?.projects.touch(project.worktree)
+      void tabs.newDraft({ server, directory: project.worktree, draftID })
 
       return true
     }

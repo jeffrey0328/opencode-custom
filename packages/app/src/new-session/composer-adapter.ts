@@ -1,6 +1,7 @@
 import { Predicate } from "effect"
 import { base64Encode } from "@opencode/util/encode"
 import { Session } from "@opencode/schema/session"
+import { isNoProjectLocation } from "@opencode/ui/project-avatar"
 import { createMemo, createSignal, onCleanup, startTransition, untrack } from "solid-js"
 import type { ComposerSession, NewSessionComposerAdapter } from "@/composer/adapter"
 import { useComposerState } from "@/composer/persistence"
@@ -25,7 +26,12 @@ import {
 } from "./machine"
 
 // The phase each request runs in, which its timer ends.
-const PHASES = { "worktree.create": "worktree", "mcp.prepare": "mcp", "session.create": "session" } as const
+const PHASES = {
+  "worktree.create": "worktree",
+  "folder.create": "folder",
+  "mcp.prepare": "mcp",
+  "session.create": "session",
+} as const
 
 // Lives in the draft's tab memory, so an attempt outlives the draft screen that the pending tab replaces.
 export function createNewSessionStartStore() {
@@ -109,16 +115,21 @@ export function createNewSessionComposerAdapter(props: {
       const sessionID = Session.ID.create()
       const settled = Promise.withResolvers<Started>()
 
+      // A conversation with no project gets its own folder, whether its draft is in the root or an older folder.
+      const unassigned =
+        data.location.info({ directory })?.project.id === "global" || isNoProjectLocation(directory)
+
       const accepted = props.start.start(
         {
           type: "start",
           sessionID,
-          workspace:
-            worktree === "create"
+          workspace: unassigned
+            ? { type: "unassigned", directory }
+            : worktree === "create"
               ? { type: "new", projectDirectory, branch: props.branch() }
               : { type: "existing", directory },
           mcp: props.mcp.capture(),
-          toggling: worktree !== "create" && props.mcp.toggling(directory),
+          toggling: !unassigned && worktree !== "create" && props.mcp.toggling(directory),
         },
         (attempt) => {
           const pending = tabs.prepareSession(
@@ -149,6 +160,7 @@ export function createNewSessionComposerAdapter(props: {
 
             if (
               effect.type === "worktree.create" ||
+              effect.type === "folder.create" ||
               effect.type === "mcp.prepare" ||
               effect.type === "session.create"
             ) {
@@ -174,6 +186,18 @@ export function createNewSessionComposerAdapter(props: {
                 }).then(
                   (directory) => ({ type: "worktree.created", attempt, directory }) as const,
                   (error) => ({ type: "worktree.failed", attempt, message: errorMessage(language, error) }) as const,
+                ),
+              )
+
+              return
+            }
+
+            if (effect.type === "folder.create") {
+              if (ended.signal.aborted) return
+              props.start.dispatch(
+                await serverSDK.api.experimental.project.createUnassigned().then(
+                  (folder) => ({ type: "folder.created", attempt, directory: folder.directory }) as const,
+                  (error) => ({ type: "folder.failed", attempt, message: errorMessage(language, error) }) as const,
                 ),
               )
 

@@ -74,7 +74,12 @@ export function createPromptProjectController(input: { controls: Accessor<Prompt
 
     if (controls.projectID !== "global") return
 
-    return { worktree: controls.directory, name: language.t("session.new.project.none") }
+    // The server keeps the no-project entry beside that server's projects in the menus.
+    return {
+      worktree: controls.directory,
+      name: language.t("session.new.project.none"),
+      server: controls.servers?.find((server) => server.key === controls.server),
+    }
   }
 
   const selected = () => none() ?? current() ?? projects()[0]

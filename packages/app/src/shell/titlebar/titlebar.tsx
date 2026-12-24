@@ -381,7 +381,15 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement }; conver
                     return true
                   }
 
-                  return false
+                  // With no project at all, the new conversation has none.
+                  const ctx = conn && global.serverCtx(ServerConnection.key(conn))
+
+                  if (!conn || !ctx?.sync.project.ready()) return false
+                  void ctx.unassigned.draft((directory) => {
+                    void tabs.newDraft({ server: ServerConnection.key(conn), directory, draftID }, "")
+                  })
+
+                  return true
                 }
               }
             }

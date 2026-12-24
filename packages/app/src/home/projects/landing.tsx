@@ -2,7 +2,7 @@ import { Button } from "@opencode/ui/button"
 import { displayName } from "@opencode/ui/project-avatar"
 import { uuid } from "@opencode/util/uuid"
 import { Navigate, useLocation } from "@solidjs/router"
-import { createEffect, Show, untrack } from "solid-js"
+import { createEffect, onCleanup, Show, untrack } from "solid-js"
 import { useLanguage } from "@/runtime/i18n/language"
 import { ServerConnection, useServers } from "@/runtime/server/registry"
 import { useConversations } from "@/shell/conversations"
@@ -56,21 +56,26 @@ function DesktopLanding() {
   }
 
   let openedHome = false
+  const mounted = new AbortController()
+  onCleanup(() => mounted.abort())
 
   createEffect(() => {
     const target = action.target()
 
-    if (target.type === "new") return untrack(() => open(target.project.worktree))
+    if (target.type === "new" && target.project) {
+      const worktree = target.project.worktree
 
-    if (target.type !== "add") return
+      return untrack(() => open(worktree))
+    }
+
+    if (target.type !== "add" && target.type !== "new") return
 
     const ctx = model.ctx()
 
     // Only a settled project list can name the project Home opens; until then the brand covers the wait.
     if (!ctx?.sync.project.ready() || openedHome || !model.server()) return
 
-    // Home always opens a draft in a directory that loads agents and models: the first project the server lists, or,
-    // when this server has none, the directory the server runs in. The chip names whichever directory it opened.
+    // Home always opens a draft: in the first project the server lists, or, when it has none, with no project.
     const project = ctx.projects.unique()[0]
 
     openedHome = true
@@ -78,10 +83,10 @@ function DesktopLanding() {
     if (project) return untrack(() => open(project.worktree, true))
 
     untrack(() => {
-      void ctx.sdk.api.location
-        .get()
-        .then((location) => open(location.directory))
-        .catch((error) => console.error("[home] could not open the home draft", error))
+      void ctx.unassigned.draft((directory) => {
+        // First-launch onboarding, or the reader, may have left Home while the folder was prepared.
+        if (!mounted.signal.aborted) open(directory)
+      })
     })
   })
 

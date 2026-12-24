@@ -519,7 +519,8 @@ export function createHomeSessionsController(home: HomeController) {
     session: {
       showProjectName: () => !home.project.selected(),
       server: () => home.selection.value().server,
-      canCreate: () => !!home.project.newSession(),
+      // With no project to start in, a new conversation has none.
+      canCreate: () => !!home.server.focusedContext(),
       /** The project a new conversation starts in when the reader has not picked one. */
       newSessionProject: home.project.newSession,
       /** Starts a new conversation in a project of the focused device. */
@@ -528,15 +529,8 @@ export function createHomeSessionsController(home: HomeController) {
 
         if (conn) home.project.openProjectNewSession(conn, directory)
       },
-      /** Starts a new conversation in the no-project folder, for a device with no project to start in. */
-      createWithoutProject: async () => {
-        const conn = home.server.focused()
-        const ctx = home.server.focusedContext()
-
-        if (!conn || !ctx) return
-        const { directory } = await ctx.sdk.api.experimental.project.unassigned()
-        home.project.openProjectNewSession(conn, directory)
-      },
+      /** Starts a new conversation with no project, for a device with no project to start in. */
+      createWithoutProject: home.project.openWithoutProject,
       lookup: async (sessionID: string, signal?: AbortSignal) => {
         const ctx = home.server.focusedContext()
 

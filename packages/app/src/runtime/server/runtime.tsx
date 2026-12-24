@@ -37,6 +37,8 @@ import { createSessionPreferences } from "@/shell/state/session-preferences"
 import { useTabs } from "@/shell/tabs/tabs"
 import { Persist, persisted } from "@/runtime/persistence/storage"
 import { createDesktopData } from "./data"
+import { createUnassignedFolders } from "./unassigned"
+import { isNoProjectLocation } from "@opencode/ui/project-avatar"
 import { ModelState } from "./persistence"
 import { useLanguage } from "@/runtime/i18n/language"
 import { showToast } from "@/shell/notifications/toast"
@@ -259,6 +261,7 @@ function createServerController(
   })
 
   const sync = createServerSyncContext(sdk, data)
+  const unassigned = createUnassignedFolders({ sdk, data, language })
   const autoApprove = createPermissionAutoApprover({ sdk, data })
   onCleanup(data.on("session.deleted", (event) => sessionPreferences.forget(connKey, event.data.sessionID)))
 
@@ -309,6 +312,8 @@ function createServerController(
   })
 
   const forDirectory = (directory: string): Project | undefined => {
+    // A folder of conversations with no project belongs to none, even when a project contains it.
+    if (isNoProjectLocation(directory)) return undefined
     const key = pathKey(directory)
 
     return (
@@ -381,6 +386,7 @@ function createServerController(
     notification,
     autoApprove,
     handoff,
+    unassigned,
   }
 }
 

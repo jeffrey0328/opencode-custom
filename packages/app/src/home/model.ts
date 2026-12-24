@@ -123,6 +123,13 @@ export function createHomeController() {
 
   const newSessionProject = createMemo(() => selectedProject() ?? focusedServerCtx()?.projects.last() ?? projects()[0])
 
+  const openWithoutProject = () => {
+    const conn = focusedServer()
+
+    if (!conn) return
+    void focusedServerCtx()?.unassigned.draft((directory) => sessions.openProjectNewSession(conn, directory))
+  }
+
   return {
     selection: {
       value: selection,
@@ -150,9 +157,12 @@ export function createHomeController() {
         const conn = focusedServer()
         const project = newSessionProject()
 
-        if (!conn || !project) return
-        sessions.openProjectNewSession(conn, project.worktree)
+        if (!conn) return
+
+        if (project) return sessions.openProjectNewSession(conn, project.worktree)
+        openWithoutProject()
       },
+      openWithoutProject,
       openProjectNewSession: sessions.openProjectNewSession,
       openProjectSession: sessions.openProjectSession,
     },

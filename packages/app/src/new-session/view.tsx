@@ -23,6 +23,7 @@ import {
   getProjectAvatarGenerated,
   getProjectAvatarSource,
   getProjectAvatarVariant,
+  isNoProjectLocation,
   ProjectAvatar,
 } from "@opencode/ui/project-avatar"
 import { Schema } from "effect"
@@ -154,7 +155,9 @@ export function NewSessionView(props: {
                             <button type="button" onClick={() => model.inbox.open(entry())}>
                               <Icon name="phone-message" />
                               <bdi class="truncate text-v2-text-text-base">{model.title(entry())}</bdi>
-                              <bdi class="truncate text-end text-13-regular">{displayName(project()!)}</bdi>
+                              <bdi class="truncate text-end text-13-regular">
+                                {displayName(project() ?? { worktree: entry().session.location.directory })}
+                              </bdi>
                               <time class="text-end text-13-regular">{model.time(entry())}</time>
                             </button>
                           )
@@ -242,7 +245,10 @@ function PhoneDraft(props: { project: PromptProjectController; composer: Compose
       <Icon name="phone-folder" class="size-[22px] shrink-0 text-[color:var(--phone-muted)]" />
       <span class="min-w-0 flex-1 text-start">
         <span class="block truncate font-semibold">{displayName(item)}</span>
-        <span class="block truncate text-[0.8em] text-[color:var(--phone-muted)]">{item.worktree}</span>
+        {/* A conversation with no project gets a new folder when it is sent, so no path names it yet. */}
+        <Show when={!isNoProjectLocation(item.worktree)}>
+          <span class="block truncate text-[0.8em] text-[color:var(--phone-muted)]">{item.worktree}</span>
+        </Show>
       </span>
     </>
   )
@@ -285,6 +291,22 @@ function PhoneDraft(props: { project: PromptProjectController; composer: Compose
                     </button>
                   )}
                 </For>
+                <button
+                  type="button"
+                  aria-pressed={props.project.isNone()}
+                  onClick={() => {
+                    setOpen(false)
+                    props.project.selectNone()
+                  }}
+                >
+                  <Icon name="phone-folder" class="size-[22px] shrink-0 text-[color:var(--phone-muted)]" />
+                  <span class="min-w-0 flex-1 truncate text-start font-semibold">
+                    {language.t("session.new.project.none")}
+                  </span>
+                  <Show when={props.project.isNone()}>
+                    <Icon name="phone-check" class="size-5 text-[color:var(--phone-accent)]" />
+                  </Show>
+                </button>
               </MenuScroll>
             </Show>
           </div>

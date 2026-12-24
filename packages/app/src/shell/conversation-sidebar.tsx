@@ -328,10 +328,9 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
       const project = entry.ctx.projects.forSession(entry.session)
 
       // Conversations with no project sit in their own section, not in a project group.
-      if (!project && entry.session.projectID === "global") continue
+      if (!project) continue
 
-      const directory = project?.worktree ?? entry.session.location.directory
-      const key = groupKey(entry.server, directory)
+      const key = groupKey(entry.server, project.worktree)
       const current = grouped.get(key)
 
       if (current) {
@@ -340,9 +339,9 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
       }
 
       grouped.set(key, {
-        name: project ? displayName(project) : directory,
+        name: displayName(project),
         server: entry.server,
-        directory,
+        directory: project.worktree,
         keys: isPinned ? [] : [entry.key],
       })
     }
@@ -367,12 +366,7 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
 
     return visibleConversations()
       .toSorted((a, b) => compareConversations(prefs.order, a, b))
-      .filter(
-        (entry) =>
-          !pinned.has(entry.key) &&
-          entry.session.projectID === "global" &&
-          !entry.ctx.projects.forSession(entry.session),
-      )
+      .filter((entry) => !pinned.has(entry.key) && !entry.ctx.projects.forSession(entry.session))
       .map((entry) => entry.key)
   })
 
@@ -1100,23 +1094,25 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
               </For>
             </Collapse>
             <Show when={unassignedKeys().length}>
-              <div class="conversation-heading group">
-                <button
-                  type="button"
-                  class="conversation-heading-toggle me-auto min-w-0"
-                  aria-expanded={!unassignedClosed()}
-                  onClick={() => setPrefs("collapsed", "unassigned", !unassignedClosed())}
-                >
-                  <span class="truncate">{language.t("sidebar.view.project.none")}</span>
-                  <Icon
-                    name={unassignedClosed() ? "phone-chevron-right" : "phone-chevron-down"}
-                    classList={{ "shrink-0": true, "rtl:rotate-180": unassignedClosed() }}
-                  />
-                </button>
-              </div>
-              <Collapse class="conversation-collapse" collapsed={unassignedClosed}>
-                <For each={unassignedKeys()}>{(entryKey) => <ConversationRow entryKey={entryKey} />}</For>
-              </Collapse>
+              <section aria-label={language.t("sidebar.view.project.none")}>
+                <div class="conversation-heading group">
+                  <button
+                    type="button"
+                    class="conversation-heading-toggle me-auto min-w-0"
+                    aria-expanded={!unassignedClosed()}
+                    onClick={() => setPrefs("collapsed", "unassigned", !unassignedClosed())}
+                  >
+                    <span class="truncate">{language.t("sidebar.view.project.none")}</span>
+                    <Icon
+                      name={unassignedClosed() ? "phone-chevron-right" : "phone-chevron-down"}
+                      classList={{ "shrink-0": true, "rtl:rotate-180": unassignedClosed() }}
+                    />
+                  </button>
+                </div>
+                <Collapse class="conversation-collapse" collapsed={unassignedClosed}>
+                  <For each={unassignedKeys()}>{(entryKey) => <ConversationRow entryKey={entryKey} />}</For>
+                </Collapse>
+              </section>
             </Show>
             <Show when={state.searching}>
                 <p role="status" class="p-2 text-13-regular text-v2-text-text-muted">

@@ -2,6 +2,7 @@ import { expect, test } from "bun:test"
 import { Session } from "@opencode/schema/session"
 import {
   NEW_SESSION_CREATE_TIMEOUT_MS,
+  NEW_SESSION_FOLDER_TIMEOUT_MS,
   NEW_SESSION_WORKTREE_TIMEOUT_MS,
   createNewSessionStartState,
   transitionNewSessionStart,
@@ -289,6 +290,28 @@ test("ignores results from an earlier attempt", () => {
     expect(result.state).toBe(state)
     expect(result.effects).toEqual([])
   })
+})
+
+// Conversations with no project each get a folder of their own, made only now that the first prompt is sent.
+test("a conversation with no project creates its folder and then the Session in it", () => {
+  const draft: NewSessionWorkspace = { type: "unassigned", directory: "/chats" }
+  const creating = replay([start(draft)])
+  const result = replay([{ type: "folder.created", attempt: 1, directory: "/chats/2026-12-24/09-05-07" }], creating.state)
+
+  expect(creating.effects).toEqual([{ type: "folder.create", attempt: 1, timeoutMs: NEW_SESSION_FOLDER_TIMEOUT_MS }])
+  expect(result.effects).toEqual([
+    {
+      type: "session.create",
+      attempt: 1,
+      sessionID,
+      directory: "/chats/2026-12-24/09-05-07",
+      timeoutMs: NEW_SESSION_CREATE_TIMEOUT_MS,
+    },
+  ])
+  expect(replay([{ type: "folder.failed", attempt: 1, message: "Disk full" }], creating.state).effects).toEqual([
+    { type: "toast", attempt: 1, title: "prompt.toast.sessionCreateFailed.title", message: "Disk full" },
+    { type: "tab.rollback", attempt: 1, worktree: undefined },
+  ])
 })
 
 test("accepts a start only while the draft is idle", () => {

@@ -1102,7 +1102,7 @@ function mockHandlers(
             {
               ...payload,
               id: fields?.id ?? "ses_mock_created",
-              projectID: projectSeed(config)?.id,
+              projectID: isUnassigned(fields?.location?.directory) ? "global" : projectSeed(config)?.id,
               title: config.createdSessionTitle ?? fields?.title ?? "New session",
               parentID: fields?.parentID,
             },
@@ -1358,6 +1358,10 @@ function mockHandlers(
 
             return [{ ...projectFields(config), canonical: seed?.canonical ?? seed?.worktree ?? config.directory }]
           }),
+        projectUnassigned: () =>
+          Effect.succeed({ directory: UNASSIGNED, defaultDirectory: UNASSIGNED, roots: [UNASSIGNED] }),
+        projectPrepareUnassigned: () => Effect.succeed({ directory: UNASSIGNED }),
+        projectCreateUnassigned: () => Effect.succeed({ directory: `${UNASSIGNED}/2026-12-24/09-05-07` }),
         projectUpdate: (ctx) =>
           Effect.succeed({
             ...projectFields(config),
@@ -2125,8 +2129,11 @@ function mockHandlers(
   )
 }
 
-// The requested workspace (directory) inside its listed project, else inside the configured project.
+// The requested workspace (directory) inside its listed project, else inside the configured project. A folder of a
+// conversation with no project resolves to the global project.
 function location(config: MockServerConfig, directory = config.directory) {
+  if (isUnassigned(directory)) return { directory, project: { id: "global", directory, canonical: directory } }
+
   const listed = (config.projects ? resolve(config.projects) : [])
     .flatMap((item) => Option.toArray(decodeProject(item)))
     .find((item) =>
@@ -2301,8 +2308,20 @@ const decodeWorktreeRequest = Schema.decodeUnknownOption(
 
 const decodeWorktreeAnswer = Schema.decodeUnknownOption(Schema.Struct({ directory: Schema.String }))
 
+// The server's root for conversations with no project, and every folder under it.
+export const UNASSIGNED = "C:/OpenCode/No Project"
+
+function isUnassigned(directory: string | undefined) {
+  return directory === UNASSIGNED || !!directory?.startsWith(`${UNASSIGNED}/`)
+}
+
 const decodeSessionCreate = Schema.decodeUnknownOption(
-  Schema.Struct({ id: lenient(Schema.String), title: lenient(Schema.String), parentID: lenient(Schema.String) }),
+  Schema.Struct({
+    id: lenient(Schema.String),
+    title: lenient(Schema.String),
+    parentID: lenient(Schema.String),
+    location: lenient(Schema.Struct({ directory: Schema.String })),
+  }),
 )
 
 const decodeSessionUpdate = Schema.decodeUnknownOption(

@@ -86,7 +86,7 @@ export function createComposerProjectControls(props: { draftId: string; worktree
   }
 
   const selectNone = () => {
-    void serverSDK.api.experimental.project.unassigned().then(({ directory }) => {
+    void projectServerCtx.unassigned.draft((directory) => {
       tabs.updateDraft(props.draftId, {
         server: ServerConnection.key(projectServer()),
         directory,

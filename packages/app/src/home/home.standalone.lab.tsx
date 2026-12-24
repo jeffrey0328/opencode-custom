@@ -121,6 +121,7 @@ function HomeLab(props: HomeArgs) {
         setDirectory(added[0]?.worktree)
       },
       openNewSession: () => setActivity(`New session in ${selected()?.name ?? visible()[0]?.name}`),
+      openWithoutProject: () => setActivity("New session without a project"),
       openProjectNewSession: (_, path) => setActivity(`New session in ${path}`),
       openProjectSession: (_, _path, session) => setActivity(`Opened ${session.title}`),
     },
@@ -168,7 +169,7 @@ function HomeLab(props: HomeArgs) {
       canCreate: () => visible().length > 0 && state.scenario !== "offline",
       newSessionProject: home.project.newSession,
       createIn: (directory) => setActivity(`New session in ${directory}`),
-      createWithoutProject: async () => setActivity("New session without a project"),
+      createWithoutProject: home.project.openWithoutProject,
       showProjectName: () => !selected(),
       lookup: async (id) => records().find((record) => record.session.id === id),
       create: home.project.openNewSession,

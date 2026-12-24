@@ -2,7 +2,8 @@ import { expect, test, type Locator, type Page } from "@playwright/test"
 import type { OpenCodeEvent, SessionMessageInfo, WorktreeDirectory } from "@opencode/client/promise"
 import { timelinePresets } from "@opencode/session-ui/timeline/detail"
 import { draftHref, expectPath, holdRoute, NO_PROVIDER, project, provider, seed, SERVER, sessionHref, T0 } from "../utils/app"
-import { mockOpenCodeServer } from "../utils/mock-server"
+import { mockOpenCodeServer, UNASSIGNED } from "../utils/mock-server"
+import { APP_READY_TIMEOUT } from "../utils/waits"
 import {
   newSessionBaseBranch,
   newSessionLocation,
@@ -147,6 +148,48 @@ test("closing a project hides it from the project menu and the sidebar", async (
   await newSessionLocation(page).click()
   await expect(page.getByRole("menuitem", { name: "ClosedOther", exact: true })).toHaveCount(0)
   await expect(page.getByRole("menuitem", { name: "ClosedMain", exact: true })).toBeVisible()
+})
+
+// A conversation with no project gets a folder of its own on first send and lists under "No project", not under a
+// project. The conversation sidebar only mounts on the Windows desktop platform, hence the windows-menu fixture.
+test("a conversation with no project runs in a new folder and lists under No project", async ({ page }) => {
+  const calls: string[] = []
+  page.on("request", (request) => {
+    if (request.method() !== "POST") return
+    const path = new URL(request.url()).pathname
+
+    if (path === "/api/experimental/project/unassigned/conversation") calls.push("folder")
+
+    if (path === "/api/session") calls.push(`session in ${request.postDataJSON().location.directory}`)
+  })
+  const alpha = project({ id: "proj_noproject", directory: "C:/OpenCode/Alpha", name: "Alpha" })
+  await mockWorkspace(page, {
+    name: "Alpha",
+    project: alpha,
+    sessions: [],
+    createdSessionTitle: "Chat without a project",
+    seed: {
+      usedProjects: { local: [alpha.id] },
+      tabs: [{ draft: "draft_noproject", directory: alpha.worktree }],
+      settings: { appearance: { conversationSidebar: true, sidebarOpen: true } },
+    },
+  })
+  await page.goto(
+    `/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER, path: draftHref("draft_noproject") })}`,
+  )
+  await expect(editor(page)).toBeEditable({ timeout: APP_READY_TIMEOUT })
+
+  await newSessionLocation(page).click()
+  await page.getByRole("menuitem", { name: "No project", exact: true }).click()
+  await expect(newSessionLocation(page)).toHaveText("No project")
+  // Choosing it creates no folder.
+  expect(calls).toEqual([])
+  await editor(page).fill("Hello without a project")
+  await editor(page).press("Enter")
+
+  const section = page.locator("#vertical-tabs-sidebar").getByRole("region", { name: "No project", exact: true })
+  await expect(section.getByRole("button", { name: "Chat without a project", exact: true })).toBeVisible()
+  expect(calls).toEqual(["folder", `session in ${UNASSIGNED}/2026-12-24/09-05-07`])
 })
 
 const tabLink = (page: Page, sessionID: string) =>
@@ -1528,6 +1571,7 @@ test("the location dialog separates added projects from server projects and tags
   await expect(options.locator(".command-palette-title")).toHaveText([
     "opencode",
     "opencode",
+    "No project",
     "Other projects",
     "Add project",
   ])
@@ -1635,7 +1679,7 @@ test("the location dialog separates added projects from server projects and tags
   await search.fill("")
   await expect(rows.nth(0)).toHaveAttribute("aria-selected", "true")
   await page.keyboard.press("ArrowUp")
-  await expect(options.nth(3)).toHaveAttribute("aria-selected", "true")
+  await expect(options.nth(4)).toHaveAttribute("aria-selected", "true")
   await page.keyboard.press(open)
   await expect(heading).toHaveCount(0)
   // The server the app runs beside shows its hostname and "This computer" instead of its address.
