@@ -755,7 +755,6 @@ export const dict = {
   "settings.timeline.category.tools": "أدوات أخرى",
   "settings.about.writtenByNames": "كتبه \u2068{{names}}\u2069",
   "settings.about.illustratedByNames": "رسوم \u2068{{names}}\u2069",
-  "desktop.onboarding.defaultProject": "المشروع الافتراضي",
   "server.action.authenticate": "مصادقة",
   "server.status.connecting": "جارٍ الاتصال عبر SSH…",
   "server.status.authentication": "المصادقة مطلوبة",

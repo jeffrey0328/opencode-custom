@@ -1,4 +1,5 @@
 ﻿import { Component, Show, createMemo } from "solid-js"
+import { Button } from "@opencode/ui/button"
 import { Select } from "@opencode/ui/select"
 import { Switch } from "@opencode/ui/switch"
 import { Icon } from "@opencode/ui/icon"
@@ -24,7 +25,77 @@ import { createOptimisticSetting, createServerShellController, type ShellSetting
 import { useSettingsSurface } from "@/settings/surface"
 import { NavigationSettingsSection } from "@/shell/navigation/settings-page"
 import { InterfaceModeSetting } from "./interface-mode"
+import type { ServerConnection } from "@/runtime/server/registry"
+import { useServerCtx } from "@/runtime/server/runtime"
+import { formatServerError } from "@/runtime/server/errors"
+import { showToast } from "@/shell/notifications/toast"
+import { useDirectoryPicker } from "@/workspaces/selection/picker"
 import "@/settings/settings.css"
+
+// The folder that new conversations with no project go under, on the computer that runs the server.
+const NoProjectFolderSetting: Component<{ server: ServerConnection.Any }> = (props) => {
+  const language = useLanguage()
+  const context = useServerCtx(() => props.server)
+  const pickDirectory = useDirectoryPicker()
+  const folder = () => context()?.unassigned.root()
+  const title = () => language.t("settings.general.row.noProjectFolder.title")
+
+  const choose = (directory: string | null) => {
+    const ctx = context()
+
+    if (!ctx) return
+    void ctx.sdk.api.experimental.config.update({ experimental: { no_project: { directory } } }).then(
+      () => ctx.unassigned.refresh(),
+      (error) =>
+        showToast({
+          variant: "error",
+          title: language.t("common.requestFailed"),
+          description: formatServerError(error, language.t),
+        }),
+    )
+  }
+
+  return (
+    <SettingsRow
+      title={
+        <>
+          <span class="block">{title()}</span>
+          <bdi class="block truncate text-12-regular text-v2-text-text-muted" title={folder()}>
+            {folder() ?? language.t("common.loading")}
+          </bdi>
+        </>
+      }
+      description=""
+    >
+      <div class="flex shrink-0 gap-2" data-action="settings-no-project-folder">
+        <Show when={context()?.unassigned.chosen()}>
+          <Button type="button" size="normal" variant="ghost-muted" onClick={() => choose(null)}>
+            {language.t("settings.general.row.noProjectFolder.reset")}
+          </Button>
+        </Show>
+        <Button
+          type="button"
+          size="normal"
+          variant="neutral"
+          disabled={!folder()}
+          onClick={() =>
+            pickDirectory({
+              server: props.server,
+              title: title(),
+              onSelect: (result) => {
+                const directory = Array.isArray(result) ? result[0] : result
+
+                if (directory) choose(directory)
+              },
+            })
+          }
+        >
+          {language.t("settings.general.row.noProjectFolder.change")}
+        </Button>
+      </div>
+    </SettingsRow>
+  )
+}
 
 const AutoApprovePermissionsSetting: Component = () => {
   const language = useLanguage()
@@ -340,6 +411,10 @@ export const SettingsGeneral: Component = () => {
           <QuestionSubmitKeySetting />
         </Show>
 
+        <Show when={desktop() && surface.server()?.connection} keyed>
+          {(connection) => <NoProjectFolderSetting server={connection} />}
+        </Show>
+
         <Show when={desktop()}>
           <SettingsRow
             title={language.t("settings.general.row.pinchZoom.title")}
@@ -412,6 +487,9 @@ export const SettingsGeneral: Component = () => {
               }}
             </Show>
             <FollowUpBehaviorSetting />
+            <Show when={desktop() && surface.server()?.connection} keyed>
+              {(connection) => <NoProjectFolderSetting server={connection} />}
+            </Show>
             <SettingsRow title={language.t("settings.bean.workspaceRightOpen")} description="">
               <Switch hideLabel data-action="settings-workspace-right-open" checked={settings.appearance.workspaceRightOpen()} onChange={settings.appearance.setWorkspaceRightOpen}>{language.t("settings.bean.workspaceRightOpen")}</Switch>
             </SettingsRow>

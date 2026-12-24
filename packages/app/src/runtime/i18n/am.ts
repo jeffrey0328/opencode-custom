@@ -631,7 +631,6 @@ export const dict = {
   "toast.migration.progress.clearingOldEvents": "የቆዩ ክስተቶችን በማጽዳት ላይ",
   "toast.migration.progress.migratingSessions": "ክፍለ ጊዜዎችን በማዛወር ላይ",
   "session.new.workspace.existingLabel": "Git worktree",
-  "desktop.onboarding.defaultProject": "ነባሪ ፕሮጀክት",
   "home.projects.all": "ሁሉም ፕሮጀክቶች",
   "session.view.select": "የክፍለ ጊዜ እይታ",
   "session.background.moveRunning": "ወደ ዳራ አንቀሳቅስ",

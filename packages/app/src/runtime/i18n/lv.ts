@@ -650,7 +650,6 @@ export const dict = {
   "toast.migration.progress.clearingOldEvents": "Notīra vecos notikumus",
   "toast.migration.progress.migratingSessions": "Migrē sesijas",
   "session.new.workspace.existingLabel": "Darba koks",
-  "desktop.onboarding.defaultProject": "Noklusējuma projekts",
   "home.projects.all": "Visi projekti",
   "session.view.select": "Sesijas skats",
   "session.background.moveRunning": "Pāriet uz fonu",

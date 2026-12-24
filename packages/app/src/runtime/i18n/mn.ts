@@ -648,7 +648,6 @@ export const dict = {
   "toast.migration.progress.clearingOldEvents": "Хуучин үйл явдлуудыг цэвэрлэж байна",
   "toast.migration.progress.migratingSessions": "Сессүүдийг шилжүүлж байна",
   "session.new.workspace.existingLabel": "Worktree",
-  "desktop.onboarding.defaultProject": "Өгөгдмөл төсөл",
   "home.projects.all": "Бүх төсөл",
   "session.view.select": "Сессийн харагдац",
   "session.background.moveRunning": "Арын горимд шилжүүлэх",

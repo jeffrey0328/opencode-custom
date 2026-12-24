@@ -172,7 +172,6 @@ export const dict = {
   "toast.migration.progress.clearingOldEvents": "Tyhjennetään vanhoja tapahtumia",
   "toast.migration.progress.migratingSessions": "Siirretään istuntoja",
   "session.new.workspace.existingLabel": "Työpuu",
-  "desktop.onboarding.defaultProject": "Oletusprojekti",
   "dialog.server.menu.hide": "Piilota projektiluettelosta",
   "dialog.server.menu.show": "Näytä projektiluettelossa",
   "session.queue.count.one": "{{count}} jonossa",

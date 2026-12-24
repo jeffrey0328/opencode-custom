@@ -704,7 +704,6 @@ export const dict = {
   "toast.migration.progress.clearingOldEvents": "กำลังล้างเหตุการณ์เก่า",
   "toast.migration.progress.migratingSessions": "กำลังย้ายเซสชัน",
   "session.new.workspace.existingLabel": "เวิร์กทรี",
-  "desktop.onboarding.defaultProject": "โปรเจกต์เริ่มต้น",
   "home.projects.all": "ทุกโครงการ",
   "session.view.select": "มุมมองเซสชัน",
   "session.background.moveRunning": "ย้ายไปที่พื้นหลัง",

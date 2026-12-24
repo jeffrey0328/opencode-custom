@@ -646,7 +646,6 @@ export const dict = {
     "Изберете дали последващите съобщения да се поставят на опашка, или да насочват текущия ход. Използвайте {{keybind}} за превключване.",
   "settings.general.row.followUpBehavior.queue": "Поставяне на опашка",
   "settings.general.row.followUpBehavior.steer": "Насочване",
-  "desktop.onboarding.defaultProject": "Проект по подразбиране",
   "toast.migration.progress.clearingOldEvents": "Изчистване на стари събития",
   "toast.migration.progress.migratingSessions": "Мигриране на сесии",
   "session.new.workspace.existingLabel": "Работно дърво",

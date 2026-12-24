@@ -1,12 +1,12 @@
 /**
- * First-launch onboarding in one window: once its tabs are restored it tells main whether to create the default
- * project, adds that project, then opens a draft in it. Startup keeps the splash up for it, but the hydration timeout
- * can show the app first. From then on the run never navigates, and a failure is a toast rather than the error page.
+ * First-launch onboarding in one window: once its tabs are restored it tells main, then opens a new conversation with
+ * no project. Startup keeps the splash up for it, but the hydration timeout can show the app first. From then on the
+ * run never navigates, and a failure is a toast rather than the error page.
  */
 export type OnboardingState =
   | { readonly status: "waiting" }
   | { readonly status: "finishing" }
-  | { readonly status: "seeding"; readonly directory: string }
+  | { readonly status: "preparing" }
   | { readonly status: "drafting" }
   | { readonly status: "done" }
   | { readonly status: "disposed" }
@@ -15,17 +15,24 @@ export type OnboardingState =
 // shows Home with no tabs, as nothing such as a deep link opened one meanwhile.
 export type OnboardingEvent<Tab> =
   | { readonly type: "tabs.hydrated"; readonly shouldTrigger: boolean }
-  | { readonly type: "finish.succeeded"; readonly directory: string | null }
+  /** `open` is whether this window opens the first conversation. */
+  | { readonly type: "finish.succeeded"; readonly open: boolean }
   | { readonly type: "finish.failed"; readonly error: unknown; readonly revealed: boolean }
-  | { readonly type: "seed.succeeded"; readonly revealed: boolean; readonly canOpenDraft: boolean }
-  | { readonly type: "seed.failed"; readonly error: unknown; readonly revealed: boolean }
+  | {
+      readonly type: "prepare.succeeded"
+      readonly directory: string
+      readonly revealed: boolean
+      readonly canOpenDraft: boolean
+    }
+  | { readonly type: "prepare.failed"; readonly error: unknown; readonly revealed: boolean }
   | { readonly type: "draft.succeeded"; readonly tab: Tab; readonly revealed: boolean }
   | { readonly type: "draft.failed"; readonly error: unknown; readonly revealed: boolean }
   | { readonly type: "disposed" }
 
 export type OnboardingEffect<Tab> =
   | { readonly type: "finish-onboarding"; readonly shouldTrigger: boolean }
-  | { readonly type: "seed-project"; readonly directory: string }
+  /** Gets the folder a conversation with no project is drafted in, and loads its providers and models. */
+  | { readonly type: "prepare-draft" }
   | { readonly type: "open-draft"; readonly directory: string }
   | { readonly type: "select-draft"; readonly tab: Tab }
   /** Startup may hide the splash. */
@@ -68,20 +75,17 @@ export function transitionOnboarding<Tab>(
     case "finish.succeeded":
       if (state.status !== "finishing") return unchanged(state)
 
-      if (!event.directory) return settled()
+      if (!event.open) return settled()
 
-      return {
-        state: { status: "seeding", directory: event.directory },
-        effects: [{ type: "seed-project", directory: event.directory }],
-      }
+      return { state: { status: "preparing" }, effects: [{ type: "prepare-draft" }] }
 
-    case "seed.succeeded":
-      if (state.status !== "seeding") return unchanged(state)
+    case "prepare.succeeded":
+      if (state.status !== "preparing") return unchanged(state)
 
-      // Once the app shows, the user may already be somewhere else: the project is added, but no draft opens.
+      // Once the app shows, the user may already be somewhere else: no draft opens.
       if (event.revealed || !event.canOpenDraft) return settled()
 
-      return { state: { status: "drafting" }, effects: [{ type: "open-draft", directory: state.directory }] }
+      return { state: { status: "drafting" }, effects: [{ type: "open-draft", directory: event.directory }] }
 
     case "draft.succeeded":
       if (state.status !== "drafting") return unchanged(state)
@@ -93,8 +97,8 @@ export function transitionOnboarding<Tab>(
     case "finish.failed":
       return state.status === "finishing" ? failed(event) : unchanged(state)
 
-    case "seed.failed":
-      return state.status === "seeding" ? failed(event) : unchanged(state)
+    case "prepare.failed":
+      return state.status === "preparing" ? failed(event) : unchanged(state)
 
     case "draft.failed":
       return state.status === "drafting" ? failed(event) : unchanged(state)

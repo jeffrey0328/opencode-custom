@@ -18,8 +18,8 @@ export const AppIsFirstLaunchOnboardingPending = Rpc.make("AppIsFirstLaunchOnboa
 })
 
 export const AppFinishFirstLaunchOnboarding = Rpc.make("AppFinishFirstLaunchOnboarding", {
-  payload: { createDefaultProject: Schema.Boolean },
-  success: Schema.NullOr(Schema.String),
+  payload: { openDraft: Schema.Boolean },
+  success: Schema.Boolean,
 })
 
 export const AppCheckAppExists = Rpc.make("AppCheckAppExists", {

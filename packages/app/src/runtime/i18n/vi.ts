@@ -653,7 +653,6 @@ export const dict = {
   "toast.migration.progress.clearingOldEvents": "Đang xóa các sự kiện cũ",
   "toast.migration.progress.migratingSessions": "Đang di chuyển các phiên",
   "session.new.workspace.existingLabel": "cây làm việc",
-  "desktop.onboarding.defaultProject": "Dự án mặc định",
   "home.projects.all": "Tất cả các dự án",
   "session.view.select": "Chế độ xem phiên",
   "session.background.moveRunning": "Di chuyển đến nền",

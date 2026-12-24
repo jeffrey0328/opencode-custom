@@ -648,7 +648,6 @@ export const dict = {
   "toast.migration.progress.clearingOldEvents": "Eski hodisalar tozalanmoqda",
   "toast.migration.progress.migratingSessions": "Sessiyalar ko‘chirilmoqda",
   "session.new.workspace.existingLabel": "Worktree",
-  "desktop.onboarding.defaultProject": "Standart loyiha",
   "home.projects.all": "Barcha loyihalar",
   "session.view.select": "Sessiya ko‘rinishi",
   "session.background.moveRunning": "Fonga o‘tkazish",

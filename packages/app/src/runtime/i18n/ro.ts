@@ -650,7 +650,6 @@ export const dict = {
   "toast.migration.progress.clearingOldEvents": "Se șterg evenimentele vechi",
   "toast.migration.progress.migratingSessions": "Se migrează sesiunile",
   "session.new.workspace.existingLabel": "Arbore de lucru",
-  "desktop.onboarding.defaultProject": "Proiect implicit",
   "home.projects.all": "Toate proiectele",
   "session.view.select": "Vizualizare sesiune",
   "session.background.moveRunning": "Mutați în fundal",

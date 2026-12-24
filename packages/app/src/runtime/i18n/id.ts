@@ -712,7 +712,6 @@ export const dict = {
   "toast.migration.progress.clearingOldEvents": "Menghapus event lama",
   "toast.migration.progress.migratingSessions": "Memigrasikan sesi",
   "session.new.workspace.existingLabel": "Worktree",
-  "desktop.onboarding.defaultProject": "Proyek Bawaan",
   "home.projects.all": "Semua proyek",
   "session.view.select": "Tampilan sesi",
   "session.background.moveRunning": "Pindah ke latar belakang",

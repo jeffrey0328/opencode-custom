@@ -190,7 +190,6 @@ export const dict = {
   "toast.migration.progress.clearingOldEvents": "Limpando eventos antigos",
   "toast.migration.progress.migratingSessions": "Migrando sessões",
   "session.new.workspace.existingLabel": "Worktree",
-  "desktop.onboarding.defaultProject": "Projeto Padrão",
   "dialog.server.menu.hide": "Ocultar da lista de projetos",
   "dialog.server.menu.show": "Mostrar na lista de projetos",
   "session.queue.count.one": "{{count}} na fila",

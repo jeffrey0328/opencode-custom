@@ -654,7 +654,6 @@ export const dict = {
   "toast.migration.progress.clearingOldEvents": "Event အဟောင်းများကို ရှင်းလင်းနေသည်",
   "toast.migration.progress.migratingSessions": "ဆက်ရှင်များကို ရွှေ့ပြောင်းနေသည်",
   "session.new.workspace.existingLabel": "Worktree",
-  "desktop.onboarding.defaultProject": "မူရင်း ပရောဂျက်",
   "home.projects.all": "စီမံကိန်းအားလုံး",
   "session.view.select": "ကဏ္ဍမြင်ကွင်း",
   "session.background.moveRunning": "နောက်ခံသို့ ရွှေ့ပါ။",

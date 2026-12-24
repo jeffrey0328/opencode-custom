@@ -24,8 +24,7 @@ export const api: ElectronAPI = {
   onSystemResumed: (cb) => listen("SystemResumed", () => cb()),
   takeDeepLinks: () => invoke("AppTakeDeepLinks").then(mutable),
   isFirstLaunchOnboardingPending: () => invoke("AppIsFirstLaunchOnboardingPending"),
-  finishFirstLaunchOnboarding: (createDefaultProject) =>
-    invoke("AppFinishFirstLaunchOnboarding", { createDefaultProject }),
+  finishFirstLaunchOnboarding: (openDraft) => invoke("AppFinishFirstLaunchOnboarding", { openDraft }),
   checkAppExists: (appName) => invoke("AppCheckAppExists", { appName }),
   resolveAppPath: (appName) => invoke("AppResolveAppPath", { appName }),
   getStorageSnapshot: () => window.electron.storageSnapshot,

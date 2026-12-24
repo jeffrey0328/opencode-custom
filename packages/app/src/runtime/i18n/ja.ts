@@ -657,7 +657,6 @@ export const dict = {
   "toast.migration.progress.clearingOldEvents": "古いイベントを消去中",
   "toast.migration.progress.migratingSessions": "セッションを移行中",
   "session.new.workspace.existingLabel": "ワークツリー",
-  "desktop.onboarding.defaultProject": "デフォルトプロジェクト",
 
   "home.projects.all": "すべてのプロジェクト",
   "session.view.select": "セッションビュー",

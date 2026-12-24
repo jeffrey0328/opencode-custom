@@ -831,7 +831,6 @@ export const dict = {
   "voice.failure.connection": "Ekki tókst að tengja símtalið.",
   "desktop.dialog.saveFile": "Vista skrá",
   "desktop.dialog.files": "Skrár",
-  "desktop.onboarding.defaultProject": "Sjálfgefið verkefni",
   "desktop.picker.error.notSelected": "Skráin var ekki valin í skráavalinu",
   "desktop.picker.error.sizeLimit": "Valin viðhengi fara yfir {{limit}} MB hámarkið",
   "desktop.contextMenu.spellcheck": "Stafsetningarleiðrétting",

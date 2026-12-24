@@ -664,7 +664,6 @@ export const dict = {
     "Wybierz, czy kolejne wiadomości mają trafiać do kolejki, czy sterować bieżącym krokiem. Użyj {{keybind}}, aby przełączyć tryb.",
   "settings.general.row.followUpBehavior.queue": "Dodaj do kolejki",
   "settings.general.row.followUpBehavior.steer": "Steruj",
-  "desktop.onboarding.defaultProject": "Projekt domyślny",
   "toast.migration.progress.clearingOldEvents": "Usuwanie starych zdarzeń",
   "toast.migration.progress.migratingSessions": "Migrowanie sesji",
   "session.new.workspace.existingLabel": "Drzewo robocze",

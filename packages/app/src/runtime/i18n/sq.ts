@@ -644,7 +644,6 @@ export const dict = {
   "toast.migration.progress.clearingOldEvents": "Po pastrohen ngjarjet e vjetra",
   "toast.migration.progress.migratingSessions": "Po migrohen sesionet",
   "session.new.workspace.existingLabel": "Pemë pune",
-  "desktop.onboarding.defaultProject": "Projekti i parazgjedhur",
   "home.projects.all": "Të gjitha projektet",
   "session.view.select": "Pamja e seancës",
   "session.background.moveRunning": "Kaloni në sfond",

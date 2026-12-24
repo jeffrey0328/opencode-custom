@@ -717,7 +717,6 @@ export const dict = {
   "settings.timeline.category.tools": "ابزارهای دیگر",
   "settings.about.writtenByNames": "نوشتهٔ \u2068{{names}}\u2069",
   "settings.about.illustratedByNames": "تصویرسازی از \u2068{{names}}\u2069",
-  "desktop.onboarding.defaultProject": "پروژه پیش‌فرض",
   "server.action.authenticate": "احراز هویت",
   "server.status.connecting": "در حال اتصال از طریق SSH…",
   "server.status.authentication": "احراز هویت الزامی است",

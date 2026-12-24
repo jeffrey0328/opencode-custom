@@ -13,13 +13,13 @@ import {
 
 describe("desktop native translations", () => {
   test.each([
-    ["hr", "Instaliraj CLI...", "Forum za podršku", "CLI je instaliran", "Zadani projekt"],
-    ["hu", "CLI telepítése...", "Támogatási fórum", "CLI telepítve", "Alapértelmezett projekt"],
-    ["is", "Setja upp CLI...", "Aðstoðarspjallborð", "CLI uppsett", "Sjálfgefið verkefni"],
-    ["lt", "Įdiegti CLI...", "Pagalbos forumas", "CLI įdiegtas", "Numatytasis projektas"],
+    ["hr", "Instaliraj CLI...", "Forum za podršku", "CLI je instaliran"],
+    ["hu", "CLI telepítése...", "Támogatási fórum", "CLI telepítve"],
+    ["is", "Setja upp CLI...", "Aðstoðarspjallborð", "CLI uppsett"],
+    ["lt", "Įdiegti CLI...", "Pagalbos forumas", "CLI įdiegtas"],
   ] as const)(
     "keeps %s native labels attached to their actions",
-    async (locale, install, support, installed, project) => {
+    async (locale, install, support, installed) => {
       const { dict } = await import(`./${locale}`)
       const bundle = createDesktopNativeBundle(locale, (key) => dict[key] ?? DESKTOP_NATIVE_ENGLISH[key])
 
@@ -27,7 +27,6 @@ describe("desktop native translations", () => {
       expect(bundle.messages["desktop.menu.installCli"]).toBe(install)
       expect(bundle.messages["desktop.menu.supportForum"]).toBe(support)
       expect(bundle.messages["desktop.cli.installed.title"]).toBe(installed)
-      expect(bundle.messages["desktop.onboarding.defaultProject"]).toBe(project)
       expect(bundle.messages["desktop.picker.error.sizeLimit"]).toContain("{{limit}}")
       expect(parseDesktopNativeBundle(bundle)).toEqual(bundle)
     },

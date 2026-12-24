@@ -642,7 +642,6 @@ export const dict = {
   "toast.migration.progress.clearingOldEvents": "Köne wakalar arassalanýar",
   "toast.migration.progress.migratingSessions": "Sessiýalar göçürilýär",
   "session.new.workspace.existingLabel": "Worktree",
-  "desktop.onboarding.defaultProject": "Bellenen taslama",
   "home.projects.all": "Ähli taslamalar",
   "session.view.select": "Sessiýa görnüşi",
   "session.background.moveRunning": "Fona geçir",

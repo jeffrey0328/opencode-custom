@@ -707,7 +707,6 @@ export const dict = {
     "Odaberite hoće li se naknadne poruke staviti u red čekanja ili usmjeriti trenutni korak. Koristite {{keybind}} za prebacivanje.",
   "settings.general.row.followUpBehavior.queue": "Red čekanja",
   "settings.general.row.followUpBehavior.steer": "Usmjeri",
-  "desktop.onboarding.defaultProject": "Podrazumijevani projekat",
   "toast.migration.progress.clearingOldEvents": "Brisanje starih događaja",
   "toast.migration.progress.migratingSessions": "Migracija sesija",
   "session.new.workspace.existingLabel": "Radno stablo",

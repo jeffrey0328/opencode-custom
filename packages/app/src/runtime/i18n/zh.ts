@@ -129,6 +129,9 @@ export const dict = {
   "settings.bean.timelineWidth.standard": "标准",
   "settings.bean.timelineWidth.full": "全宽",
   "settings.general.row.keepServiceRunning.title": "关闭窗口后保持后台服务运行",
+  "settings.general.row.noProjectFolder.title": "无项目对话存放位置",
+  "settings.general.row.noProjectFolder.change": "更改",
+  "settings.general.row.noProjectFolder.reset": "恢复默认",
   "settings.general.row.smoothScrolling.title": "平滑滚动",
   "settings.phone.devices": "设备",
   "settings.phone.devices.empty": "还没有设备",
@@ -1059,7 +1062,6 @@ export const dict = {
   "toast.migration.progress.clearingOldEvents": "正在清除旧事件",
   "toast.migration.progress.migratingSessions": "正在迁移会话",
   "session.new.workspace.existingLabel": "工作树",
-  "desktop.onboarding.defaultProject": "默认项目",
 
   "home.projects.all": "所有项目",
   "session.view.select": "课次视图",

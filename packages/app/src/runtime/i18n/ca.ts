@@ -652,7 +652,6 @@ export const dict = {
   "toast.migration.progress.clearingOldEvents": "Es netegen els esdeveniments antics",
   "toast.migration.progress.migratingSessions": "S'estan migrant les sessions",
   "session.new.workspace.existingLabel": "Arbre de treball",
-  "desktop.onboarding.defaultProject": "Projecte predeterminat",
   "home.projects.all": "Tots els projectes",
   "session.view.select": "Visualització de sessió",
   "session.background.moveRunning": "Vés al fons",

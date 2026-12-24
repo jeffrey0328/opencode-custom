@@ -666,7 +666,6 @@ export const dict = {
     "Vyberte, či následné správy zaradiť do frontu, alebo nimi usmerniť aktuálny krok. Pomocou {{keybind}} možno režim prepnúť.",
   "settings.general.row.followUpBehavior.queue": "Zaradiť do frontu",
   "settings.general.row.followUpBehavior.steer": "Usmerniť",
-  "desktop.onboarding.defaultProject": "Predvolený projekt",
   "toast.migration.progress.clearingOldEvents": "Odstraňovanie starých udalostí",
   "toast.migration.progress.migratingSessions": "Migrácia relácií",
   "session.new.workspace.existingLabel": "Pracovný strom",

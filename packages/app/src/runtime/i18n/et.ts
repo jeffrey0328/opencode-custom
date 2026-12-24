@@ -639,7 +639,6 @@ export const dict = {
   "toast.migration.progress.clearingOldEvents": "Vanade sündmuste kustutamine",
   "toast.migration.progress.migratingSessions": "Seansside migreerimine",
   "session.new.workspace.existingLabel": "Tööpuu",
-  "desktop.onboarding.defaultProject": "Vaikeprojekt",
   "home.projects.all": "Kõik projektid",
   "session.view.select": "Seansi vaade",
   "session.background.moveRunning": "Liiguta taustale",

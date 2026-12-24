@@ -654,7 +654,6 @@ export const dict = {
   "toast.migration.progress.clearingOldEvents": "پرانے واقعات صاف کیے جا رہے ہیں",
   "toast.migration.progress.migratingSessions": "سیشنز منتقل کیے جا رہے ہیں",
   "session.new.workspace.existingLabel": "ورک ٹری",
-  "desktop.onboarding.defaultProject": "ڈیفالٹ پروجیکٹ",
 
   "home.projects.all": "تمام پروجیکٹس",
   "session.view.select": "سیشن منظر",
