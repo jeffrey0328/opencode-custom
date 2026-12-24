@@ -140,11 +140,10 @@ export function createConversations() {
   const closed = (directory: string, key: ServerConnection.Key) =>
     prefs.closedProjects[groupKey(key, directory)] !== undefined
 
-  const visible = (directory: string) => {
-    const key = server()
+  const visibleOn = (directory: string, key: ServerConnection.Key | undefined) =>
+    !!key && ready() && !closed(directory, key)
 
-    return !!key && ready() && !closed(directory, key)
-  }
+  const visible = (directory: string) => visibleOn(directory, server())
 
   const projects = createMemo(
     () =>
@@ -160,16 +159,42 @@ export function createConversations() {
         .filter((project) => visible(project.worktree)) ?? [],
   )
 
-  const entries = createMemo(() =>
-    inbox.entries().filter((entry) => {
-      if (entry.server !== server()) return false
-      const project = entry.ctx.projects.forSession(entry.session)
+  const listed = (entry: InboxEntry) => {
+    const project = entry.ctx.projects.forSession(entry.session)
 
-      if (project) return visible(project.worktree)
+    if (project) return visibleOn(project.worktree, entry.server)
 
-      return entry.session.projectID === "global" && isNoProjectLocation(entry.session.location.directory)
-    }),
-  )
+    return entry.session.projectID === "global" && isNoProjectLocation(entry.session.location.directory)
+  }
+
+  const entries = createMemo(() => inbox.entries().filter((entry) => entry.server === server() && listed(entry)))
+
+  const completionSeen = (entry: InboxEntry) =>
+    entry.session.time.idle !== undefined && prefs.seenCompletions[entry.key] === entry.session.time.idle
+
+  const waitingCounts = createMemo(() => {
+    const counts = new Map<ServerConnection.Key, number>()
+
+    for (const entry of inbox.entries()) {
+      const waiting =
+        entry.status === "approval" ||
+        entry.status === "input" ||
+        (entry.status === "failed" && !completionSeen(entry))
+
+      if (!waiting || inboxArchived(entry) || !listed(entry)) continue
+      counts.set(entry.server, (counts.get(entry.server) ?? 0) + 1)
+    }
+
+    return counts
+  })
+
+  const waitingOn = (key: ServerConnection.Key) => waitingCounts().get(key) ?? 0
+
+  const waitingElsewhere = createMemo(() => {
+    const current = server()
+
+    return [...waitingCounts()].reduce((sum, [key, count]) => (key === current ? sum : sum + count), 0)
+  })
 
   const recent = createMemo(() =>
     entries()
@@ -219,6 +244,9 @@ export function createConversations() {
     projects,
     usedProjects,
     entries,
+    completionSeen,
+    waitingOn,
+    waitingElsewhere,
     recent,
     title,
     time,

@@ -21,7 +21,7 @@ import { ToastRegion } from "@/shell/notifications/toast"
 import icon from "../../../desktop/icons/prod/64x64.png"
 import type { ServerConnection } from "@/runtime/server/registry"
 import { transition, type Mode } from "./machine"
-import { DeviceNames, PhoneName, defaultPhoneName, nameFor, withName, withoutName } from "./names"
+import { DeviceNames, defaultPhoneName, nameFor, withName, withoutName } from "./names"
 import { pairCode, relayBase } from "./paths"
 import { Persist, persisted } from "@/runtime/persistence/storage"
 import { reconcile } from "solid-js/store"
@@ -53,10 +53,12 @@ function createHub() {
   const [names, setNames] = persisted(Persist.global("phone-device-names"), DeviceNames, {})
   // The computer whose name the phone is asking for. A new pairing asks with 跳过; rename asks with 取消 instead.
   const [naming, setNaming] = createSignal<{ id: string; rename: boolean }>()
-  const [self, setSelf] = persisted(Persist.global("phone-self-name"), PhoneName, { name: "" })
   // The browser's device model, when it gives one on a secure origin; it is the default name of this phone.
   const [model, setModel] = createSignal<string>()
   const defaultName = () => defaultPhoneName(model(), navigator.userAgent)
+  // The model lookup, settled once on mount; a pairing waits for it only within a bound.
+  let modelLookup: Promise<void> = Promise.resolve()
+  const modelReady = () => Promise.race([modelLookup, new Promise<void>((resolve) => setTimeout(resolve, 1000))])
   const dispatch = (event: Parameters<typeof transition>[1]) => setMode((state) => transition(state, event))
   const label = (device: { id: string; name: string }) => nameFor(names, device)
 
@@ -91,15 +93,15 @@ function createHub() {
     if (list) setDevices(list)
   }
 
-  async function save(input: { code: string; name: string; onPaired?: () => void } | { id: string }) {
+  async function save(input: { id: string }) {
     if (mode().type === "saving") return
 
-    const next = dispatch(
-      "code" in input ? { type: "pair", code: input.code, named: true } : { type: "remove", id: input.id },
-    )
+    if (dispatch({ type: "remove", id: input.id }).type !== "saving") return
 
-    if (next.type !== "saving") return
+    await send(input)
+  }
 
+  async function send(input: { code: string; name: string; onPaired?: () => void } | { id: string }) {
     const known = new Set(devices().map((device) => device.id))
     request?.abort()
     const signal = AbortSignal.timeout(10000)
@@ -207,41 +209,25 @@ function createHub() {
     }
   }
 
-  // The callback of a pairing that waits for the phone's name; cancelling drops it with the pairing.
-  let phoneNamePaired: (() => void) | undefined
+  // The request claims the save before the model lookup settles, so a second scan cannot start another one. The name
+  // comes from the browser's model when it gives one, else the user agent, and a retry sends the same name.
+  function sendPairing(code: string, onPaired?: () => void) {
+    if (mode().type === "saving") return
+
+    if (dispatch({ type: "pair", code }).type !== "saving") return
+
+    void modelReady().then(() => send({ code, name: defaultName(), onPaired }))
+  }
 
   function pair(value: string, onPaired?: () => void) {
     const code = pairCode(value, base())
 
     if (!code) return dispatch({ type: "invalid" })
-
-    if (self.name) return void save({ code, name: self.name, onPaired })
-
-    phoneNamePaired = onPaired
-    dispatch({ type: "pair", code, named: false })
-  }
-
-  // A blank name, which is what skipping and tapping outside send, stores the default: the phone does not ask again.
-  function namePhone(value: string) {
-    const current = mode()
-
-    if (current.type !== "naming") return
-
-    const name = value.trim() || defaultName()
-    const onPaired = phoneNamePaired
-
-    phoneNamePaired = undefined
-    setSelf({ name })
-    void save({ code: current.code, name, onPaired })
-  }
-
-  function cancelPhoneName() {
-    phoneNamePaired = undefined
-    dispatch({ type: "cancel" })
+    sendPairing(code, onPaired)
   }
 
   function retry(code: string) {
-    void save({ code, name: self.name || defaultName() })
+    sendPairing(code)
   }
 
   createEffect(() => {
@@ -270,7 +256,12 @@ function createHub() {
     const agent = navigator.userAgentData as UserAgentData | undefined
 
     if (window.isSecureContext && agent)
-      void agent.getHighEntropyValues(["model"]).then((values) => setModel(values.model), () => undefined)
+      modelLookup = agent.getHighEntropyValues(["model"]).then(
+        (values) => {
+          setModel(values.model)
+        },
+        () => undefined,
+      )
 
     link()
     const timer = setInterval(update, 15000)
@@ -300,8 +291,6 @@ function createHub() {
     setNaming,
     nameDevice,
     defaultName,
-    namePhone,
-    cancelPhoneName,
     retry,
   }
 }
@@ -357,18 +346,6 @@ export function HubGate(props: { children: (servers: ServerConnection.Http[]) =>
             }}
           />
         )}
-      </Show>
-      <Show when={hub.mode().type === "naming"}>
-        <NameSheet
-          title={language.t("phoneNames.phone")}
-          field={language.t("phoneNames.phoneField")}
-          hint={language.t("phoneNames.phoneHint")}
-          initial={hub.defaultName()}
-          skipLabel={language.t("phoneNames.skip")}
-          onConfirm={hub.namePhone}
-          onSkip={() => hub.namePhone("")}
-          onCancel={hub.cancelPhoneName}
-        />
       </Show>
       <Show when={hub.offline()}>
         <div

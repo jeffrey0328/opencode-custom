@@ -198,8 +198,7 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
     return [inbox.permission(entry)?.id, inbox.form(entry)?.id].filter((id): id is string => !!id)
   }
 
-  const completionSeen = (entry: InboxEntry) =>
-    entry.session.time.idle !== undefined && prefs.seenCompletions[entry.key] === entry.session.time.idle
+  const completionSeen = model.completionSeen
 
   const markSeen = (entry: InboxEntry) => {
     const requests = requestIDs(entry)

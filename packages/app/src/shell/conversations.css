@@ -871,6 +871,7 @@ html[data-desk][data-color-scheme="light"] [data-conversations] {
 .conversation-project-row {
   display: grid;
   grid-template-rows: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   opacity: 1;
   transition: grid-template-rows 200ms ease, opacity 200ms ease;
 

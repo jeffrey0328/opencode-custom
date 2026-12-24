@@ -33,6 +33,9 @@ export function ConversationDeviceMenu(props: {
           />
         </span>
         <Show when={props.model.connection()}>{(conn) => <bdi class="truncate">{deviceName(conn())}</bdi>}</Show>
+        <Show when={props.model.waitingElsewhere()}>
+          {(count) => <WaitingPill count={count()} />}
+        </Show>
         <Icon name="chevron-down" />
       </Menu.Trigger>
       <Menu.Portal>
@@ -59,6 +62,9 @@ export function ConversationDeviceMenu(props: {
                         </span>
                       </Show>
                     </span>
+                    <Show when={ServerConnection.key(conn) !== props.model.server() && props.model.waitingOn(ServerConnection.key(conn))}>
+                      {(count) => <WaitingPill count={count()} />}
+                    </Show>
                     <Show when={ServerConnection.key(conn) === props.model.server()}>
                       <Icon name="phone-check" />
                     </Show>
@@ -70,6 +76,21 @@ export function ConversationDeviceMenu(props: {
         </Menu.Content>
       </Menu.Portal>
     </Menu>
+  )
+}
+
+function WaitingPill(props: { count: number }) {
+  const language = useLanguage()
+
+  return (
+    <span
+      data-slot="device-waiting"
+      role="img"
+      aria-label={language.plural("titlebar.mobile.device.waiting", props.count)}
+      class="inline-block min-w-3.5 shrink-0 rounded-full bg-v2-state-fg-warning px-0.5 text-center text-[10px] leading-3.5 text-v2-background-bg-base"
+    >
+      {props.count}
+    </span>
   )
 }
 

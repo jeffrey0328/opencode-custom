@@ -248,8 +248,15 @@ test("a disconnected remote refuses question and permission answers until it rec
 
   await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
   const sidebar = page.locator("#vertical-tabs-sidebar")
-  await page.getByRole("button", { name: "Choose a device", exact: true }).click()
-  await page.getByRole("menuitem", { name: "Remote device", exact: true }).click()
+  const devices = page.getByRole("button", { name: "Choose a device", exact: true })
+  // The local computer is selected: the waiting remote shows its count on the device button and on its menu row.
+  await expect(devices.getByRole("img", { name: "1 waiting", exact: true })).toBeVisible()
+  await devices.click()
+  const remoteRow = page.getByRole("menuitem", { name: /^Remote device/ })
+  await expect(remoteRow.getByRole("img", { name: "1 waiting", exact: true })).toBeVisible()
+  await remoteRow.click()
+  // Once the remote is selected, the count only covers the other computers, so the button shows none.
+  await expect(devices.getByRole("img", { name: /waiting/ })).toHaveCount(0)
   // The status groups list the same conversation, so the row is scoped to the project's section.
   await sidebar
     .getByRole("group", { name: "remote-requests", exact: true })
@@ -328,6 +335,56 @@ test("a disconnected remote refuses question and permission answers until it rec
   // Each answer reached the server once: reconnecting neither lost it nor replayed it.
   expect(formReplies).toHaveLength(1)
   expect(permissionReplies).toHaveLength(1)
+
+  // Answered requests clear the count: back on the local computer, the remote no longer shows one.
+  await devices.click()
+  await page.getByRole("menuitem", { name: "This computer Current computer", exact: true }).click()
+  await expect(devices.getByRole("img", { name: /waiting/ })).toHaveCount(0)
+})
+
+test("a long conversation title on a paired computer stays inside the sidebar", async ({ page }) => {
+  const directory = "C:/OpenCode/remote-long-title"
+  const title = "Investigate why the sidebar grows when a conversation title is much longer than the sidebar can show"
+
+  await mockWorkspace(page, {
+    name: "Remote long title",
+    sessions: [],
+    seed: { usedProjects: { [REMOTE_SERVER]: ["proj_remote"] }, tabs: [] },
+  })
+  await mockRemoteServer(page, {
+    name: "Remote device",
+    directory,
+    provider: provider(),
+    sessions: [{ id: "ses_remote_long_title", title, projectID: "proj_remote" }],
+  })
+
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+  const sidebar = page.locator("#vertical-tabs-sidebar")
+  await page.getByRole("button", { name: "Choose a device", exact: true }).click()
+  await page.getByRole("menuitem", { name: "Remote device", exact: true }).click()
+  // The status groups list the same conversation, so the row is scoped to the project's section.
+  const remote = sidebar.getByRole("group", { name: "remote-long-title", exact: true }).locator("xpath=ancestor::section[1]")
+  const row = remote.getByRole("button", { name: title, exact: true })
+  const newSession = remote.getByRole("button", { name: "New session", exact: true })
+  await expect(row).toBeVisible()
+  await expect(newSession).toBeVisible()
+
+  // The project row and its button must lie within the sidebar, not only be in the viewport.
+  await expect
+    .poll(async () => {
+      const [edge, rowBox, buttonBox] = await Promise.all([
+        sidebar.boundingBox(),
+        row.boundingBox(),
+        newSession.boundingBox(),
+      ])
+
+      if (!edge || !rowBox || !buttonBox) return false
+
+      const right = edge.x + edge.width
+
+      return rowBox.x + rowBox.width <= right && buttonBox.x + buttonBox.width <= right
+    })
+    .toBe(true)
 })
 
 // A remote computer with one idle conversation, already opened through the desktop device menu.
