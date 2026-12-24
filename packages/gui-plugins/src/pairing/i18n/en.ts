@@ -54,7 +54,7 @@ export default {
   "visitors.rename.save": "Save",
   "join.title": "Add device",
   "join.description":
-    "On the other computer, open More → Computers and servers → Invite device, then paste the one-time link here. The other computer confirms the request while you wait.",
+    "On the other computer, open More → Connect computer → Invite device, then paste the one-time link here. The other computer confirms the request while you wait.",
   "join.link": "Pairing link",
   "join.placeholder": "Paste the pairing link",
   "join.connect": "Connect device",
@@ -70,5 +70,5 @@ export default {
   "approve.failed": "Could not send the decision to the relay. Try again.",
   "invite.description":
     "On another computer or phone, open Add device and paste this link. Each link works once, and this computer confirms the request.",
-  "invite.back": "Back to computers and servers",
+  "invite.back": "Back to connect computer",
 }

@@ -387,7 +387,7 @@ test("a long conversation title on a paired computer stays inside the sidebar", 
     .toBe(true)
 })
 
-test("More opens Computers and servers on its own, listing the remote computer", async ({ page }) => {
+test("More opens Connect computer on its own, listing the remote computer", async ({ page }) => {
   await page.setViewportSize({ width: 1286, height: 852 })
   await mockWorkspace(page, {
     name: "Computers",
@@ -404,9 +404,9 @@ test("More opens Computers and servers on its own, listing the remote computer",
   await expect(page.locator('[data-component="composer-editor"]')).toBeEditable()
 
   await page.getByRole("button", { name: "More", exact: true }).click()
-  await page.getByRole("menuitem", { name: "Computers and servers", exact: true }).click()
+  await page.getByRole("menuitem", { name: "Connect computer", exact: true }).click()
   const settings = page.getByTestId("settings-screen")
-  await expect(settings.getByRole("heading", { name: "Computers and servers", exact: true })).toBeVisible()
+  await expect(settings.getByRole("heading", { name: "Connect computer", exact: true })).toBeVisible()
   // A standalone page has no settings navigation.
   await expect(settings.getByRole("tab")).toHaveCount(0)
   await expect(settings.getByRole("region", { name: "Remote device", exact: true })).toBeVisible()

@@ -50,7 +50,7 @@ export default {
   "visitors.rename.hint": "留空则显示设备自己的名字。",
   "visitors.rename.save": "保存",
   "join.title": "添加设备",
-  "join.description": "在另一台电脑打开「更多 → 电脑与服务器 → 邀请设备」，再把一次性链接粘贴到这里。",
+  "join.description": "在另一台电脑打开「更多 → 连接电脑 → 邀请设备」，再把一次性链接粘贴到这里。",
   "join.link": "配对链接",
   "join.placeholder": "粘贴配对链接",
   "join.connect": "连接设备",
@@ -65,5 +65,5 @@ export default {
   "approve.reject": "拒绝",
   "approve.failed": "无法将决定发送给中继服务器，请重试。",
   "invite.description": "在另一台电脑或手机的「添加设备」中粘贴此链接。每个链接只能使用一次。",
-  "invite.back": "返回电脑与服务器",
+  "invite.back": "返回连接电脑",
 }

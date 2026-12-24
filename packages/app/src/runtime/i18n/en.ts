@@ -1125,7 +1125,7 @@ export const dict = {
   "settings.providerModels.description": "Choose which models from this provider appear in the composer.",
   "settings.providerModels.visible.one": "{{count}} model shown",
   "settings.providerModels.visible.other": "{{count}} models shown",
-  "settings.desktop.computers": "Computers and servers",
+  "settings.desktop.computers": "Connect computer",
   "settings.desktop.thisDevice": "This device",
   "settings.desktop.connectableServers": "Servers available to this device",
   "settings.desktop.addDevice": "Add device",
