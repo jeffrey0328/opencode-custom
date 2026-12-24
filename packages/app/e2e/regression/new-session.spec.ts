@@ -628,6 +628,9 @@ test("a new worktree uses the base branch chosen in the draft", async ({ page })
   await page.keyboard.press("ControlOrMeta+Shift+o")
   const projects = page.getByRole("combobox", { name: "Search projects", exact: true })
   await expect(projects).toBeFocused()
+  // The dialog opens on "No project"; the current project is the next row.
+  await expect(page.getByRole("option", { selected: true })).toContainText("No project")
+  await projects.press("ArrowDown")
   await expect(page.getByRole("option", { selected: true })).toContainText("BranchContext")
   await projects.press("ArrowRight")
   await page.getByRole("option", { name: /^New worktree/, selected: true }).click()
@@ -1569,13 +1572,13 @@ test("the location dialog separates added projects from server projects and tags
   await expect(others.locator(".new-session-location-count")).toHaveText("2")
   await expect(dialog.locator(".command-palette-group-title")).toHaveCount(0)
   await expect(options.locator(".command-palette-title")).toHaveText([
-    "opencode",
-    "opencode",
     "No project",
+    "opencode",
+    "opencode",
     "Other projects",
     "Add project",
   ])
-  // It opens on the first row, not on the draft's current project (the second row).
+  // It opens on its first row, "No project", ahead of the draft's current project (the second row).
   await expect(options.nth(0)).toHaveAttribute("aria-selected", "true")
 
   // The picker shares the palette's full-width search, 32px rows, and single-line titles.
@@ -1586,7 +1589,7 @@ test("the location dialog separates added projects from server projects and tags
   await expect(options.nth(0)).toHaveCSS("display", "flex")
   await expect(names.nth(0).locator(".command-palette-title")).toHaveCSS("font-size", "13px")
   await expect(names.nth(0).locator(".command-palette-title")).toHaveCSS("white-space", "nowrap")
-  await expect(rows.nth(0)).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)")
+  await expect(options.nth(0)).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)")
   // "Add project" shares the project rows' width and icon column.
   await expect
     .poll(async () => {
@@ -1678,6 +1681,8 @@ test("the location dialog separates added projects from server projects and tags
   // Adding a project picks one of the ready servers first, then browses that server.
   await search.fill("")
   await expect(rows.nth(0)).toHaveAttribute("aria-selected", "true")
+  await page.keyboard.press("ArrowUp")
+  await expect(options.nth(0)).toHaveAttribute("aria-selected", "true")
   await page.keyboard.press("ArrowUp")
   await expect(options.nth(4)).toHaveAttribute("aria-selected", "true")
   await page.keyboard.press(open)

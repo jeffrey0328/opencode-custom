@@ -7,11 +7,6 @@ export const DeviceNames = Schema.Record(Schema.String, Schema.String)
 
 export type DeviceNames = typeof DeviceNames.Type
 
-// This phone's own name, sent with each pairing request. An empty name means it has not been chosen yet.
-export const PhoneName = Schema.Struct({ name: Schema.String })
-
-export type PhoneName = typeof PhoneName.Type
-
 /** The phone's name when it has none yet: the browser's device model, else the name the user agent implies. */
 export function defaultPhoneName(model: string | undefined, userAgent: string) {
   return model?.trim() || deviceName(userAgent)

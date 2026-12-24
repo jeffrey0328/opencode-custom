@@ -6,6 +6,9 @@ import { VisitorNames } from "./visitor-names"
 
 export default Plugin.define({
   icons: { pair },
-  stores: { visitorNames: Store.global(VisitorNames, { names: {} }) },
+  stores: {
+    visitorNames: Store.global(VisitorNames, { names: {} }),
+    computerNames: Store.global(VisitorNames, { names: {} }),
+  },
   i18n: builtinCatalog({ en, zh: () => import("./i18n/zh") }),
 })

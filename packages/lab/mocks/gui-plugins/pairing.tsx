@@ -1,11 +1,12 @@
 import { useDialog } from "@opencode/ui/context/dialog"
 import { QueryClient, QueryClientProvider } from "@tanstack/solid-query"
-import type { JSX } from "solid-js"
+import { createSignal, type JSX } from "solid-js"
 import { usePlugin, type IpcClient } from "../../../plugin/src/gui/index"
 import { PluginContext } from "../../../plugin/src/gui/internal"
 import type { Pairing } from "../../../gui-plugins/src/pairing/contract"
 import { REMOTE_READ_RETRIES } from "../../../gui-plugins/src/pairing/machine"
 import type { PairingServer } from "../../../gui-plugins/src/pairing/page"
+import type { VisitorNames } from "../../../gui-plugins/src/pairing/visitor-names"
 // The pairing page renders inside the app's settings page, which brings these styles.
 import "@/settings/settings.css"
 
@@ -40,7 +41,7 @@ export function pairingRemote(input: {
   screenActive?: boolean
   response?: Response
   expiresIn?: number
-  visitors?: readonly { id: string; name: string }[]
+  visitors?: readonly { id: string; name: string; kind?: string }[]
 }) {
   const state = {
     enabled: input.enabled,
@@ -134,6 +135,18 @@ export function PairingHost(props: { children: JSX.Element; copy?: () => Promise
 
   const client = new QueryClient()
 
+  // The window host gives the plugin its stores; the lab keeps their names in memory, so a loaded device renders.
+  const names = () => {
+    const [value, setValue] = createSignal<VisitorNames>({ names: {} })
+
+    return {
+      get value() {
+        return value()
+      },
+      set: setValue,
+    }
+  }
+
   // Dialogs render in the app's dialog stack, outside this subtree, so they get the context again as the host does.
   const scoped = (render: () => JSX.Element) => (
     <QueryClientProvider client={client}>
@@ -150,6 +163,7 @@ export function PairingHost(props: { children: JSX.Element; copy?: () => Promise
       },
     },
     system: { value: { copy: props.copy ?? (async () => undefined) } },
+    stores: { value: { visitorNames: names(), computerNames: names() } },
   })
 
   return scoped(() => (

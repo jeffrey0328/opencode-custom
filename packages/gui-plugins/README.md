@@ -693,7 +693,10 @@ import { VisitorNames } from "./visitor-names"
 
 export default Plugin.define({
   icons: { pair },
-  stores: { visitorNames: Store.global(VisitorNames, { names: {} }) },
+  stores: {
+    visitorNames: Store.global(VisitorNames, { names: {} }),
+    computerNames: Store.global(VisitorNames, { names: {} }),
+  },
   i18n: builtinCatalog({ en, zh: () => import("./i18n/zh") }),
 })
 ```
@@ -937,24 +940,23 @@ const setup: Plugin.MainSetup = (ctx) => {
 export default setup
 ```
 
-4. **Write the window entry.** Pairing exists only on desktop, so setup returns at once on the web. The settings page is heavy, so it loads behind `lazy()` and compiles while the app idles; its search entries are indexed without mounting it. Its nav icon is pairing's own, by its name in `ctx.icons`. The page receives the desktop's own server, found through `ctx.servers` by `builtin`, and `ctx.use(Pairing)`. The same client's `pairRequest` events open the confirmation dialog through `ctx.dialogs`, one per request, so a redemption waits for the user instead of granting at once. The search entries for remote access and the display setting, like the settings themselves, exist only while main answers (see `main` under [Live and failure handling](#live-and-failure-handling)).
+4. **Write the window entry.** Pairing exists only on desktop, so setup returns at once on the web. The settings page is heavy, so it loads behind `lazy()` and compiles while the app idles; its search entries are indexed without mounting it. On the desktop, the phone page is pairing's own page (its icon is `ctx.icons.pair`), opened from More → Connect phone as a standalone dialog, while the authorized computers are a section on the Computers and servers page (`page: "servers"`). Both views share one `PairingPage`, which takes a `view` prop. The page receives the desktop's own server, found through `ctx.servers` by `builtin`, and `ctx.use(Pairing)`. The same client's `pairRequest` events open the confirmation dialog through `ctx.dialogs`, one per request, so a redemption waits for the user instead of granting at once. The search entries for remote access and the display setting, like the settings themselves, exist only while main answers (see `main` under [Live and failure handling](#live-and-failure-handling)).
 
 <!-- source: src/pairing/renderer.tsx -->
 
 ```tsx
 import { createSignal, lazy, onCleanup, Suspense } from "solid-js"
+import { Command, createKeyed, MenuItem, SettingsPage, type Plugin } from "@opencode/plugin/gui"
 import {
-  Command,
-  createKeyed,
-  MenuItem,
-  Server,
-  SettingsPage,
-  type Plugin,
-  type ServerEntry,
-} from "@opencode/plugin/gui"
-import { builtinContext, BuiltinSidebarItem, onIdle } from "@opencode/plugin/gui/builtin"
+  builtinContext,
+  BuiltinServer,
+  type BuiltinServerEntry,
+  BuiltinSidebarItem,
+  onIdle,
+} from "@opencode/plugin/gui/builtin"
 import { Computers, Pairing } from "./contract"
 import type definition from "./index"
+import { nextNames, visitorLabel } from "./visitor-names"
 
 const setup: Plugin.Setup<typeof definition> = (ctx) => {
   if (!ctx.desktop) return
@@ -973,6 +975,7 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
   const Page = lazy(() => import("./page"))
   const Join = lazy(() => import("./join"))
   const Approve = lazy(() => import("./approve"))
+  const Rename = lazy(() => import("./visitor-rename"))
   // Settings rows are small; load them while idle so settings opens without a blank row.
   onCleanup(onIdle(() => void Page.preload()))
 
@@ -984,17 +987,19 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
     return { url: `${state.endpoint.url}/${id}`, password: state.endpoint.password }
   }
 
-  ctx.add(Server, () => {
+  // A computer's kept name lives only on this computer; the relay and the other computer never see it.
+  ctx.add(BuiltinServer, () => {
     const state = client()?.state()
+    const names = ctx.stores.computerNames.value.names
 
     return {
       ready: state !== undefined,
-      entries: (state?.devices ?? []).map((device): ServerEntry => {
+      entries: (state?.devices ?? []).map((device): BuiltinServerEntry => {
         const http = endpoint(device.id)
 
         return {
           id: device.id,
-          name: device.name,
+          name: visitorLabel({ id: device.id, name: device.name }, names),
           label: ctx.t("computers.label"),
           state: http ? "ready" : "starting",
           http,
@@ -1011,6 +1016,20 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
 
             if (!api) throw new Error(ctx.t("pair.unavailable"))
             await api.remove(device.id, { signal: ctx.signal })
+            // A removed computer takes its kept name with it.
+            ctx.stores.computerNames.set({ names: nextNames(ctx.stores.computerNames.value.names, device.id, undefined) })
+          },
+          rename: () => {
+            const dialog = ctx.dialogs.open(() => (
+              <Suspense>
+                <Rename
+                  id={device.id}
+                  deviceName={device.name}
+                  store={ctx.stores.computerNames}
+                  close={() => dialog.close()}
+                />
+              </Suspense>
+            ))
           },
         }
       }),
@@ -1072,7 +1091,7 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
         icon: ctx.icons.pair,
         run: () => {
           setPhoneQr(true)
-          layout.settings("servers")
+          layout.settings("pairing")
         },
       }))
     },
@@ -1087,9 +1106,6 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
 
   ctx.add(SettingsPage, {
     id: "pairing",
-    get page() {
-      return desktop() ? ("servers" as const) : undefined
-    },
     icon: ctx.icons.pair,
     get title() {
       return ctx.t("title")
@@ -1123,6 +1139,7 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
     render: () => (
       <Suspense>
         <Page
+          view="phone"
           server={local}
           pairing={pairing}
           desktop={desktop()}
@@ -1133,11 +1150,30 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
     ),
   })
 
+  // The desktop's servers page lists this computer's authorized computers below the connectable servers.
+  createKeyed(
+    () => desktop(),
+    () => {
+      ctx.add(SettingsPage, {
+        id: "pairing-computers",
+        page: "servers",
+        get title() {
+          return ctx.t("visitors.computers.title")
+        },
+        render: () => (
+          <Suspense>
+            <Page view="computers" server={local} pairing={pairing} desktop />
+          </Suspense>
+        ),
+      })
+    },
+  )
+
   ctx.add(Command, () => ({
     id: "open",
     title: ctx.t("command.title"),
     group: ctx.t("command.category.server"),
-    run: () => layout.settings(desktop() ? "servers" : "pairing"),
+    run: () => layout.settings("pairing"),
   }))
 }
 

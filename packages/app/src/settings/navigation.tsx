@@ -25,6 +25,7 @@ import { ErrorPage } from "@/shell/errors/error"
 import { CollapsedSidebarToggleSpace } from "@/shell/sidebar-toggle"
 import { useSettingsSurface } from "./surface"
 import { SettingsSearch } from "./search"
+import { isStandalonePage } from "./pages"
 import { trackTabHeader } from "./tab-header"
 import "./search.css"
 
@@ -97,7 +98,7 @@ export function SettingsNavigation(props: {
   const platform = usePlatform()
   const mobile = createMediaQuery("(max-width: 767px)")
   const searchable = () => surface.view().type === "root"
-  const customize = () => surface.desktop() && props.value === "extensions"
+  const standalone = () => surface.desktop() && isStandalonePage(props.value)
   const showBack = () => surface.search.canReturn() || !props.hideBack
   const canPopOut = () => surface.canPopOut() && (!mobile() || platform.platform === "desktop")
 
@@ -240,7 +241,7 @@ export function SettingsNavigation(props: {
           </Menu>
         </div>
       </div>
-      <Show when={!customize()}>
+      <Show when={!standalone()}>
       <aside class="settings-sidebar" data-searchable={searchable()}>
         <div class="settings-nav">
           <Show when={surface.desktop()}>

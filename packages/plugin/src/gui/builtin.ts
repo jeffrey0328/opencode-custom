@@ -6,7 +6,7 @@ import type { Context } from "./context.js"
 import { Registry, type Catalog, type Cleanup, type Contract, type Messages, type Persisted, type StoreDeclaration, type StoreFrom } from "./core.js"
 import type { Desktop, Layout, Locale, OpenOptions, SessionRef, StorageScope, StoreOptions } from "./host-apis.js"
 import type { MainContext } from "./main.js"
-import type { Command, IconName, Panel, PanelTab, SlotMap } from "./registries.js"
+import type { Command, IconName, Panel, PanelTab, Server, ServerEntry, SlotMap } from "./registries.js"
 import { type JSX } from "solid-js"
 
 /** Receives a person's activation of an application link on the desktop session screen. Unlike Links.open, this
@@ -79,6 +79,39 @@ export interface BuiltinPromptGate {
  * ```
  */
 export const BuiltinPromptGate = Registry.define<BuiltinPromptGate>("prompt-gate")
+
+/** A `ServerEntry` with the action only built-ins offer. */
+export interface BuiltinServerEntry extends ServerEntry {
+  /**
+   * Opens the built-in's rename dialog for this server. The app shows a Rename button in the server's settings row
+   * only for an entry that sets it; an entry without it has no button, and the server keeps the name it lists.
+   */
+  rename?(): void
+}
+
+/**
+ * The `Server` registry with the built-in entries. It shares the public token's id, so the host reads every source
+ * through it: a source that sets no `rename` on its entries has no Rename button.
+ *
+ * @example
+ * ```ts
+ * ctx.add(BuiltinServer, () => ({ ready: loaded(), entries: devices().map(toEntry) }))
+ * ```
+ */
+export interface BuiltinServer extends Omit<Server, "entries"> {
+  /** The source's servers, each entry optionally able to rename itself. */
+  readonly entries: readonly BuiltinServerEntry[]
+}
+
+/**
+ * The `BuiltinServer` registry. Built-ins contribute servers through it; the app host reads every server through it.
+ *
+ * @example
+ * ```ts
+ * ctx.add(BuiltinServer, () => ({ ready: true, entries: [] }))
+ * ```
+ */
+export const BuiltinServer = Registry.define<BuiltinServer>("server")
 
 /** A `Command` with the fields only built-ins set. */
 export interface BuiltinCommand extends Command {

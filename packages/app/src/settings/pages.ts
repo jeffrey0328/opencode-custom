@@ -35,3 +35,11 @@ export const pageLabels = {
   experimental: "settings.tab.experimental",
   about: "settings.tab.about",
 } as const satisfies Record<SettingsRootTab, Parameters<ReturnType<typeof useLanguage>["t"]>[0]>
+
+// Desktop pages that open on their own from the conversation sidebar, without the settings navigation or search.
+// The pairing page is a plugin page; the others are the host's.
+const standalonePages = new Set<string>(["extensions", "servers", "pairing"])
+
+export function isStandalonePage(tab: string) {
+  return standalonePages.has(tab)
+}

@@ -147,7 +147,7 @@ function ServerConnectionRow(props: {
         <div class="settings-servers-row">
           <div class="settings-servers-lead">
             <span class="relative shrink-0">
-              <Icon name="desktop" />
+              <Icon name="monitor" />
               <span class="absolute bottom-0 end-0">
                 <ServerHealthIndicator health={health()} />
               </span>
@@ -166,19 +166,26 @@ function ServerConnectionRow(props: {
               </span>
             </div>
           </div>
-          <Show when={props.entry.source?.entry.remove}>
-            <Button
-              variant="ghost-muted"
-              size="small"
-              onClick={() =>
-                void dialog.push(() => (
-                  <RemoveDeviceDialog name={props.entry.name} remove={() => void controller.connection.remove(props.entry.key)} />
-                ))
-              }
-            >
-              {language.t("dialog.server.menu.remove")}
-            </Button>
-          </Show>
+          <div class="settings-servers-actions">
+            <Show when={props.entry.source?.entry.rename}>
+              <Button variant="ghost" size="small" onClick={() => props.entry.source?.entry.rename?.()}>
+                {language.t("common.rename")}
+              </Button>
+            </Show>
+            <Show when={props.entry.source?.entry.remove}>
+              <Button
+                variant="ghost-muted"
+                size="small"
+                onClick={() =>
+                  void dialog.push(() => (
+                    <RemoveDeviceDialog name={props.entry.name} remove={() => void controller.connection.remove(props.entry.key)} />
+                  ))
+                }
+              >
+                {language.t("dialog.server.menu.remove")}
+              </Button>
+            </Show>
+          </div>
         </div>
       }
     >

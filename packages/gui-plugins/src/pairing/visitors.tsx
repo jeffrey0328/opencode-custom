@@ -14,8 +14,12 @@ import {
   type VisitorsEvent,
 } from "./visitors-machine"
 
+/** The phone list, or the computers list that the desktop's servers page shows. */
+export type PairingView = "phone" | "computers"
+
 export function Visitors(props: {
   client: IpcClient<typeof Pairing.spec>
+  view: PairingView
   enabled: boolean
   invite: () => void
   inviteDisabled: boolean
@@ -24,6 +28,11 @@ export function Visitors(props: {
   const ui = ctx.ui
   const [state, setState] = createSignal(createVisitorsState())
   const view = createMemo(() => viewVisitors(state()))
+
+  const shown = createMemo(() =>
+    view().visitors.filter((visitor) => (visitor.kind === "desktop") === (props.view === "computers")),
+  )
+
   const requests = new Map<number, { controller: AbortController; timer: ReturnType<typeof setTimeout> }>()
 
   const dispatch = createDispatch({
@@ -67,7 +76,14 @@ export function Visitors(props: {
   })
 
   const rename = (visitor: Visitor) => {
-    const dialog = ctx.dialogs.open(() => <VisitorRename visitor={visitor} close={() => dialog.close()} />)
+    const dialog = ctx.dialogs.open(() => (
+      <VisitorRename
+        id={visitor.id}
+        deviceName={visitor.name}
+        store={ctx.stores.visitorNames}
+        close={() => dialog.close()}
+      />
+    ))
   }
 
   // Remote access controls whether the external authorization list can be requested.
@@ -81,7 +97,9 @@ export function Visitors(props: {
   return (
     <section class="settings-section" data-focus-scope>
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <h3 class="settings-section-title">{ctx.t("visitors.title")}</h3>
+        <h3 class="settings-section-title">
+          {ctx.t(props.view === "computers" ? "visitors.computers.title" : "visitors.phones.title")}
+        </h3>
         <div class="flex gap-2">
           <Button
             variant="ghost-muted"
@@ -90,9 +108,11 @@ export function Visitors(props: {
           >
             {ctx.t("visitors.refresh")}
           </Button>
-          <Button variant="outline" disabled={props.inviteDisabled} onClick={() => props.invite()}>
-            {ctx.t("visitors.invite")}
-          </Button>
+          <Show when={props.view === "computers"}>
+            <Button variant="outline" disabled={props.inviteDisabled} onClick={() => props.invite()}>
+              {ctx.t("visitors.invite")}
+            </Button>
+          </Show>
         </div>
       </div>
       <Show when={view().disabled}>
@@ -111,10 +131,10 @@ export function Visitors(props: {
           </Button>
         </div>
       </Show>
-      <Show when={!view().disabled && !view().busy && !view().error && view().visitors.length === 0}>
-        <p>{ctx.t("visitors.empty")}</p>
+      <Show when={!view().disabled && !view().busy && !view().error && shown().length === 0}>
+        <p>{ctx.t(props.view === "computers" ? "visitors.computers.empty" : "visitors.phones.empty")}</p>
       </Show>
-      <For each={view().visitors}>
+      <For each={shown()}>
         {(visitor) => (
           <div data-component="settings-row">
             <ui.Icon name="phone-laptop" size="large" class="shrink-0 text-v2-icon-icon-muted" />

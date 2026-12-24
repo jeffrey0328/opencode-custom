@@ -52,7 +52,7 @@ describe("SkillPlugin.Plugin", () => {
           id: "opencode",
           name: "OpenCode",
           path: "skill://opencode/SKILL.md",
-          description: expect.stringContaining("any question about OpenCode itself"),
+          description: expect.stringContaining("any question about BlackBean"),
         }),
       )
       expect(skills).toContainEqual(

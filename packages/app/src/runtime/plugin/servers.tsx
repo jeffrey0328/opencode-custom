@@ -12,7 +12,8 @@ import {
 } from "solid-js"
 import { reconcile } from "solid-js/store"
 import { Schema } from "effect"
-import { MenuItem, Server, type ServerEntry } from "@opencode/plugin/gui"
+import { MenuItem, type ServerEntry } from "@opencode/plugin/gui"
+import { BuiltinServer, type BuiltinServerEntry } from "@opencode/plugin/gui/builtin"
 import { Persistence } from "@/runtime/persistence/schema"
 import { Persist, persisted } from "@/runtime/persistence/storage"
 import {
@@ -28,7 +29,7 @@ import { usePluginHost } from "./host"
 import { renamedFrom } from "./stores"
 
 /** A server a plugin contributes. `key` is `${plugin}:${entry.id}`. */
-export type PluginServer = { readonly key: string; readonly plugin: string; readonly entry: ServerEntry }
+export type PluginServer = { readonly key: string; readonly plugin: string; readonly entry: BuiltinServerEntry }
 
 // The last complete inventory of each plugin that contributes servers, without endpoints or credentials.
 const Inventories = Schema.Record(
@@ -76,7 +77,9 @@ function createPluginServers() {
   const settled = () => host.gate({ type: "inventory.settled" })
   void Promise.resolve(knownReady.promise).then(settled, settled)
 
-  const sources = createMemo(() => host.items(Server).toSorted((a, b) => (a.value.order ?? 0) - (b.value.order ?? 0)))
+  const sources = createMemo(() =>
+    host.items(BuiltinServer).toSorted((a, b) => (a.value.order ?? 0) - (b.value.order ?? 0)),
+  )
 
   // Startup waits once for every source to report or for its main entry to fail; one that reloads later does not hide
   // the app again.

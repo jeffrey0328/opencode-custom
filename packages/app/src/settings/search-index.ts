@@ -51,7 +51,7 @@ export function settingsSearchIndex(input: {
               (view.type !== "root" && view.tab === "general"
                 ? "settings.general.section.general"
                 : desktop && view.tab === "servers"
-                  ? "settings.desktop.devices"
+                  ? "settings.desktop.computers"
                   : desktop && view.tab === "providers"
                     ? "settings.providerModels.title"
                     : view.tab === "servers" && multiple
@@ -125,7 +125,7 @@ export function settingsSearchIndex(input: {
       { type: "root", tab: "general", target },
       "",
     )
-    add({ tab: "servers", label: "settings.desktop.devices" }, { type: "root", tab: "servers" }, "")
+    add({ tab: "servers", label: "settings.desktop.computers" }, { type: "root", tab: "servers" }, "")
   }
 
   plugins.forEach((item) => {

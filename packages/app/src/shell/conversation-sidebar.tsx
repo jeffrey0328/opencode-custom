@@ -142,6 +142,7 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
   const tabs = useTabs()
   const openSettings = useSettingsCommand()
   const customize = useSettingsDialog("extensions")
+  const computers = useSettingsDialog("servers")
   const servers = useServers()
   const reveal = useRevealProject()
   const model = props.model
@@ -198,8 +199,7 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
     return [inbox.permission(entry)?.id, inbox.form(entry)?.id].filter((id): id is string => !!id)
   }
 
-  const completionSeen = (entry: InboxEntry) =>
-    entry.session.time.idle !== undefined && prefs.seenCompletions[entry.key] === entry.session.time.idle
+  const completionSeen = model.completionSeen
 
   const markSeen = (entry: InboxEntry) => {
     const requests = requestIDs(entry)
@@ -676,6 +676,9 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
                   </Menu.Item>
                 )}
               </For>
+              <Menu.Item onSelect={computers}>
+                <Icon name="monitor" />{language.t("settings.desktop.computers")}
+              </Menu.Item>
               <Menu.Item onSelect={openSettings}>
                 <Icon name="settings-gear" />{language.t("sidebar.settings")}
               </Menu.Item>

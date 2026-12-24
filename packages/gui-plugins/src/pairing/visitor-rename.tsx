@@ -3,22 +3,27 @@ import { Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitle } from "@op
 import { TextInput } from "@opencode/ui/text-input"
 import { usePlugin } from "@opencode/plugin/gui"
 import { createSignal } from "solid-js"
-import { keptName, nextNames, type Visitor } from "./visitor-names"
+import { keptName, nextNames, type VisitorNames } from "./visitor-names"
 import type definition from "./index"
 
 /**
- * Renames one authorized device on this computer. The field starts with the name the list shows for it, and saving
- * blank restores the device's own name. Nothing here reaches the relay.
+ * Renames one device on this computer, the authorized visitors and the paired computers alike. The field starts with
+ * the name the list shows for it, and saving blank restores the device's own name. Nothing here reaches the relay.
  */
-export default function VisitorRename(props: { visitor: Visitor; close: () => void }) {
+export default function VisitorRename(props: {
+  id: string
+  deviceName: string | undefined
+  store: { readonly value: VisitorNames; set(next: VisitorNames): void }
+  close: () => void
+}) {
   const ctx = usePlugin<typeof definition>()
-  const [input, setInput] = createSignal(ctx.stores.visitorNames.value.names[props.visitor.id] ?? props.visitor.name ?? "")
+  const [input, setInput] = createSignal(props.store.value.names[props.id] ?? props.deviceName ?? "")
 
   const save = () => {
-    const name = keptName(input(), props.visitor.name)
-    const names = nextNames(ctx.stores.visitorNames.value.names, props.visitor.id, name)
+    const name = keptName(input(), props.deviceName)
+    const names = nextNames(props.store.value.names, props.id, name)
 
-    ctx.stores.visitorNames.set({ names })
+    props.store.set({ names })
     props.close()
   }
 
