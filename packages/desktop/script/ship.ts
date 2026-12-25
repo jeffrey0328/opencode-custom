@@ -10,7 +10,7 @@ const desktop = join(import.meta.dir, "..")
 
 const root = join(desktop, "..", "..")
 
-const repo = "jeffrey0328/opencode-custom"
+const repo = "jeffrey0328/blackbean-dev"
 
 const notesFile = requireNotes()
 

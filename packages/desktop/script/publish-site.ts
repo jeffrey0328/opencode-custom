@@ -11,7 +11,7 @@ import { parseChecksums, shellQuote, stagingPath, swapScript, treeProblems } fro
 // Machine-local endpoints live in script/local.md; see local.example.md.
 const config = await readConfig()
 
-const repo = "jeffrey0328/opencode-custom"
+const repo = "jeffrey0328/blackbean-dev"
 
 if (!process.env.LOCALAPPDATA) throw new Error("Local desktop updates require a Windows x64 user profile.")
 
