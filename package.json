@@ -1,6 +1,6 @@
 {
   "$schema": "https://json.schemastore.org/package.json",
-  "name": "blackbean-dev",
+  "name": "opencode-custom",
   "description": "AI-powered development tool",
   "version": "2.13.1",
   "private": true,

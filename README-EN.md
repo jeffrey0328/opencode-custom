@@ -1,4 +1,4 @@
-# blackbean-dev
+# opencode-custom
 
 [简体中文](README.md)
 
@@ -48,7 +48,7 @@ bun run ship --notes-file <release-notes.md>
 - The version is exactly `version` in `packages/desktop/package.json`, digits only (for example `2.4.6`), and must be higher than the version the update site serves. Bump every package to the same version before shipping.
 - `--notes-file` is a hand-written Markdown file that becomes the GitHub release notes. Shipping is refused without it.
 - The installer `opencode-<version>.exe` passes an isolated startup check, then is uploaded to the self-hosted update site, which keeps only the newest installer. The app reads `latest.yml` on the site to find updates.
-- A `v<version>` release is also created on the [repository releases](https://github.com/jeffrey0328/blackbean-dev/releases) with the installer only, as history. It does not carry `latest.yml`.
+- A `v<version>` release is also created on the [repository releases](https://github.com/jeffrey0328/opencode-custom/releases) with the installer only, as history. It does not carry `latest.yml`.
 - The site's server details live in `packages/desktop/script/local.md` (not committed); copy `local.example.md` to fill them in.
 
 For local development, `bun run publish:local` writes the installer and `latest.yml` to `%LOCALAPPDATA%\ai.opencode.desktop\local-updates` with a `-local.<timestamp>` version. It is never shipped.
