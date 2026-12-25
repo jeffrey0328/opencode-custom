@@ -1,4 +1,4 @@
-# opencode-custom
+# blackbean-dev
 
 [English](README-EN.md)
 
@@ -48,7 +48,7 @@ bun run ship --notes-file <更新说明.md>
 - 版本号就是 `packages/desktop/package.json` 的 `version`，只有数字（如 `2.4.6`），必须比更新站现在的版本高；发布前先把所有包升到同一个版本。
 - `--notes-file` 是手写的更新说明（Markdown），会成为 GitHub 发布页的说明；没有说明不能发布。
 - 构建的安装包 `opencode-<版本>.exe` 先通过隔离启动检查，再上传到自建更新站（站上只保留最新安装包）。应用从更新站的 `latest.yml` 判断是否有新版本。
-- 同时在 [本仓库的发布页](https://github.com/jeffrey0328/opencode-custom/releases) 创建 `v<版本>` 发布，只放安装包，用来保存历史版本，不放 `latest.yml`。
+- 同时在 [本仓库的发布页](https://github.com/jeffrey0328/blackbean-dev/releases) 创建 `v<版本>` 发布，只放安装包，用来保存历史版本，不放 `latest.yml`。
 - 更新站的服务器信息写在 `packages/desktop/script/local.md`（不提交），可参照 `local.example.md` 填写。
 
 本机开发调试可用 `bun run publish:local`：它把安装包和 `latest.yml` 写入 `%LOCALAPPDATA%\ai.opencode.desktop\local-updates`，版本号带 `-local.<时间戳>`，不上线。
